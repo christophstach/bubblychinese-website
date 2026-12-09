@@ -59,7 +59,7 @@ function CoursesPage() {
             <Badge tone={course.category === "customized" ? "caramel" : "coral"}>
               {course.category === "customized" ? "Customized Coaching" : "General Course"}
             </Badge>
-            <For each={course.levels}>{(level) => <Badge tone="cream">{level}</Badge>}</For>
+            <Badge tone="cream">{course.levelSummary}</Badge>
           </div>
 
           <h3 class="bc-course-detail__title">{course.title}</h3>
@@ -141,6 +141,20 @@ function CoursesPage() {
           </Link>
         </div>
       </header>
+
+      <nav aria-label="Jump to course" class="bc-courses-jump">
+        <For each={ALL_COURSES}>
+          {(course) => (
+            <a
+              id={`courses-jump-${course.id}`}
+              href={`#${course.id}`}
+              class="bc-courses-jump__link"
+            >
+              {course.title}
+            </a>
+          )}
+        </For>
+      </nav>
 
       <section aria-labelledby="general-courses-heading" class="bc-courses-section">
         <SectionHeader

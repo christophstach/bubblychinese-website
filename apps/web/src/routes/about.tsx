@@ -139,55 +139,85 @@ function AboutPage() {
         </div>
       </section>
 
-      {/* Intro Video & Fun Facts */}
-      <section aria-labelledby="fun-facts-heading" class="bc-funfacts-grid">
-        <div class="bc-funfacts-grid__video">
-          <h2 class="sr-only">Introduction &amp; Story Videos</h2>
-          <div class="bc-stack">
-            <YouTubeFacade
-              idPrefix="about-intro-video"
-              videoId={SITE_META.introVideoId}
-              posterSrc={SITE_META.introVideoPoster}
-              posterAlt="Ines smiling in her Bubbly Chinese introduction video"
-            />
-            <YouTubeFacade
-              idPrefix="about-story-video"
-              videoId={SITE_META.storyVideoId}
-              posterSrc={SITE_META.storyVideoPoster}
-              posterAlt="Portrait of Ines in her My Story YouTube video"
-              title="My Story — How I Became a Chinese Teacher"
-              subtitle="Ines shares her journey from Taiwan to teaching entrepreneurs, travelers, and curious learners around the world."
-              duration="My Story · YouTube"
-            />
-          </div>
-          <div class="bc-funfacts-grid__yt-wrap">
-            <a
-              id="about-youtube-channel"
-              href={SITE_META.youtubeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-funfacts-grid__yt-link"
-            >
-              Visit Bubbly Chinese on YouTube ↗
-            </a>
-          </div>
+      {/* Real Student Milestones */}
+      <section aria-labelledby="milestones-heading" class="bc-section--divided">
+        <SectionHeader
+          eyebrow="Student Progress"
+          title="Real student milestones"
+          headingId="milestones-heading"
+        />
+        <ol class="bc-milestones-grid">
+          <For each={INES_PROFILE.milestones}>
+            {(milestone) => (
+              <li class="bc-card bc-card--default bc-milestone-card">
+                <div class="bc-milestone-card__head">
+                  <span class="bc-milestone-card__label">{milestone.label}</span>
+                  <span class="bc-milestone-card__time">{milestone.timeframe}</span>
+                </div>
+                <p class="bc-milestone-card__text">{milestone.achievement}</p>
+              </li>
+            )}
+          </For>
+        </ol>
+      </section>
+
+      {/* Videos */}
+      <section aria-labelledby="about-videos-heading" class="bc-section--divided">
+        <div class="bc-about-videos__head">
+          <SectionHeader
+            eyebrow="Watch Ines Teach"
+            title="Get to know my teaching style & story"
+            headingId="about-videos-heading"
+          />
+          <a
+            id="about-youtube-channel"
+            href={SITE_META.youtubeUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="bc-about-videos__yt-link"
+          >
+            Visit Bubbly Chinese on YouTube ↗
+          </a>
         </div>
 
-        <div class="bc-panel bc-funfacts-card bc-funfacts-grid__card">
-          <p class="bc-eyebrow">Beyond the Classroom</p>
-          <h2 id="fun-facts-heading" class="bc-funfacts-card__title">
-            5 fun facts about Ines
-          </h2>
-          <ol class="bc-funfacts-card__list">
-            <For each={INES_PROFILE.funFacts}>
-              {(fact, index) => (
-                <li class="bc-funfacts-card__item">
-                  <span class="bc-funfacts-card__num">{index() + 1}</span>
-                  <span class="bc-funfacts-card__text">{renderFunFact(fact)}</span>
-                </li>
-              )}
-            </For>
-          </ol>
+        <div class="bc-about-videos__grid">
+          <YouTubeFacade
+            idPrefix="about-intro-video"
+            videoId={SITE_META.introVideoId}
+            posterSrc={SITE_META.introVideoPoster}
+            posterAlt="Ines smiling in her Bubbly Chinese introduction video"
+          />
+          <YouTubeFacade
+            idPrefix="about-story-video"
+            videoId={SITE_META.storyVideoId}
+            posterSrc={SITE_META.storyVideoPoster}
+            posterAlt="Portrait of Ines in her My Story YouTube video"
+            title="My Story — How I Became a Chinese Teacher"
+            subtitle="Ines shares her journey from Taiwan to teaching entrepreneurs, travelers, and curious learners around the world."
+            duration="My Story · YouTube"
+          />
+        </div>
+      </section>
+
+      {/* Fun Facts */}
+      <section aria-labelledby="fun-facts-heading" class="bc-section--divided">
+        <div class="bc-container--narrow bc-funfacts-wrap">
+          <div class="bc-panel bc-funfacts-card">
+            <p class="bc-eyebrow">Beyond the Classroom</p>
+            <h2 id="fun-facts-heading" class="bc-funfacts-card__title">
+              5 fun facts about Ines
+            </h2>
+            <ol class="bc-funfacts-card__list">
+              <For each={INES_PROFILE.funFacts}>
+                {(fact, index) => (
+                  <li class="bc-funfacts-card__item">
+                    <span class="bc-funfacts-card__num">{index() + 1}</span>
+                    <span class="bc-funfacts-card__text">{renderFunFact(fact)}</span>
+                  </li>
+                )}
+              </For>
+            </ol>
+          </div>
         </div>
       </section>
     </div>

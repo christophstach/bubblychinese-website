@@ -12,6 +12,7 @@ import {
 export interface BookingFormProps {
   initialPlan?: InquiryPlan;
   initialCourse?: string;
+  submitVariant?: "coral" | "primary" | "secondary";
 }
 
 interface LevelOption {
@@ -210,11 +211,10 @@ export function BookingForm(props: BookingFormProps) {
   return (
     <form id="booking-inquiry-form" onSubmit={handleSubmit} novalidate class="bc-panel bc-form">
       <div class="bc-form__header">
-        <p class="bc-eyebrow">Learning Needs Form</p>
-        <h2 class="bc-form__title">Tell Ines about your Chinese goals</h2>
+        <p class="bc-eyebrow">Send a Message</p>
+        <h2 class="bc-form__title">Prefer to write first?</h2>
         <p class="bc-form__subtitle">
-          Takes less than two minutes. Ines replies personally within 24 hours with a Zoom link for
-          your free consultation.
+          Share your goals or questions—Ines replies personally within 24 hours.
         </p>
         <Show when={selectedCourse()}>
           {(course) => <p class="bc-form__context-pill">Discussing course: {course().title}</p>}
@@ -441,7 +441,7 @@ export function BookingForm(props: BookingFormProps) {
           <Button
             id="inquiry-submit-button"
             type="submit"
-            variant="coral"
+            variant={props.submitVariant ?? "secondary"}
             size="lg"
             disabled={submitState().status === "submitting"}
             class="bc-form__submit"

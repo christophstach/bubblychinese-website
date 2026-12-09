@@ -51,6 +51,7 @@ export interface CourseItem {
   readonly description: string;
   readonly audience: string;
   readonly levels: readonly string[];
+  readonly levelSummary: string;
   readonly highlights: readonly string[];
 }
 
@@ -121,6 +122,7 @@ export interface TestimonialItem {
 
 export interface FaqItem {
   readonly id: string;
+  readonly category: "general" | "pricing";
   readonly question: string;
   readonly answer: string;
 }
@@ -216,6 +218,7 @@ export const GENERAL_COURSES: readonly CourseItem[] = [
       "Get trip-ready fast with high-impact phrases for ordering night market food, asking for directions, taking the MRT or HSR, and chatting warmly with locals.",
     audience: "Travelers preparing for a short stay in Taiwan or Chinese-speaking cities",
     levels: ["Complete Beginner", "Beginner"],
+    levelSummary: "Beginner",
     highlights: [
       "Ordering food, drinks, and night market favorites",
       "Asking for directions and navigating public transit",
@@ -231,6 +234,7 @@ export const GENERAL_COURSES: readonly CourseItem[] = [
       "Build a rock-solid foundation from pronunciation and core grammar to fluent conversation, pairing reliable textbook structure with how people actually speak today.",
     audience: "Learners seeking steady, all-around speaking, listening, and reading progress",
     levels: ["Beginner", "Intermediate", "Upper-Intermediate"],
+    levelSummary: "Beginner – Upper-Int.",
     highlights: [
       "Clear progression from tones and basics to natural fluency",
       "Textbook structure enriched with authentic everyday phrasing",
@@ -246,6 +250,7 @@ export const GENERAL_COURSES: readonly CourseItem[] = [
       "Stop memorizing strokes blindly. Learn the logic and stories behind 78 core radicals so you can recognize, remember, and read 500 high-frequency characters with ease.",
     audience: "Visual learners who want to read menus, messages, and articles confidently",
     levels: ["Beginner", "Intermediate"],
+    levelSummary: "Beginner – Intermediate",
     highlights: [
       "78 foundational radicals explained logically",
       "500 essential characters for real-world reading",
@@ -264,6 +269,7 @@ export const CUSTOMIZED_COURSES: readonly CourseItem[] = [
       "Tailored coaching for founders, operators, and professionals working with Chinese-speaking partners, suppliers, and clients across industries.",
     audience: "Entrepreneurs, executives, and international business professionals",
     levels: ["Beginner", "Intermediate", "Advanced"],
+    levelSummary: "All Levels",
     highlights: [
       "General Business & International Business communication",
       "Dropshipping, Entrepreneur pitches, and client meetings",
@@ -279,6 +285,7 @@ export const CUSTOMIZED_COURSES: readonly CourseItem[] = [
       "Expand your vocabulary and express nuanced ideas naturally through curated discussions built around your interests, ambitions, and daily life.",
     audience: "Conversational learners ready to think and speak more deeply in Mandarin",
     levels: ["Beginner", "Intermediate", "Advanced"],
+    levelSummary: "All Levels",
     highlights: [
       "World issues, daily news, and personal growth",
       "Hobbies including fitness, travel, and food",
@@ -303,9 +310,9 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     badge: "Free",
     highlighted: false,
     features: [
-      "30-minute video call on Zoom",
+      "Live 1-on-1 video call on Zoom",
       "Quick level check & personalized study roadmap",
-      "Zero pressure — find the best plan for your schedule",
+      "Zero pressure — find a pace that fits your schedule",
     ],
   },
   {
@@ -316,7 +323,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     subtitle: "Try one full lesson to see if we're a great fit.",
     highlighted: false,
     features: [
-      "Full 50-minute 1-on-1 live lesson",
+      "Live 1-on-1 Zoom lesson tailored to your level",
       "Custom notes and takeaways after class",
       "Experience Ines's teaching style firsthand",
     ],
@@ -330,9 +337,9 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     totalUsd: 228,
     highlighted: false,
     features: [
-      "6 × 50-minute personalized 1-on-1 lessons",
-      "Complete within 6 weeks for steady momentum",
+      "Tailored 1-on-1 curriculum on Zoom",
       "Shared lesson notes and practice prompts",
+      "Flexible weekly scheduling",
     ],
   },
   {
@@ -345,9 +352,9 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     badge: "Most Popular",
     highlighted: true,
     features: [
-      "10 × 50-minute personalized 1-on-1 lessons",
-      "Complete within 10 weeks with flexible booking",
-      "Tailored curriculum, review notes, and speaking feedback",
+      "Tailored 1-on-1 curriculum on Zoom",
+      "Shared review notes, homework & speaking feedback",
+      "Flexible weekly booking for your time zone",
     ],
   },
   {
@@ -360,9 +367,9 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     badge: "Best Value",
     highlighted: false,
     features: [
-      "24 × 50-minute personalized 1-on-1 lessons",
-      "Lowest per-class rate for committed learners",
-      "Complete within 16 weeks with milestone check-ins",
+      "Lowest per-class rate for committed fluency",
+      "Tailored curriculum with regular milestone check-ins",
+      "Shared review notes, homework & speaking feedback",
     ],
   },
 ];
@@ -372,9 +379,9 @@ export const BOOKING_STEPS: readonly BookingStep[] = [
     step: 1,
     title: "Before-class consultation",
     description:
-      "Share your learning needs or pick a slot on Calendly, and I'll reply within 24 hours to schedule a relaxed 15–30 minute video call.",
+      "Pick a time directly on Calendly or send a quick message, and I'll reply within 24 hours to set up a relaxed 15–30 minute video call.",
     detail:
-      "We'll talk through your goals, do a light assessment, and map out the right course and pace for you.",
+      "We'll discuss your goals, do a light Mandarin assessment, and map out your ideal course and pace.",
   },
   {
     step: 2,
@@ -562,38 +569,32 @@ export const APP_SHOWCASE: AppShowcase = {
     {
       id: "graded-stories",
       title: "Stories at your level",
-      description:
-        "Bite-sized, engaging stories crafted for real learners so you can read comfortably without constantly reaching for a dictionary.",
+      description: "Bite-sized stories written for real learners—no constant dictionary lookups.",
     },
     {
       id: "tap-to-translate",
       title: "Tap any word for pinyin & meaning",
-      description:
-        "Instant, distraction-free word lookups right inside every sentence whenever you need a quick nudge.",
+      description: "Instant definitions and pinyin right inside every sentence.",
     },
     {
       id: "natural-audio",
       title: "Natural sentence audio",
-      description:
-        "Listen to clear, natural Mandarin pronunciation sentence by sentence to train your ear and tones together.",
+      description: "Sentence-by-sentence native Mandarin audio to train your ear and tones.",
     },
     {
       id: "post-article-quizzes",
       title: "Post-article quizzes",
-      description:
-        "Reinforce comprehension and lock in new vocabulary with quick, playful check-ins after every story.",
+      description: "Quick, playful check-ins after every story to lock in new vocabulary.",
     },
     {
       id: "calm-streaks",
       title: "Calm daily streaks",
-      description:
-        "Stay consistent with encouraging, low-stress daily reading streaks that celebrate steady progress.",
+      description: "Low-stress daily reading streaks that celebrate steady momentum.",
     },
     {
       id: "script-toggle",
       title: "Simplified & Traditional",
-      description:
-        "Switch seamlessly between Traditional and Simplified characters anytime to match your personal learning goals.",
+      description: "Switch between Traditional and Simplified characters anytime.",
     },
   ],
 };
@@ -640,38 +641,47 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
 export const FAQS: readonly FaqItem[] = [
   {
     id: "beginners",
+    category: "general",
     question: "I'm a complete beginner with zero Chinese experience. Can I start with you?",
     answer:
       "Absolutely! Many of my students start from zero. We begin with clear pronunciation, tones, and high-frequency everyday expressions so you can start speaking real sentences from your very first lessons.",
   },
   {
     id: "traditional-vs-simplified",
+    category: "general",
     question: "Do you teach Traditional or Simplified Chinese?",
     answer:
       "Both! I'm originally from Taiwan so I'm completely comfortable with Traditional Chinese (and Zhuyin or Pinyin), and I also teach Simplified Chinese for students working with Mainland China or Singapore. You choose what fits your goals.",
   },
   {
     id: "payment-methods",
+    category: "pricing",
     question: "What payment methods do you accept?",
     answer:
       "You can pay online via PayPal, Wise, or a local Taiwan bank transfer. We'll sort out the details right after your free consultation or whenever you're ready to book.",
   },
   {
     id: "zoom-classes",
+    category: "pricing",
     question: "How do the online classes work?",
     answer:
       "All 1-on-1 lessons take place live on Zoom. Once you register, you'll receive your personal Zoom link and a shared notes document where we track new vocabulary, grammar patterns, and homework.",
   },
   {
     id: "scheduling-validity",
+    category: "pricing",
     question: "How flexible is scheduling, and how long are lesson packages valid?",
     answer:
       "We find recurring or flexible weekly slots that fit your time zone. Package validity is designed to keep your momentum steady: 6 classes within 6 weeks, 10 classes within 10 weeks, and 24 classes within 16 weeks.",
   },
   {
     id: "learning-app",
+    category: "general",
     question: "How does the Bubbly Chinese Academy learning app fit with 1-on-1 classes?",
     answer:
       "The Bubbly Chinese Academy app (app.bubblychinese.academy) is the ideal companion between live sessions. You can read graded stories in Traditional or Simplified Chinese, tap any word for pinyin and meaning, listen to natural audio, and take quick quizzes to reinforce what we practice on Zoom.",
   },
 ];
+
+export const HOME_FAQS: readonly FaqItem[] = FAQS.filter((faq) => faq.category === "general");
+export const PRICING_FAQS: readonly FaqItem[] = FAQS.filter((faq) => faq.category === "pricing");

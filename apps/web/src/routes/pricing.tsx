@@ -1,29 +1,14 @@
-import { Accordion, Card, SectionHeader } from "@bubblychinese/ui";
+import { Accordion, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { PricingGrid } from "../components/PricingGrid";
-import { BOOKING_STEPS, FAQS, PRICING_TIERS, SITE_META } from "../data/content";
+import { BOOKING_STEPS, PRICING_FAQS, PRICING_TIERS } from "../data/content";
 import { getSiteOrigin } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/pricing")({
   component: PricingPage,
 });
-
-const PAYMENT_METHODS = [
-  {
-    name: "PayPal",
-    detail: "Fast international checkout with major cards or PayPal balance.",
-  },
-  {
-    name: "Wise",
-    detail: "Low-fee multi-currency bank transfer for students worldwide.",
-  },
-  {
-    name: "Taiwan Bank Transfer",
-    detail: "Direct local NTD transfer for students living or staying in Taiwan.",
-  },
-] as const;
 
 function PricingPage() {
   const origin = getSiteOrigin();
@@ -59,6 +44,17 @@ function PricingPage() {
           })),
         },
       },
+      {
+        "@type": "FAQPage",
+        mainEntity: PRICING_FAQS.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.answer,
+          },
+        })),
+      },
     ],
   });
 
@@ -75,6 +71,10 @@ function PricingPage() {
 
       <section aria-label="Lesson pricing tiers" class="bc-pricing-wrap">
         <PricingGrid idPrefix="pricing-page" />
+        <p class="bc-pricing-note-bar">
+          No subscriptions or hidden fees · Pay only after confirming your schedule via{" "}
+          <strong>PayPal</strong>, <strong>Wise</strong>, or <strong>Taiwan bank transfer</strong>.
+        </p>
       </section>
 
       {/* 3-Step Booking Guide */}
@@ -93,41 +93,10 @@ function PricingPage() {
                 <h3 class="bc-steps__step-title">{step.title}</h3>
                 <p class="bc-steps__step-desc">{step.description}</p>
                 <p class="bc-steps__step-detail">{step.detail}</p>
-                {step.step === 1 && (
-                  <a
-                    id="pricing-step1-learning-form"
-                    href={SITE_META.learningNeedsFormUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="bc-steps__link"
-                  >
-                    Open Learning Needs Form ↗
-                  </a>
-                )}
               </li>
             )}
           </For>
         </ol>
-      </section>
-
-      {/* Payment Methods */}
-      <section aria-labelledby="payment-methods-heading" class="bc-pricing-page__payments">
-        <SectionHeader
-          eyebrow="Accepted Payments"
-          title="Flexible global payment options"
-          description="You only pay after we confirm your schedule and package."
-          headingId="payment-methods-heading"
-        />
-        <div class="bc-payments-grid">
-          <For each={PAYMENT_METHODS}>
-            {(method) => (
-              <Card variant="default">
-                <h3 class="bc-payments-grid__title">{method.name}</h3>
-                <p class="bc-payments-grid__desc">{method.detail}</p>
-              </Card>
-            )}
-          </For>
-        </div>
       </section>
 
       {/* FAQs */}
@@ -142,7 +111,7 @@ function PricingPage() {
           headingId="pricing-faq-heading"
         />
         <div class="bc-faq-wrap">
-          <Accordion items={FAQS} defaultOpenId="payment-methods" />
+          <Accordion items={PRICING_FAQS} defaultOpenId={PRICING_FAQS[0]?.id} />
         </div>
       </section>
     </div>

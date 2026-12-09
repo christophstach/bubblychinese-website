@@ -96,12 +96,9 @@ export function InteractiveChinesePreview() {
   return (
     <section aria-labelledby="interactive-preview-heading" class="bc-panel bc-preview">
       <div class="bc-preview__header">
-        <div>
-          <p class="bc-eyebrow">Interactive Preview</p>
-          <h2 id="interactive-preview-heading" class="bc-preview__title">
-            Tap any word to explore
-          </h2>
-        </div>
+        <h2 id="interactive-preview-heading" class="bc-preview__title">
+          Tap any word to explore
+        </h2>
 
         <fieldset class="bc-preview__script-toggle">
           <legend class="sr-only">Chinese script toggle</legend>
@@ -244,7 +241,6 @@ export function InteractiveChinesePreview() {
                 <span>{isSpeaking() ? "Playing…" : "Listen"}</span>
               </button>
             </Show>
-            <span class="bc-preview__breakdown-label">Word Breakdown</span>
           </div>
         </div>
 

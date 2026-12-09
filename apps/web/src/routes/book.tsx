@@ -1,8 +1,7 @@
 import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
-import { For } from "solid-js";
 import { BookingForm } from "../components/BookingForm";
-import { BOOKING_STEPS, isCourseId, SITE_META } from "../data/content";
+import { isCourseId } from "../data/content";
 import {
   getCalendlyClassUrl,
   getCalendlyIntroUrl,
@@ -52,30 +51,36 @@ function BookPage() {
     <div class="bc-container bc-page-shell">
       <header class="bc-page-header">
         <p class="bc-eyebrow">Start Your Mandarin Journey</p>
-        <h1 class="bc-page-title">Book your free 30-minute consultation.</h1>
+        <h1 class="bc-page-title">
+          {isClassPlan()
+            ? "Book your 1-on-1 Mandarin class."
+            : "Book your free 30-minute consultation."}
+        </h1>
         <p class="bc-page-lead">
-          Share a few details about where you’re starting from and where you want to go. We’ll meet
-          on Zoom, chat through your goals, and design a plan that fits your life.
+          Pick a time on Calendly to meet on Zoom—or send a quick message below if you have
+          questions first.
         </p>
       </header>
 
       <div class="bc-book-grid">
-        <div class="bc-book-grid__main">
-          <BookingForm initialPlan={search().plan} initialCourse={search().course} />
-        </div>
-
-        <aside aria-label="What happens next" class="bc-book-grid__aside">
+        <aside aria-label="Direct scheduling and session info" class="bc-book-grid__primary">
           <div class="bc-panel bc-calendly">
-            <p class="bc-eyebrow">Instant Scheduling</p>
-            <h2 class="bc-calendly__title">
-              {isClassPlan()
-                ? "Book Your 1-on-1 Class on Calendly"
-                : "Schedule Directly on Calendly"}
-            </h2>
+            <div class="bc-calendly__head">
+              <div>
+                <p class="bc-eyebrow">Instant Scheduling</p>
+                <h2 class="bc-calendly__title">
+                  {isClassPlan()
+                    ? "Book Your 1-on-1 Class on Calendly"
+                    : "Schedule Directly on Calendly"}
+                </h2>
+              </div>
+              <BobaMascot mood="studying" size={48} />
+            </div>
+
             <p class="bc-calendly__text">
               {isClassPlan()
-                ? "Ready to jump straight into a 50-minute 1-on-1 Zoom class? Pick a time directly on Ines’s calendar, or send a quick message via the inquiry form."
-                : "Prefer to pick a time slot right away? Choose a free 30-minute Zoom intro session directly on Ines’s calendar, or send a message via the inquiry form."}
+                ? "Ready to jump straight into a 50-minute 1-on-1 Zoom class? Pick a time directly on Ines’s calendar."
+                : "Prefer to pick a time slot right away? Choose a free 30-minute Zoom intro session directly on Ines’s calendar."}
             </p>
             <div class="bc-calendly__action">
               <a
@@ -116,50 +121,23 @@ function BookPage() {
             </div>
           </div>
 
-          <div class="bc-panel bc-next-steps">
-            <div class="bc-next-steps__head">
-              <div>
-                <p class="bc-eyebrow">What Happens Next</p>
-                <h2 class="bc-next-steps__title">3 steps to your first lesson</h2>
-              </div>
-              <BobaMascot mood="studying" size={64} />
-            </div>
-
-            <ol class="bc-next-steps__list">
-              <For each={BOOKING_STEPS}>
-                {(step) => (
-                  <li class="bc-next-steps__item">
-                    <span class="bc-next-steps__num">{step.step}</span>
-                    <div>
-                      <h3 class="bc-next-steps__item-title">{step.title}</h3>
-                      <p class="bc-next-steps__item-desc">{step.description}</p>
-                      {step.step === 1 && (
-                        <a
-                          id="book-learning-needs-form"
-                          href={SITE_META.learningNeedsFormUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          class="bc-steps__link"
-                        >
-                          Optional: Extended Google Questionnaire ↗
-                        </a>
-                      )}
-                    </div>
-                  </li>
-                )}
-              </For>
-            </ol>
-          </div>
-
           <div class="bc-good-to-know">
             <p class="bc-eyebrow">Good to Know</p>
             <ul class="bc-good-to-know__list">
               <li>All classes are live 1-on-1 sessions on Zoom.</li>
               <li>Choose Traditional or Simplified Chinese (or both!).</li>
-              <li>PayPal, Wise, and Taiwan bank transfer accepted when you enroll.</li>
+              <li>PayPal, Wise, and Taiwan bank transfer accepted after scheduling.</li>
             </ul>
           </div>
         </aside>
+
+        <div class="bc-book-grid__form">
+          <BookingForm
+            initialPlan={search().plan}
+            initialCourse={search().course}
+            submitVariant="secondary"
+          />
+        </div>
       </div>
     </div>
   );

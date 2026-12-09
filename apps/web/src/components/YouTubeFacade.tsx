@@ -1,4 +1,3 @@
-import { BobaMascot } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { SITE_META } from "../data/content";
 
@@ -24,49 +23,34 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
 
   return (
     <div class="bc-panel bc-video">
-      <Show
-        when={props.videoId && isPlaying()}
-        fallback={
-          <div
-            class={["bc-video__poster", hasPoster() ? "bc-video__poster--has-img" : undefined]
-              .filter(Boolean)
-              .join(" ")}
-          >
-            <Show when={props.posterSrc}>
-              {(posterSrc) => (
-                <>
-                  <img
-                    src={posterSrc()}
-                    alt={props.posterAlt ?? ""}
-                    width={640}
-                    height={360}
-                    loading="lazy"
-                    decoding="async"
-                    class="bc-video__poster-img"
-                  />
-                  <div class="bc-video__poster-scrim" aria-hidden="true" />
-                </>
-              )}
-            </Show>
-
-            <div class="bc-video__top">
-              <span class="bc-eyebrow">{duration()}</span>
-              <span class="bc-video__handle">{SITE_META.youtubeHandle}</span>
-            </div>
-
-            <div class="bc-video__content">
-              <div class="bc-video__copy">
-                <h3 class="bc-video__title">{title()}</h3>
-                <p class="bc-video__subtitle">{subtitle()}</p>
-              </div>
-              <Show when={!hasPoster()}>
-                <div class="bc-video__mascot">
-                  <BobaMascot mood="waving" size={96} />
-                </div>
+      <div class="bc-video__media">
+        <Show
+          when={props.videoId && isPlaying()}
+          fallback={
+            <div
+              class={["bc-video__poster", hasPoster() ? "bc-video__poster--has-img" : undefined]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              <Show when={props.posterSrc}>
+                {(posterSrc) => (
+                  <>
+                    <img
+                      src={posterSrc()}
+                      alt={props.posterAlt ?? ""}
+                      width={640}
+                      height={360}
+                      loading="lazy"
+                      decoding="async"
+                      class="bc-video__poster-img"
+                    />
+                    <div class="bc-video__poster-scrim" aria-hidden="true" />
+                  </>
+                )}
               </Show>
-            </div>
 
-            <div class="bc-video__footer">
+              <span class="bc-video__badge">{duration()}</span>
+
               <Show
                 when={props.videoId}
                 fallback={
@@ -75,6 +59,7 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
                     href={SITE_META.youtubeUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label={`Watch on YouTube: ${title()}`}
                     class="bc-video__play-btn"
                   >
                     <span class="bc-video__play-circle">
@@ -111,23 +96,26 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
                   <span>Play Video</span>
                 </button>
               </Show>
-
-              <span class="bc-video__meta">{SITE_META.teachingFormat}</span>
             </div>
+          }
+        >
+          <div class="bc-video__embed">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(props.videoId ?? "")}?autoplay=1&rel=0`}
+              title={title()}
+              class="bc-video__iframe"
+              referrerpolicy="strict-origin-when-cross-origin"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+            />
           </div>
-        }
-      >
-        <div class="bc-video__embed">
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(props.videoId ?? "")}?autoplay=1&rel=0`}
-            title={title()}
-            class="bc-video__iframe"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-            allowfullscreen
-          />
-        </div>
-      </Show>
+        </Show>
+      </div>
+
+      <div class="bc-video__caption">
+        <h3 class="bc-video__title">{title()}</h3>
+        <p class="bc-video__subtitle">{subtitle()}</p>
+      </div>
     </div>
   );
 }
