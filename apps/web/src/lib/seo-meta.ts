@@ -43,7 +43,7 @@ export function createBreadcrumbJsonLd(
 export function resolveOgImageUrl(origin: string, ogImage?: string): string {
   const normalizedOrigin = origin.replace(/\/+$/u, "");
   if (!ogImage) {
-    return `${normalizedOrigin}/images/og-cover.jpg?v=2`;
+    return `${normalizedOrigin}/images/og-cover.jpg?v=3`;
   }
   if (ogImage.startsWith("http://") || ogImage.startsWith("https://")) {
     return ogImage;

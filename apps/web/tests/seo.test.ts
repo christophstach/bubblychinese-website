@@ -13,7 +13,7 @@ function findMetaContent(tags: readonly HeadTag[], key: string): unknown {
 describe("SEO & social preview metadata", () => {
   it("resolves default, relative, and absolute OG image URLs", () => {
     expect(resolveOgImageUrl("https://bubblychinese.academy/")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+      "https://bubblychinese.academy/images/og-cover.jpg?v=3",
     );
     expect(resolveOgImageUrl("https://bubblychinese.academy", "/images/og-courses.jpg")).toBe(
       "https://bubblychinese.academy/images/og-courses.jpg",
@@ -52,10 +52,10 @@ describe("SEO & social preview metadata", () => {
     const titleTag = tags.find((tag) => tag.tag === "title");
     expect(titleTag?.props.children).toBe("Mandarin Courses | Bubbly Chinese");
     expect(findMetaContent(tags, "og:image")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+      "https://bubblychinese.academy/images/og-cover.jpg?v=3",
     );
     expect(findMetaContent(tags, "og:image:secure_url")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+      "https://bubblychinese.academy/images/og-cover.jpg?v=3",
     );
     expect(findMetaContent(tags, "og:image:type")).toBe("image/jpeg");
     expect(findMetaContent(tags, "og:image:w")).toBe("1200");
@@ -65,7 +65,7 @@ describe("SEO & social preview metadata", () => {
     );
     expect(findMetaContent(tags, "twitter:card")).toBe("summary_large_image");
     expect(findMetaContent(tags, "twitter:image")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+      "https://bubblychinese.academy/images/og-cover.jpg?v=3",
     );
     expect(findMetaContent(tags, "twitter:image:alt")).toBe(
       "Bubbly Chinese — 1-on-1 Mandarin Chinese coaching with Ines from Taiwan",

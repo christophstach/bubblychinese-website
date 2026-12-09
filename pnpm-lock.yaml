@@ -178,6 +178,9 @@ importers:
       '@effect/tsgo':
         specifier: ^0.74.2
         version: 0.74.2
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
       oxfmt:
         specifier: ^0.82.0
         version: 0.82.0
@@ -187,6 +190,9 @@ importers:
       oxlint-tsgolint:
         specifier: ^7.0.2009
         version: 7.0.2009
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@26.6.11)
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

@@ -44,9 +44,9 @@ describe("SSR dynamic origin SEO tags", () => {
     const html = await renderSsrDocument("/", workersOrigin);
     const meta = readHeadAttributes(html);
 
-    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=2`);
-    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-cover.jpg?v=2`);
-    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=2`);
+    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=3`);
+    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-cover.jpg?v=3`);
+    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=3`);
     expect(meta.ogUrl).toBe(`${workersOrigin}/`);
     expect(meta.canonical).toBe(`${workersOrigin}/`);
     expect(meta.ogImage).not.toContain("https://bubblychinese.academy/images/og-cover.jpg");
@@ -57,9 +57,9 @@ describe("SSR dynamic origin SEO tags", () => {
     const html = await renderSsrDocument("/courses", workersOrigin);
     const meta = readHeadAttributes(html);
 
-    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-courses.jpg`);
-    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-courses.jpg`);
-    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-courses.jpg`);
+    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-courses.jpg?v=2`);
+    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-courses.jpg?v=2`);
+    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-courses.jpg?v=2`);
     expect(meta.ogUrl).toBe(`${workersOrigin}/courses`);
     expect(meta.canonical).toBe(`${workersOrigin}/courses`);
   });
@@ -69,9 +69,9 @@ describe("SSR dynamic origin SEO tags", () => {
     const html = await renderSsrDocument("/", prodOrigin);
     const meta = readHeadAttributes(html);
 
-    expect(meta.ogImage).toBe(`${prodOrigin}/images/og-cover.jpg?v=2`);
-    expect(meta.ogImageSecureUrl).toBe(`${prodOrigin}/images/og-cover.jpg?v=2`);
-    expect(meta.twitterImage).toBe(`${prodOrigin}/images/og-cover.jpg?v=2`);
+    expect(meta.ogImage).toBe(`${prodOrigin}/images/og-cover.jpg?v=3`);
+    expect(meta.ogImageSecureUrl).toBe(`${prodOrigin}/images/og-cover.jpg?v=3`);
+    expect(meta.twitterImage).toBe(`${prodOrigin}/images/og-cover.jpg?v=3`);
     expect(meta.ogUrl).toBe(`${prodOrigin}/`);
     expect(meta.canonical).toBe(`${prodOrigin}/`);
   });

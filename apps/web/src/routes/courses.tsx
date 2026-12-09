@@ -89,7 +89,7 @@ function CoursesPage() {
     description:
       "Explore 1-on-1 Mandarin courses with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese on Zoom.",
     path: "/courses",
-    ogImage: "/images/og-courses.jpg",
+    ogImage: "/images/og-courses.jpg?v=2",
     ogImageAlt:
       "Bubbly Chinese 1-on-1 Mandarin courses — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
     jsonLdKey: "jsonld:courses",
