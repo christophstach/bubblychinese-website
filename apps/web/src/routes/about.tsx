@@ -38,7 +38,7 @@ function AboutPage() {
     description:
       "Meet Ines from Taiwan—your Mandarin tutor, coach, and friend with 4+ years teaching entrepreneurs and global learners from 15+ countries.",
     path: "/about",
-    ogImage: "/images/og-about.jpg",
+    ogImage: "/images/og-about.jpg?v=2",
     ogImageAlt:
       "Meet Ines from Taiwan — 1-on-1 Mandarin tutor, coach, and founder of Bubbly Chinese",
     jsonLdKey: "jsonld:about",

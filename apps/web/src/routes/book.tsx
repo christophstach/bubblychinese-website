@@ -42,7 +42,7 @@ function BookPage() {
     description:
       "Book your free 30-minute Mandarin learning consultation or 1-on-1 trial class with Ines on Zoom. Reply within 24 hours.",
     path: "/book",
-    ogImage: "/images/og-book.jpg",
+    ogImage: "/images/og-book.jpg?v=2",
     ogImageAlt:
       "Book a free 30-minute Mandarin consultation or 1-on-1 trial class with Ines on Zoom",
     jsonLdKey: "jsonld:book",
