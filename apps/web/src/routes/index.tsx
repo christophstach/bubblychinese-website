@@ -19,15 +19,16 @@ import {
   SITE_META,
   TESTIMONIALS,
 } from "../data/content";
-import { getAppHostname, getAppUrl, getSiteOrigin } from "../lib/env";
+import { getAppHostname, getAppUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
 
 export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
 function HomePage() {
-  const origin = getSiteOrigin();
+  const origin = useSiteOrigin();
   const appUrl = getAppUrl();
   const appHostname = getAppHostname();
 

@@ -4,8 +4,9 @@ import { createRootRoute, Link, Outlet } from "@tanstack/solid-router";
 import { SiteFooter } from "../components/SiteFooter";
 import { SiteHeader } from "../components/SiteHeader";
 import { INES_PROFILE, SITE_META } from "../data/content";
-import { getAppUrl, getSiteOrigin } from "../lib/env";
+import { getAppUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
 
 import "../styles/app.css";
 
@@ -16,7 +17,7 @@ export const Route = createRootRoute({
 });
 
 function RootLayout() {
-  const origin = getSiteOrigin();
+  const origin = useSiteOrigin();
   const appUrl = getAppUrl();
   const normalizedAppUrl = appUrl.replace(/\/+$/u, "");
 

@@ -1,14 +1,15 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { SITE_META } from "../data/content";
-import { getAppUrl, getSiteOrigin } from "../lib/env";
+import { getAppUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
 
 export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
 function PrivacyPage() {
-  const origin = getSiteOrigin();
+  const origin = useSiteOrigin();
   const appUrl = getAppUrl();
 
   usePageSeo({

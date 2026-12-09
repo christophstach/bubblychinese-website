@@ -3,15 +3,15 @@ import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { PricingGrid } from "../components/PricingGrid";
 import { BOOKING_STEPS, PRICING_FAQS, PRICING_TIERS } from "../data/content";
-import { getSiteOrigin } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
 
 export const Route = createFileRoute("/pricing")({
   component: PricingPage,
 });
 
 function PricingPage() {
-  const origin = getSiteOrigin();
+  const origin = useSiteOrigin();
 
   usePageSeo({
     title: "Pricing & Packages",

@@ -8,8 +8,8 @@ import {
   SITE_META,
   type CourseItem,
 } from "../data/content";
-import { getSiteOrigin } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
 
 export const Route = createFileRoute("/courses")({
   component: CoursesPage,
@@ -82,7 +82,7 @@ function renderCourseDetail(course: CourseItem) {
 }
 
 function CoursesPage() {
-  const origin = getSiteOrigin();
+  const origin = useSiteOrigin();
 
   usePageSeo({
     title: "Mandarin Courses",
