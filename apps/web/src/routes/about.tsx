@@ -3,8 +3,8 @@ import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { YouTubeFacade } from "../components/YouTubeFacade";
 import { INES_PROFILE, SITE_META } from "../data/content";
-import { getSiteOrigin } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
 
 export const Route = createFileRoute("/about")({
   component: AboutPage,
@@ -31,7 +31,7 @@ function renderFunFact(fact: string) {
 }
 
 function AboutPage() {
-  const origin = getSiteOrigin();
+  const origin = useSiteOrigin();
 
   usePageSeo({
     title: "About Ines",

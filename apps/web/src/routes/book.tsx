@@ -2,14 +2,10 @@ import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { BookingForm } from "../components/BookingForm";
 import { isCourseId } from "../data/content";
-import {
-  getCalendlyClassUrl,
-  getCalendlyIntroUrl,
-  getCalendlyUrl,
-  getSiteOrigin,
-} from "../lib/env";
+import { getCalendlyClassUrl, getCalendlyIntroUrl, getCalendlyUrl } from "../lib/env";
 import { isInquiryPlan, type InquiryPlan } from "../lib/inquiry-schema";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
 
 interface BookSearch {
   plan?: InquiryPlan;
@@ -31,7 +27,7 @@ export const Route = createFileRoute("/book")({
 });
 
 function BookPage() {
-  const origin = getSiteOrigin();
+  const origin = useSiteOrigin();
   const search = Route.useSearch();
   const isClassPlan = () => {
     const selected = search().plan;

@@ -1,5 +1,6 @@
 import { useHead } from "@solidjs/web";
 import { buildPageSeoHeadTags, type PageSeoOptions } from "./seo-meta";
+import { useSiteOrigin } from "./site-origin";
 
 export {
   buildPageSeoHeadTags,
@@ -11,5 +12,6 @@ export {
 } from "./seo-meta";
 
 export function usePageSeo(options: PageSeoOptions): void {
-  useHead(buildPageSeoHeadTags(options));
+  const origin = useSiteOrigin();
+  useHead(buildPageSeoHeadTags(options, origin));
 }
