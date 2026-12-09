@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "jsx-a11y", "unicorn", "oxc"],
+  "ignorePatterns": [
+    "dist/**",
+    ".output/**",
+    ".nitro/**",
+    ".alchemy/**",
+    ".worktrees/**",
+    "**/routeTree.gen.ts"
+  ]
+}
