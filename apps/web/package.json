@@ -1,0 +1,30 @@
+{
+  "name": "@bubbly/web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "effect-tsgo tsc --noEmit"
+  },
+  "dependencies": {
+    "@bubbly/ui": "workspace:*",
+    "@fontsource-variable/fraunces": "latest",
+    "@fontsource-variable/plus-jakarta-sans": "latest",
+    "@solidjs/web": "^2.0.5",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "effect": "^4.2.1",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@tanstack/router-plugin": "^1.170.1",
+    "nitro": "3.0.261103-rc",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2",
+    "vitest": "^4.0.0"
+  }
+}
