@@ -1,30 +1,41 @@
 import { Context, Data, Effect, Layer, Schema } from "effect";
+import {
+  EMAIL_PATTERN,
+  INQUIRY_LEVELS,
+  INQUIRY_LIMITS,
+  INQUIRY_PLANS,
+  type InquiryLevel,
+  type InquiryPlan,
+} from "../lib/inquiry-schema";
 
-export const INQUIRY_PLANS = ["consultation", "trial", "pack-6", "pack-10", "pack-24"] as const;
+export { INQUIRY_LEVELS, INQUIRY_LIMITS, INQUIRY_PLANS, type InquiryLevel, type InquiryPlan };
 
-export const INQUIRY_LEVELS = [
-  "complete-beginner",
-  "beginner",
-  "intermediate",
-  "advanced",
-] as const;
-
-export type InquiryPlan = (typeof INQUIRY_PLANS)[number];
-export type InquiryLevel = (typeof INQUIRY_LEVELS)[number];
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NO_NEWLINES_PATTERN = /^[^\r\n]+$/;
 
 export const InquirySchema = Schema.Struct({
   name: Schema.Trim.pipe(
     Schema.check(
-      Schema.isMinLength(2, { message: "Name must be at least 2 characters." }),
-      Schema.isMaxLength(100, { message: "Name must be at most 100 characters." }),
+      Schema.isMinLength(INQUIRY_LIMITS.nameMin, {
+        message: `Name must be at least ${INQUIRY_LIMITS.nameMin} characters.`,
+      }),
+      Schema.isMaxLength(INQUIRY_LIMITS.nameMax, {
+        message: `Name must be at most ${INQUIRY_LIMITS.nameMax} characters.`,
+      }),
+      Schema.isPattern(NO_NEWLINES_PATTERN, {
+        message: "Name cannot contain line breaks.",
+      }),
     ),
   ),
   email: Schema.Trim.pipe(
     Schema.check(
+      Schema.isMaxLength(INQUIRY_LIMITS.emailMax, {
+        message: `Email must be at most ${INQUIRY_LIMITS.emailMax} characters.`,
+      }),
       Schema.isPattern(EMAIL_PATTERN, {
         message: "Please provide a valid email address.",
+      }),
+      Schema.isPattern(NO_NEWLINES_PATTERN, {
+        message: "Email cannot contain line breaks.",
       }),
     ),
   ),
@@ -32,15 +43,17 @@ export const InquirySchema = Schema.Struct({
   level: Schema.Literals(INQUIRY_LEVELS),
   message: Schema.Trim.pipe(
     Schema.check(
-      Schema.isMinLength(10, {
-        message: "Please share at least 10 characters about your learning goals.",
+      Schema.isMinLength(INQUIRY_LIMITS.messageMin, {
+        message: `Please share at least ${INQUIRY_LIMITS.messageMin} characters about your learning goals.`,
       }),
-      Schema.isMaxLength(2000, {
-        message: "Message must be at most 2000 characters.",
+      Schema.isMaxLength(INQUIRY_LIMITS.messageMax, {
+        message: `Message must be at most ${INQUIRY_LIMITS.messageMax} characters.`,
       }),
     ),
   ),
+  company_fax: Schema.optional(Schema.String),
   website: Schema.optional(Schema.String),
+  turnstileToken: Schema.optional(Schema.String),
 });
 
 export type InquiryInput = typeof InquirySchema.Type;
@@ -61,23 +74,177 @@ export class InquirySpamError extends Data.TaggedError("InquirySpamError")<{
   readonly message: string;
 }> {}
 
+export class InquiryUnconfiguredError extends Data.TaggedError("InquiryUnconfiguredError")<{
+  readonly message: string;
+}> {}
+
 export class InquiryDeliveryError extends Data.TaggedError("InquiryDeliveryError")<{
   readonly message: string;
   readonly cause?: unknown;
 }> {}
 
-export type InquiryError = InquiryValidationError | InquirySpamError | InquiryDeliveryError;
+export type InquiryError =
+  | InquiryValidationError
+  | InquirySpamError
+  | InquiryUnconfiguredError
+  | InquiryDeliveryError;
 
 export interface InquiryNotifierService {
   readonly notify: (
     inquiry: InquiryInput,
     referenceId: string,
-  ) => Effect.Effect<void, InquiryDeliveryError>;
+  ) => Effect.Effect<void, InquiryDeliveryError | InquiryUnconfiguredError>;
 }
 
 export class InquiryNotifier extends Context.Service<InquiryNotifier, InquiryNotifierService>()(
   "bubbly/InquiryNotifier",
 ) {}
+
+export interface InquiryRuntimeEnv {
+  readonly RESEND_API_KEY?: string;
+  readonly INQUIRY_TO_EMAIL?: string;
+  readonly INQUIRY_FROM_EMAIL?: string;
+  readonly INQUIRY_WEBHOOK_URL?: string;
+  readonly TURNSTILE_SECRET_KEY?: string;
+}
+
+export function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function buildInquiryEmailHtml(inquiry: InquiryInput, referenceId: string): string {
+  const rows = [
+    ["Reference ID", referenceId],
+    ["Name", inquiry.name],
+    ["Email", inquiry.email],
+    ["Preferred Option", inquiry.plan],
+    ["Mandarin Level", inquiry.level],
+  ]
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:6px 12px 6px 0;font-weight:600;color:#3A2618;">${escapeHtml(label ?? "")}</td><td style="padding:6px 0;color:#6B5442;">${escapeHtml(value ?? "")}</td></tr>`,
+    )
+    .join("");
+
+  return [
+    `<div style="font-family:system-ui,-apple-system,sans-serif;max-width:600px;margin:0 auto;padding:24px;background:#FAF6EE;color:#3A2618;border-radius:12px;">`,
+    `<h2 style="margin:0 0 16px;">New Bubbly Chinese Inquiry</h2>`,
+    `<table style="border-collapse:collapse;width:100%;margin-bottom:16px;">${rows}</table>`,
+    `<div style="background:#FFFDF9;border:1px solid #E8DEC9;border-radius:8px;padding:16px;white-space:pre-wrap;line-height:1.6;">${escapeHtml(inquiry.message)}</div>`,
+    `</div>`,
+  ].join("");
+}
+
+function buildInquiryEmailText(inquiry: InquiryInput, referenceId: string): string {
+  return [
+    `New Bubbly Chinese Inquiry (${referenceId})`,
+    `Name: ${inquiry.name}`,
+    `Email: ${inquiry.email}`,
+    `Preferred Option: ${inquiry.plan}`,
+    `Mandarin Level: ${inquiry.level}`,
+    "",
+    "Message:",
+    inquiry.message,
+  ].join("\n");
+}
+
+export function createInquiryNotifierLayer(
+  env: InquiryRuntimeEnv,
+  fetchImpl: typeof fetch = fetch,
+): Layer.Layer<InquiryNotifier> {
+  const resendApiKey = env.RESEND_API_KEY?.trim();
+  const toEmail = env.INQUIRY_TO_EMAIL?.trim();
+  const fromEmail = env.INQUIRY_FROM_EMAIL?.trim() || "Bubbly Chinese <onboarding@resend.dev>";
+  const webhookUrl = env.INQUIRY_WEBHOOK_URL?.trim();
+
+  const hasResend = Boolean(resendApiKey && toEmail);
+  const hasWebhook = Boolean(webhookUrl);
+
+  return Layer.succeed(InquiryNotifier, {
+    notify: (inquiry, referenceId) =>
+      Effect.gen(function* () {
+        if (!hasResend && !hasWebhook) {
+          return yield* new InquiryUnconfiguredError({
+            message:
+              "Direct inquiry email delivery is currently being configured. Please book directly on Calendly or use the Google Learning Needs Form.",
+          });
+        }
+
+        if (hasResend && resendApiKey && toEmail) {
+          const response = yield* Effect.tryPromise({
+            try: () =>
+              fetchImpl("https://api.resend.com/emails", {
+                method: "POST",
+                headers: {
+                  authorization: `Bearer ${resendApiKey}`,
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify({
+                  from: fromEmail,
+                  to: [toEmail],
+                  reply_to: inquiry.email,
+                  subject: `[Bubbly Chinese] ${inquiry.plan} inquiry from ${inquiry.name} (${referenceId})`,
+                  html: buildInquiryEmailHtml(inquiry, referenceId),
+                  text: buildInquiryEmailText(inquiry, referenceId),
+                }),
+              }),
+            catch: (cause) =>
+              new InquiryDeliveryError({
+                message: "Unable to send inquiry notification email.",
+                cause,
+              }),
+          });
+
+          if (!response.ok) {
+            return yield* new InquiryDeliveryError({
+              message: "Email delivery service returned an error.",
+              cause: `HTTP ${response.status}`,
+            });
+          }
+        }
+
+        if (hasWebhook && webhookUrl) {
+          const response = yield* Effect.tryPromise({
+            try: () =>
+              fetchImpl(webhookUrl, {
+                method: "POST",
+                headers: {
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify({
+                  content: `New inquiry **${referenceId}** from **${inquiry.name}** (${inquiry.email}) — Plan: \`${inquiry.plan}\`, Level: \`${inquiry.level}\``,
+                  referenceId,
+                  inquiry: {
+                    name: inquiry.name,
+                    email: inquiry.email,
+                    plan: inquiry.plan,
+                    level: inquiry.level,
+                    message: inquiry.message,
+                  },
+                }),
+              }),
+            catch: (cause) =>
+              new InquiryDeliveryError({
+                message: "Unable to deliver inquiry webhook notification.",
+                cause,
+              }),
+          });
+
+          if (!response.ok) {
+            return yield* new InquiryDeliveryError({
+              message: "Webhook delivery endpoint returned an error.",
+              cause: `HTTP ${response.status}`,
+            });
+          }
+        }
+      }),
+  });
+}
 
 export const ConsoleInquiryNotifierLive: Layer.Layer<InquiryNotifier> = Layer.succeed(
   InquiryNotifier,
@@ -103,6 +270,59 @@ export const ConsoleInquiryNotifierLive: Layer.Layer<InquiryNotifier> = Layer.su
   },
 );
 
+export interface RateLimitResult {
+  readonly allowed: boolean;
+  readonly retryAfterSeconds: number;
+}
+
+export interface RateLimiter {
+  readonly check: (key: string) => RateLimitResult;
+}
+
+export function createSlidingWindowRateLimiter(options?: {
+  readonly maxRequests?: number;
+  readonly windowMs?: number;
+  readonly now?: () => number;
+}): RateLimiter {
+  const maxRequests = options?.maxRequests ?? 5;
+  const windowMs = options?.windowMs ?? 15 * 60 * 1000;
+  const now = options?.now ?? (() => Date.now());
+  const hits = new Map<string, number[]>();
+
+  return {
+    check(key: string): RateLimitResult {
+      const currentTime = now();
+      const cutoff = currentTime - windowMs;
+      const existing = hits.get(key)?.filter((ts) => ts > cutoff) ?? [];
+
+      if (existing.length >= maxRequests) {
+        const oldest = existing[0] ?? currentTime;
+        const retryAfterMs = Math.max(1000, windowMs - (currentTime - oldest));
+        hits.set(key, existing);
+        return {
+          allowed: false,
+          retryAfterSeconds: Math.ceil(retryAfterMs / 1000),
+        };
+      }
+
+      existing.push(currentTime);
+      hits.set(key, existing);
+
+      if (hits.size > 1000) {
+        for (const [entryKey, timestamps] of hits) {
+          if (timestamps.every((ts) => ts <= cutoff)) {
+            hits.delete(entryKey);
+          }
+        }
+      }
+
+      return { allowed: true, retryAfterSeconds: 0 };
+    },
+  };
+}
+
+const defaultRateLimiter = createSlidingWindowRateLimiter();
+
 const decodeInquiry = Schema.decodeUnknownEffect(InquirySchema);
 
 function generateReferenceId(): string {
@@ -127,7 +347,11 @@ export function submitInquiry(
       ),
     );
 
-    if (inquiry.website !== undefined && inquiry.website.trim().length > 0) {
+    const hasCompanyFax =
+      inquiry.company_fax !== undefined && inquiry.company_fax.trim().length > 0;
+    const hasLegacyWebsite = inquiry.website !== undefined && inquiry.website.trim().length > 0;
+
+    if (hasCompanyFax || hasLegacyWebsite) {
       return yield* new InquirySpamError({
         message: "Submission could not be processed.",
       });
@@ -148,18 +372,78 @@ export function submitInquiry(
   });
 }
 
-function jsonResponse(body: unknown, status: number): Response {
+function jsonResponse(body: unknown, status: number, extraHeaders?: HeadersInit): Response {
+  const headers = new Headers(extraHeaders);
+  headers.set("content-type", "application/json; charset=utf-8");
+  headers.set("cache-control", "no-store");
+
   return new Response(JSON.stringify(body), {
     status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-    },
+    headers,
   });
+}
+
+function extractClientKey(request: Request): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (forwarded) return forwarded;
+  return "anonymous";
+}
+
+async function verifyTurnstileToken(
+  secretKey: string,
+  token: string | undefined,
+  clientIp: string,
+  fetchImpl: typeof fetch,
+): Promise<boolean> {
+  const trimmedToken = token?.trim();
+  if (!trimmedToken) {
+    return false;
+  }
+
+  const body = new URLSearchParams({
+    secret: secretKey,
+    response: trimmedToken,
+  });
+  if (clientIp !== "anonymous") {
+    body.set("remoteip", clientIp);
+  }
+
+  try {
+    const response = await fetchImpl("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const result = (await response.json()) as { success?: boolean };
+    return result.success === true;
+  } catch {
+    return false;
+  }
+}
+
+export interface HandleInquiryOptions {
+  readonly layer?: Layer.Layer<InquiryNotifier>;
+  readonly env?: InquiryRuntimeEnv;
+  readonly rateLimiter?: RateLimiter | false;
+  readonly fetchImpl?: typeof fetch;
+}
+
+function isLayerArg(
+  value: Layer.Layer<InquiryNotifier> | HandleInquiryOptions | undefined,
+): value is Layer.Layer<InquiryNotifier> {
+  return Layer.isLayer(value);
 }
 
 export async function handleInquiryRequest(
   request: Request,
-  layer: Layer.Layer<InquiryNotifier> = ConsoleInquiryNotifierLive,
+  layerOrOptions?: Layer.Layer<InquiryNotifier> | HandleInquiryOptions,
 ): Promise<Response> {
   if (request.method.toUpperCase() !== "POST") {
     return jsonResponse(
@@ -169,12 +453,77 @@ export async function handleInquiryRequest(
         message: "Only POST requests are supported.",
       },
       405,
+      { allow: "POST" },
+    );
+  }
+
+  const options: HandleInquiryOptions = isLayerArg(layerOrOptions)
+    ? { layer: layerOrOptions }
+    : (layerOrOptions ?? {});
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const env = options.env ?? {};
+  const limiter = options.rateLimiter === undefined ? defaultRateLimiter : options.rateLimiter;
+  const clientKey = extractClientKey(request);
+
+  if (limiter !== false) {
+    const limitResult = limiter.check(clientKey);
+    if (!limitResult.allowed) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: "rate_limited",
+          message: "Too many inquiry attempts. Please wait a few minutes and try again.",
+        },
+        429,
+        { "retry-after": String(limitResult.retryAfterSeconds) },
+      );
+    }
+  }
+
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > INQUIRY_LIMITS.maxBodyBytes) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: "payload_too_large",
+          message: "Inquiry payload is too large.",
+        },
+        413,
+      );
+    }
+  }
+
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "validation_error",
+        message: "Unable to read request body.",
+      },
+      400,
+    );
+  }
+
+  if (new TextEncoder().encode(rawBody).byteLength > INQUIRY_LIMITS.maxBodyBytes) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "payload_too_large",
+        message: "Inquiry payload is too large.",
+      },
+      413,
     );
   }
 
   let payload: unknown;
   try {
-    payload = await request.json();
+    payload = JSON.parse(rawBody);
   } catch {
     return jsonResponse(
       {
@@ -185,6 +534,40 @@ export async function handleInquiryRequest(
       400,
     );
   }
+
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "validation_error",
+        message: "Request body must be a JSON object.",
+      },
+      400,
+    );
+  }
+
+  const turnstileSecret = env.TURNSTILE_SECRET_KEY?.trim();
+  if (turnstileSecret) {
+    const token = (payload as { turnstileToken?: unknown }).turnstileToken;
+    const verified = await verifyTurnstileToken(
+      turnstileSecret,
+      typeof token === "string" ? token : undefined,
+      clientKey,
+      fetchImpl,
+    );
+    if (!verified) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: "spam_rejected",
+          message: "Verification check failed. Please try again.",
+        },
+        400,
+      );
+    }
+  }
+
+  const layer = options.layer ?? createInquiryNotifierLayer(env, fetchImpl);
 
   const program = submitInquiry(payload).pipe(
     Effect.map((result) => jsonResponse(result, 200)),
@@ -210,6 +593,17 @@ export async function handleInquiryRequest(
               message: error.message,
             },
             400,
+          ),
+        ),
+      InquiryUnconfiguredError: (error) =>
+        Effect.succeed(
+          jsonResponse(
+            {
+              ok: false,
+              error: "delivery_unconfigured",
+              message: error.message,
+            },
+            503,
           ),
         ),
       InquiryDeliveryError: (error) =>

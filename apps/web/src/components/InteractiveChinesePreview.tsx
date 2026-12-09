@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import { INTERACTIVE_SENTENCES, type InteractiveSentence, type WordToken } from "../data/content";
 
 type ScriptMode = "traditional" | "simplified";
@@ -8,7 +8,9 @@ const FALLBACK_TOKEN: WordToken = {
   simplified: "中文",
   pinyin: "zhōngwén",
   meaning: "Chinese language",
-  example: "我喜歡學習中文。",
+  exampleTraditional: "我喜歡學習中文。",
+  exampleSimplified: "我喜欢学习中文。",
+  exampleTranslation: "I love learning Chinese.",
 };
 
 const FALLBACK_SENTENCE: InteractiveSentence = INTERACTIVE_SENTENCES[0] ?? {
@@ -25,6 +27,21 @@ export function InteractiveChinesePreview() {
   const [scriptMode, setScriptMode] = createSignal<ScriptMode>("traditional");
   const [sentenceId, setSentenceId] = createSignal<string>(FALLBACK_SENTENCE.id);
   const [selectedTokenIndex, setSelectedTokenIndex] = createSignal<number>(1);
+  const [canSpeak, setCanSpeak] = createSignal(false);
+  const [isSpeaking, setIsSpeaking] = createSignal(false);
+
+  createEffect(
+    () => true,
+    () => {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        setCanSpeak(true);
+        return () => {
+          window.speechSynthesis.cancel();
+        };
+      }
+      return undefined;
+    },
+  );
 
   const activeSentence = createMemo<InteractiveSentence>(
     () => INTERACTIVE_SENTENCES.find((item) => item.id === sentenceId()) ?? FALLBACK_SENTENCE,
@@ -37,10 +54,43 @@ export function InteractiveChinesePreview() {
   });
 
   const langCode = createMemo(() => (scriptMode() === "traditional" ? "zh-Hant" : "zh-Hans"));
+  const speechLang = createMemo(() => (scriptMode() === "traditional" ? "zh-TW" : "zh-CN"));
+
+  const activeGlyph = createMemo(() =>
+    scriptMode() === "traditional" ? activeToken().traditional : activeToken().simplified,
+  );
+
+  const activeExample = createMemo(() =>
+    scriptMode() === "traditional"
+      ? activeToken().exampleTraditional
+      : activeToken().exampleSimplified,
+  );
 
   const handleSelectSentence = (id: string) => {
     setSentenceId(id);
     setSelectedTokenIndex(0);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+    }
+  };
+
+  const handleSpeak = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+    synth.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(activeGlyph());
+    utterance.lang = speechLang();
+    utterance.rate = 0.85;
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+
+    setIsSpeaking(true);
+    synth.speak(utterance);
   };
 
   return (
@@ -53,7 +103,8 @@ export function InteractiveChinesePreview() {
           </h2>
         </div>
 
-        <fieldset aria-label="Chinese script toggle" class="bc-preview__script-toggle">
+        <fieldset class="bc-preview__script-toggle">
+          <legend class="sr-only">Chinese script toggle</legend>
           <button
             id="script-toggle-traditional"
             type="button"
@@ -91,7 +142,8 @@ export function InteractiveChinesePreview() {
         </fieldset>
       </div>
 
-      <fieldset aria-label="Choose a sample sentence" class="bc-preview__sentences">
+      <fieldset class="bc-preview__sentences">
+        <legend class="sr-only">Choose a sample sentence</legend>
         <For each={INTERACTIVE_SENTENCES}>
           {(sentence) => {
             const isSelected = () => sentence.id === activeSentence().id;
@@ -118,7 +170,8 @@ export function InteractiveChinesePreview() {
       <div class="bc-preview__body">
         <p class="bc-preview__level">{activeSentence().level}</p>
 
-        <div class="bc-preview__words" aria-label="Tappable Chinese words">
+        <fieldset class="bc-preview__words">
+          <legend class="sr-only">Tappable Chinese words</legend>
           <For each={activeSentence().tokens}>
             {(token, index) => {
               const isSelected = () => index() === selectedTokenIndex();
@@ -147,7 +200,7 @@ export function InteractiveChinesePreview() {
           <span lang={langCode()} class="bc-preview__period" aria-hidden="true">
             。
           </span>
-        </div>
+        </fieldset>
 
         <p class="bc-preview__translation">“{activeSentence().translation}”</p>
       </div>
@@ -156,21 +209,52 @@ export function InteractiveChinesePreview() {
         <div class="bc-preview__breakdown-top">
           <div class="bc-preview__breakdown-word">
             <span lang={langCode()} class="bc-preview__breakdown-glyph">
-              {scriptMode() === "traditional"
-                ? activeToken().traditional
-                : activeToken().simplified}
+              {activeGlyph()}
             </span>
             <span class="bc-preview__breakdown-pinyin">{activeToken().pinyin}</span>
           </div>
-          <span class="bc-preview__breakdown-label">Word Breakdown</span>
+          <div class="bc-preview__breakdown-actions">
+            <Show when={canSpeak()}>
+              <button
+                id="preview-listen-button"
+                type="button"
+                aria-label={`Pronounce ${activeGlyph()} (${activeToken().pinyin})`}
+                onClick={handleSpeak}
+                class="bc-preview__listen-btn"
+              >
+                <svg
+                  class="bc-preview__listen-icon"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M3 6.25H5.5L9 3.25V12.75L5.5 9.75H3V6.25Z"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M11.2 5.6C12 6.4 12 9.6 11.2 10.4M12.9 4C14.3 5.5 14.3 10.5 12.9 12"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+                <span>{isSpeaking() ? "Playing…" : "Listen"}</span>
+              </button>
+            </Show>
+            <span class="bc-preview__breakdown-label">Word Breakdown</span>
+          </div>
         </div>
 
         <p class="bc-preview__breakdown-meaning">{activeToken().meaning}</p>
         <p class="bc-preview__breakdown-example">
           <span class="bc-preview__breakdown-example-label">Example: </span>
-          <span lang="zh-Hant" class="bc-font-cjk">
-            {activeToken().example}
-          </span>
+          <span lang={langCode()} class="bc-font-cjk">
+            {activeExample()}
+          </span>{" "}
+          <span>({activeToken().exampleTranslation})</span>
         </p>
       </div>
     </section>

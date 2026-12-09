@@ -23,11 +23,12 @@ The stack deploys the Nitro v3 `cloudflare-module` build from `apps/web/.output/
    - **Account → Workers Scripts → Edit**
    - **Account → Account Settings → Read**
    - _(Optional, only if binding `CUSTOM_DOMAIN`)_ **Zone → Workers Routes → Edit** and **Zone → DNS → Edit** (scoped to the `bubblychinese.academy` zone)
+   - _(Optional, for remote Alchemy state via `Cloudflare.StateStore`)_ **Account → Workers Secrets Store → Edit** (or switch to `Cloudflare.state()` once bootstrapped)
    - _(Optional, for future D1 database)_ **Account → D1 → Edit**
 3. Under **Account Resources**, scope the token strictly to the Bubbly Chinese Academy account.
 4. Create the token and copy it once (Cloudflare will not display it again).
 
-### 3. Configure GitHub Actions Secrets
+### 3. Configure GitHub Actions Secrets & Variables
 
 In the GitHub repository, open **Settings → Secrets and variables → Actions → Repository secrets** and add:
 
@@ -36,14 +37,20 @@ In the GitHub repository, open **Settings → Secrets and variables → Actions 
 | `CLOUDFLARE_API_TOKEN`  | Yes      | Least-privilege API token created in step 2                                          |
 | `CLOUDFLARE_ACCOUNT_ID` | Yes      | Cloudflare Account ID from step 1                                                    |
 | `CUSTOM_DOMAIN`         | No       | Custom hostname (e.g. `bubblychinese.academy`) once the zone is active on Cloudflare |
+| `RESEND_API_KEY`        | No       | Resend API key so `/api/inquiry` delivers booking inquiries to Ines by email         |
+| `INQUIRY_TO_EMAIL`      | No       | Destination email address receiving `/api/inquiry` notifications                     |
+| `INQUIRY_WEBHOOK_URL`   | No       | Optional webhook URL (e.g. Discord/Slack/n8n) notified on `/api/inquiry` submissions |
+| `TURNSTILE_SECRET_KEY`  | No       | Optional Cloudflare Turnstile secret for server-side inquiry verification            |
 
-Optionally, under **Repository variables**, you can override `SITE_URL` or `VITE_APP_URL` (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
+Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL`, `VITE_APP_URL`, `INQUIRY_FROM_EMAIL`, `VITE_CALENDLY_INTRO_URL`, or `VITE_CALENDLY_CLASS_URL` (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
 
-### 4. Trigger the First Manual Deployment
+### 4. Continuous & Manual Deployments
 
-Deployments are **manual-only** by default — pushes to `main` run CI checks only and never deploy automatically.
+Pushes to `main` automatically run format, lint, typecheck, and Vitest checks before deploying both `staging` (`bubblychinese-website-staging`) and `production` (`bubblychinese-website`).
 
-**Option A — GitHub Actions (recommended):**
+You can also trigger a single-stage deployment manually:
+
+**Option A — GitHub Actions:**
 
 1. Open the **Actions** tab in GitHub.
 2. Select the **Deploy** workflow.
@@ -67,3 +74,7 @@ To tear down deployed resources:
 ```bash
 pnpm --filter @bubbly/infra destroy
 ```
+
+### 5. Optional: Remote Alchemy State Store
+
+By default, `alchemy.run.ts` uses `Alchemy.localState()`, which is stateless across ephemeral CI runners. Before adding custom domains, D1 databases, or KV bindings that require cross-run resource diffing/cleanup, switch `state: Alchemy.localState()` to `Cloudflare.StateStore.state()` and grant the deploy API token permission for Cloudflare Secrets Store.

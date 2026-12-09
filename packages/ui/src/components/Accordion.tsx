@@ -29,10 +29,33 @@ export function Accordion(props: AccordionProps) {
     });
   };
 
+  const handleKeyDown = (index: number, event: KeyboardEvent) => {
+    const count = props.items.length;
+    if (count === 0) return;
+
+    let targetIndex: number | undefined;
+    if (event.key === "ArrowDown") {
+      targetIndex = (index + 1) % count;
+    } else if (event.key === "ArrowUp") {
+      targetIndex = (index - 1 + count) % count;
+    } else if (event.key === "Home") {
+      targetIndex = 0;
+    } else if (event.key === "End") {
+      targetIndex = count - 1;
+    }
+
+    if (targetIndex === undefined) return;
+    const targetItem = props.items[targetIndex];
+    if (!targetItem) return;
+
+    event.preventDefault();
+    document.getElementById(`${instanceId}-trigger-${targetItem.id}`)?.focus();
+  };
+
   return (
     <div class={["bc-accordion", props.class].filter(Boolean).join(" ")}>
       <For each={props.items}>
-        {(item) => {
+        {(item, index) => {
           const triggerId = `${instanceId}-trigger-${item.id}`;
           const panelId = `${instanceId}-panel-${item.id}`;
           const isOpen = () => openIds().includes(item.id);
@@ -46,6 +69,7 @@ export function Accordion(props: AccordionProps) {
                   aria-expanded={isOpen() ? "true" : "false"}
                   aria-controls={panelId}
                   onClick={() => toggleItem(item.id)}
+                  onKeyDown={(event) => handleKeyDown(index(), event)}
                   class="bc-accordion__trigger"
                 >
                   <span>{item.question}</span>
@@ -70,14 +94,14 @@ export function Accordion(props: AccordionProps) {
                   </svg>
                 </button>
               </h3>
-              <section
+              <div
                 id={panelId}
                 aria-labelledby={triggerId}
                 hidden={!isOpen()}
                 class="bc-accordion__panel"
               >
                 {item.answer}
-              </section>
+              </div>
             </div>
           );
         }}

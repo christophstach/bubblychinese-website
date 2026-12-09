@@ -5,13 +5,16 @@ export interface SiteMeta {
   readonly defaultAppUrl: string;
   readonly instagramHandle: string;
   readonly instagramUrl: string;
+  readonly youtubeHandle: string;
   readonly youtubeUrl: string;
   readonly linkedinRecommendationsUrl: string;
   readonly calendlyIntroUrl: string;
   readonly calendlyClassUrl: string;
   readonly learningNeedsFormUrl: string;
   readonly introVideoId: string;
+  readonly introVideoPoster: string;
   readonly storyVideoId: string;
+  readonly storyVideoPoster: string;
   readonly teachingFormat: string;
 }
 
@@ -77,7 +80,9 @@ export interface WordToken {
   readonly simplified: string;
   readonly pinyin: string;
   readonly meaning: string;
-  readonly example: string;
+  readonly exampleTraditional: string;
+  readonly exampleSimplified: string;
+  readonly exampleTranslation: string;
 }
 
 export interface InteractiveSentence {
@@ -125,9 +130,10 @@ export const SITE_META: SiteMeta = {
   tagline: "Learn real-life Chinese fun and fast with Ines",
   description:
     "1-on-1 online Mandarin coaching with Ines from Taiwan and an interactive reading app to help you speak, read, and live in real-life Chinese.",
-  defaultAppUrl: "https://bubblychinese.academy",
+  defaultAppUrl: "https://app.bubblychinese.academy",
   instagramHandle: "@bubbly.chinese",
   instagramUrl: "https://instagram.com/bubbly.chinese",
+  youtubeHandle: "@bubblychinese",
   youtubeUrl: "https://www.youtube.com/@bubblychinese",
   linkedinRecommendationsUrl:
     "https://www.linkedin.com/in/ineslin/details/recommendations/?detailScreenTabIndex=0",
@@ -136,7 +142,9 @@ export const SITE_META: SiteMeta = {
   learningNeedsFormUrl:
     "https://docs.google.com/forms/d/e/1FAIpQLSd8v_rnlQ7bhWGkqysjST-kbCIWyOBBI7JvN5FJsP5RYanbBA/viewform?usp=sf_link",
   introVideoId: "wNXbzgdjqE8",
+  introVideoPoster: "/images/video-intro-poster.webp",
   storyVideoId: "cjjwHIi5vDI",
+  storyVideoPoster: "/images/video-story-poster.webp",
   teachingFormat: "1-on-1 live classes on Zoom",
 };
 
@@ -279,6 +287,12 @@ export const CUSTOMIZED_COURSES: readonly CourseItem[] = [
   },
 ];
 
+export const ALL_COURSES: readonly CourseItem[] = [...GENERAL_COURSES, ...CUSTOMIZED_COURSES];
+
+export function isCourseId(value: unknown): value is string {
+  return typeof value === "string" && ALL_COURSES.some((course) => course.id === value);
+}
+
 export const PRICING_TIERS: readonly PricingTier[] = [
   {
     id: "consultation",
@@ -358,7 +372,7 @@ export const BOOKING_STEPS: readonly BookingStep[] = [
     step: 1,
     title: "Before-class consultation",
     description:
-      "Fill in the learning needs form below and I'll reply within 24 hours to schedule a relaxed 15–30 minute video call.",
+      "Share your learning needs or pick a slot on Calendly, and I'll reply within 24 hours to schedule a relaxed 15–30 minute video call.",
     detail:
       "We'll talk through your goals, do a light assessment, and map out the right course and pace for you.",
   },
@@ -392,28 +406,36 @@ export const INTERACTIVE_SENTENCES: readonly InteractiveSentence[] = [
         simplified: "我",
         pinyin: "wǒ",
         meaning: "I, me",
-        example: "我住在台北。 (I live in Taipei.)",
+        exampleTraditional: "我住在台北。",
+        exampleSimplified: "我住在台北。",
+        exampleTranslation: "I live in Taipei.",
       },
       {
         traditional: "喜歡",
         simplified: "喜欢",
         pinyin: "xǐhuān",
         meaning: "to like, to enjoy",
-        example: "我很喜歡台灣料理。 (I really like Taiwanese food.)",
+        exampleTraditional: "我很喜歡台灣料理。",
+        exampleSimplified: "我很喜欢台湾料理。",
+        exampleTranslation: "I really like Taiwanese food.",
       },
       {
         traditional: "學習",
         simplified: "学习",
         pinyin: "xuéxí",
         meaning: "to study, to learn",
-        example: "每天學習十五分鐘就很有幫助。 (Studying 15 minutes a day helps a lot.)",
+        exampleTraditional: "每天學習十五分鐘就很有幫助。",
+        exampleSimplified: "每天学习十五分钟就很有帮助。",
+        exampleTranslation: "Studying 15 minutes a day helps a lot.",
       },
       {
         traditional: "中文",
         simplified: "中文",
         pinyin: "zhōngwén",
         meaning: "Chinese language",
-        example: "你的中文說得很自然！ (Your Chinese sounds very natural!)",
+        exampleTraditional: "你的中文說得很自然！",
+        exampleSimplified: "你的中文说得很自然！",
+        exampleTranslation: "Your Chinese sounds very natural!",
       },
     ],
   },
@@ -430,28 +452,36 @@ export const INTERACTIVE_SENTENCES: readonly InteractiveSentence[] = [
         simplified: "今天",
         pinyin: "jīntiān",
         meaning: "today",
-        example: "今天天氣很舒服。 (The weather is really comfortable today.)",
+        exampleTraditional: "今天天氣很舒服。",
+        exampleSimplified: "今天天气很舒服。",
+        exampleTranslation: "The weather is really comfortable today.",
       },
       {
         traditional: "喝",
         simplified: "喝",
         pinyin: "hē",
         meaning: "to drink",
-        example: "你想喝什麼飲料？ (What drink would you like to have?)",
+        exampleTraditional: "你想喝什麼飲料？",
+        exampleSimplified: "你想喝什么饮料？",
+        exampleTranslation: "What drink would you like to have?",
       },
       {
         traditional: "珍珠",
         simplified: "珍珠",
         pinyin: "zhēnzhū",
         meaning: "tapioca pearls, boba",
-        example: "我要加珍珠，半糖去冰。 (I'd like to add boba, half sugar, no ice.)",
+        exampleTraditional: "我要加珍珠，半糖去冰。",
+        exampleSimplified: "我要加珍珠，半糖去冰。",
+        exampleTranslation: "I'd like to add boba, half sugar, no ice.",
       },
       {
         traditional: "奶茶",
         simplified: "奶茶",
         pinyin: "nǎichá",
         meaning: "milk tea",
-        example: "仙草奶茶是我的最愛。 (Grass jelly milk tea is my favorite.)",
+        exampleTraditional: "仙草奶茶是我的最愛。",
+        exampleSimplified: "仙草奶茶是我的最爱。",
+        exampleTranslation: "Grass jelly milk tea is my favorite.",
       },
     ],
   },
@@ -468,42 +498,54 @@ export const INTERACTIVE_SENTENCES: readonly InteractiveSentence[] = [
         simplified: "老街",
         pinyin: "lǎojiē",
         meaning: "old street, historic street",
-        example: "週末我們去九份老街逛逛吧。 (Let's stroll around Jiufen Old Street this weekend.)",
+        exampleTraditional: "週末我們去九份老街逛逛吧。",
+        exampleSimplified: "周末我们去九份老街逛逛吧。",
+        exampleTranslation: "Let's stroll around Jiufen Old Street this weekend.",
       },
       {
         traditional: "上",
         simplified: "上",
         pinyin: "shàng",
         meaning: "on, along",
-        example: "街上有很多傳統小吃。 (There are lots of traditional snacks on the street.)",
+        exampleTraditional: "街上有很多傳統小吃。",
+        exampleSimplified: "街上有很多传统小吃。",
+        exampleTranslation: "There are lots of traditional snacks on the street.",
       },
       {
         traditional: "的",
         simplified: "的",
         pinyin: "de",
         meaning: "possessive / descriptive particle",
-        example: "這裡的茶非常香。 (The tea here is super fragrant.)",
+        exampleTraditional: "這裡的茶非常香。",
+        exampleSimplified: "这里的茶非常香。",
+        exampleTranslation: "The tea here is super fragrant.",
       },
       {
         traditional: "人",
         simplified: "人",
         pinyin: "rén",
         meaning: "people, person",
-        example: "台灣人非常熱情友善。 (Taiwanese people are very warm and friendly.)",
+        exampleTraditional: "台灣人非常熱情友善。",
+        exampleSimplified: "台湾人非常热情友善。",
+        exampleTranslation: "Taiwanese people are very warm and friendly.",
       },
       {
         traditional: "慢慢",
         simplified: "慢慢",
         pinyin: "mànmàn",
         meaning: "slowly, unhurriedly",
-        example: "別著急，我們慢慢來。 (No rush, let's take it step by step.)",
+        exampleTraditional: "別著急，我們慢慢來。",
+        exampleSimplified: "别着急，我们慢慢来。",
+        exampleTranslation: "No rush, let's take it step by step.",
       },
       {
         traditional: "走著",
         simplified: "走着",
         pinyin: "zǒuzhe",
         meaning: "walking (continuous action)",
-        example: "他們一邊聊天一邊走著。 (They walked along while chatting.)",
+        exampleTraditional: "他們一邊聊天一邊走著。",
+        exampleSimplified: "他们一边聊天一边走着。",
+        exampleTranslation: "They walked along while chatting.",
       },
     ],
   },
@@ -630,6 +672,6 @@ export const FAQS: readonly FaqItem[] = [
     id: "learning-app",
     question: "How does the Bubbly Chinese Academy learning app fit with 1-on-1 classes?",
     answer:
-      "The Bubbly Chinese Academy app (bubblychinese.academy) is the ideal companion between live sessions. You can read graded stories in Traditional or Simplified Chinese, tap any word for pinyin and meaning, listen to natural audio, and take quick quizzes to reinforce what we practice on Zoom.",
+      "The Bubbly Chinese Academy app (app.bubblychinese.academy) is the ideal companion between live sessions. You can read graded stories in Traditional or Simplified Chinese, tap any word for pinyin and meaning, listen to natural audio, and take quick quizzes to reinforce what we practice on Zoom.",
   },
 ];

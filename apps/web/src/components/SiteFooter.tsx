@@ -1,10 +1,10 @@
 import { BobaMascot } from "@bubbly/ui";
 import { Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
-import { CUSTOMIZED_COURSES, GENERAL_COURSES, SITE_META } from "../data/content";
+import { ALL_COURSES, SITE_META } from "../data/content";
 import { getAppUrl } from "../lib/env";
 
-const ALL_COURSES = [...GENERAL_COURSES, ...CUSTOMIZED_COURSES] as const;
+const COPYRIGHT_YEAR = 2026;
 
 export function SiteFooter() {
   const appUrl = getAppUrl();
@@ -108,6 +108,17 @@ export function SiteFooter() {
               </li>
               <li>
                 <a
+                  id="footer-link-linkedin"
+                  href={SITE_META.linkedinRecommendationsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="bc-footer__link"
+                >
+                  LinkedIn Recommendations
+                </a>
+              </li>
+              <li>
+                <a
                   id="footer-link-app"
                   href={appUrl}
                   target="_blank"
@@ -133,7 +144,7 @@ export function SiteFooter() {
 
         <div class="bc-footer__bottom">
           <p>
-            © {new Date().getFullYear()} {SITE_META.name}. All rights reserved.
+            © {COPYRIGHT_YEAR} {SITE_META.name}. All rights reserved.
           </p>
           <p>Warm 1-on-1 Mandarin coaching &amp; calm story-based reading.</p>
         </div>

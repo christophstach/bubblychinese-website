@@ -471,9 +471,15 @@
 
   .bc-story-frame__img {
     width: 100%;
+    height: auto;
     aspect-ratio: 4 / 3;
     border-radius: var(--radius-lg);
     object-fit: cover;
+  }
+
+  .bc-story-frame__img--portrait {
+    aspect-ratio: 4 / 3;
+    object-position: center 18%;
   }
 
   .bc-story-frame__caption {
@@ -1105,6 +1111,22 @@
     color: var(--color-ink-secondary);
   }
 
+  .bc-good-to-know__list li {
+    position: relative;
+    padding-left: 1rem;
+  }
+
+  .bc-good-to-know__list li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.6em;
+    width: 0.32rem;
+    height: 0.32rem;
+    border-radius: 9999px;
+    background-color: var(--color-caramel-dark);
+  }
+
   /* ==========================================================================
      Legal Pages (Privacy & Imprint)
      ========================================================================== */
@@ -1138,9 +1160,10 @@
   }
 
   /* ==========================================================================
-     404 Not Found Page
+     404 Not Found & Error Boundary Pages
      ========================================================================== */
-  .bc-notfound {
+  .bc-notfound,
+  .bc-error-view {
     margin-inline: auto;
     display: flex;
     max-width: 42rem;

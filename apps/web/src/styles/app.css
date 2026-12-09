@@ -1,5 +1,4 @@
-@import "@fontsource-variable/fraunces";
-@import "@fontsource-variable/plus-jakarta-sans";
+@import "./fonts.css";
 @import "@bubbly/ui/tokens.css";
 @import "@bubbly/ui/components.css";
 @import "./layout.css";

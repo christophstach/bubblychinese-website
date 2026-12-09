@@ -7,6 +7,8 @@ export interface YouTubeFacadeProps {
   title?: string;
   subtitle?: string;
   duration?: string;
+  posterSrc?: string;
+  posterAlt?: string;
   idPrefix?: string;
 }
 
@@ -18,16 +20,38 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
     "A warm introduction to Ines's teaching style, Taiwanese Mandarin nuances, and what your first 30-minute consultation feels like.";
   const duration = () => props.duration ?? "Intro Video · YouTube";
   const buttonId = () => `${props.idPrefix ?? "youtube-facade"}-play`;
+  const hasPoster = () => Boolean(props.posterSrc);
 
   return (
     <div class="bc-panel bc-video">
       <Show
         when={props.videoId && isPlaying()}
         fallback={
-          <div class="bc-video__poster">
+          <div
+            class={["bc-video__poster", hasPoster() ? "bc-video__poster--has-img" : undefined]
+              .filter(Boolean)
+              .join(" ")}
+          >
+            <Show when={props.posterSrc}>
+              {(posterSrc) => (
+                <>
+                  <img
+                    src={posterSrc()}
+                    alt={props.posterAlt ?? ""}
+                    width={640}
+                    height={360}
+                    loading="lazy"
+                    decoding="async"
+                    class="bc-video__poster-img"
+                  />
+                  <div class="bc-video__poster-scrim" aria-hidden="true" />
+                </>
+              )}
+            </Show>
+
             <div class="bc-video__top">
               <span class="bc-eyebrow">{duration()}</span>
-              <span class="bc-video__handle">@bubbly.chinese</span>
+              <span class="bc-video__handle">{SITE_META.youtubeHandle}</span>
             </div>
 
             <div class="bc-video__content">
@@ -35,9 +59,11 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
                 <h3 class="bc-video__title">{title()}</h3>
                 <p class="bc-video__subtitle">{subtitle()}</p>
               </div>
-              <div class="bc-video__mascot">
-                <BobaMascot mood="waving" size={96} />
-              </div>
+              <Show when={!hasPoster()}>
+                <div class="bc-video__mascot">
+                  <BobaMascot mood="waving" size={96} />
+                </div>
+              </Show>
             </div>
 
             <div class="bc-video__footer">
@@ -86,17 +112,18 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
                 </button>
               </Show>
 
-              <span class="bc-video__meta">1-on-1 live classes on Zoom</span>
+              <span class="bc-video__meta">{SITE_META.teachingFormat}</span>
             </div>
           </div>
         }
       >
         <div class="bc-video__embed">
           <iframe
-            src={`https://www.youtube-nocookie.com/embed/${props.videoId}?autoplay=1&rel=0`}
+            src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(props.videoId ?? "")}?autoplay=1&rel=0`}
             title={title()}
             class="bc-video__iframe"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowfullscreen
           />
         </div>

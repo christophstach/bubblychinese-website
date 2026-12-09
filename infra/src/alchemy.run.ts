@@ -15,6 +15,12 @@ const appUrlConfig = Config.NonEmptyString("VITE_APP_URL").pipe(
   Config.withDefault(DEFAULT_APP_URL),
 );
 
+const resendApiKeyConfig = Config.Redacted("RESEND_API_KEY").pipe(Config.option);
+const inquiryToEmailConfig = Config.NonEmptyString("INQUIRY_TO_EMAIL").pipe(Config.option);
+const inquiryFromEmailConfig = Config.NonEmptyString("INQUIRY_FROM_EMAIL").pipe(Config.option);
+const inquiryWebhookUrlConfig = Config.Redacted("INQUIRY_WEBHOOK_URL").pipe(Config.option);
+const turnstileSecretKeyConfig = Config.Redacted("TURNSTILE_SECRET_KEY").pipe(Config.option);
+
 /**
  * Alchemy v2 (Effect v4) infrastructure stack for Bubbly Chinese Academy.
  *
@@ -33,6 +39,12 @@ export const stack = Alchemy.Stack(
     const baseDomain = Option.getOrUndefined(yield* customDomainConfig);
     const configuredSiteUrl = Option.getOrUndefined(yield* siteUrlConfig);
     const configuredAppUrl = yield* appUrlConfig;
+
+    const resendApiKey = Option.getOrUndefined(yield* resendApiKeyConfig);
+    const inquiryToEmail = Option.getOrUndefined(yield* inquiryToEmailConfig);
+    const inquiryFromEmail = Option.getOrUndefined(yield* inquiryFromEmailConfig);
+    const inquiryWebhookUrl = Option.getOrUndefined(yield* inquiryWebhookUrlConfig);
+    const turnstileSecretKey = Option.getOrUndefined(yield* turnstileSecretKeyConfig);
 
     // Keep all domains single-level (*.bubblychinese.academy) so Cloudflare's
     // Free Tier Universal SSL covers both production and staging automatically.
@@ -71,14 +83,21 @@ export const stack = Alchemy.Stack(
       main: "../apps/web/.output/server/index.mjs",
       assets: {
         directory: "../apps/web/.output/public",
+        runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"],
       },
       compatibility: {
         flags: ["nodejs_compat"],
       },
       ...(stageDomain ? { domain: stageDomain } : {}),
       env: {
+        STAGE: stage,
         SITE_URL: siteUrl,
         VITE_APP_URL: appUrl,
+        ...(resendApiKey ? { RESEND_API_KEY: resendApiKey } : {}),
+        ...(inquiryToEmail ? { INQUIRY_TO_EMAIL: inquiryToEmail } : {}),
+        ...(inquiryFromEmail ? { INQUIRY_FROM_EMAIL: inquiryFromEmail } : {}),
+        ...(inquiryWebhookUrl ? { INQUIRY_WEBHOOK_URL: inquiryWebhookUrl } : {}),
+        ...(turnstileSecretKey ? { TURNSTILE_SECRET_KEY: turnstileSecretKey } : {}),
         // Future D1 binding:
         // DB: db,
       },

@@ -1,9 +1,15 @@
 import { Badge, buttonClasses, Card, SectionHeader } from "@bubbly/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
-import { CUSTOMIZED_COURSES, GENERAL_COURSES, SITE_META, type CourseItem } from "../data/content";
+import {
+  ALL_COURSES,
+  CUSTOMIZED_COURSES,
+  GENERAL_COURSES,
+  SITE_META,
+  type CourseItem,
+} from "../data/content";
 import { getSiteOrigin } from "../lib/env";
-import { usePageSeo } from "../lib/seo";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/courses")({
   component: CoursesPage,
@@ -11,7 +17,6 @@ export const Route = createFileRoute("/courses")({
 
 function CoursesPage() {
   const origin = getSiteOrigin();
-  const allCourses = [...GENERAL_COURSES, ...CUSTOMIZED_COURSES];
 
   usePageSeo({
     title: "Mandarin Courses",
@@ -19,25 +24,31 @@ function CoursesPage() {
       "Explore 1-on-1 Mandarin courses with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese on Zoom.",
     path: "/courses",
     jsonLdKey: "jsonld:courses",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@type": "ItemList",
-      name: "Bubbly Chinese Courses",
-      itemListElement: allCourses.map((course, index) => ({
-        "@type": "ListItem",
-        position: index + 1,
-        item: {
-          "@type": "Course",
-          name: course.title,
-          description: course.description,
-          provider: {
-            "@type": "EducationalOrganization",
-            name: SITE_META.name,
-            sameAs: origin,
+    jsonLd: [
+      createBreadcrumbJsonLd(origin, [
+        { name: "Home", path: "/" },
+        { name: "Courses", path: "/courses" },
+      ]),
+      {
+        "@type": "ItemList",
+        name: "Bubbly Chinese Courses",
+        itemListElement: ALL_COURSES.map((course, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          item: {
+            "@type": "Course",
+            name: course.title,
+            description: course.description,
+            url: `${origin}/courses#${course.id}`,
+            provider: {
+              "@type": "EducationalOrganization",
+              name: SITE_META.name,
+              sameAs: origin,
+            },
           },
-        },
-      })),
-    },
+        })),
+      },
+    ],
   });
 
   const renderCourseDetail = (course: CourseItem) => (
@@ -93,7 +104,7 @@ function CoursesPage() {
             <Link
               id={`course-book-${course.id}`}
               to="/book"
-              search={{ plan: "consultation" }}
+              search={{ plan: "consultation", course: course.id }}
               class={buttonClasses({ variant: "primary", size: "md", class: "bc-btn--full" })}
             >
               Discuss This Course Free

@@ -1,19 +1,25 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { SITE_META } from "../data/content";
-import { getAppUrl } from "../lib/env";
-import { usePageSeo } from "../lib/seo";
+import { getAppUrl, getSiteOrigin } from "../lib/env";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/imprint")({
   component: ImprintPage,
 });
 
 function ImprintPage() {
+  const origin = getSiteOrigin();
   const appUrl = getAppUrl();
 
   usePageSeo({
     title: "Imprint",
     description: "Legal imprint and publisher details for Bubbly Chinese.",
     path: "/imprint",
+    jsonLdKey: "jsonld:imprint",
+    jsonLd: createBreadcrumbJsonLd(origin, [
+      { name: "Home", path: "/" },
+      { name: "Imprint", path: "/imprint" },
+    ]),
   });
 
   return (

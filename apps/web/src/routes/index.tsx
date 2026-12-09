@@ -14,7 +14,7 @@ import {
   SITE_META,
   TESTIMONIALS,
 } from "../data/content";
-import { getAppUrl } from "../lib/env";
+import { getAppHostname, getAppUrl, getSiteOrigin } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/")({
@@ -22,25 +22,37 @@ export const Route = createFileRoute("/")({
 });
 
 function HomePage() {
+  const origin = getSiteOrigin();
   const appUrl = getAppUrl();
+  const appHostname = getAppHostname();
 
   usePageSeo({
     title: `${SITE_META.name} — ${SITE_META.tagline}`,
     description: SITE_META.description,
     path: "/",
-    jsonLdKey: "jsonld:home-faq",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQS.map((faq) => ({
-        "@type": "Question",
-        name: faq.question,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: faq.answer,
-        },
-      })),
-    },
+    jsonLdKey: "jsonld:home",
+    jsonLd: [
+      {
+        "@type": "FAQPage",
+        mainEntity: FAQS.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.answer,
+          },
+        })),
+      },
+      {
+        "@type": "VideoObject",
+        name: "Meet Ines — How 1-on-1 Mandarin Classes Work",
+        description:
+          "A warm introduction to Ines's teaching style, Taiwanese Mandarin nuances, and what your first 30-minute consultation feels like.",
+        thumbnailUrl: `${origin}${SITE_META.introVideoPoster}`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_META.introVideoId}`,
+        url: `https://www.youtube.com/watch?v=${SITE_META.introVideoId}`,
+      },
+    ],
   });
 
   return (
@@ -74,7 +86,7 @@ function HomePage() {
             </div>
 
             <div class="bc-hero__trust">
-              <BobaMascot mood="waving" size={56} label="Waving Bubbly Chinese boba tea mascot" />
+              <BobaMascot mood="waving" size={56} />
               <div class="bc-hero__trust-text">
                 <p class="bc-hero__trust-title">Traditional &amp; Simplified Chinese</p>
                 <p class="bc-hero__trust-sub">{INES_PROFILE.experience}</p>
@@ -130,7 +142,12 @@ function HomePage() {
             </div>
 
             <div class="bc-meet__right">
-              <YouTubeFacade idPrefix="home-intro-video" videoId={SITE_META.introVideoId} />
+              <YouTubeFacade
+                idPrefix="home-intro-video"
+                videoId={SITE_META.introVideoId}
+                posterSrc={SITE_META.introVideoPoster}
+                posterAlt="Ines smiling in her Bubbly Chinese introduction video"
+              />
               <div class="bc-meet__expectations">
                 <For each={INES_PROFILE.expectations}>
                   {(item) => (
@@ -242,15 +259,22 @@ function HomePage() {
           <div class="bc-showcase__grid">
             <div class="bc-showcase__media">
               <div class="bc-panel bc-story-frame">
-                <img
-                  src="/images/taipei-tea-story.jpg"
-                  width={1200}
-                  height={900}
-                  loading="lazy"
-                  decoding="async"
-                  alt="Warm watercolor storybook illustration of a Taiwanese old-street tea shop with a cozy cat resting beside glowing lanterns"
-                  class="bc-story-frame__img"
-                />
+                <picture>
+                  <source
+                    type="image/webp"
+                    srcset="/images/taipei-tea-story-480.webp 480w, /images/taipei-tea-story-960.webp 960w"
+                    sizes="(min-width: 1024px) 440px, 100vw"
+                  />
+                  <img
+                    src="/images/taipei-tea-story.jpg"
+                    width={960}
+                    height={720}
+                    loading="lazy"
+                    decoding="async"
+                    alt="Warm watercolor storybook illustration of a Taiwanese old-street tea shop with a cozy cat resting beside glowing lanterns"
+                    class="bc-story-frame__img"
+                  />
+                </picture>
                 <div class="bc-story-frame__caption">
                   <div>
                     <p class="bc-story-frame__title">{APP_SHOWCASE.name}</p>
@@ -258,11 +282,7 @@ function HomePage() {
                       Graded Taiwanese stories · Audio · Tap-to-translate
                     </p>
                   </div>
-                  <BobaMascot
-                    mood="curious"
-                    size={54}
-                    label="Curious Bubbly Chinese boba mascot exploring a story"
-                  />
+                  <BobaMascot mood="curious" size={54} />
                 </div>
               </div>
             </div>
@@ -297,7 +317,7 @@ function HomePage() {
                   <span>{APP_SHOWCASE.ctaLabel}</span>
                   <span aria-hidden="true">↗</span>
                 </a>
-                <span class="bc-showcase__note">Opens bubblychinese.academy in a new tab</span>
+                <span class="bc-showcase__note">Opens {appHostname} in a new tab</span>
               </div>
             </div>
           </div>
@@ -411,11 +431,7 @@ function HomePage() {
         <div class="bc-final-cta__box">
           <div class="bc-final-cta__inner">
             <div class="bc-final-cta__lead">
-              <BobaMascot
-                mood="happy"
-                size={104}
-                label="Happy celebrating Bubbly Chinese boba mascot"
-              />
+              <BobaMascot mood="happy" size={104} />
               <div class="bc-final-cta__copy">
                 <p class="bc-eyebrow">Ready When You Are</p>
                 <h2 class="bc-final-cta__title">Let’s map out your Chinese journey together.</h2>
