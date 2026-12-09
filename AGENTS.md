@@ -104,5 +104,5 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 ## CI/CD & Agent Skills
 
 - **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, and `build` on Node 22 for PRs and pushes to `main`.
-- **Deploy (`.github/workflows/deploy.yml`):** Pushing to `main` deploys **both** `staging` and `production` in parallel after checks pass (also supports manual `workflow_dispatch` per stage).
+- **Deploy (`.github/workflows/deploy.yml`):** Pushing to `main` automatically deploys `staging` after checks pass; `production` deployments are triggered manually via `workflow_dispatch` (default stage: `production`, also supports `staging`).
 - **Repo Skills:** `.agents/skills/orchestrator/SKILL.md` defines the repo's multi-agent orchestration workflow (uses `.worktrees/`, which is already ignored by git, `oxlint`, and `oxfmt`).
