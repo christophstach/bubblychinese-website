@@ -1,6 +1,51 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "jsx-a11y", "unicorn", "oxc"],
+  "options": {
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
+  },
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error",
+    "pedantic": "error"
+  },
+  "settings": {
+    "jsx-a11y": {
+      "components": {
+        "Button": "button"
+      },
+      "attributes": {
+        "for": ["for", "htmlFor"]
+      }
+    }
+  },
+  "rules": {
+    "eslint/eqeqeq": "error",
+    "eslint/max-classes-per-file": "off",
+    "eslint/max-lines": "off",
+    "eslint/max-lines-per-function": "off",
+    "eslint/no-negated-condition": "off",
+    "eslint/no-underscore-dangle": ["error", { "allow": ["_notFound", "__env__"] }],
+    "jsx-a11y/anchor-ambiguous-text": "error",
+    "jsx-a11y/anchor-has-content": ["error", { "components": ["Link"] }],
+    "jsx-a11y/anchor-is-valid": [
+      "error",
+      {
+        "components": ["Link"],
+        "specialLink": ["to"]
+      }
+    ],
+    "typescript/consistent-return": "off",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/prefer-readonly-parameter-types": "off",
+    "typescript/strict-boolean-expressions": "off",
+    "unicorn/no-negated-condition": "off",
+    "unicorn/prefer-query-selector": "off"
+  },
   "ignorePatterns": [
     "dist/**",
     ".output/**",

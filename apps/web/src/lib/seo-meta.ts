@@ -29,7 +29,7 @@ export function createBreadcrumbJsonLd(
   return {
     "@type": "BreadcrumbList",
     itemListElement: items.map((item, index) => {
-      const normalized = item.path === "/" ? "/" : `/${item.path.replace(/^\/+/, "")}`;
+      const normalized = item.path === "/" ? "/" : `/${item.path.replace(/^\/+/u, "")}`;
       return {
         "@type": "ListItem",
         position: index + 1,
@@ -41,7 +41,7 @@ export function createBreadcrumbJsonLd(
 }
 
 export function resolveOgImageUrl(origin: string, ogImage?: string): string {
-  const normalizedOrigin = origin.replace(/\/+$/, "");
+  const normalizedOrigin = origin.replace(/\/+$/u, "");
   if (!ogImage) {
     return `${normalizedOrigin}/images/og-cover.jpg?v=2`;
   }
@@ -53,7 +53,7 @@ export function resolveOgImageUrl(origin: string, ogImage?: string): string {
 }
 
 export function inferImageMimeType(imageUrl: string): string {
-  const cleanUrl = imageUrl.split(/[?#]/)[0]?.toLowerCase() ?? "";
+  const cleanUrl = imageUrl.split(/[?#]/u)[0]?.toLowerCase() ?? "";
   if (cleanUrl.endsWith(".png")) {
     return "image/png";
   }
@@ -64,8 +64,8 @@ export function inferImageMimeType(imageUrl: string): string {
 }
 
 export function buildPageSeoHeadTags(options: PageSeoOptions, origin = getSiteOrigin()): HeadTag[] {
-  const normalizedOrigin = origin.replace(/\/+$/, "");
-  const normalizedPath = options.path === "/" ? "/" : `/${options.path.replace(/^\/+/, "")}`;
+  const normalizedOrigin = origin.replace(/\/+$/u, "");
+  const normalizedPath = options.path === "/" ? "/" : `/${options.path.replace(/^\/+/u, "")}`;
   const canonicalUrl = `${normalizedOrigin}${normalizedPath}`;
   const ogImageUrl = resolveOgImageUrl(normalizedOrigin, options.ogImage);
   const ogImageType = options.ogImageType ?? inferImageMimeType(ogImageUrl);

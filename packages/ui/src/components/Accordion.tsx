@@ -8,9 +8,9 @@ export interface AccordionItem {
 
 export interface AccordionProps {
   items: readonly AccordionItem[];
-  defaultOpenId?: string;
-  allowMultiple?: boolean;
-  class?: string;
+  defaultOpenId?: string | undefined;
+  allowMultiple?: boolean | undefined;
+  class?: string | undefined;
 }
 
 export function Accordion(props: AccordionProps) {
@@ -68,8 +68,12 @@ export function Accordion(props: AccordionProps) {
                   id={triggerId}
                   aria-expanded={isOpen() ? "true" : "false"}
                   aria-controls={panelId}
-                  onClick={() => toggleItem(item.id)}
-                  onKeyDown={(event) => handleKeyDown(index(), event)}
+                  onClick={() => {
+                    toggleItem(item.id);
+                  }}
+                  onKeyDown={(event) => {
+                    handleKeyDown(index(), event);
+                  }}
                   class="bc-accordion__trigger"
                 >
                   <span>{item.question}</span>

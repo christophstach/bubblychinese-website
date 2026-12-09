@@ -17,10 +17,16 @@ interface BookSearch {
 }
 
 export const Route = createFileRoute("/book")({
-  validateSearch: (search: Record<string, unknown>): BookSearch => ({
-    plan: isInquiryPlan(search.plan) ? search.plan : undefined,
-    course: isCourseId(search.course) ? search.course : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): BookSearch => {
+    const result: BookSearch = {};
+    if (isInquiryPlan(search.plan)) {
+      result.plan = search.plan;
+    }
+    if (isCourseId(search.course)) {
+      result.course = search.course;
+    }
+    return result;
+  },
   component: BookPage,
 });
 

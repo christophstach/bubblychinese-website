@@ -22,7 +22,7 @@ Package-filtered commands:
 
 ```bash
 pnpm --filter @bubblychinese/web preview      # Preview production build
-pnpm --filter @bubblychinese/web test         # Run apps/web/tests/*.test.ts (Vitest)
+pnpm --filter @bubblychinese/web test         # Run apps/web/tests/*.test.{ts,tsx} (Vitest via vitest.config.ts)
 pnpm --filter @bubblychinese/ui typecheck     # Typecheck @bubblychinese/ui
 pnpm --filter @bubblychinese/infra typecheck  # Typecheck @bubblychinese/infra
 pnpm --filter @bubblychinese/infra plan       # Dry-run Cloudflare Workers diff (build @bubblychinese/web first)
@@ -72,10 +72,10 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 ## Code & Styling Conventions
 
 - **Styling (no Tailwind):** Plain modular CSS using Cascade Layers declared in `packages/ui/src/tokens.css`: `@layer reset, tokens, base, components, layout`. Use `.bc-*` BEM class names and design tokens from `@bubblychinese/ui/tokens.css`.
-- **TypeScript (`tsconfig.base.json`):** `strict: true`, `noUncheckedIndexedAccess: true`, `isolatedModules: true`, `verbatimModuleSyntax: true` (always use `import type` for type-only imports), `jsxImportSource: "@solidjs/web"`.
-- **Lint & Format:** `oxlint --deny-warnings` with `typescript`, `jsx-a11y`, `unicorn`, `oxc` plugins — zero warnings permitted. Format with `oxfmt`.
+- **TypeScript (`tsconfig.base.json`):** `strict: true`, `noUncheckedIndexedAccess: true`, `exactOptionalPropertyTypes: true`, `noImplicitOverride: true`, `noImplicitReturns: true`, `noFallthroughCasesInSwitch: true`, `noUnusedLocals: true`, `noUnusedParameters: true`, `isolatedModules: true`, `verbatimModuleSyntax: true` (always use `import type` for type-only imports), `jsxImportSource: "@solidjs/web"`. `apps/web/src/vite-env.d.ts` enables strict `ImportMetaEnv` typing for `VITE_*` variables.
+- **Lint & Format:** `oxlint --deny-warnings` (`.oxlintrc.json`) with `typeAware: true` (`oxlint-tsgolint`), `typescript`, `jsx-a11y`, `unicorn`, `oxc` plugins, `correctness`/`suspicious`/`perf`/`pedantic` categories, strict TS rules (`no-explicit-any`, `no-non-null-assertion`, `consistent-type-imports`), and all 36 `jsx-a11y` rules (`Button` and `Link` configured) — zero warnings permitted. Format with `oxfmt`.
 - **Content & i18n:** English-only site (`<html lang="en">`, no i18n library). Put all marketing copy and structured data in `apps/web/src/data/content.ts`. Wrap embedded Chinese text with `lang="zh-Hant"` or `lang="zh-Hans"` and class `.bc-font-cjk`.
-- **SEO & Accessibility:** Every route must call `usePageSeo()` (`src/lib/seo.ts`) and emit structured JSON-LD where appropriate (`__root.tsx` already emits global `WebSite`/`EducationalOrganization`/`Person`). Keep stable `id` attributes on interactive elements (e.g., `hero-cta-book`, `nav-link-*`, `inquiry-name`).
+- **SEO & Accessibility:** Every route must call `usePageSeo()` (`src/lib/seo.ts`) and emit structured JSON-LD where appropriate (`__root.tsx` already emits global `WebSite`/`EducationalOrganization`/`Person`). Keep stable `id` attributes on interactive elements (e.g., `hero-cta-book`, `nav-link-*`, `inquiry-name`). `apps/web/tests/a11y.test.tsx` (using `apps/web/vitest.config.ts` SSR `node` posture) runs automated `axe-core` + `jsdom` DOM and landmark checks across every route (with `color-contrast` excluded under `jsdom` since it lacks layout/canvas rendering).
 - **Media & State:** Use `YouTubeFacade` for YouTube embeds (click-loads `youtube-nocookie.com` to avoid third-party scripts/cookies on initial load). Client state uses local Solid signals/memos only — no global store or query library.
 
 ## Critical Gotchas & Footguns

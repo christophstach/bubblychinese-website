@@ -37,6 +37,36 @@ function createTestNotifierLayer(recorded: Array<{ inquiry: InquiryInput; refere
   });
 }
 
+async function readJsonObject(response: Response): Promise<Record<string, unknown>> {
+  const parsed: unknown = await response.json();
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("Expected JSON object response");
+  }
+  const result: Record<string, unknown> = {};
+  for (const key of Object.keys(parsed)) {
+    const val: unknown = Reflect.get(parsed, key);
+    result[key] = val;
+  }
+  return result;
+}
+
+function makeRateLimitRequest(): Request {
+  return new Request("https://bubblychinese.academy/api/inquiry", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "cf-connecting-ip": "203.0.113.10",
+    },
+    body: JSON.stringify({
+      name: "Rate Test",
+      email: "rate@example.com",
+      plan: "consultation",
+      level: "beginner",
+      message: "Testing inquiry rate limit enforcement cleanly.",
+    }),
+  });
+}
+
 describe("inquiry service (Effect v4)", () => {
   it("submits a valid inquiry and invokes the notifier", async () => {
     const recorded: Array<{ inquiry: InquiryInput; referenceId: string }> = [];
@@ -51,7 +81,7 @@ describe("inquiry service (Effect v4)", () => {
     );
 
     expect(result.ok).toBe(true);
-    expect(result.referenceId).toMatch(/^BC-[A-Z0-9]{8}$/);
+    expect(result.referenceId).toMatch(/^BC-[A-Z0-9]{8}$/u);
     expect(Date.parse(result.receivedAt)).not.toBeNaN();
     expect(recorded).toHaveLength(1);
     expect(recorded[0]?.inquiry.name).toBe("Alex Chen");
@@ -83,21 +113,22 @@ describe("inquiry service (Effect v4)", () => {
   it("rejects company_fax and legacy website honeypot submissions with InquirySpamError", async () => {
     const recorded: Array<{ inquiry: InquiryInput; referenceId: string }> = [];
 
-    for (const honeypotPayload of [
-      { company_fax: "+1-555-0199" },
-      { website: "https://spam.example" },
-    ]) {
-      const exit = await Effect.runPromiseExit(
-        submitInquiry({
-          name: "Spam Bot",
-          email: "bot@spam.example",
-          plan: "consultation",
-          level: "complete-beginner",
-          message: "Buy cheap clicks now at my spam website.",
-          ...honeypotPayload,
-        }).pipe(Effect.provide(createTestNotifierLayer(recorded))),
-      );
+    const exits = await Promise.all(
+      [{ company_fax: "+1-555-0199" }, { website: "https://spam.example" }].map((honeypotPayload) =>
+        Effect.runPromiseExit(
+          submitInquiry({
+            name: "Spam Bot",
+            email: "bot@spam.example",
+            plan: "consultation",
+            level: "complete-beginner",
+            message: "Buy cheap clicks now at my spam website.",
+            ...honeypotPayload,
+          }).pipe(Effect.provide(createTestNotifierLayer(recorded))),
+        ),
+      ),
+    );
 
+    for (const exit of exits) {
       expect(Exit.isFailure(exit)).toBe(true);
       if (Exit.isFailure(exit)) {
         const serialized = JSON.stringify(exit.cause);
@@ -128,9 +159,9 @@ describe("inquiry service (Effect v4)", () => {
     });
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    const body = (await response.json()) as { ok: boolean; referenceId: string };
+    const body = await readJsonObject(response);
     expect(body.ok).toBe(true);
-    expect(body.referenceId).toMatch(/^BC-/);
+    expect(body.referenceId).toMatch(/^BC-/u);
     expect(recorded).toHaveLength(1);
   });
 
@@ -180,7 +211,7 @@ describe("inquiry service (Effect v4)", () => {
     expect(sent?.html).not.toContain("<script>");
     expect(sent?.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
 
-    expect(parseInquirySenderAddress(undefined)).toEqual({
+    expect(parseInquirySenderAddress()).toEqual({
       name: "Bubbly Chinese",
       email: "noreply@bubblychinese.academy",
     });
@@ -216,7 +247,7 @@ describe("inquiry service (Effect v4)", () => {
     });
 
     expect(response.status).toBe(500);
-    const body = (await response.json()) as { ok: boolean; error: string };
+    const body = await readJsonObject(response);
     expect(body.ok).toBe(false);
     expect(body.error).toBe("delivery_error");
   });
@@ -269,7 +300,7 @@ describe("inquiry service (Effect v4)", () => {
 
     expect(response.status).toBe(503);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    const body = (await response.json()) as { ok: boolean; error: string };
+    const body = await readJsonObject(response);
     expect(body.ok).toBe(false);
     expect(body.error).toBe("delivery_unconfigured");
   });
@@ -308,7 +339,7 @@ describe("inquiry service (Effect v4)", () => {
       { layer: ConsoleInquiryNotifierLive, rateLimiter: false },
     );
     expect(spamResponse.status).toBe(400);
-    const spamBody = (await spamResponse.json()) as { error: string };
+    const spamBody = await readJsonObject(spamResponse);
     expect(spamBody.error).toBe("spam_rejected");
 
     const largeResponse = await handleInquiryRequest(
@@ -336,31 +367,15 @@ describe("inquiry service (Effect v4)", () => {
       now: () => now,
     });
 
-    const makeRequest = () =>
-      new Request("https://bubblychinese.academy/api/inquiry", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "cf-connecting-ip": "203.0.113.10",
-        },
-        body: JSON.stringify({
-          name: "Rate Test",
-          email: "rate@example.com",
-          plan: "consultation",
-          level: "beginner",
-          message: "Testing inquiry rate limit enforcement cleanly.",
-        }),
-      });
-
-    const r1 = await handleInquiryRequest(makeRequest(), {
+    const r1 = await handleInquiryRequest(makeRateLimitRequest(), {
       layer: ConsoleInquiryNotifierLive,
       rateLimiter: limiter,
     });
-    const r2 = await handleInquiryRequest(makeRequest(), {
+    const r2 = await handleInquiryRequest(makeRateLimitRequest(), {
       layer: ConsoleInquiryNotifierLive,
       rateLimiter: limiter,
     });
-    const r3 = await handleInquiryRequest(makeRequest(), {
+    const r3 = await handleInquiryRequest(makeRateLimitRequest(), {
       layer: ConsoleInquiryNotifierLive,
       rateLimiter: limiter,
     });
@@ -371,7 +386,7 @@ describe("inquiry service (Effect v4)", () => {
     expect(Number(r3.headers.get("retry-after"))).toBeGreaterThan(0);
 
     now += 61_000;
-    const r4 = await handleInquiryRequest(makeRequest(), {
+    const r4 = await handleInquiryRequest(makeRateLimitRequest(), {
       layer: ConsoleInquiryNotifierLive,
       rateLimiter: limiter,
     });
@@ -404,7 +419,7 @@ describe("inquiry service (Effect v4)", () => {
     );
 
     expect(response.status).toBe(500);
-    const body = (await response.json()) as { ok: boolean; error: string };
+    const body = await readJsonObject(response);
     expect(body.ok).toBe(false);
     expect(body.error).toBe("delivery_error");
   });

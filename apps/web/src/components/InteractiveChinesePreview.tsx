@@ -33,13 +33,13 @@ export function InteractiveChinesePreview() {
   createEffect(
     () => true,
     () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        setCanSpeak(true);
-        return () => {
-          window.speechSynthesis.cancel();
-        };
+      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+        return;
       }
-      return undefined;
+      setCanSpeak(true);
+      return () => {
+        window.speechSynthesis.cancel();
+      };
     },
   );
 
@@ -86,8 +86,12 @@ export function InteractiveChinesePreview() {
     const utterance = new SpeechSynthesisUtterance(activeGlyph());
     utterance.lang = speechLang();
     utterance.rate = 0.85;
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+    utterance.addEventListener("end", () => {
+      setIsSpeaking(false);
+    });
+    utterance.addEventListener("error", () => {
+      setIsSpeaking(false);
+    });
 
     setIsSpeaking(true);
     synth.speak(utterance);
@@ -106,7 +110,9 @@ export function InteractiveChinesePreview() {
             id="script-toggle-traditional"
             type="button"
             aria-pressed={scriptMode() === "traditional" ? "true" : "false"}
-            onClick={() => setScriptMode("traditional")}
+            onClick={() => {
+              setScriptMode("traditional");
+            }}
             class={[
               "bc-preview__script-btn",
               scriptMode() === "traditional" ? "bc-preview__script-btn--active" : undefined,
@@ -123,7 +129,9 @@ export function InteractiveChinesePreview() {
             id="script-toggle-simplified"
             type="button"
             aria-pressed={scriptMode() === "simplified" ? "true" : "false"}
-            onClick={() => setScriptMode("simplified")}
+            onClick={() => {
+              setScriptMode("simplified");
+            }}
             class={[
               "bc-preview__script-btn",
               scriptMode() === "simplified" ? "bc-preview__script-btn--active" : undefined,
@@ -149,7 +157,9 @@ export function InteractiveChinesePreview() {
                 id={`sentence-select-${sentence.id}`}
                 type="button"
                 aria-pressed={isSelected() ? "true" : "false"}
-                onClick={() => handleSelectSentence(sentence.id)}
+                onClick={() => {
+                  handleSelectSentence(sentence.id);
+                }}
                 class={[
                   "bc-preview__sentence-btn",
                   isSelected() ? "bc-preview__sentence-btn--active" : undefined,
@@ -181,7 +191,9 @@ export function InteractiveChinesePreview() {
                   type="button"
                   lang={langCode()}
                   aria-pressed={isSelected() ? "true" : "false"}
-                  onClick={() => setSelectedTokenIndex(index())}
+                  onClick={() => {
+                    setSelectedTokenIndex(index());
+                  }}
                   class={[
                     "bc-preview__word-btn",
                     isSelected() ? "bc-preview__word-btn--active" : undefined,

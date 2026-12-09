@@ -21,7 +21,7 @@ const inquiryWebhookUrlConfig = Config.Redacted("INQUIRY_WEBHOOK_URL").pipe(Conf
 const turnstileSecretKeyConfig = Config.Redacted("TURNSTILE_SECRET_KEY").pipe(Config.option);
 
 function extractBareEmailAddress(value: string): string {
-  const angleMatch = /<([^<>\s]+@[^<>\s]+)>/.exec(value.trim());
+  const angleMatch = /<([^<>\s]+@[^<>\s]+)>/u.exec(value.trim());
   return angleMatch?.[1]?.trim() ?? value.trim();
 }
 

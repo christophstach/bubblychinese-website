@@ -5,9 +5,9 @@ export type ButtonVariant = "primary" | "coral" | "secondary" | "ghost";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonClassesOptions {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  class?: string;
+  variant?: ButtonVariant | undefined;
+  size?: ButtonSize | undefined;
+  class?: string | undefined;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -32,9 +32,9 @@ export function buttonClasses(options: ButtonClassesOptions = {}): string {
 }
 
 export interface ButtonProps extends Omit<JSX.ButtonHTMLAttributes<HTMLButtonElement>, "class"> {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  class?: string;
+  variant?: ButtonVariant | undefined;
+  size?: ButtonSize | undefined;
+  class?: string | undefined;
 }
 
 export function Button(props: ButtonProps) {

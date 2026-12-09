@@ -18,7 +18,7 @@ export const Route = createRootRoute({
 function RootLayout() {
   const origin = getSiteOrigin();
   const appUrl = getAppUrl();
-  const normalizedAppUrl = appUrl.replace(/\/+$/, "");
+  const normalizedAppUrl = appUrl.replace(/\/+$/u, "");
 
   const orgSameAs = [SITE_META.instagramUrl, SITE_META.youtubeUrl];
   if (normalizedAppUrl && normalizedAppUrl !== origin) {
@@ -151,7 +151,9 @@ function RouteErrorView(props: { error: Error; reset: () => void }) {
         <button
           id="error-retry-button"
           type="button"
-          onClick={() => props.reset()}
+          onClick={() => {
+            props.reset();
+          }}
           class={buttonClasses({ variant: "primary", size: "md" })}
         >
           Try Again

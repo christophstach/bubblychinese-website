@@ -22,8 +22,26 @@ export function SiteHeader() {
   const location = useLocation();
   const appUrl = getAppUrl();
 
-  let headerRef: HTMLElement | undefined = undefined;
-  let menuButtonRef: HTMLButtonElement | undefined = undefined;
+  let headerRef: HTMLElement | undefined;
+  let menuButtonRef: HTMLButtonElement | undefined;
+
+  const closeMobile = () => {
+    setMobileOpen(false);
+  };
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      setMobileOpen(false);
+      menuButtonRef?.focus();
+    }
+  };
+
+  const handlePointerDown = (event: PointerEvent) => {
+    const target = event.target;
+    if (headerRef && target instanceof Node && !headerRef.contains(target)) {
+      setMobileOpen(false);
+    }
+  };
 
   createEffect(
     () => location().pathname,
@@ -39,20 +57,6 @@ export function SiteHeader() {
         return;
       }
 
-      const handleKeyDown = (event: KeyboardEvent) => {
-        if (event.key === "Escape") {
-          setMobileOpen(false);
-          menuButtonRef?.focus();
-        }
-      };
-
-      const handlePointerDown = (event: PointerEvent) => {
-        const target = event.target;
-        if (headerRef && target instanceof Node && !headerRef.contains(target)) {
-          setMobileOpen(false);
-        }
-      };
-
       document.addEventListener("keydown", handleKeyDown);
       document.addEventListener("pointerdown", handlePointerDown);
       return () => {
@@ -61,8 +65,6 @@ export function SiteHeader() {
       };
     },
   );
-
-  const closeMobile = () => setMobileOpen(false);
 
   return (
     <header
@@ -140,7 +142,9 @@ export function SiteHeader() {
             aria-expanded={mobileOpen() ? "true" : "false"}
             aria-controls="mobile-nav-drawer"
             aria-label={mobileOpen() ? "Close navigation menu" : "Open navigation menu"}
-            onClick={() => setMobileOpen((open) => !open)}
+            onClick={() => {
+              setMobileOpen((open) => !open);
+            }}
             class="bc-header__menu-btn"
           >
             <Show
