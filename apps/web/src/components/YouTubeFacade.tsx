@@ -80,7 +80,9 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
                   id={buttonId()}
                   type="button"
                   aria-label={`Play video: ${title()}`}
-                  onClick={() => setIsPlaying(true)}
+                  onClick={() => {
+                    setIsPlaying(true);
+                  }}
                   class="bc-video__play-btn"
                 >
                   <span class="bc-video__play-circle">

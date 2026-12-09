@@ -5,14 +5,16 @@ import { getCalendlyUrl } from "../lib/env";
 import {
   EMAIL_PATTERN,
   INQUIRY_LIMITS,
+  isInquiryLevel,
+  isInquiryPlan,
   type InquiryLevel,
   type InquiryPlan,
 } from "../lib/inquiry-schema";
 
 export interface BookingFormProps {
-  initialPlan?: InquiryPlan;
-  initialCourse?: string;
-  submitVariant?: "coral" | "primary" | "secondary";
+  initialPlan?: InquiryPlan | undefined;
+  initialCourse?: string | undefined;
+  submitVariant?: "coral" | "primary" | "secondary" | undefined;
 }
 
 interface LevelOption {
@@ -46,6 +48,38 @@ type SubmitState =
   | { readonly status: "submitting" }
   | { readonly status: "success"; readonly referenceId: string; readonly message: string }
   | { readonly status: "error"; readonly message: string; readonly showDirectFallback?: boolean };
+
+type InquiryApiResponse =
+  | { readonly ok: true; readonly referenceId: string; readonly message: string }
+  | { readonly ok: false; readonly error?: string; readonly message?: string };
+
+function parseInquiryResponse(value: unknown): InquiryApiResponse | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return null;
+  }
+
+  const ok: unknown = Reflect.get(value, "ok");
+  if (ok === true) {
+    const referenceId: unknown = Reflect.get(value, "referenceId");
+    const message: unknown = Reflect.get(value, "message");
+    if (typeof referenceId === "string" && typeof message === "string") {
+      return { ok: true, referenceId, message };
+    }
+    return null;
+  }
+
+  if (ok === false) {
+    const error: unknown = Reflect.get(value, "error");
+    const message: unknown = Reflect.get(value, "message");
+    return {
+      ok: false,
+      ...(typeof error === "string" ? { error } : {}),
+      ...(typeof message === "string" ? { message } : {}),
+    };
+  }
+
+  return null;
+}
 
 export function BookingForm(props: BookingFormProps) {
   const selectedCourse = createMemo(() =>
@@ -130,7 +164,8 @@ export function BookingForm(props: BookingFormProps) {
     setSubmitState({ status: "submitting" });
 
     try {
-      const coursePrefix = selectedCourse() ? `[Interested in ${selectedCourse()!.title}] ` : "";
+      const course = selectedCourse();
+      const coursePrefix = course ? `[Interested in ${course.title}] ` : "";
       const response = await fetch("/api/inquiry", {
         method: "POST",
         headers: {
@@ -146,15 +181,11 @@ export function BookingForm(props: BookingFormProps) {
         }),
       });
 
-      let data:
-        | { ok: true; referenceId: string; message: string }
-        | { ok: false; error?: string; message?: string }
-        | null = null;
+      let data: InquiryApiResponse | null = null;
 
       try {
-        data = (await response.json()) as
-          | { ok: true; referenceId: string; message: string }
-          | { ok: false; error?: string; message?: string };
+        const rawData: unknown = await response.json();
+        data = parseInquiryResponse(rawData);
       } catch {
         data = null;
       }
@@ -162,10 +193,12 @@ export function BookingForm(props: BookingFormProps) {
       if (!response.ok || !data || !data.ok) {
         const errorCode = data && !data.ok ? data.error : undefined;
         const isUnconfigured = response.status === 503 || errorCode === "delivery_unconfigured";
+        const serverMessage =
+          data && !data.ok && data.message && data.message.length > 0 ? data.message : undefined;
         setSubmitState({
           status: "error",
           message:
-            (data && !data.ok && data.message) ||
+            serverMessage ??
             "We couldn't submit your inquiry right now. Please try again or book directly on Calendly.",
           showDirectFallback: isUnconfigured || response.status >= 500,
         });
@@ -208,8 +241,22 @@ export function BookingForm(props: BookingFormProps) {
       .join(" ");
   };
 
+  const messagePlaceholder = () => {
+    const course = selectedCourse();
+    return course
+      ? `Share your goals for ${course.title}, time zone, and Traditional vs. Simplified preference...`
+      : "Share your goals, time zone, Traditional vs. Simplified preference, or any upcoming trips or projects...";
+  };
+
   return (
-    <form id="booking-inquiry-form" onSubmit={handleSubmit} novalidate class="bc-panel bc-form">
+    <form
+      id="booking-inquiry-form"
+      onSubmit={(event) => {
+        void handleSubmit(event);
+      }}
+      novalidate
+      class="bc-panel bc-form"
+    >
       <div class="bc-form__header">
         <p class="bc-eyebrow">Send a Message</p>
         <h2 class="bc-form__title">Prefer to write first?</h2>
@@ -233,7 +280,9 @@ export function BookingForm(props: BookingFormProps) {
               tabindex={-1}
               autocomplete="new-password"
               value={honeypot()}
-              onInput={(event) => setHoneypot(event.currentTarget.value)}
+              onInput={(event) => {
+                setHoneypot(event.currentTarget.value);
+              }}
             />
           </label>
         </div>
@@ -316,7 +365,12 @@ export function BookingForm(props: BookingFormProps) {
                 id="inquiry-plan"
                 name="plan"
                 value={plan()}
-                onChange={(event) => setPlan(event.currentTarget.value as InquiryPlan)}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  if (isInquiryPlan(next)) {
+                    setPlan(next);
+                  }
+                }}
                 class="bc-form__control bc-form__control--select"
               >
                 <For each={PRICING_TIERS}>
@@ -333,7 +387,12 @@ export function BookingForm(props: BookingFormProps) {
                 id="inquiry-level"
                 name="level"
                 value={level()}
-                onChange={(event) => setLevel(event.currentTarget.value as InquiryLevel)}
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  if (isInquiryLevel(next)) {
+                    setLevel(next);
+                  }
+                }}
                 class="bc-form__control bc-form__control--select"
               >
                 <For each={LEVEL_OPTIONS}>
@@ -355,11 +414,7 @@ export function BookingForm(props: BookingFormProps) {
               rows={4}
               required
               maxlength={INQUIRY_LIMITS.messageMax}
-              placeholder={
-                selectedCourse()
-                  ? `Share your goals for ${selectedCourse()!.title}, time zone, and Traditional vs. Simplified preference...`
-                  : "Share your goals, time zone, Traditional vs. Simplified preference, or any upcoming trips or projects..."
-              }
+              placeholder={messagePlaceholder()}
               value={message()}
               aria-invalid={errors().message ? "true" : "false"}
               aria-describedby={messageDescribedBy()}

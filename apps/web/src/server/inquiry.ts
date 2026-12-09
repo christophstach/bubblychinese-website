@@ -10,7 +10,7 @@ import {
 
 export { INQUIRY_LEVELS, INQUIRY_LIMITS, INQUIRY_PLANS, type InquiryLevel, type InquiryPlan };
 
-const NO_NEWLINES_PATTERN = /^[^\r\n]+$/;
+const NO_NEWLINES_PATTERN = /^[^\r\n]+$/u;
 
 export const InquirySchema = Schema.Struct({
   name: Schema.Trim.pipe(
@@ -130,17 +130,17 @@ export function isCloudflareSendEmailBinding(value: unknown): value is Cloudflar
 const DEFAULT_SENDER_NAME = "Bubbly Chinese";
 const DEFAULT_SENDER_EMAIL = "noreply@bubblychinese.academy";
 
-export function parseInquirySenderAddress(raw: string | undefined): CloudflareEmailAddress {
+export function parseInquirySenderAddress(raw?: string): CloudflareEmailAddress {
   const trimmed = raw?.trim();
   if (!trimmed) {
     return { name: DEFAULT_SENDER_NAME, email: DEFAULT_SENDER_EMAIL };
   }
 
-  const angleMatch = /^(.*?)<([^<>\s]+@[^<>\s]+)>\s*$/.exec(trimmed);
+  const angleMatch = /^(.*?)<([^<>\s]+@[^<>\s]+)>\s*$/u.exec(trimmed);
   if (angleMatch) {
     const rawName = (angleMatch[1] ?? "")
       .trim()
-      .replace(/^["']|["']$/g, "")
+      .replaceAll(/^["']|["']$/gu, "")
       .trim();
     const email = (angleMatch[2] ?? "").trim();
     return {
@@ -161,8 +161,9 @@ function extractEmailAddress(raw: string | undefined): string | undefined {
     return undefined;
   }
 
-  const angleMatch = /<([^<>\s]+@[^<>\s]+)>/.exec(trimmed);
-  return angleMatch?.[1]?.trim() || trimmed;
+  const angleMatch = /<([^<>\s]+@[^<>\s]+)>/u.exec(trimmed);
+  const extracted = angleMatch?.[1]?.trim();
+  return extracted && extracted.length > 0 ? extracted : trimmed;
 }
 
 export interface InquiryRuntimeEnv {
@@ -477,8 +478,12 @@ async function verifyTurnstileToken(
     if (!response.ok) {
       return false;
     }
-    const result = (await response.json()) as { success?: boolean };
-    return result.success === true;
+    const rawResult: unknown = await response.json();
+    return (
+      typeof rawResult === "object" &&
+      rawResult !== null &&
+      Reflect.get(rawResult, "success") === true
+    );
   } catch {
     return false;
   }
@@ -519,7 +524,7 @@ export async function handleInquiryRequest(
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const env = options.env ?? {};
-  const limiter = options.rateLimiter === undefined ? defaultRateLimiter : options.rateLimiter;
+  const limiter = options.rateLimiter ?? defaultRateLimiter;
   const clientKey = extractClientKey(request);
 
   if (limiter !== false) {

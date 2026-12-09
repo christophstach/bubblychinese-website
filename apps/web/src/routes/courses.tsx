@@ -15,46 +15,8 @@ export const Route = createFileRoute("/courses")({
   component: CoursesPage,
 });
 
-function CoursesPage() {
-  const origin = getSiteOrigin();
-
-  usePageSeo({
-    title: "Mandarin Courses",
-    description:
-      "Explore 1-on-1 Mandarin courses with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese on Zoom.",
-    path: "/courses",
-    ogImage: "/images/og-courses.jpg",
-    ogImageAlt:
-      "Bubbly Chinese 1-on-1 Mandarin courses — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
-    jsonLdKey: "jsonld:courses",
-    jsonLd: [
-      createBreadcrumbJsonLd(origin, [
-        { name: "Home", path: "/" },
-        { name: "Courses", path: "/courses" },
-      ]),
-      {
-        "@type": "ItemList",
-        name: "Bubbly Chinese Courses",
-        itemListElement: ALL_COURSES.map((course, index) => ({
-          "@type": "ListItem",
-          position: index + 1,
-          item: {
-            "@type": "Course",
-            name: course.title,
-            description: course.description,
-            url: `${origin}/courses#${course.id}`,
-            provider: {
-              "@type": "EducationalOrganization",
-              name: SITE_META.name,
-              sameAs: origin,
-            },
-          },
-        })),
-      },
-    ],
-  });
-
-  const renderCourseDetail = (course: CourseItem) => (
+function renderCourseDetail(course: CourseItem) {
+  return (
     <article id={course.id} class="bc-course-detail">
       <Card variant="elevated" class="bc-course-detail__card">
         <div class="bc-course-detail__main">
@@ -117,6 +79,46 @@ function CoursesPage() {
       </Card>
     </article>
   );
+}
+
+function CoursesPage() {
+  const origin = getSiteOrigin();
+
+  usePageSeo({
+    title: "Mandarin Courses",
+    description:
+      "Explore 1-on-1 Mandarin courses with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese on Zoom.",
+    path: "/courses",
+    ogImage: "/images/og-courses.jpg",
+    ogImageAlt:
+      "Bubbly Chinese 1-on-1 Mandarin courses — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
+    jsonLdKey: "jsonld:courses",
+    jsonLd: [
+      createBreadcrumbJsonLd(origin, [
+        { name: "Home", path: "/" },
+        { name: "Courses", path: "/courses" },
+      ]),
+      {
+        "@type": "ItemList",
+        name: "Bubbly Chinese Courses",
+        itemListElement: ALL_COURSES.map((course, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          item: {
+            "@type": "Course",
+            name: course.title,
+            description: course.description,
+            url: `${origin}/courses#${course.id}`,
+            provider: {
+              "@type": "EducationalOrganization",
+              name: SITE_META.name,
+              sameAs: origin,
+            },
+          },
+        })),
+      },
+    ],
+  });
 
   return (
     <div class="bc-container bc-page-shell">

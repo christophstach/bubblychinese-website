@@ -1,7 +1,12 @@
 import { SITE_META } from "../data/content";
 
+function nonEmpty(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed && trimmed.length > 0 ? trimmed : undefined;
+}
+
 export function getAppUrl(): string {
-  return import.meta.env.VITE_APP_URL?.trim() || SITE_META.defaultAppUrl;
+  return nonEmpty(import.meta.env.VITE_APP_URL) ?? SITE_META.defaultAppUrl;
 }
 
 export function getAppHostname(): string {
@@ -13,21 +18,22 @@ export function getAppHostname(): string {
 }
 
 export function getSiteOrigin(): string {
-  return (import.meta.env.VITE_SITE_URL?.trim() || "https://bubblychinese.academy").replace(
-    /\/+$/,
+  return (nonEmpty(import.meta.env.VITE_SITE_URL) ?? "https://bubblychinese.academy").replace(
+    /\/+$/u,
     "",
   );
 }
 
 export function getCalendlyIntroUrl(): string {
   const override =
-    import.meta.env.VITE_CALENDLY_INTRO_URL?.trim() || import.meta.env.VITE_CALENDLY_URL?.trim();
-  return override || SITE_META.calendlyIntroUrl;
+    nonEmpty(import.meta.env.VITE_CALENDLY_INTRO_URL) ??
+    nonEmpty(import.meta.env.VITE_CALENDLY_URL);
+  return override ?? SITE_META.calendlyIntroUrl;
 }
 
 export function getCalendlyClassUrl(): string {
-  const override = import.meta.env.VITE_CALENDLY_CLASS_URL?.trim();
-  return override || SITE_META.calendlyClassUrl;
+  const override = nonEmpty(import.meta.env.VITE_CALENDLY_CLASS_URL);
+  return override ?? SITE_META.calendlyClassUrl;
 }
 
 export function getCalendlyUrl(plan?: string): string {

@@ -10,7 +10,7 @@ export function createAppRouter(options?: { url?: string }) {
 
   return createRouter({
     routeTree,
-    history,
+    ...(history ? { history } : {}),
     defaultPreload: "intent",
     scrollRestoration: true,
   });

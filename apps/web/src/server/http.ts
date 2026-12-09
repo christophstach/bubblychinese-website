@@ -15,13 +15,18 @@ function readEnvString(env: RuntimeEnv, key: string): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function isRecord(value: unknown): value is RuntimeEnv {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function readRuntimeEnv(request: Request): RuntimeEnv {
   const cfEnv = (
     request as Request & {
       runtime?: { cloudflare?: { env?: RuntimeEnv } };
     }
   ).runtime?.cloudflare?.env;
-  const globalEnv = (globalThis as { __env__?: RuntimeEnv }).__env__;
+  const rawGlobalEnv: unknown = Reflect.get(globalThis, "__env__");
+  const globalEnv = isRecord(rawGlobalEnv) ? rawGlobalEnv : undefined;
   const nodeEnv = typeof process !== "undefined" ? process.env : undefined;
 
   const merged: RuntimeEnv = {
@@ -39,14 +44,19 @@ export function readRuntimeEnv(request: Request): RuntimeEnv {
 }
 
 export function toInquiryRuntimeEnv(env: RuntimeEnv): InquiryRuntimeEnv {
+  const toEmail = readEnvString(env, "INQUIRY_TO_EMAIL");
+  const fromEmail = readEnvString(env, "INQUIRY_FROM_EMAIL");
+  const webhookUrl = readEnvString(env, "INQUIRY_WEBHOOK_URL");
+  const turnstileSecretKey = readEnvString(env, "TURNSTILE_SECRET_KEY");
+
   return {
     ...(isCloudflareSendEmailBinding(env.INQUIRY_EMAIL)
       ? { INQUIRY_EMAIL: env.INQUIRY_EMAIL }
       : {}),
-    INQUIRY_TO_EMAIL: readEnvString(env, "INQUIRY_TO_EMAIL"),
-    INQUIRY_FROM_EMAIL: readEnvString(env, "INQUIRY_FROM_EMAIL"),
-    INQUIRY_WEBHOOK_URL: readEnvString(env, "INQUIRY_WEBHOOK_URL"),
-    TURNSTILE_SECRET_KEY: readEnvString(env, "TURNSTILE_SECRET_KEY"),
+    ...(toEmail !== undefined ? { INQUIRY_TO_EMAIL: toEmail } : {}),
+    ...(fromEmail !== undefined ? { INQUIRY_FROM_EMAIL: fromEmail } : {}),
+    ...(webhookUrl !== undefined ? { INQUIRY_WEBHOOK_URL: webhookUrl } : {}),
+    ...(turnstileSecretKey !== undefined ? { TURNSTILE_SECRET_KEY: turnstileSecretKey } : {}),
   };
 }
 
@@ -60,16 +70,16 @@ export function isNonProductionRequest(url: URL, env: RuntimeEnv): boolean {
 }
 
 export function resolveConfiguredSiteOrigin(env: RuntimeEnv): string {
-  const configured = readEnvString(env, "SITE_URL") || readEnvString(env, "VITE_SITE_URL");
+  const configured = readEnvString(env, "SITE_URL") ?? readEnvString(env, "VITE_SITE_URL");
   if (configured) {
-    return configured.replace(/\/+$/, "");
+    return configured.replace(/\/+$/u, "");
   }
   return getSiteOrigin();
 }
 
 export function buildTrailingSlashRedirect(url: URL): Response | undefined {
   if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
-    const normalizedPath = url.pathname.replace(/\/+$/, "") || "/";
+    const normalizedPath = url.pathname.replace(/\/+$/u, "") || "/";
     const target = `${normalizedPath}${url.search}`;
     return new Response(null, {
       status: 308,
