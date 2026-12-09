@@ -1,1 +1,1 @@
-export const INFRA_APP_NAME = "bubblychinese-website";
+export { INFRA_APP_NAME, default as stack } from "./alchemy.run";

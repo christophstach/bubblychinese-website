@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "plan": "alchemy plan --config src/alchemy.run.ts",
+    "deploy": "alchemy deploy --config src/alchemy.run.ts",
+    "destroy": "alchemy destroy --config src/alchemy.run.ts",
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
