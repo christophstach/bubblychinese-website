@@ -1,5 +1,5 @@
 import { BobaMascot, buttonClasses } from "@bubbly/ui";
-import { Link } from "@tanstack/solid-router";
+import { Link, useLocation } from "@tanstack/solid-router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { SITE_META } from "../data/content";
 import { getAppUrl } from "../lib/env";
@@ -19,7 +19,18 @@ const NAV_ITEMS: readonly NavItem[] = [
 
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = createSignal(false);
+  const location = useLocation();
   const appUrl = getAppUrl();
+
+  let headerRef: HTMLElement | undefined = undefined;
+  let menuButtonRef: HTMLButtonElement | undefined = undefined;
+
+  createEffect(
+    () => location().pathname,
+    () => {
+      setMobileOpen(false);
+    },
+  );
 
   createEffect(
     () => mobileOpen(),
@@ -31,12 +42,22 @@ export function SiteHeader() {
       const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === "Escape") {
           setMobileOpen(false);
+          menuButtonRef?.focus();
+        }
+      };
+
+      const handlePointerDown = (event: PointerEvent) => {
+        const target = event.target;
+        if (headerRef && target instanceof Node && !headerRef.contains(target)) {
+          setMobileOpen(false);
         }
       };
 
       document.addEventListener("keydown", handleKeyDown);
+      document.addEventListener("pointerdown", handlePointerDown);
       return () => {
         document.removeEventListener("keydown", handleKeyDown);
+        document.removeEventListener("pointerdown", handlePointerDown);
       };
     },
   );
@@ -44,7 +65,12 @@ export function SiteHeader() {
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <header class="bc-header">
+    <header
+      ref={(el) => {
+        headerRef = el;
+      }}
+      class="bc-header"
+    >
       <div class="bc-container bc-header__inner">
         <Link id="header-brand-link" to="/" onClick={closeMobile} class="bc-header__brand">
           <span class="bc-header__brand-avatar">
@@ -106,6 +132,9 @@ export function SiteHeader() {
           </span>
 
           <button
+            ref={(el) => {
+              menuButtonRef = el;
+            }}
             id="mobile-menu-toggle"
             type="button"
             aria-expanded={mobileOpen() ? "true" : "false"}

@@ -2,35 +2,31 @@ import { BobaMascot, buttonClasses } from "@bubbly/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { BookingForm } from "../components/BookingForm";
-import { BOOKING_STEPS, SITE_META } from "../data/content";
-import { getCalendlyClassUrl, getCalendlyIntroUrl, getCalendlyUrl } from "../lib/env";
-import { usePageSeo } from "../lib/seo";
-import type { InquiryPlan } from "../server/inquiry";
-
-const VALID_PLANS: readonly InquiryPlan[] = [
-  "consultation",
-  "trial",
-  "pack-6",
-  "pack-10",
-  "pack-24",
-];
+import { BOOKING_STEPS, isCourseId, SITE_META } from "../data/content";
+import {
+  getCalendlyClassUrl,
+  getCalendlyIntroUrl,
+  getCalendlyUrl,
+  getSiteOrigin,
+} from "../lib/env";
+import { isInquiryPlan, type InquiryPlan } from "../lib/inquiry-schema";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 
 interface BookSearch {
   plan?: InquiryPlan;
-}
-
-function isInquiryPlan(value: unknown): value is InquiryPlan {
-  return typeof value === "string" && (VALID_PLANS as readonly string[]).includes(value);
+  course?: string;
 }
 
 export const Route = createFileRoute("/book")({
   validateSearch: (search: Record<string, unknown>): BookSearch => ({
     plan: isInquiryPlan(search.plan) ? search.plan : undefined,
+    course: isCourseId(search.course) ? search.course : undefined,
   }),
   component: BookPage,
 });
 
 function BookPage() {
+  const origin = getSiteOrigin();
   const search = Route.useSearch();
   const isClassPlan = () => {
     const selected = search().plan;
@@ -45,6 +41,11 @@ function BookPage() {
     description:
       "Book your free 30-minute Mandarin learning consultation or 1-on-1 trial class with Ines on Zoom. Reply within 24 hours.",
     path: "/book",
+    jsonLdKey: "jsonld:book",
+    jsonLd: createBreadcrumbJsonLd(origin, [
+      { name: "Home", path: "/" },
+      { name: "Book a Call", path: "/book" },
+    ]),
   });
 
   return (
@@ -60,7 +61,7 @@ function BookPage() {
 
       <div class="bc-book-grid">
         <div class="bc-book-grid__main">
-          <BookingForm initialPlan={search().plan} />
+          <BookingForm initialPlan={search().plan} initialCourse={search().course} />
         </div>
 
         <aside aria-label="What happens next" class="bc-book-grid__aside">
@@ -73,8 +74,8 @@ function BookPage() {
             </h2>
             <p class="bc-calendly__text">
               {isClassPlan()
-                ? "Ready to jump straight into a 50-minute 1-on-1 Zoom class? Pick a time directly on Ines’s calendar, or use the form alongside for general questions."
-                : "Prefer to pick a time slot right away? Choose a free 30-minute Zoom intro session directly on Ines’s calendar, or use the message form alongside for general questions."}
+                ? "Ready to jump straight into a 50-minute 1-on-1 Zoom class? Pick a time directly on Ines’s calendar, or send a quick message via the inquiry form."
+                : "Prefer to pick a time slot right away? Choose a free 30-minute Zoom intro session directly on Ines’s calendar, or send a message via the inquiry form."}
             </p>
             <div class="bc-calendly__action">
               <a
@@ -121,11 +122,7 @@ function BookPage() {
                 <p class="bc-eyebrow">What Happens Next</p>
                 <h2 class="bc-next-steps__title">3 steps to your first lesson</h2>
               </div>
-              <BobaMascot
-                mood="studying"
-                size={64}
-                label="Studying Bubbly Chinese boba mascot with glasses and flashcard"
-              />
+              <BobaMascot mood="studying" size={64} />
             </div>
 
             <ol class="bc-next-steps__list">
@@ -144,7 +141,7 @@ function BookPage() {
                           rel="noopener noreferrer"
                           class="bc-steps__link"
                         >
-                          Open Google Learning Needs Form ↗
+                          Optional: Extended Google Questionnaire ↗
                         </a>
                       )}
                     </div>
@@ -157,9 +154,9 @@ function BookPage() {
           <div class="bc-good-to-know">
             <p class="bc-eyebrow">Good to Know</p>
             <ul class="bc-good-to-know__list">
-              <li>• All classes are live 1-on-1 sessions on Zoom.</li>
-              <li>• Choose Traditional or Simplified Chinese (or both!).</li>
-              <li>• PayPal, Wise, and Taiwan bank transfer accepted when you enroll.</li>
+              <li>All classes are live 1-on-1 sessions on Zoom.</li>
+              <li>Choose Traditional or Simplified Chinese (or both!).</li>
+              <li>PayPal, Wise, and Taiwan bank transfer accepted when you enroll.</li>
             </ul>
           </div>
         </aside>

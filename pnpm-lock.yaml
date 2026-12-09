@@ -197,10 +197,10 @@ importers:
         specifier: workspace:*
         version: link:../../packages/ui
       '@fontsource-variable/fraunces':
-        specifier: latest
+        specifier: ^5.3.1
         version: 5.3.1
       '@fontsource-variable/plus-jakarta-sans':
-        specifier: latest
+        specifier: ^5.3.1
         version: 5.3.1
       '@solidjs/web':
         specifier: ^2.0.5

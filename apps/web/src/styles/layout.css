@@ -152,6 +152,7 @@
     margin: -1px;
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
     white-space: nowrap;
     border: 0;
   }
@@ -171,6 +172,11 @@
 
   .bc-font-cjk {
     font-family: var(--font-cjk);
+  }
+
+  .bc-font-cjk:lang(zh-Hans),
+  :lang(zh-Hans) {
+    font-family: var(--font-cjk-sc);
   }
 
   .bc-panel {

@@ -20,8 +20,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: Format, Lint, Typecheck & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
   deploy:
     name: Deploy (${{ matrix.stage }})
+    needs: check
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -54,11 +87,60 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Compute stage URLs
+        env:
+          STAGE: ${{ matrix.stage }}
+          CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
+          RAW_SITE_URL: ${{ vars.VITE_SITE_URL || vars.SITE_URL }}
+          RAW_STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL }}
+          RAW_APP_URL: ${{ vars.VITE_APP_URL }}
+        run: |
+          if [ "$STAGE" = "production" ]; then
+            if [ -n "$RAW_SITE_URL" ]; then
+              EFFECTIVE_SITE_URL="$RAW_SITE_URL"
+            elif [ -n "$CUSTOM_DOMAIN" ]; then
+              EFFECTIVE_SITE_URL="https://${CUSTOM_DOMAIN}"
+            else
+              EFFECTIVE_SITE_URL="https://bubblychinese.academy"
+            fi
+
+            if [ -n "$RAW_APP_URL" ]; then
+              EFFECTIVE_APP_URL="$RAW_APP_URL"
+            elif [ -n "$CUSTOM_DOMAIN" ]; then
+              EFFECTIVE_APP_URL="https://app.${CUSTOM_DOMAIN}"
+            else
+              EFFECTIVE_APP_URL="https://app.bubblychinese.academy"
+            fi
+          else
+            if [ -n "$RAW_STAGING_SITE_URL" ]; then
+              EFFECTIVE_SITE_URL="$RAW_STAGING_SITE_URL"
+            elif [ -n "$CUSTOM_DOMAIN" ]; then
+              EFFECTIVE_SITE_URL="https://${STAGE}.${CUSTOM_DOMAIN}"
+            else
+              EFFECTIVE_SITE_URL="https://bubblychinese-website-staging.bubblychinese.workers.dev"
+            fi
+
+            if [ -n "$CUSTOM_DOMAIN" ]; then
+              EFFECTIVE_APP_URL="https://${STAGE}-app.${CUSTOM_DOMAIN}"
+            elif [ -n "$RAW_APP_URL" ]; then
+              EFFECTIVE_APP_URL="$RAW_APP_URL"
+            else
+              EFFECTIVE_APP_URL="https://app.bubblychinese.academy"
+            fi
+          fi
+
+          {
+            echo "EFFECTIVE_SITE_URL=${EFFECTIVE_SITE_URL}"
+            echo "EFFECTIVE_APP_URL=${EFFECTIVE_APP_URL}"
+          } >> "$GITHUB_ENV"
+
       - name: Build @bubbly/web
         env:
-          VITE_SITE_URL: ${{ vars.VITE_SITE_URL || vars.SITE_URL }}
-          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+          VITE_SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
+          VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
           VITE_CALENDLY_URL: ${{ vars.VITE_CALENDLY_URL }}
+          VITE_CALENDLY_INTRO_URL: ${{ vars.VITE_CALENDLY_INTRO_URL }}
+          VITE_CALENDLY_CLASS_URL: ${{ vars.VITE_CALENDLY_CLASS_URL }}
         run: pnpm --filter @bubbly/web build
 
       - name: Deploy with Alchemy
@@ -66,6 +148,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
-          SITE_URL: ${{ vars.SITE_URL }}
-          VITE_APP_URL: ${{ vars.VITE_APP_URL }}
+          SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
+          VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          INQUIRY_TO_EMAIL: ${{ vars.INQUIRY_TO_EMAIL || secrets.INQUIRY_TO_EMAIL }}
+          INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
+          INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
         run: pnpm --filter @bubbly/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ matrix.stage }}" --yes

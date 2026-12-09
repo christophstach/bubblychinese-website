@@ -1,10 +1,17 @@
 import { Button } from "@bubbly/ui";
-import { createSignal, For, Show } from "solid-js";
-import { PRICING_TIERS } from "../data/content";
-import type { InquiryLevel, InquiryPlan } from "../server/inquiry";
+import { createMemo, createSignal, For, Show } from "solid-js";
+import { ALL_COURSES, PRICING_TIERS, SITE_META, type PricingTier } from "../data/content";
+import { getCalendlyUrl } from "../lib/env";
+import {
+  EMAIL_PATTERN,
+  INQUIRY_LIMITS,
+  type InquiryLevel,
+  type InquiryPlan,
+} from "../lib/inquiry-schema";
 
 export interface BookingFormProps {
   initialPlan?: InquiryPlan;
+  initialCourse?: string;
 }
 
 interface LevelOption {
@@ -13,11 +20,19 @@ interface LevelOption {
 }
 
 const LEVEL_OPTIONS: readonly LevelOption[] = [
-  { value: "complete-beginner", label: "Complete Beginner (Zero Chinese yet)" },
-  { value: "beginner", label: "Beginner (Know basic phrases / HSK 1–2)" },
-  { value: "intermediate", label: "Intermediate (Can hold simple conversations)" },
-  { value: "advanced", label: "Advanced (Fluent or professional goals)" },
+  { value: "complete-beginner", label: "Complete Beginner" },
+  { value: "beginner", label: "Beginner (HSK 1–2)" },
+  { value: "intermediate", label: "Intermediate (Conversing)" },
+  { value: "advanced", label: "Advanced (Fluent / Work)" },
 ];
+
+const PLAN_OPTION_LABELS: Record<PricingTier["id"], string> = {
+  consultation: "Free Intro Call (30 min · Free)",
+  trial: "Trial Class (50 min · $20)",
+  "pack-6": "6 Classes ($38/ea · $228)",
+  "pack-10": "10 Classes ($35/ea · $350)",
+  "pack-24": "24 Classes ($30/ea · $720)",
+};
 
 interface FieldErrors {
   name?: string;
@@ -29,17 +44,19 @@ type SubmitState =
   | { readonly status: "idle" }
   | { readonly status: "submitting" }
   | { readonly status: "success"; readonly referenceId: string; readonly message: string }
-  | { readonly status: "error"; readonly message: string };
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  | { readonly status: "error"; readonly message: string; readonly showDirectFallback?: boolean };
 
 export function BookingForm(props: BookingFormProps) {
+  const selectedCourse = createMemo(() =>
+    ALL_COURSES.find((course) => course.id === props.initialCourse),
+  );
+
   const [name, setName] = createSignal("");
   const [email, setEmail] = createSignal("");
   const [plan, setPlan] = createSignal<InquiryPlan>(() => props.initialPlan ?? "consultation");
   const [level, setLevel] = createSignal<InquiryLevel>("complete-beginner");
   const [message, setMessage] = createSignal("");
-  const [website, setWebsite] = createSignal("");
+  const [honeypot, setHoneypot] = createSignal("");
   const [errors, setErrors] = createSignal<FieldErrors>({});
   const [submitState, setSubmitState] = createSignal<SubmitState>({ status: "idle" });
 
@@ -49,23 +66,50 @@ export function BookingForm(props: BookingFormProps) {
     const trimmedEmail = email().trim();
     const trimmedMessage = message().trim();
 
-    if (trimmedName.length < 2) {
-      nextErrors.name = "Please enter your name (at least 2 characters).";
-    } else if (trimmedName.length > 100) {
-      nextErrors.name = "Name must be at most 100 characters.";
+    if (trimmedName.length < INQUIRY_LIMITS.nameMin) {
+      nextErrors.name = `Please enter your name (at least ${INQUIRY_LIMITS.nameMin} characters).`;
+    } else if (trimmedName.length > INQUIRY_LIMITS.nameMax) {
+      nextErrors.name = `Name must be at most ${INQUIRY_LIMITS.nameMax} characters.`;
     }
 
-    if (!EMAIL_PATTERN.test(trimmedEmail)) {
+    if (!EMAIL_PATTERN.test(trimmedEmail) || trimmedEmail.length > INQUIRY_LIMITS.emailMax) {
       nextErrors.email = "Please provide a valid email address.";
     }
 
-    if (trimmedMessage.length < 10) {
-      nextErrors.message = "Please share at least 10 characters about your learning goals.";
-    } else if (trimmedMessage.length > 2000) {
-      nextErrors.message = "Message must be at most 2000 characters.";
+    if (trimmedMessage.length < INQUIRY_LIMITS.messageMin) {
+      nextErrors.message = `Please share at least ${INQUIRY_LIMITS.messageMin} characters about your learning goals.`;
+    } else if (trimmedMessage.length > INQUIRY_LIMITS.messageMax) {
+      nextErrors.message = `Message must be at most ${INQUIRY_LIMITS.messageMax} characters.`;
     }
 
     return nextErrors;
+  };
+
+  const clearFieldError = (field: keyof FieldErrors) => {
+    if (!errors()[field]) {
+      return;
+    }
+    setErrors((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const focusFirstInvalidField = (validationErrors: FieldErrors) => {
+    if (typeof document === "undefined") {
+      return;
+    }
+    const targetId = validationErrors.name
+      ? "inquiry-name"
+      : validationErrors.email
+        ? "inquiry-email"
+        : validationErrors.message
+          ? "inquiry-message"
+          : undefined;
+    if (targetId) {
+      document.getElementById(targetId)?.focus();
+    }
   };
 
   const handleSubmit = async (event: SubmitEvent) => {
@@ -78,12 +122,14 @@ export function BookingForm(props: BookingFormProps) {
         status: "error",
         message: "Please review the highlighted fields before sending.",
       });
+      focusFirstInvalidField(validationErrors);
       return;
     }
 
     setSubmitState({ status: "submitting" });
 
     try {
+      const coursePrefix = selectedCourse() ? `[Interested in ${selectedCourse()!.title}] ` : "";
       const response = await fetch("/api/inquiry", {
         method: "POST",
         headers: {
@@ -94,21 +140,33 @@ export function BookingForm(props: BookingFormProps) {
           email: email().trim(),
           plan: plan(),
           level: level(),
-          message: message().trim(),
-          website: website(),
+          message: `${coursePrefix}${message().trim()}`.slice(0, INQUIRY_LIMITS.messageMax),
+          company_fax: honeypot(),
         }),
       });
 
-      const data = (await response.json()) as
+      let data:
         | { ok: true; referenceId: string; message: string }
-        | { ok: false; message?: string };
+        | { ok: false; error?: string; message?: string }
+        | null = null;
 
-      if (!response.ok || !data.ok) {
+      try {
+        data = (await response.json()) as
+          | { ok: true; referenceId: string; message: string }
+          | { ok: false; error?: string; message?: string };
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok || !data || !data.ok) {
+        const errorCode = data && !data.ok ? data.error : undefined;
+        const isUnconfigured = response.status === 503 || errorCode === "delivery_unconfigured";
         setSubmitState({
           status: "error",
           message:
-            (!data.ok && data.message) ||
-            "We couldn't submit your inquiry right now. Please try again.",
+            (data && !data.ok && data.message) ||
+            "We couldn't submit your inquiry right now. Please try again or book directly on Calendly.",
+          showDirectFallback: isUnconfigured || response.status >= 500,
         });
         return;
       }
@@ -121,13 +179,14 @@ export function BookingForm(props: BookingFormProps) {
       setName("");
       setEmail("");
       setMessage("");
-      setWebsite("");
+      setHoneypot("");
       setErrors({});
     } catch {
       setSubmitState({
         status: "error",
         message:
-          "Network error while sending your inquiry. Please check your connection and try again.",
+          "Network error while sending your inquiry. Please check your connection or book directly on Calendly.",
+        showDirectFallback: true,
       });
     }
   };
@@ -142,6 +201,12 @@ export function BookingForm(props: BookingFormProps) {
     return state.status === "error" ? state : undefined;
   };
 
+  const messageDescribedBy = () => {
+    return [errors().message ? "inquiry-message-error" : undefined, "inquiry-message-count"]
+      .filter(Boolean)
+      .join(" ");
+  };
+
   return (
     <form id="booking-inquiry-form" onSubmit={handleSubmit} novalidate class="bc-panel bc-form">
       <div class="bc-form__header">
@@ -151,21 +216,24 @@ export function BookingForm(props: BookingFormProps) {
           Takes less than two minutes. Ines replies personally within 24 hours with a Zoom link for
           your free consultation.
         </p>
+        <Show when={selectedCourse()}>
+          {(course) => <p class="bc-form__context-pill">Discussing course: {course().title}</p>}
+        </Show>
       </div>
 
       <div class="bc-form__body">
-        {/* Honeypot anti-spam field */}
+        {/* Honeypot anti-spam field with non-autofill name */}
         <div class="sr-only" aria-hidden="true">
-          <label for="inquiry-website">
+          <label for="inquiry-company-fax">
             Leave this field blank
             <input
-              id="inquiry-website"
-              name="website"
+              id="inquiry-company-fax"
+              name="company_fax"
               type="text"
               tabindex={-1}
-              autocomplete="off"
-              value={website()}
-              onInput={(event) => setWebsite(event.currentTarget.value)}
+              autocomplete="new-password"
+              value={honeypot()}
+              onInput={(event) => setHoneypot(event.currentTarget.value)}
             />
           </label>
         </div>
@@ -181,12 +249,16 @@ export function BookingForm(props: BookingFormProps) {
                 name="name"
                 type="text"
                 required
+                maxlength={INQUIRY_LIMITS.nameMax}
                 autocomplete="name"
                 placeholder="e.g. Alex Chen"
                 value={name()}
                 aria-invalid={errors().name ? "true" : "false"}
                 aria-describedby={errors().name ? "inquiry-name-error" : undefined}
-                onInput={(event) => setName(event.currentTarget.value)}
+                onInput={(event) => {
+                  setName(event.currentTarget.value);
+                  clearFieldError("name");
+                }}
                 class={["bc-form__control", errors().name ? "bc-form__control--error" : undefined]
                   .filter(Boolean)
                   .join(" ")}
@@ -211,12 +283,16 @@ export function BookingForm(props: BookingFormProps) {
                 name="email"
                 type="email"
                 required
+                maxlength={INQUIRY_LIMITS.emailMax}
                 autocomplete="email"
                 placeholder="you@example.com"
                 value={email()}
                 aria-invalid={errors().email ? "true" : "false"}
                 aria-describedby={errors().email ? "inquiry-email-error" : undefined}
-                onInput={(event) => setEmail(event.currentTarget.value)}
+                onInput={(event) => {
+                  setEmail(event.currentTarget.value);
+                  clearFieldError("email");
+                }}
                 class={["bc-form__control", errors().email ? "bc-form__control--error" : undefined]
                   .filter(Boolean)
                   .join(" ")}
@@ -244,11 +320,7 @@ export function BookingForm(props: BookingFormProps) {
                 class="bc-form__control bc-form__control--select"
               >
                 <For each={PRICING_TIERS}>
-                  {(tier) => (
-                    <option value={tier.id}>
-                      {tier.name} ({tier.priceUsd === 0 ? "Free" : `$${tier.priceUsd}`})
-                    </option>
-                  )}
+                  {(tier) => <option value={tier.id}>{PLAN_OPTION_LABELS[tier.id]}</option>}
                 </For>
               </select>
             </label>
@@ -282,11 +354,19 @@ export function BookingForm(props: BookingFormProps) {
               name="message"
               rows={4}
               required
-              placeholder="Share your goals, time zone, Traditional vs. Simplified preference, or any upcoming trips or projects..."
+              maxlength={INQUIRY_LIMITS.messageMax}
+              placeholder={
+                selectedCourse()
+                  ? `Share your goals for ${selectedCourse()!.title}, time zone, and Traditional vs. Simplified preference...`
+                  : "Share your goals, time zone, Traditional vs. Simplified preference, or any upcoming trips or projects..."
+              }
               value={message()}
               aria-invalid={errors().message ? "true" : "false"}
-              aria-describedby={errors().message ? "inquiry-message-error" : undefined}
-              onInput={(event) => setMessage(event.currentTarget.value)}
+              aria-describedby={messageDescribedBy()}
+              onInput={(event) => {
+                setMessage(event.currentTarget.value);
+                clearFieldError("message");
+              }}
               class={[
                 "bc-form__control bc-form__control--textarea",
                 errors().message ? "bc-form__control--error" : undefined,
@@ -295,19 +375,28 @@ export function BookingForm(props: BookingFormProps) {
                 .join(" ")}
             />
           </label>
-          <Show when={errors().message}>
-            {(err) => (
-              <p id="inquiry-message-error" class="bc-form__error">
-                {err()}
-              </p>
-            )}
-          </Show>
+          <div class="bc-form__meta-row">
+            <Show when={errors().message}>
+              {(err) => (
+                <p id="inquiry-message-error" class="bc-form__error">
+                  {err()}
+                </p>
+              )}
+            </Show>
+            <p id="inquiry-message-count" class="bc-form__char-count">
+              {message().length} / {INQUIRY_LIMITS.messageMax}
+            </p>
+          </div>
         </div>
 
-        <div aria-live="polite" class="bc-form__status">
+        <div class="bc-form__status">
           <Show when={successState()}>
             {(state) => (
-              <output id="inquiry-status-success" class="bc-form__alert bc-form__alert--success">
+              <output
+                id="inquiry-status-success"
+                aria-live="polite"
+                class="bc-form__alert bc-form__alert--success"
+              >
                 <p class="bc-form__alert-title">Inquiry received — thank you!</p>
                 <p class="bc-form__alert-text">{state().message}</p>
                 <p class="bc-form__alert-ref">Reference ID: {state().referenceId}</p>
@@ -322,7 +411,27 @@ export function BookingForm(props: BookingFormProps) {
                 role="alert"
                 class="bc-form__alert bc-form__alert--error"
               >
-                {state().message}
+                <p>{state().message}</p>
+                <Show when={state().showDirectFallback}>
+                  <div class="bc-form__alert-actions">
+                    <a
+                      href={getCalendlyUrl(plan())}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="bc-form__alert-link"
+                    >
+                      Schedule on Calendly ↗
+                    </a>
+                    <a
+                      href={SITE_META.learningNeedsFormUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="bc-form__alert-link"
+                    >
+                      Open Google Learning Needs Form ↗
+                    </a>
+                  </div>
+                </Show>
               </div>
             )}
           </Show>

@@ -2,8 +2,9 @@ import { Accordion, Card, SectionHeader } from "@bubbly/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { PricingGrid } from "../components/PricingGrid";
-import { BOOKING_STEPS, FAQS, SITE_META } from "../data/content";
-import { usePageSeo } from "../lib/seo";
+import { BOOKING_STEPS, FAQS, PRICING_TIERS, SITE_META } from "../data/content";
+import { getSiteOrigin } from "../lib/env";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/pricing")({
   component: PricingPage,
@@ -25,24 +26,40 @@ const PAYMENT_METHODS = [
 ] as const;
 
 function PricingPage() {
+  const origin = getSiteOrigin();
+
   usePageSeo({
     title: "Pricing & Packages",
     description:
       "Simple, transparent pricing for 1-on-1 Mandarin classes with Ines. Start with a free 30-minute consultation or $20 trial class.",
     path: "/pricing",
-    jsonLdKey: "jsonld:pricing-faq",
-    jsonLd: {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: FAQS.map((faq) => ({
-        "@type": "Question",
-        name: faq.question,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: faq.answer,
+    jsonLdKey: "jsonld:pricing",
+    jsonLd: [
+      createBreadcrumbJsonLd(origin, [
+        { name: "Home", path: "/" },
+        { name: "Pricing", path: "/pricing" },
+      ]),
+      {
+        "@type": "Service",
+        name: "1-on-1 Online Mandarin Coaching",
+        serviceType: "Mandarin Chinese Language Tutoring",
+        provider: {
+          "@id": `${origin}/#organization`,
         },
-      })),
-    },
+        hasOfferCatalog: {
+          "@type": "OfferCatalog",
+          name: "Lesson Packages & Trial Options",
+          itemListElement: PRICING_TIERS.map((tier) => ({
+            "@type": "Offer",
+            name: tier.name,
+            description: tier.subtitle ?? tier.features.join(" "),
+            price: String(tier.totalUsd ?? tier.priceUsd),
+            priceCurrency: "USD",
+            url: `${origin}/book?plan=${tier.id}`,
+          })),
+        },
+      },
+    ],
   });
 
   return (

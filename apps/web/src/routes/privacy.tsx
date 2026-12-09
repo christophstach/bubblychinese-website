@@ -1,17 +1,26 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { SITE_META } from "../data/content";
-import { usePageSeo } from "../lib/seo";
+import { getAppUrl, getSiteOrigin } from "../lib/env";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/privacy")({
   component: PrivacyPage,
 });
 
 function PrivacyPage() {
+  const origin = getSiteOrigin();
+  const appUrl = getAppUrl();
+
   usePageSeo({
     title: "Privacy Policy",
     description:
-      "How Bubbly Chinese handles contact inquiry details, session scheduling information, and your privacy rights.",
+      "How Bubbly Chinese handles contact inquiry details, session scheduling information, third-party tools, and your privacy rights.",
     path: "/privacy",
+    jsonLdKey: "jsonld:privacy",
+    jsonLd: createBreadcrumbJsonLd(origin, [
+      { name: "Home", path: "/" },
+      { name: "Privacy Policy", path: "/privacy" },
+    ]),
   });
 
   return (
@@ -41,20 +50,39 @@ function PrivacyPage() {
         <section>
           <h2 class="bc-legal__heading">2. Information You Share</h2>
           <p class="bc-legal__text">
-            When you submit the learning needs inquiry form, we collect the information you
-            voluntarily provide: your name, email address, preferred lesson option, current Mandarin
-            level, and your message. We use this information solely to respond to your inquiry,
-            schedule your consultation, and tailor your lessons.
+            When you submit our inquiry form, we collect the information you voluntarily provide:
+            your name, email address, preferred lesson option, current Mandarin level, and your
+            learning goals message. Your submission is transmitted securely over HTTPS so we can
+            deliver your inquiry by transactional email or notification webhook, reply to your
+            request, schedule your consultation, and tailor your lessons.
           </p>
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">3. Cookies &amp; Third-Party Services</h2>
+          <h2 class="bc-legal__heading">3. Hosting, Cookies &amp; Third-Party Services</h2>
           <p class="bc-legal__text">
-            This website is designed to be lightweight and privacy-friendly. We do not sell your
-            personal data or run invasive cross-site advertising trackers. External links—such as
-            Instagram, YouTube, and the Bubbly Chinese Academy learning app—are governed by their
-            respective privacy policies once you visit them.
+            This website is hosted on Cloudflare Workers and designed to be lightweight and
+            privacy-friendly. We do not sell your personal data, set advertising cookies, or run
+            cross-site tracking scripts. Cloudflare may process standard technical network logs
+            (such as IP address and request metadata) strictly to deliver pages, mitigate abuse, and
+            enforce rate limits on the inquiry endpoint.
+          </p>
+          <p class="bc-legal__text">
+            Embedded introduction videos use YouTube’s privacy-enhanced mode (
+            <code>youtube-nocookie.com</code>) behind a static preview card—no YouTube scripts or
+            cookies load unless you explicitly click Play. If you choose to schedule directly via
+            Calendly, submit the optional Google Forms questionnaire, join live lessons on Zoom, or
+            visit the{" "}
+            <a
+              id="privacy-app-link"
+              href={appUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="bc-inline-link"
+            >
+              Bubbly Chinese Academy app
+            </a>
+            , those services process information under their respective privacy policies.
           </p>
         </section>
 
@@ -63,7 +91,11 @@ function PrivacyPage() {
           <p class="bc-legal__text">
             We retain inquiry details only for as long as necessary to communicate with you about
             lessons or fulfill legal obligations. You may request access to, correction of, or
-            deletion of your personal data at any time.
+            deletion of your personal data at any time through our{" "}
+            <Link id="privacy-rights-book-link" to="/book" class="bc-inline-link">
+              inquiry page
+            </Link>
+            .
           </p>
         </section>
       </div>

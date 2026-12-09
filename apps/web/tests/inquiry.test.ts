@@ -1,5 +1,5 @@
 import { Effect, Exit, Layer } from "effect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   APP_SHOWCASE,
   BOOKING_STEPS,
@@ -14,6 +14,7 @@ import {
 } from "../src/data/content";
 import {
   ConsoleInquiryNotifierLive,
+  createSlidingWindowRateLimiter,
   handleInquiryRequest,
   InquiryDeliveryError,
   InquiryNotifier,
@@ -53,11 +54,11 @@ describe("inquiry service (Effect v4)", () => {
     expect(recorded[0]?.referenceId).toBe(result.referenceId);
   });
 
-  it("rejects missing or invalid fields with InquiryValidationError", async () => {
+  it("rejects missing, invalid, or newline-injected fields with InquiryValidationError", async () => {
     const recorded: Array<{ inquiry: InquiryInput; referenceId: string }> = [];
     const exit = await Effect.runPromiseExit(
       submitInquiry({
-        name: "A",
+        name: "Alex\r\nBcc: evil@example.com",
         email: "not-an-email",
         plan: "unknown-plan",
         level: "beginner",
@@ -73,30 +74,37 @@ describe("inquiry service (Effect v4)", () => {
     expect(recorded).toHaveLength(0);
   });
 
-  it("rejects honeypot submissions with InquirySpamError without notifying", async () => {
+  it("rejects company_fax and legacy website honeypot submissions with InquirySpamError", async () => {
     const recorded: Array<{ inquiry: InquiryInput; referenceId: string }> = [];
-    const exit = await Effect.runPromiseExit(
-      submitInquiry({
-        name: "Spam Bot",
-        email: "bot@spam.example",
-        plan: "consultation",
-        level: "complete-beginner",
-        message: "Buy cheap clicks now at my spam website.",
-        website: "https://spam.example",
-      }).pipe(Effect.provide(createTestNotifierLayer(recorded))),
-    );
 
-    expect(Exit.isFailure(exit)).toBe(true);
-    if (Exit.isFailure(exit)) {
-      const serialized = JSON.stringify(exit.cause);
-      expect(serialized).toContain("InquirySpamError");
+    for (const honeypotPayload of [
+      { company_fax: "+1-555-0199" },
+      { website: "https://spam.example" },
+    ]) {
+      const exit = await Effect.runPromiseExit(
+        submitInquiry({
+          name: "Spam Bot",
+          email: "bot@spam.example",
+          plan: "consultation",
+          level: "complete-beginner",
+          message: "Buy cheap clicks now at my spam website.",
+          ...honeypotPayload,
+        }).pipe(Effect.provide(createTestNotifierLayer(recorded))),
+      );
+
+      expect(Exit.isFailure(exit)).toBe(true);
+      if (Exit.isFailure(exit)) {
+        const serialized = JSON.stringify(exit.cause);
+        expect(serialized).toContain("InquirySpamError");
+      }
     }
+
     expect(recorded).toHaveLength(0);
   });
 
   it("handles POST requests via handleInquiryRequest", async () => {
     const recorded: Array<{ inquiry: InquiryInput; referenceId: string }> = [];
-    const request = new Request("https://bubblychinese.com/api/inquiry", {
+    const request = new Request("https://bubblychinese.academy/api/inquiry", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -108,32 +116,133 @@ describe("inquiry service (Effect v4)", () => {
       }),
     });
 
-    const response = await handleInquiryRequest(request, createTestNotifierLayer(recorded));
+    const response = await handleInquiryRequest(request, {
+      layer: createTestNotifierLayer(recorded),
+      rateLimiter: false,
+    });
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
     const body = (await response.json()) as { ok: boolean; referenceId: string };
     expect(body.ok).toBe(true);
     expect(body.referenceId).toMatch(/^BC-/);
     expect(recorded).toHaveLength(1);
   });
 
-  it("returns 400 for honeypot or invalid JSON and 405 for GET requests", async () => {
+  it("delivers inquiries via Resend with escaped HTML and reply_to", async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(JSON.stringify({ id: "email_123" }), { status: 200 }));
+
+    const request = new Request("https://bubblychinese.academy/api/inquiry", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Alex <script>alert(1)</script>",
+        email: "alex@example.com",
+        plan: "pack-10",
+        level: "beginner",
+        message: "Excited to learn Chinese <b>soon</b>!",
+      }),
+    });
+
+    const response = await handleInquiryRequest(request, {
+      env: {
+        RESEND_API_KEY: "re_test_key",
+        INQUIRY_TO_EMAIL: "ines@example.com",
+        INQUIRY_FROM_EMAIL: "Bubbly Chinese <hello@bubblychinese.academy>",
+      },
+      rateLimiter: false,
+      fetchImpl: fetchMock,
+    });
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://api.resend.com/emails");
+    const sent = JSON.parse(String(init?.body)) as {
+      reply_to: string;
+      to: string[];
+      html: string;
+    };
+    expect(sent.to).toEqual(["ines@example.com"]);
+    expect(sent.reply_to).toBe("alex@example.com");
+    expect(sent.html).not.toContain("<script>");
+    expect(sent.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+  });
+
+  it("delivers inquiries via webhook when INQUIRY_WEBHOOK_URL is configured", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(new Response("ok", { status: 200 }));
+
+    const request = new Request("https://bubblychinese.academy/api/inquiry", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Sam Rivera",
+        email: "sam@example.com",
+        plan: "trial",
+        level: "beginner",
+        message: "Would love to book a 50-minute trial lesson next week.",
+      }),
+    });
+
+    const response = await handleInquiryRequest(request, {
+      env: {
+        INQUIRY_WEBHOOK_URL: "https://hooks.example.test/inquiry",
+      },
+      rateLimiter: false,
+      fetchImpl: fetchMock,
+    });
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("https://hooks.example.test/inquiry");
+  });
+
+  it("returns 503 delivery_unconfigured when no delivery provider is configured", async () => {
+    const request = new Request("https://bubblychinese.academy/api/inquiry", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Jordan Wu",
+        email: "jordan@example.com",
+        plan: "consultation",
+        level: "complete-beginner",
+        message: "Starting from zero and preparing for a trip to Taipei.",
+      }),
+    });
+
+    const response = await handleInquiryRequest(request, {
+      env: {},
+      rateLimiter: false,
+    });
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const body = (await response.json()) as { ok: boolean; error: string };
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("delivery_unconfigured");
+  });
+
+  it("returns 405 with Allow: POST, 400 for invalid JSON/honeypot, and 413 for oversized payloads", async () => {
     const getResponse = await handleInquiryRequest(
-      new Request("https://bubblychinese.com/api/inquiry", { method: "GET" }),
-      ConsoleInquiryNotifierLive,
+      new Request("https://bubblychinese.academy/api/inquiry", { method: "GET" }),
+      { layer: ConsoleInquiryNotifierLive, rateLimiter: false },
     );
     expect(getResponse.status).toBe(405);
+    expect(getResponse.headers.get("allow")).toBe("POST");
+    expect(getResponse.headers.get("cache-control")).toBe("no-store");
 
     const badJsonResponse = await handleInquiryRequest(
-      new Request("https://bubblychinese.com/api/inquiry", {
+      new Request("https://bubblychinese.academy/api/inquiry", {
         method: "POST",
         body: "{bad json",
       }),
-      ConsoleInquiryNotifierLive,
+      { layer: ConsoleInquiryNotifierLive, rateLimiter: false },
     );
     expect(badJsonResponse.status).toBe(400);
 
     const spamResponse = await handleInquiryRequest(
-      new Request("https://bubblychinese.com/api/inquiry", {
+      new Request("https://bubblychinese.academy/api/inquiry", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -142,14 +251,80 @@ describe("inquiry service (Effect v4)", () => {
           plan: "trial",
           level: "beginner",
           message: "Automated message with honeypot filled.",
-          website: "http://example.com",
+          company_fax: "12345",
         }),
       }),
-      ConsoleInquiryNotifierLive,
+      { layer: ConsoleInquiryNotifierLive, rateLimiter: false },
     );
     expect(spamResponse.status).toBe(400);
     const spamBody = (await spamResponse.json()) as { error: string };
     expect(spamBody.error).toBe("spam_rejected");
+
+    const largeResponse = await handleInquiryRequest(
+      new Request("https://bubblychinese.academy/api/inquiry", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "Large Payload",
+          email: "large@example.com",
+          plan: "trial",
+          level: "beginner",
+          message: "x".repeat(20_000),
+        }),
+      }),
+      { layer: ConsoleInquiryNotifierLive, rateLimiter: false },
+    );
+    expect(largeResponse.status).toBe(413);
+  });
+
+  it("enforces sliding-window rate limits with 429 and Retry-After", async () => {
+    let now = 1_000_000;
+    const limiter = createSlidingWindowRateLimiter({
+      maxRequests: 2,
+      windowMs: 60_000,
+      now: () => now,
+    });
+
+    const makeRequest = () =>
+      new Request("https://bubblychinese.academy/api/inquiry", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "cf-connecting-ip": "203.0.113.10",
+        },
+        body: JSON.stringify({
+          name: "Rate Test",
+          email: "rate@example.com",
+          plan: "consultation",
+          level: "beginner",
+          message: "Testing inquiry rate limit enforcement cleanly.",
+        }),
+      });
+
+    const r1 = await handleInquiryRequest(makeRequest(), {
+      layer: ConsoleInquiryNotifierLive,
+      rateLimiter: limiter,
+    });
+    const r2 = await handleInquiryRequest(makeRequest(), {
+      layer: ConsoleInquiryNotifierLive,
+      rateLimiter: limiter,
+    });
+    const r3 = await handleInquiryRequest(makeRequest(), {
+      layer: ConsoleInquiryNotifierLive,
+      rateLimiter: limiter,
+    });
+
+    expect(r1.status).toBe(200);
+    expect(r2.status).toBe(200);
+    expect(r3.status).toBe(429);
+    expect(Number(r3.headers.get("retry-after"))).toBeGreaterThan(0);
+
+    now += 61_000;
+    const r4 = await handleInquiryRequest(makeRequest(), {
+      layer: ConsoleInquiryNotifierLive,
+      rateLimiter: limiter,
+    });
+    expect(r4.status).toBe(200);
   });
 
   it("returns 500 when the notifier fails with InquiryDeliveryError", async () => {
@@ -163,7 +338,7 @@ describe("inquiry service (Effect v4)", () => {
     });
 
     const response = await handleInquiryRequest(
-      new Request("https://bubblychinese.com/api/inquiry", {
+      new Request("https://bubblychinese.academy/api/inquiry", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -174,7 +349,7 @@ describe("inquiry service (Effect v4)", () => {
           message: "Interested in topical discussions and public speaking practice.",
         }),
       }),
-      failingLayer,
+      { layer: failingLayer, rateLimiter: false },
     );
 
     expect(response.status).toBe(500);
@@ -187,8 +362,9 @@ describe("inquiry service (Effect v4)", () => {
 describe("migrated Bubbly Chinese content invariants", () => {
   it("has complete site metadata and Ines profile details", () => {
     expect(SITE_META.name).toBe("Bubbly Chinese");
-    expect(SITE_META.defaultAppUrl).toBe("https://bubblychinese.academy");
+    expect(SITE_META.defaultAppUrl).toBe("https://app.bubblychinese.academy");
     expect(SITE_META.instagramHandle).toBe("@bubbly.chinese");
+    expect(SITE_META.youtubeHandle).toBe("@bubblychinese");
     expect(INES_PROFILE.origin).toBe("Taiwan");
     expect(INES_PROFILE.milestones).toHaveLength(3);
     expect(INES_PROFILE.expectations).toHaveLength(3);
@@ -219,7 +395,7 @@ describe("migrated Bubbly Chinese content invariants", () => {
     expect(pack24?.totalUsd).toBe(30 * 24);
   });
 
-  it("provides 3 interactive sentences with valid Traditional and Simplified tokens", () => {
+  it("provides 3 interactive sentences with valid Traditional and Simplified tokens and examples", () => {
     expect(INTERACTIVE_SENTENCES).toHaveLength(3);
     for (const sentence of INTERACTIVE_SENTENCES) {
       expect(sentence.tokens.length).toBeGreaterThanOrEqual(3);
@@ -228,7 +404,11 @@ describe("migrated Bubbly Chinese content invariants", () => {
         expect(sentence.simplified).toContain(token.simplified);
         expect(token.pinyin.length).toBeGreaterThan(0);
         expect(token.meaning.length).toBeGreaterThan(0);
-        expect(token.example.length).toBeGreaterThan(0);
+        expect(token.exampleTraditional.length).toBeGreaterThan(0);
+        expect(token.exampleSimplified.length).toBeGreaterThan(0);
+        expect(token.exampleTranslation.length).toBeGreaterThan(0);
+        expect(token.exampleSimplified).toContain(token.simplified);
+        expect(token.exampleTraditional).toContain(token.traditional);
       }
     }
   });

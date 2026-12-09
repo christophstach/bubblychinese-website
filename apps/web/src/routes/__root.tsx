@@ -5,27 +5,47 @@ import { SiteFooter } from "../components/SiteFooter";
 import { SiteHeader } from "../components/SiteHeader";
 import { INES_PROFILE, SITE_META } from "../data/content";
 import { getAppUrl, getSiteOrigin } from "../lib/env";
+import { usePageSeo } from "../lib/seo";
+
 import "../styles/app.css";
 
 export const Route = createRootRoute({
   component: RootLayout,
   notFoundComponent: NotFoundView,
+  errorComponent: RouteErrorView,
 });
 
 function RootLayout() {
   const origin = getSiteOrigin();
   const appUrl = getAppUrl();
+  const normalizedAppUrl = appUrl.replace(/\/+$/, "");
+
+  const orgSameAs = [SITE_META.instagramUrl, SITE_META.youtubeUrl];
+  if (normalizedAppUrl && normalizedAppUrl !== origin) {
+    orgSameAs.push(normalizedAppUrl);
+  }
 
   const globalJsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "WebSite",
+        "@id": `${origin}/#website`,
+        url: origin,
+        name: SITE_META.name,
+        description: SITE_META.description,
+        publisher: {
+          "@id": `${origin}/#organization`,
+        },
+      },
+      {
         "@type": "EducationalOrganization",
         "@id": `${origin}/#organization`,
         name: SITE_META.name,
         url: origin,
+        logo: `${origin}/icon-512.png`,
         description: SITE_META.description,
-        sameAs: [SITE_META.instagramUrl, SITE_META.youtubeUrl, appUrl],
+        sameAs: orgSameAs,
       },
       {
         "@type": "Person",
@@ -33,6 +53,7 @@ function RootLayout() {
         name: INES_PROFILE.name,
         jobTitle: "Mandarin Chinese Tutor & Founder",
         description: INES_PROFILE.bio,
+        image: `${origin}/images/ines-portrait.jpg`,
         homeLocation: {
           "@type": "Place",
           name: INES_PROFILE.origin,
@@ -40,7 +61,11 @@ function RootLayout() {
         worksFor: {
           "@id": `${origin}/#organization`,
         },
-        sameAs: [SITE_META.instagramUrl, SITE_META.youtubeUrl],
+        sameAs: [
+          SITE_META.instagramUrl,
+          SITE_META.youtubeUrl,
+          SITE_META.linkedinRecommendationsUrl,
+        ],
       },
     ],
   };
@@ -69,9 +94,16 @@ function RootLayout() {
 }
 
 function NotFoundView() {
+  usePageSeo({
+    title: "Page Not Found",
+    description: "The page you requested could not be found on Bubbly Chinese.",
+    path: "/404",
+    noindex: true,
+  });
+
   return (
     <section class="bc-notfound">
-      <BobaMascot mood="curious" size={132} label="Curious Bubbly Chinese boba mascot" />
+      <BobaMascot mood="curious" size={132} />
       <p class="bc-eyebrow bc-notfound__eyebrow">404 · Page Not Found</p>
       <h1 class="bc-notfound__title">We couldn’t find that page</h1>
       <p class="bc-notfound__desc">
@@ -92,6 +124,44 @@ function NotFoundView() {
           class={buttonClasses({ variant: "secondary", size: "md" })}
         >
           Book a Free Call
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function RouteErrorView(props: { error: Error; reset: () => void }) {
+  usePageSeo({
+    title: "Something Went Wrong",
+    description: "An unexpected error occurred while loading this Bubbly Chinese page.",
+    path: "/error",
+    noindex: true,
+  });
+
+  return (
+    <section class="bc-error-view">
+      <BobaMascot mood="curious" size={132} />
+      <p class="bc-eyebrow bc-notfound__eyebrow">Unexpected Error</p>
+      <h1 class="bc-notfound__title">Something went wrong</h1>
+      <p class="bc-notfound__desc">
+        We hit an unexpected snag loading this page. Try refreshing below, or return to the
+        homepage.
+      </p>
+      <div class="bc-notfound__actions">
+        <button
+          id="error-retry-button"
+          type="button"
+          onClick={() => props.reset()}
+          class={buttonClasses({ variant: "primary", size: "md" })}
+        >
+          Try Again
+        </button>
+        <Link
+          id="error-home-link"
+          to="/"
+          class={buttonClasses({ variant: "secondary", size: "md" })}
+        >
+          Back to Home
         </Link>
       </div>
     </section>

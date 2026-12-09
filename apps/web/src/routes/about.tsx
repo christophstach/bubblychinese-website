@@ -3,7 +3,8 @@ import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { YouTubeFacade } from "../components/YouTubeFacade";
 import { INES_PROFILE, SITE_META } from "../data/content";
-import { usePageSeo } from "../lib/seo";
+import { getSiteOrigin } from "../lib/env";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/about")({
   component: AboutPage,
@@ -30,11 +31,38 @@ function renderFunFact(fact: string) {
 }
 
 function AboutPage() {
+  const origin = getSiteOrigin();
+
   usePageSeo({
     title: "About Ines",
     description:
       "Meet Ines from Taiwan—your Mandarin tutor, coach, and friend with 4+ years teaching entrepreneurs and global learners from 15+ countries.",
     path: "/about",
+    jsonLdKey: "jsonld:about",
+    jsonLd: [
+      createBreadcrumbJsonLd(origin, [
+        { name: "Home", path: "/" },
+        { name: "About Ines", path: "/about" },
+      ]),
+      {
+        "@type": "VideoObject",
+        name: "Meet Ines — How 1-on-1 Mandarin Classes Work",
+        description:
+          "A warm introduction to Ines's teaching style, Taiwanese Mandarin nuances, and what your first 30-minute consultation feels like.",
+        thumbnailUrl: `${origin}${SITE_META.introVideoPoster}`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_META.introVideoId}`,
+        url: `https://www.youtube.com/watch?v=${SITE_META.introVideoId}`,
+      },
+      {
+        "@type": "VideoObject",
+        name: "My Story — How I Became a Chinese Teacher",
+        description:
+          "Ines shares her journey from Taiwan to teaching entrepreneurs, travelers, and curious learners around the world.",
+        thumbnailUrl: `${origin}${SITE_META.storyVideoPoster}`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_META.storyVideoId}`,
+        url: `https://www.youtube.com/watch?v=${SITE_META.storyVideoId}`,
+      },
+    ],
   });
 
   return (
@@ -69,15 +97,18 @@ function AboutPage() {
 
         <div class="bc-about-intro__media">
           <div class="bc-panel bc-story-frame">
-            <img
-              src="/images/taipei-tea-story.jpg"
-              width={960}
-              height={720}
-              loading="lazy"
-              decoding="async"
-              alt="Warm Taiwanese old-street tea shop illustration evoking the cultural warmth behind Bubbly Chinese"
-              class="bc-story-frame__img"
-            />
+            <picture>
+              <source type="image/webp" srcset="/images/ines-portrait.webp" />
+              <img
+                src="/images/ines-portrait.jpg"
+                width={547}
+                height={720}
+                fetchpriority="high"
+                decoding="async"
+                alt="Portrait of Ines, Taiwanese Mandarin tutor and founder of Bubbly Chinese"
+                class="bc-story-frame__img bc-story-frame__img--portrait"
+              />
+            </picture>
             <div class="bc-story-frame__caption">
               <div>
                 <p class="bc-story-frame__title">Born &amp; raised in Taiwan</p>
@@ -111,11 +142,19 @@ function AboutPage() {
       {/* Intro Video & Fun Facts */}
       <section aria-labelledby="fun-facts-heading" class="bc-funfacts-grid">
         <div class="bc-funfacts-grid__video">
+          <h2 class="sr-only">Introduction &amp; Story Videos</h2>
           <div class="bc-stack">
-            <YouTubeFacade idPrefix="about-intro-video" videoId={SITE_META.introVideoId} />
+            <YouTubeFacade
+              idPrefix="about-intro-video"
+              videoId={SITE_META.introVideoId}
+              posterSrc={SITE_META.introVideoPoster}
+              posterAlt="Ines smiling in her Bubbly Chinese introduction video"
+            />
             <YouTubeFacade
               idPrefix="about-story-video"
               videoId={SITE_META.storyVideoId}
+              posterSrc={SITE_META.storyVideoPoster}
+              posterAlt="Portrait of Ines in her My Story YouTube video"
               title="My Story — How I Became a Chinese Teacher"
               subtitle="Ines shares her journey from Taiwan to teaching entrepreneurs, travelers, and curious learners around the world."
               duration="My Story · YouTube"
