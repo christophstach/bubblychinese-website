@@ -44,39 +44,30 @@ export function InteractiveChinesePreview() {
   };
 
   return (
-    <section
-      aria-labelledby="interactive-preview-heading"
-      class="warm-panel rounded-3xl p-6 sm:p-8"
-    >
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+    <section aria-labelledby="interactive-preview-heading" class="bc-panel bc-preview">
+      <div class="bc-preview__header">
         <div>
-          <p class="editorial-eyebrow">Interactive Preview</p>
-          <h2
-            id="interactive-preview-heading"
-            class="mt-1 font-serif text-xl font-semibold text-ink"
-          >
+          <p class="bc-eyebrow">Interactive Preview</p>
+          <h2 id="interactive-preview-heading" class="bc-preview__title">
             Tap any word to explore
           </h2>
         </div>
 
-        <fieldset
-          aria-label="Chinese script toggle"
-          class="m-0 inline-flex rounded-full border border-border bg-cream p-1"
-        >
+        <fieldset aria-label="Chinese script toggle" class="bc-preview__script-toggle">
           <button
             id="script-toggle-traditional"
             type="button"
             aria-pressed={scriptMode() === "traditional" ? "true" : "false"}
             onClick={() => setScriptMode("traditional")}
             class={[
-              "min-h-9 cursor-pointer rounded-full px-3.5 py-1.5 font-sans text-xs font-semibold transition-colors duration-150",
-              scriptMode() === "traditional"
-                ? "bg-ink text-cream shadow-xs"
-                : "text-ink-secondary hover:text-ink",
-            ].join(" ")}
+              "bc-preview__script-btn",
+              scriptMode() === "traditional" ? "bc-preview__script-btn--active" : undefined,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
             Traditional{" "}
-            <span lang="zh-Hant" class="font-cjk">
+            <span lang="zh-Hant" class="bc-font-cjk">
               繁體
             </span>
           </button>
@@ -86,24 +77,21 @@ export function InteractiveChinesePreview() {
             aria-pressed={scriptMode() === "simplified" ? "true" : "false"}
             onClick={() => setScriptMode("simplified")}
             class={[
-              "min-h-9 cursor-pointer rounded-full px-3.5 py-1.5 font-sans text-xs font-semibold transition-colors duration-150",
-              scriptMode() === "simplified"
-                ? "bg-ink text-cream shadow-xs"
-                : "text-ink-secondary hover:text-ink",
-            ].join(" ")}
+              "bc-preview__script-btn",
+              scriptMode() === "simplified" ? "bc-preview__script-btn--active" : undefined,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           >
             Simplified{" "}
-            <span lang="zh-Hans" class="font-cjk">
+            <span lang="zh-Hans" class="bc-font-cjk">
               简体
             </span>
           </button>
         </fieldset>
       </div>
 
-      <fieldset
-        aria-label="Choose a sample sentence"
-        class="m-0 mt-4 flex flex-wrap gap-2 border-0 p-0"
-      >
+      <fieldset aria-label="Choose a sample sentence" class="bc-preview__sentences">
         <For each={INTERACTIVE_SENTENCES}>
           {(sentence) => {
             const isSelected = () => sentence.id === activeSentence().id;
@@ -114,11 +102,11 @@ export function InteractiveChinesePreview() {
                 aria-pressed={isSelected() ? "true" : "false"}
                 onClick={() => handleSelectSentence(sentence.id)}
                 class={[
-                  "min-h-9 cursor-pointer rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-colors duration-150",
-                  isSelected()
-                    ? "border-caramel-dark bg-caramel-soft text-caramel-ink"
-                    : "border-border bg-cream/70 text-ink-secondary hover:border-caramel/50 hover:text-ink",
-                ].join(" ")}
+                  "bc-preview__sentence-btn",
+                  isSelected() ? "bc-preview__sentence-btn--active" : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               >
                 {sentence.topic}
               </button>
@@ -127,12 +115,10 @@ export function InteractiveChinesePreview() {
         </For>
       </fieldset>
 
-      <div class="mt-6">
-        <p class="font-sans text-xs font-semibold tracking-wide text-ink-muted">
-          {activeSentence().level}
-        </p>
+      <div class="bc-preview__body">
+        <p class="bc-preview__level">{activeSentence().level}</p>
 
-        <div class="mt-3 flex flex-wrap items-center gap-2" aria-label="Tappable Chinese words">
+        <div class="bc-preview__words" aria-label="Tappable Chinese words">
           <For each={activeSentence().tokens}>
             {(token, index) => {
               const isSelected = () => index() === selectedTokenIndex();
@@ -147,50 +133,42 @@ export function InteractiveChinesePreview() {
                   aria-pressed={isSelected() ? "true" : "false"}
                   onClick={() => setSelectedTokenIndex(index())}
                   class={[
-                    "font-cjk min-h-12 cursor-pointer rounded-2xl border px-4 py-2 text-2xl font-medium tracking-wide transition-all duration-150 sm:text-3xl",
-                    isSelected()
-                      ? "border-coral-dark bg-coral-soft text-ink shadow-xs -translate-y-0.5"
-                      : "border-border bg-cream/60 text-ink hover:border-caramel/60 hover:bg-caramel-soft/45",
-                  ].join(" ")}
+                    "bc-preview__word-btn",
+                    isSelected() ? "bc-preview__word-btn--active" : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 >
                   {glyph()}
                 </button>
               );
             }}
           </For>
-          <span
-            lang={langCode()}
-            class="font-cjk pl-0.5 text-2xl text-ink-muted sm:text-3xl"
-            aria-hidden="true"
-          >
+          <span lang={langCode()} class="bc-preview__period" aria-hidden="true">
             。
           </span>
         </div>
 
-        <p class="mt-3 font-sans text-sm text-ink-secondary">“{activeSentence().translation}”</p>
+        <p class="bc-preview__translation">“{activeSentence().translation}”</p>
       </div>
 
-      <div aria-live="polite" class="mt-6 rounded-2xl border border-border bg-cream/85 px-5 py-4">
-        <div class="flex flex-wrap items-baseline justify-between gap-2">
-          <div class="flex items-baseline gap-3">
-            <span lang={langCode()} class="font-cjk text-2xl font-semibold text-ink">
+      <div aria-live="polite" class="bc-preview__breakdown">
+        <div class="bc-preview__breakdown-top">
+          <div class="bc-preview__breakdown-word">
+            <span lang={langCode()} class="bc-preview__breakdown-glyph">
               {scriptMode() === "traditional"
                 ? activeToken().traditional
                 : activeToken().simplified}
             </span>
-            <span class="font-sans text-base font-semibold text-coral-ink">
-              {activeToken().pinyin}
-            </span>
+            <span class="bc-preview__breakdown-pinyin">{activeToken().pinyin}</span>
           </div>
-          <span class="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-caramel-dark">
-            Word Breakdown
-          </span>
+          <span class="bc-preview__breakdown-label">Word Breakdown</span>
         </div>
 
-        <p class="mt-2 font-sans text-sm font-medium text-ink">{activeToken().meaning}</p>
-        <p class="mt-2 border-t border-border/70 pt-2.5 font-sans text-xs leading-relaxed text-ink-secondary sm:text-sm">
-          <span class="font-semibold text-ink">Example: </span>
-          <span lang="zh-Hant" class="font-cjk">
+        <p class="bc-preview__breakdown-meaning">{activeToken().meaning}</p>
+        <p class="bc-preview__breakdown-example">
+          <span class="bc-preview__breakdown-example-label">Example: </span>
+          <span lang="zh-Hant" class="bc-font-cjk">
             {activeToken().example}
           </span>
         </p>

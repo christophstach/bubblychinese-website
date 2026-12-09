@@ -1,65 +1,7 @@
-@import "tailwindcss";
-@source "../../../../packages/ui/src";
-@import "@bubbly/ui/tokens.css";
 @import "@fontsource-variable/fraunces";
 @import "@fontsource-variable/plus-jakarta-sans";
-
-@layer base {
-  html {
-    scroll-behavior: smooth;
-  }
-
-  h1,
-  h2,
-  h3 {
-    font-family: var(--font-serif);
-    letter-spacing: -0.02em;
-    color: var(--color-ink);
-  }
-
-  body {
-    font-family: var(--font-sans);
-    color: var(--color-ink);
-    background-color: var(--color-cream);
-  }
-}
-
-.font-cjk {
-  font-family: var(--font-cjk);
-}
-
-.editorial-eyebrow {
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-caramel-dark);
-}
-
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: 0.75rem;
-  z-index: 60;
-  border-radius: 9999px;
-  background-color: var(--color-ink);
-  padding: 0.625rem 1.25rem;
-  font-family: var(--font-sans);
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--color-cream);
-  box-shadow: 0 10px 24px -10px rgba(58, 38, 24, 0.35);
-}
-
-.skip-link:focus {
-  left: 1rem;
-}
-
-.warm-panel {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  box-shadow:
-    0 1px 2px rgba(58, 38, 24, 0.04),
-    0 14px 36px -18px rgba(58, 38, 24, 0.14);
-}
+@import "@bubbly/ui/tokens.css";
+@import "@bubbly/ui/components.css";
+@import "./layout.css";
+@import "./components.css";
+@import "./pages.css";

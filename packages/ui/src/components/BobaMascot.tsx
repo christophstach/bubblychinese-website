@@ -23,7 +23,7 @@ export function BobaMascot(props: BobaMascotProps) {
       role={props.label ? "img" : undefined}
       aria-label={props.label}
       aria-hidden={props.label ? undefined : "true"}
-      class={["inline-block shrink-0 select-none", props.class].filter(Boolean).join(" ")}
+      class={["bc-mascot", props.class].filter(Boolean).join(" ")}
     >
       {/* Soft ground shadow */}
       <ellipse cx="80" cy="166" rx="42" ry="7" fill="#E8DEC9" opacity="0.7" />

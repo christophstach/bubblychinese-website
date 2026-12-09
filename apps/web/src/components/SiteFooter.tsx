@@ -10,68 +10,42 @@ export function SiteFooter() {
   const appUrl = getAppUrl();
 
   return (
-    <footer class="mt-20 border-t border-border bg-cream-muted/70">
-      <div class="mx-auto max-w-6xl px-5 py-14 sm:px-6 lg:px-8 lg:py-16">
-        <div class="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
-          <div class="lg:col-span-4">
-            <Link
-              id="footer-brand-link"
-              to="/"
-              class="inline-flex items-center gap-3 rounded-full pr-2"
-            >
-              <span class="flex h-12 w-12 items-center justify-center rounded-full bg-surface shadow-xs ring-1 ring-border">
+    <footer class="bc-footer">
+      <div class="bc-container bc-footer__inner">
+        <div class="bc-footer__grid">
+          <div>
+            <Link id="footer-brand-link" to="/" class="bc-footer__brand">
+              <span class="bc-footer__brand-avatar">
                 <BobaMascot mood="happy" size={38} />
               </span>
-              <span class="font-serif text-xl font-semibold tracking-tight text-ink">
-                {SITE_META.name}
-              </span>
+              <span class="bc-footer__brand-name">{SITE_META.name}</span>
             </Link>
-            <p class="mt-4 max-w-xs font-sans text-sm leading-relaxed text-ink-secondary">
+            <p class="bc-footer__tagline">
               {SITE_META.tagline}. {SITE_META.teachingFormat}.
             </p>
-            <p class="mt-3 font-sans text-xs font-medium tracking-wide text-ink-muted">
-              Rooted in Taiwan · Taught worldwide
-            </p>
+            <p class="bc-footer__origin">Rooted in Taiwan · Taught worldwide</p>
           </div>
 
-          <div class="lg:col-span-2">
-            <h2 class="font-sans text-xs font-bold uppercase tracking-[0.14em] text-caramel-dark">
-              Navigation
-            </h2>
-            <ul class="mt-4 space-y-2.5 font-sans text-sm">
+          <div>
+            <h2 class="bc-footer__heading">Navigation</h2>
+            <ul class="bc-footer__list">
               <li>
-                <Link
-                  id="footer-nav-home"
-                  to="/"
-                  class="text-ink-secondary transition-colors hover:text-ink"
-                >
+                <Link id="footer-nav-home" to="/" class="bc-footer__link">
                   Home
                 </Link>
               </li>
               <li>
-                <Link
-                  id="footer-nav-courses"
-                  to="/courses"
-                  class="text-ink-secondary transition-colors hover:text-ink"
-                >
+                <Link id="footer-nav-courses" to="/courses" class="bc-footer__link">
                   Courses
                 </Link>
               </li>
               <li>
-                <Link
-                  id="footer-nav-about"
-                  to="/about"
-                  class="text-ink-secondary transition-colors hover:text-ink"
-                >
+                <Link id="footer-nav-about" to="/about" class="bc-footer__link">
                   About Ines
                 </Link>
               </li>
               <li>
-                <Link
-                  id="footer-nav-pricing"
-                  to="/pricing"
-                  class="text-ink-secondary transition-colors hover:text-ink"
-                >
+                <Link id="footer-nav-pricing" to="/pricing" class="bc-footer__link">
                   Pricing
                 </Link>
               </li>
@@ -79,7 +53,7 @@ export function SiteFooter() {
                 <Link
                   id="footer-nav-book"
                   to="/book"
-                  class="font-medium text-coral-ink transition-colors hover:text-coral-hover"
+                  class="bc-footer__link bc-footer__link--accent"
                 >
                   Book Free Call
                 </Link>
@@ -87,11 +61,9 @@ export function SiteFooter() {
             </ul>
           </div>
 
-          <div class="lg:col-span-3">
-            <h2 class="font-sans text-xs font-bold uppercase tracking-[0.14em] text-caramel-dark">
-              Courses
-            </h2>
-            <ul class="mt-4 space-y-2.5 font-sans text-sm">
+          <div>
+            <h2 class="bc-footer__heading">Courses</h2>
+            <ul class="bc-footer__list">
               <For each={ALL_COURSES}>
                 {(course) => (
                   <li>
@@ -99,7 +71,7 @@ export function SiteFooter() {
                       id={`footer-course-${course.id}`}
                       to="/courses"
                       hash={course.id}
-                      class="text-ink-secondary transition-colors hover:text-ink"
+                      class="bc-footer__link"
                     >
                       {course.title}
                     </Link>
@@ -109,18 +81,16 @@ export function SiteFooter() {
             </ul>
           </div>
 
-          <div class="lg:col-span-3">
-            <h2 class="font-sans text-xs font-bold uppercase tracking-[0.14em] text-caramel-dark">
-              Connect &amp; Legal
-            </h2>
-            <ul class="mt-4 space-y-2.5 font-sans text-sm">
+          <div>
+            <h2 class="bc-footer__heading">Connect &amp; Legal</h2>
+            <ul class="bc-footer__list">
               <li>
                 <a
                   id="footer-link-instagram"
                   href={SITE_META.instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-ink-secondary transition-colors hover:text-ink"
+                  class="bc-footer__link"
                 >
                   Instagram ({SITE_META.instagramHandle})
                 </a>
@@ -131,7 +101,7 @@ export function SiteFooter() {
                   href={SITE_META.youtubeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-ink-secondary transition-colors hover:text-ink"
+                  class="bc-footer__link"
                 >
                   YouTube Channel
                 </a>
@@ -142,26 +112,18 @@ export function SiteFooter() {
                   href={appUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="text-ink-secondary transition-colors hover:text-ink"
+                  class="bc-footer__link"
                 >
                   Bubbly Chinese Academy App
                 </a>
               </li>
-              <li class="pt-2">
-                <Link
-                  id="footer-link-privacy"
-                  to="/privacy"
-                  class="text-ink-secondary transition-colors hover:text-ink"
-                >
+              <li class="bc-footer__divider-item">
+                <Link id="footer-link-privacy" to="/privacy" class="bc-footer__link">
                   Privacy Policy
                 </Link>
               </li>
               <li>
-                <Link
-                  id="footer-link-imprint"
-                  to="/imprint"
-                  class="text-ink-secondary transition-colors hover:text-ink"
-                >
+                <Link id="footer-link-imprint" to="/imprint" class="bc-footer__link">
                   Imprint
                 </Link>
               </li>
@@ -169,7 +131,7 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div class="mt-12 flex flex-col items-start justify-between gap-3 border-t border-border pt-6 font-sans text-xs text-ink-muted sm:flex-row sm:items-center">
+        <div class="bc-footer__bottom">
           <p>
             © {new Date().getFullYear()} {SITE_META.name}. All rights reserved.
           </p>

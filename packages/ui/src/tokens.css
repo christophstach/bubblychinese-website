@@ -1,40 +1,185 @@
-@theme {
-  /* Surfaces & Borders — Warm Oat Cream */
-  --color-cream: #faf6ee;
-  --color-cream-muted: #f3ebdc;
-  --color-surface: #fffdf9;
-  --color-border: #e8dec9;
+@layer reset, tokens, base, components, layout;
 
-  /* Ink — Espresso & Warm Roast */
-  --color-ink: #3a2618;
-  --color-ink-secondary: #6b5442;
-  --color-ink-muted: #6d5746;
+@layer tokens {
+  :root {
+    color-scheme: light;
 
-  /* Accent — Caramel Milk-Tea */
-  --color-caramel: #a9753e;
-  --color-caramel-dark: #8c5e2e;
-  --color-caramel-hover: #754d24;
-  --color-caramel-ink: #734c24;
-  --color-caramel-soft: #f4e6d3;
+    /* Surfaces & Borders — Warm Oat Cream */
+    --color-cream: #faf6ee;
+    --color-cream-muted: #f3ebdc;
+    --color-surface: #fffdf9;
+    --color-surface-tint: #f8f2e7;
+    --color-border: #e8dec9;
+    --color-border-strong: #d4c3a6;
 
-  /* Accent — Coral Straw (dark/hover meet >= 4.5:1 contrast with white text) */
-  --color-coral: #e0483e;
-  --color-coral-dark: #c7372e;
-  --color-coral-hover: #ad2d25;
-  --color-coral-ink: #a62820;
-  --color-coral-soft: #fdeceb;
+    /* Ink — Espresso & Warm Roast (all >= 4.5:1 on cream/cream-muted) */
+    --color-ink: #3a2618;
+    --color-ink-secondary: #6b5442;
+    --color-ink-muted: #6d5746;
 
-  /* Typography */
-  --font-serif: "Fraunces Variable", Georgia, serif;
-  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
-  --font-cjk: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    /* Brand Accent — Caramel Milk-Tea */
+    --color-caramel: #a9753e;
+    --color-caramel-dark: #8c5e2e;
+    --color-caramel-hover: #754d24;
+    --color-caramel-ink: #734c24;
+    --color-caramel-soft: #f4e6d3;
+
+    /* Brand Accent — Coral Straw (dark/hover meet >= 4.5:1 with white text) */
+    --color-coral: #e0483e;
+    --color-coral-dark: #c7372e;
+    --color-coral-hover: #ad2d25;
+    --color-coral-ink: #a62820;
+    --color-coral-soft: #fdeceb;
+
+    /* Semantic Feedback */
+    --color-success: #2f6b47;
+    --color-success-soft: #eaf5ee;
+    --color-error: #b42318;
+    --color-error-soft: #fef2f2;
+
+    /* Typography Families */
+    --font-serif: "Fraunces Variable", Georgia, serif;
+    --font-sans:
+      "Plus Jakarta Sans Variable", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+      sans-serif;
+    --font-cjk: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    /* Legacy Font Aliases */
+    --bubbly-font-display: var(--font-serif);
+    --bubbly-font-sans: var(--font-sans);
+    --bubbly-font-cjk: var(--font-cjk);
+
+    /* Fluid Type Scale */
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: clamp(1.0625rem, 1rem + 0.25vw, 1.125rem);
+    --text-xl: clamp(1.1875rem, 1.1rem + 0.35vw, 1.25rem);
+    --text-2xl: clamp(1.375rem, 1.22rem + 0.65vw, 1.625rem);
+    --text-3xl: clamp(1.75rem, 1.48rem + 1.1vw, 2.25rem);
+    --text-4xl: clamp(2.125rem, 1.7rem + 1.8vw, 3rem);
+    --text-5xl: clamp(2.35rem, 1.82rem + 2.2vw, 3.35rem);
+
+    /* Line Heights & Letter Spacing */
+    --leading-tight: 1.12;
+    --leading-snug: 1.28;
+    --leading-normal: 1.5;
+    --leading-relaxed: 1.65;
+    --tracking-tight: -0.02em;
+    --tracking-normal: 0;
+    --tracking-wide: 0.03em;
+    --tracking-eyebrow: 0.15em;
+
+    /* Spacing Scale */
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-5: 1.25rem;
+    --space-6: 1.5rem;
+    --space-7: 1.75rem;
+    --space-8: 2rem;
+    --space-10: 2.5rem;
+    --space-12: 3rem;
+    --space-14: 3.5rem;
+    --space-16: 4rem;
+    --space-20: 5rem;
+    --space-24: 6rem;
+
+    /* Layout Container Widths */
+    --container-narrow: 48rem;
+    --container-wide: 72rem;
+
+    /* Border Radii */
+    --radius-sm: 0.5rem;
+    --radius-md: 0.75rem;
+    --radius-lg: 1rem;
+    --radius-xl: 1.25rem;
+    --radius-2xl: 1.5rem;
+    --radius-pill: 9999px;
+
+    /* Layered Warm Elevation Shadows */
+    --shadow-xs: 0 1px 2px rgba(58, 38, 24, 0.06);
+    --shadow-sm: 0 1px 2px rgba(58, 38, 24, 0.06), 0 4px 12px -4px rgba(58, 38, 24, 0.1);
+    --shadow-md: 0 1px 2px rgba(58, 38, 24, 0.04), 0 10px 28px -12px rgba(58, 38, 24, 0.14);
+    --shadow-lg: 0 2px 6px rgba(58, 38, 24, 0.06), 0 16px 38px -14px rgba(58, 38, 24, 0.2);
+    --shadow-caramel:
+      0 1px 2px rgba(169, 117, 62, 0.08), 0 10px 28px -12px rgba(169, 117, 62, 0.22);
+
+    /* Motion */
+    --duration-fast: 150ms;
+    --duration-base: 220ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  }
 }
 
-:root {
-  --bubbly-font-display: var(--font-serif);
-  --bubbly-font-sans: var(--font-sans);
-  --bubbly-font-cjk: var(--font-cjk);
-  color-scheme: light;
+@layer reset {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body,
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  figure,
+  blockquote,
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  img,
+  picture,
+  svg,
+  video,
+  canvas,
+  iframe {
+    display: block;
+    max-width: 100%;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
 }
 
 @layer base {
@@ -43,7 +188,30 @@
     color: var(--color-ink);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: var(--leading-normal);
+  }
+
+  ::selection {
+    background-color: var(--color-caramel-soft);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-serif);
+    letter-spacing: var(--tracking-tight);
+    color: var(--color-ink);
   }
 
   :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {

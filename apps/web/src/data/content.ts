@@ -6,6 +6,12 @@ export interface SiteMeta {
   readonly instagramHandle: string;
   readonly instagramUrl: string;
   readonly youtubeUrl: string;
+  readonly linkedinRecommendationsUrl: string;
+  readonly calendlyIntroUrl: string;
+  readonly calendlyClassUrl: string;
+  readonly learningNeedsFormUrl: string;
+  readonly introVideoId: string;
+  readonly storyVideoId: string;
   readonly teachingFormat: string;
 }
 
@@ -121,8 +127,16 @@ export const SITE_META: SiteMeta = {
     "1-on-1 online Mandarin coaching with Ines from Taiwan and an interactive reading app to help you speak, read, and live in real-life Chinese.",
   defaultAppUrl: "https://bubblychinese.academy",
   instagramHandle: "@bubbly.chinese",
-  instagramUrl: "https://www.instagram.com/bubbly.chinese/",
+  instagramUrl: "https://instagram.com/bubbly.chinese",
   youtubeUrl: "https://www.youtube.com/@bubblychinese",
+  linkedinRecommendationsUrl:
+    "https://www.linkedin.com/in/ineslin/details/recommendations/?detailScreenTabIndex=0",
+  calendlyIntroUrl: "https://calendly.com/bubblychinese/bubbly-chinese-intro-session",
+  calendlyClassUrl: "https://calendly.com/bubblychinese/1-1-customized-chinese-class",
+  learningNeedsFormUrl:
+    "https://docs.google.com/forms/d/e/1FAIpQLSd8v_rnlQ7bhWGkqysjST-kbCIWyOBBI7JvN5FJsP5RYanbBA/viewform?usp=sf_link",
+  introVideoId: "wNXbzgdjqE8",
+  storyVideoId: "cjjwHIi5vDI",
   teachingFormat: "1-on-1 live classes on Zoom",
 };
 

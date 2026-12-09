@@ -2,7 +2,7 @@ import { Accordion, Card, SectionHeader } from "@bubbly/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { PricingGrid } from "../components/PricingGrid";
-import { BOOKING_STEPS, FAQS } from "../data/content";
+import { BOOKING_STEPS, FAQS, SITE_META } from "../data/content";
 import { usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/pricing")({
@@ -46,42 +46,47 @@ function PricingPage() {
   });
 
   return (
-    <div class="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-      <header class="mx-auto max-w-3xl text-center">
-        <p class="editorial-eyebrow">Transparent Pricing</p>
-        <h1 class="mt-3 font-serif text-4xl font-semibold leading-tight text-ink sm:text-5xl">
-          Simple packages built for steady progress.
-        </h1>
-        <p class="mt-4 font-sans text-base leading-relaxed text-ink-secondary sm:text-lg">
+    <div class="bc-container bc-page-shell">
+      <header class="bc-page-header bc-page-header--center">
+        <p class="bc-eyebrow">Transparent Pricing</p>
+        <h1 class="bc-page-title">Simple packages built for steady progress.</h1>
+        <p class="bc-page-lead">
           Begin with a complimentary 30-minute consultation or a 50-minute trial lesson—no
           subscriptions, no hidden fees.
         </p>
       </header>
 
-      <section aria-label="Lesson pricing tiers" class="mt-12">
+      <section aria-label="Lesson pricing tiers" class="bc-pricing-wrap">
         <PricingGrid idPrefix="pricing-page" />
       </section>
 
       {/* 3-Step Booking Guide */}
-      <section aria-labelledby="booking-steps-heading" class="mt-20 border-t border-border pt-16">
+      <section aria-labelledby="booking-steps-heading" class="bc-section--divided">
         <SectionHeader
           eyebrow="How It Works"
           title="Three calm steps from inquiry to your first Zoom class"
           align="center"
           headingId="booking-steps-heading"
         />
-        <ol class="mt-10 grid gap-6 md:grid-cols-3">
+        <ol class="bc-steps__grid">
           <For each={BOOKING_STEPS}>
             {(step) => (
-              <li class="warm-panel rounded-3xl p-6">
-                <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-caramel-soft font-serif text-base font-semibold text-caramel-ink">
-                  {step.step}
-                </span>
-                <h3 class="mt-4 font-serif text-xl font-semibold text-ink">{step.title}</h3>
-                <p class="mt-2 font-sans text-sm leading-relaxed text-ink-secondary">
-                  {step.description}
-                </p>
-                <p class="mt-2 font-sans text-xs font-medium text-ink-muted">{step.detail}</p>
+              <li class="bc-steps__card bc-steps__card--panel">
+                <span class="bc-steps__num">{step.step}</span>
+                <h3 class="bc-steps__step-title">{step.title}</h3>
+                <p class="bc-steps__step-desc">{step.description}</p>
+                <p class="bc-steps__step-detail">{step.detail}</p>
+                {step.step === 1 && (
+                  <a
+                    id="pricing-step1-learning-form"
+                    href={SITE_META.learningNeedsFormUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="bc-steps__link"
+                  >
+                    Open Learning Needs Form ↗
+                  </a>
+                )}
               </li>
             )}
           </For>
@@ -89,21 +94,19 @@ function PricingPage() {
       </section>
 
       {/* Payment Methods */}
-      <section aria-labelledby="payment-methods-heading" class="mt-20">
+      <section aria-labelledby="payment-methods-heading" class="bc-pricing-page__payments">
         <SectionHeader
           eyebrow="Accepted Payments"
           title="Flexible global payment options"
           description="You only pay after we confirm your schedule and package."
           headingId="payment-methods-heading"
         />
-        <div class="mt-8 grid gap-6 md:grid-cols-3">
+        <div class="bc-payments-grid">
           <For each={PAYMENT_METHODS}>
             {(method) => (
               <Card variant="default">
-                <h3 class="font-serif text-xl font-semibold text-ink">{method.name}</h3>
-                <p class="mt-2 font-sans text-sm leading-relaxed text-ink-secondary">
-                  {method.detail}
-                </p>
+                <h3 class="bc-payments-grid__title">{method.name}</h3>
+                <p class="bc-payments-grid__desc">{method.detail}</p>
               </Card>
             )}
           </For>
@@ -111,14 +114,17 @@ function PricingPage() {
       </section>
 
       {/* FAQs */}
-      <section aria-labelledby="pricing-faq-heading" class="mx-auto mt-20 max-w-3xl">
+      <section
+        aria-labelledby="pricing-faq-heading"
+        class="bc-container--narrow bc-pricing-page__faq"
+      >
         <SectionHeader
           eyebrow="Frequently Asked Questions"
           title="Pricing & scheduling answers"
           align="center"
           headingId="pricing-faq-heading"
         />
-        <div class="mt-10">
+        <div class="bc-faq-wrap">
           <Accordion items={FAQS} defaultOpenId="payment-methods" />
         </div>
       </section>

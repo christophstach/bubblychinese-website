@@ -41,39 +41,35 @@ function CoursesPage() {
   });
 
   const renderCourseDetail = (course: CourseItem) => (
-    <article id={course.id} class="scroll-mt-28">
-      <Card variant="elevated" class="grid gap-8 lg:grid-cols-12">
-        <div class="lg:col-span-7">
-          <div class="flex flex-wrap gap-1.5">
+    <article id={course.id} class="bc-course-detail">
+      <Card variant="elevated" class="bc-course-detail__card">
+        <div class="bc-course-detail__main">
+          <div class="bc-course-card__badges">
             <Badge tone={course.category === "customized" ? "caramel" : "coral"}>
               {course.category === "customized" ? "Customized Coaching" : "General Course"}
             </Badge>
             <For each={course.levels}>{(level) => <Badge tone="cream">{level}</Badge>}</For>
           </div>
 
-          <h3 class="mt-4 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-            {course.title}
-          </h3>
-          <p class="mt-1.5 font-sans text-base font-medium text-caramel-ink">{course.subtitle}</p>
-          <p class="mt-4 font-sans text-base leading-relaxed text-ink-secondary">
-            {course.description}
-          </p>
+          <h3 class="bc-course-detail__title">{course.title}</h3>
+          <p class="bc-course-detail__subtitle">{course.subtitle}</p>
+          <p class="bc-course-detail__desc">{course.description}</p>
 
-          <p class="mt-5 font-sans text-sm text-ink-secondary">
-            <span class="font-semibold text-ink">Best for: </span>
+          <p class="bc-course-detail__audience">
+            <span class="bc-course-detail__audience-label">Best for: </span>
             {course.audience}
           </p>
         </div>
 
-        <div class="flex flex-col justify-between rounded-2xl border border-border bg-cream/75 p-5 lg:col-span-5">
+        <div class="bc-course-detail__sidebar">
           <div>
-            <p class="editorial-eyebrow">What You’ll Practice</p>
-            <ul class="mt-4 space-y-3 font-sans text-sm text-ink-secondary">
+            <p class="bc-eyebrow">What You’ll Practice</p>
+            <ul class="bc-course-detail__highlights">
               <For each={course.highlights}>
                 {(item) => (
-                  <li class="flex items-start gap-2.5">
+                  <li class="bc-course-detail__highlight">
                     <svg
-                      class="mt-0.5 h-4 w-4 shrink-0 text-caramel-dark"
+                      class="bc-course-detail__check"
                       viewBox="0 0 16 16"
                       fill="none"
                       aria-hidden="true"
@@ -93,12 +89,12 @@ function CoursesPage() {
             </ul>
           </div>
 
-          <div class="mt-6 pt-2">
+          <div class="bc-course-detail__cta">
             <Link
               id={`course-book-${course.id}`}
               to="/book"
               search={{ plan: "consultation" }}
-              class={buttonClasses({ variant: "primary", size: "md", class: "w-full" })}
+              class={buttonClasses({ variant: "primary", size: "md", class: "bc-btn--full" })}
             >
               Discuss This Course Free
             </Link>
@@ -109,17 +105,15 @@ function CoursesPage() {
   );
 
   return (
-    <div class="mx-auto max-w-6xl px-5 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-      <header class="max-w-3xl">
-        <p class="editorial-eyebrow">1-on-1 Online Curriculum</p>
-        <h1 class="mt-3 font-serif text-4xl font-semibold leading-tight text-ink sm:text-5xl">
-          Mandarin courses built for real conversations.
-        </h1>
-        <p class="mt-4 font-sans text-base leading-relaxed text-ink-secondary sm:text-lg">
+    <div class="bc-container bc-page-shell">
+      <header class="bc-page-header">
+        <p class="bc-eyebrow">1-on-1 Online Curriculum</p>
+        <h1 class="bc-page-title">Mandarin courses built for real conversations.</h1>
+        <p class="bc-page-lead">
           Every course is taught 1-on-1 live on Zoom in your choice of Traditional or Simplified
           Chinese—adapted to your pace, profession, and goals.
         </p>
-        <div class="mt-6 flex flex-wrap gap-3">
+        <div class="bc-page-actions">
           <Link
             id="courses-hero-book"
             to="/book"
@@ -137,26 +131,29 @@ function CoursesPage() {
         </div>
       </header>
 
-      <section aria-labelledby="general-courses-heading" class="mt-16">
+      <section aria-labelledby="general-courses-heading" class="bc-courses-section">
         <SectionHeader
           eyebrow="Foundational Tracks"
           title="General Courses"
           description="Structured roadmaps for travelers, complete beginners, and visual learners ready to read and speak naturally."
           headingId="general-courses-heading"
         />
-        <div class="mt-8 space-y-6">
+        <div class="bc-courses-list">
           <For each={GENERAL_COURSES}>{(course) => renderCourseDetail(course)}</For>
         </div>
       </section>
 
-      <section aria-labelledby="customized-courses-heading" class="mt-20">
+      <section
+        aria-labelledby="customized-courses-heading"
+        class="bc-courses-section bc-courses-section--spaced"
+      >
         <SectionHeader
           eyebrow="Bespoke 1-on-1 Coaching"
           title="Customized Courses"
           description="Lessons crafted around your exact industry, pitches, news topics, or personal interests."
           headingId="customized-courses-heading"
         />
-        <div class="mt-8 space-y-6">
+        <div class="bc-courses-list">
           <For each={CUSTOMIZED_COURSES}>{(course) => renderCourseDetail(course)}</For>
         </div>
       </section>
