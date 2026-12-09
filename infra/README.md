@@ -54,15 +54,15 @@ Cloudflare Workers Free Tier supports sending inquiry emails for free when sendi
 
 ### 5. Continuous & Manual Deployments
 
-Pushes to `main` automatically run format, lint, typecheck, and Vitest checks before deploying both `staging` (`bubblychinese-website-staging`) and `production` (`bubblychinese-website`).
+Pushes to `main` automatically run format, lint, typecheck, and Vitest checks before deploying `staging` (`bubblychinese-website-staging`).
 
-You can also trigger a single-stage deployment manually:
+Production deployments (`bubblychinese-website`) must be triggered manually:
 
 **Option A — GitHub Actions:**
 
 1. Open the **Actions** tab in GitHub.
 2. Select the **Deploy** workflow.
-3. Click **Run workflow**, choose the target `stage` (`production` or `staging`), and confirm.
+3. Click **Run workflow**, choose the target `stage` (`production` by default, or `staging`), and confirm.
 
 **Option B — Local CLI:**
 
