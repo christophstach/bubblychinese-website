@@ -1,4 +1,64 @@
+@theme {
+  /* Surfaces & Borders — Warm Oat Cream */
+  --color-cream: #faf6ee;
+  --color-cream-muted: #f3ebdc;
+  --color-surface: #fffdf9;
+  --color-border: #e8dec9;
+
+  /* Ink — Espresso & Warm Roast */
+  --color-ink: #3a2618;
+  --color-ink-secondary: #6b5442;
+  --color-ink-muted: #856e5b;
+
+  /* Accent — Caramel Milk-Tea */
+  --color-caramel: #a9753e;
+  --color-caramel-dark: #8c5e2e;
+  --color-caramel-hover: #754d24;
+  --color-caramel-ink: #734c24;
+  --color-caramel-soft: #f4e6d3;
+
+  /* Accent — Coral Straw (dark/hover meet >= 4.5:1 contrast with white text) */
+  --color-coral: #e0483e;
+  --color-coral-dark: #c7372e;
+  --color-coral-hover: #ad2d25;
+  --color-coral-ink: #a62820;
+  --color-coral-soft: #fdeceb;
+
+  /* Typography */
+  --font-serif: "Fraunces Variable", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-cjk: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+}
+
 :root {
-  --bubbly-font-display: "Fraunces Variable", Georgia, serif;
-  --bubbly-font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --bubbly-font-display: var(--font-serif);
+  --bubbly-font-sans: var(--font-sans);
+  --bubbly-font-cjk: var(--font-cjk);
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-coral-dark);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
