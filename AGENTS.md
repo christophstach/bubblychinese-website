@@ -8,26 +8,26 @@ Requires Node 22 and `pnpm@12.21.0`. Run from repo root unless filtered.
 
 ```bash
 pnpm install                  # Install workspace dependencies
-pnpm dev                      # Start @bubbly/web Vite dev server
-pnpm build                    # Build @bubbly/web (Nitro cloudflare-module -> apps/web/.output/)
+pnpm dev                      # Start @bubblychinese/web Vite dev server
+pnpm build                    # Build @bubblychinese/web (Nitro cloudflare-module -> apps/web/.output/)
 pnpm lint                     # oxlint --deny-warnings (zero warnings allowed)
 pnpm format                   # oxfmt --write .
 pnpm format:check             # oxfmt --check .
 pnpm typecheck                # pnpm -r typecheck (effect-tsgo tsc --noEmit per package)
-pnpm test                     # pnpm -r --if-present test (vitest run in @bubbly/web)
+pnpm test                     # pnpm -r --if-present test (vitest run in @bubblychinese/web)
 pnpm check                    # Full CI gate: format:check && lint && typecheck && test && build
 ```
 
 Package-filtered commands:
 
 ```bash
-pnpm --filter @bubbly/web preview      # Preview production build
-pnpm --filter @bubbly/web test         # Run apps/web/tests/*.test.ts (Vitest)
-pnpm --filter @bubbly/ui typecheck     # Typecheck @bubbly/ui
-pnpm --filter @bubbly/infra typecheck  # Typecheck @bubbly/infra
-pnpm --filter @bubbly/infra plan       # Dry-run Cloudflare Workers diff (build @bubbly/web first)
-pnpm --filter @bubbly/infra deploy     # Deploy to Cloudflare Workers (NEVER run without explicit user confirmation)
-pnpm --filter @bubbly/infra destroy    # Tear down Cloudflare Workers (NEVER run without explicit user confirmation)
+pnpm --filter @bubblychinese/web preview      # Preview production build
+pnpm --filter @bubblychinese/web test         # Run apps/web/tests/*.test.ts (Vitest)
+pnpm --filter @bubblychinese/ui typecheck     # Typecheck @bubblychinese/ui
+pnpm --filter @bubblychinese/infra typecheck  # Typecheck @bubblychinese/infra
+pnpm --filter @bubblychinese/infra plan       # Dry-run Cloudflare Workers diff (build @bubblychinese/web first)
+pnpm --filter @bubblychinese/infra deploy     # Deploy to Cloudflare Workers (NEVER run without explicit user confirmation)
+pnpm --filter @bubblychinese/infra destroy    # Tear down Cloudflare Workers (NEVER run without explicit user confirmation)
 ```
 
 Always run `pnpm check` before concluding code changes.
@@ -50,7 +50,7 @@ Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`.
 | `apps/web/src/document.tsx`            | HTML shell, `?url` preloads for `@fontsource-variable/fraunces` & `plus-jakarta-sans` (`latin` subsets)                                                                                                         |
 | `apps/web/src/styles/`                 | `app.css` (imported in `__root.tsx`), `fonts.css` (`latin` + `latin-ext` `@font-face` rules for Pinyin tone marks), `layout.css`, `sections.css`, `pages.css`                                                   |
 | `apps/web/public/_headers`             | Cache and security headers for static assets                                                                                                                                                                    |
-| `packages/ui` (`@bubbly/ui`)           | Source-only UI primitives (`Button`, `buttonClasses`, `Card`, `Badge`, `SectionHeader`, `Accordion`, `BobaMascot`) + CSS exports (`./tokens.css`, `./components.css`)                                           |
+| `packages/ui` (`@bubblychinese/ui`)    | Source-only UI primitives (`Button`, `buttonClasses`, `Card`, `Badge`, `SectionHeader`, `Accordion`, `BobaMascot`) + CSS exports (`./tokens.css`, `./components.css`)                                           |
 | `infra/src/alchemy.run.ts`             | Alchemy v2 Cloudflare Workers deployment of `apps/web/.output/` (`nodejs_compat`, `runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"]`)                                                                  |
 
 ## Bleeding-Edge API Guardrails
@@ -71,7 +71,7 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 
 ## Code & Styling Conventions
 
-- **Styling (no Tailwind):** Plain modular CSS using Cascade Layers declared in `packages/ui/src/tokens.css`: `@layer reset, tokens, base, components, layout`. Use `.bc-*` BEM class names and design tokens from `@bubbly/ui/tokens.css`.
+- **Styling (no Tailwind):** Plain modular CSS using Cascade Layers declared in `packages/ui/src/tokens.css`: `@layer reset, tokens, base, components, layout`. Use `.bc-*` BEM class names and design tokens from `@bubblychinese/ui/tokens.css`.
 - **TypeScript (`tsconfig.base.json`):** `strict: true`, `noUncheckedIndexedAccess: true`, `isolatedModules: true`, `verbatimModuleSyntax: true` (always use `import type` for type-only imports), `jsxImportSource: "@solidjs/web"`.
 - **Lint & Format:** `oxlint --deny-warnings` with `typescript`, `jsx-a11y`, `unicorn`, `oxc` plugins — zero warnings permitted. Format with `oxfmt`.
 - **Content & i18n:** English-only site (`<html lang="en">`, no i18n library). Put all marketing copy and structured data in `apps/web/src/data/content.ts`. Wrap embedded Chinese text with `lang="zh-Hant"` or `lang="zh-Hans"` and class `.bc-font-cjk`.
@@ -86,9 +86,9 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 4. **Hardcoded sitemap (`apps/web/src/server/http.ts`):** `SITEMAP_PATHS` (`["/", "/courses", "/about", "/pricing", "/book"]`, excluding `/privacy` and `/imprint`) and `SITEMAP_LASTMOD` are maintained manually — update them when adding public routes.
 5. **Split HTTP headers:** Static asset headers live in `apps/web/public/_headers`; SSR and API response headers live in `applySecurityAndCacheHeaders` (`apps/web/src/server/http.ts`). Update both when changing global security headers.
 6. **Non-production indexing block:** Setting `STAGE` to `staging`, `preview`, or `dev` forces `X-Robots-Tag: noindex, nofollow` and `Disallow: /` in `/robots.txt`.
-7. **Source-only `@bubbly/ui`:** `packages/ui` has no build step and exports `./src/*` directly; `BobaMascot.tsx` relies on Vite `?url` SVG imports (`packages/ui/src/assets.d.ts`).
+7. **Source-only `@bubblychinese/ui`:** `packages/ui` has no build step and exports `./src/*` directly; `BobaMascot.tsx` relies on Vite `?url` SVG imports (`packages/ui/src/assets.d.ts`).
 8. **Infrastructure safety (`infra/`):**
-   - Always build `@bubbly/web` before running `plan` or `deploy`.
+   - Always build `@bubblychinese/web` before running `plan` or `deploy`.
    - Never run `deploy` or `destroy` without explicit user confirmation.
    - Uses `Alchemy.localState()` (ephemeral in CI) — migrate to `Cloudflare.StateStore.state()` before introducing stateful resources (D1, KV, managed DNS).
    - Non-production stages use single-level subdomains (`${stage}.${CUSTOM_DOMAIN}`, `${stage}-app.${CUSTOM_DOMAIN}`) to stay compatible with Cloudflare Free Tier Universal SSL.

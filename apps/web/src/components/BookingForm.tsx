@@ -1,4 +1,4 @@
-import { Button } from "@bubbly/ui";
+import { Button } from "@bubblychinese/ui";
 import { createMemo, createSignal, For, Show } from "solid-js";
 import { ALL_COURSES, PRICING_TIERS, SITE_META, type PricingTier } from "../data/content";
 import { getCalendlyUrl } from "../lib/env";

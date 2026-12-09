@@ -1,4 +1,4 @@
-import { Badge, buttonClasses, Card } from "@bubbly/ui";
+import { Badge, buttonClasses, Card } from "@bubblychinese/ui";
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { PRICING_TIERS, type PricingTier } from "../data/content";

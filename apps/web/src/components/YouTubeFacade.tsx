@@ -1,4 +1,4 @@
-import { BobaMascot } from "@bubbly/ui";
+import { BobaMascot } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { SITE_META } from "../data/content";
 

@@ -2,8 +2,8 @@
   "name": "bubblychinese-website",
   "private": true,
   "scripts": {
-    "dev": "pnpm --filter @bubbly/web dev",
-    "build": "pnpm --filter @bubbly/web build",
+    "dev": "pnpm --filter @bubblychinese/web dev",
+    "build": "pnpm --filter @bubblychinese/web build",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

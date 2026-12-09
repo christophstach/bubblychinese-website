@@ -1,4 +1,4 @@
-# Infrastructure (`@bubbly/infra`)
+# Infrastructure (`@bubblychinese/infra`)
 
 Cloudflare Workers Free Tier deployment stack managed with **Alchemy v2** (Effect v4).
 
@@ -67,20 +67,20 @@ You can also trigger a single-stage deployment manually:
 **Option B — Local CLI:**
 
 ```bash
-pnpm --filter @bubbly/web build
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... pnpm --filter @bubbly/infra deploy
+pnpm --filter @bubblychinese/web build
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... pnpm --filter @bubblychinese/infra deploy
 ```
 
 To preview changes without deploying:
 
 ```bash
-pnpm --filter @bubbly/infra plan
+pnpm --filter @bubblychinese/infra plan
 ```
 
 To tear down deployed resources:
 
 ```bash
-pnpm --filter @bubbly/infra destroy
+pnpm --filter @bubblychinese/infra destroy
 ```
 
 ### 6. Optional: Remote Alchemy State Store

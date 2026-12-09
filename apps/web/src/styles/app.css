@@ -1,6 +1,6 @@
 @import "./fonts.css";
-@import "@bubbly/ui/tokens.css";
-@import "@bubbly/ui/components.css";
+@import "@bubblychinese/ui/tokens.css";
+@import "@bubblychinese/ui/components.css";
 @import "./layout.css";
 @import "./sections.css";
 @import "./pages.css";

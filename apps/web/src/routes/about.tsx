@@ -1,4 +1,4 @@
-import { BobaMascot, buttonClasses, Card, SectionHeader } from "@bubbly/ui";
+import { BobaMascot, buttonClasses, Card, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { YouTubeFacade } from "../components/YouTubeFacade";

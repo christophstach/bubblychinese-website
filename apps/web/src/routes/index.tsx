@@ -1,4 +1,11 @@
-import { Accordion, Badge, BobaMascot, buttonClasses, Card, SectionHeader } from "@bubbly/ui";
+import {
+  Accordion,
+  Badge,
+  BobaMascot,
+  buttonClasses,
+  Card,
+  SectionHeader,
+} from "@bubblychinese/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { InteractiveChinesePreview } from "../components/InteractiveChinesePreview";

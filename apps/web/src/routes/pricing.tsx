@@ -1,4 +1,4 @@
-import { Accordion, Card, SectionHeader } from "@bubbly/ui";
+import { Accordion, Card, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { PricingGrid } from "../components/PricingGrid";
