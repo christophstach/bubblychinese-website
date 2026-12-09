@@ -1,6 +1,9 @@
 name: Deploy
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       stage:
@@ -13,12 +16,12 @@ on:
           - staging
 
 concurrency:
-  group: deploy-${{ inputs.stage }}
+  group: deploy-${{ inputs.stage || 'production' }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy (${{ inputs.stage }})
+    name: Deploy (${{ inputs.stage || 'production' }})
     runs-on: ubuntu-latest
 
     steps:
@@ -61,4 +64,4 @@ jobs:
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           SITE_URL: ${{ vars.SITE_URL }}
           VITE_APP_URL: ${{ vars.VITE_APP_URL }}
-        run: pnpm --filter @bubbly/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ inputs.stage }}" --yes
+        run: pnpm --filter @bubbly/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ inputs.stage || 'production' }}" --yes
