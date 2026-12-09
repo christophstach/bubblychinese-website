@@ -1,0 +1,186 @@
+import { statSync } from "node:fs";
+import path from "node:path";
+import type { HeadTag } from "@solidjs/web";
+import { describe, expect, it } from "vitest";
+import { buildPageSeoHeadTags, inferImageMimeType, resolveOgImageUrl } from "../src/lib/seo-meta";
+
+const PUBLIC_DIR = path.resolve(import.meta.dirname, "../public");
+
+function findMetaContent(tags: readonly HeadTag[], key: string): unknown {
+  return tags.find((tag) => tag.key === key)?.props.content;
+}
+
+describe("SEO & social preview metadata", () => {
+  it("resolves default, relative, and absolute OG image URLs", () => {
+    expect(resolveOgImageUrl("https://bubblychinese.academy/")).toBe(
+      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+    );
+    expect(resolveOgImageUrl("https://bubblychinese.academy", "/images/og-courses.jpg")).toBe(
+      "https://bubblychinese.academy/images/og-courses.jpg",
+    );
+    expect(resolveOgImageUrl("https://bubblychinese.academy", "images/og-about.jpg")).toBe(
+      "https://bubblychinese.academy/images/og-about.jpg",
+    );
+    expect(
+      resolveOgImageUrl("https://bubblychinese.academy", "https://cdn.example.com/custom.png"),
+    ).toBe("https://cdn.example.com/custom.png");
+  });
+
+  it("infers MIME types cleanly from image extensions and ignores query strings", () => {
+    expect(inferImageMimeType("https://bubblychinese.academy/images/og-cover.jpg")).toBe(
+      "image/jpeg",
+    );
+    expect(inferImageMimeType("https://bubblychinese.academy/images/og-cover.JPEG?v=2")).toBe(
+      "image/jpeg",
+    );
+    expect(inferImageMimeType("https://bubblychinese.academy/icon-512.png")).toBe("image/png");
+    expect(inferImageMimeType("https://bubblychinese.academy/images/poster.webp#top")).toBe(
+      "image/webp",
+    );
+  });
+
+  it("emits complete default Open Graph and Twitter card tags", () => {
+    const tags = buildPageSeoHeadTags(
+      {
+        title: "Mandarin Courses",
+        description: "Explore 1-on-1 Mandarin courses with Ines.",
+        path: "/",
+      },
+      "https://bubblychinese.academy",
+    );
+
+    const titleTag = tags.find((tag) => tag.tag === "title");
+    expect(titleTag?.props.children).toBe("Mandarin Courses | Bubbly Chinese");
+    expect(findMetaContent(tags, "og:image")).toBe(
+      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+    );
+    expect(findMetaContent(tags, "og:image:secure_url")).toBe(
+      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+    );
+    expect(findMetaContent(tags, "og:image:type")).toBe("image/jpeg");
+    expect(findMetaContent(tags, "og:image:w")).toBe("1200");
+    expect(findMetaContent(tags, "og:image:h")).toBe("630");
+    expect(findMetaContent(tags, "og:image:alt")).toBe(
+      "Bubbly Chinese — 1-on-1 Mandarin Chinese coaching with Ines from Taiwan",
+    );
+    expect(findMetaContent(tags, "twitter:card")).toBe("summary_large_image");
+    expect(findMetaContent(tags, "twitter:image")).toBe(
+      "https://bubblychinese.academy/images/og-cover.jpg?v=2",
+    );
+    expect(findMetaContent(tags, "twitter:image:alt")).toBe(
+      "Bubbly Chinese — 1-on-1 Mandarin Chinese coaching with Ines from Taiwan",
+    );
+    expect(findMetaContent(tags, "og:url")).toBe("https://bubblychinese.academy/");
+
+    const canonicalTag = tags.find((tag) => tag.key === "canonical");
+    expect(canonicalTag?.props.href).toBe("https://bubblychinese.academy/");
+  });
+
+  it("resolves relative route OG images and emits og:image:secure_url only for HTTPS", () => {
+    const coursesTags = buildPageSeoHeadTags(
+      {
+        title: "Mandarin Courses",
+        description: "5 tailored Mandarin tracks.",
+        path: "courses",
+        ogImage: "/images/og-courses.jpg",
+        ogImageAlt: "Bubbly Chinese course tracks",
+      },
+      "https://bubblychinese.academy/",
+    );
+
+    expect(findMetaContent(coursesTags, "og:image")).toBe(
+      "https://bubblychinese.academy/images/og-courses.jpg",
+    );
+    expect(findMetaContent(coursesTags, "og:image:secure_url")).toBe(
+      "https://bubblychinese.academy/images/og-courses.jpg",
+    );
+    expect(findMetaContent(coursesTags, "og:image:type")).toBe("image/jpeg");
+    expect(findMetaContent(coursesTags, "twitter:image")).toBe(
+      "https://bubblychinese.academy/images/og-courses.jpg",
+    );
+    expect(findMetaContent(coursesTags, "og:image:alt")).toBe("Bubbly Chinese course tracks");
+    expect(findMetaContent(coursesTags, "twitter:image:alt")).toBe("Bubbly Chinese course tracks");
+    expect(findMetaContent(coursesTags, "og:url")).toBe("https://bubblychinese.academy/courses");
+
+    const httpTags = buildPageSeoHeadTags(
+      {
+        title: "Local Preview",
+        description: "HTTP origin preview",
+        path: "/local",
+        ogImage: "/images/og-cover.jpg",
+      },
+      "http://localhost:3000",
+    );
+    expect(findMetaContent(httpTags, "og:image")).toBe("http://localhost:3000/images/og-cover.jpg");
+    expect(findMetaContent(httpTags, "og:image:secure_url")).toBeUndefined();
+
+    const pngTags = buildPageSeoHeadTags(
+      {
+        title: "Custom PNG",
+        description: "PNG preview",
+        path: "/custom",
+        ogImage: "/images/custom-card.png",
+      },
+      "https://bubblychinese.academy",
+    );
+    expect(findMetaContent(pngTags, "og:image:type")).toBe("image/png");
+
+    const webpOverrideTags = buildPageSeoHeadTags(
+      {
+        title: "Custom WebP",
+        description: "WebP preview",
+        path: "/custom-webp",
+        ogImage: "https://cdn.bubblychinese.academy/share-image",
+        ogImageType: "image/webp",
+      },
+      "https://bubblychinese.academy",
+    );
+    expect(findMetaContent(webpOverrideTags, "og:image")).toBe(
+      "https://cdn.bubblychinese.academy/share-image",
+    );
+    expect(findMetaContent(webpOverrideTags, "og:image:secure_url")).toBe(
+      "https://cdn.bubblychinese.academy/share-image",
+    );
+    expect(findMetaContent(webpOverrideTags, "og:image:type")).toBe("image/webp");
+  });
+
+  it("omits canonical and og:url while adding robots noindex on noindex pages", () => {
+    const tags = buildPageSeoHeadTags(
+      {
+        title: "Page Not Found",
+        description: "Missing page",
+        path: "/404",
+        noindex: true,
+      },
+      "https://bubblychinese.academy",
+    );
+
+    expect(findMetaContent(tags, "robots")).toBe("noindex, nofollow");
+    expect(tags.find((tag) => tag.key === "canonical")).toBeUndefined();
+    expect(tags.find((tag) => tag.key === "og:url")).toBeUndefined();
+  });
+
+  it("includes all public Open Graph cards, favicons, and manifest assets with non-zero size", () => {
+    const requiredPublicAssets = [
+      "favicon.ico",
+      "favicon.svg",
+      "favicon-32x32.png",
+      "apple-touch-icon.png",
+      "icon-192.png",
+      "icon-512.png",
+      "manifest.webmanifest",
+      "images/og-cover.jpg",
+      "images/og-courses.jpg",
+      "images/og-about.jpg",
+      "images/og-pricing.jpg",
+      "images/og-book.jpg",
+    ] as const;
+
+    for (const assetPath of requiredPublicAssets) {
+      const fullPath = path.join(PUBLIC_DIR, assetPath);
+      const stats = statSync(fullPath);
+      expect(stats.isFile(), `${assetPath} should exist as a regular file`).toBe(true);
+      expect(stats.size, `${assetPath} should be non-empty`).toBeGreaterThan(0);
+    }
+  });
+});

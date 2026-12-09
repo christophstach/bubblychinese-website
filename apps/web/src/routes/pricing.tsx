@@ -18,6 +18,9 @@ function PricingPage() {
     description:
       "Simple, transparent pricing for 1-on-1 Mandarin classes with Ines. Start with a free 30-minute consultation or $20 trial class.",
     path: "/pricing",
+    ogImage: "/images/og-pricing.jpg",
+    ogImageAlt:
+      "Bubbly Chinese transparent pricing — Free 30-minute consultation, $20 trial class, and flexible lesson packages from $30 per class",
     jsonLdKey: "jsonld:pricing",
     jsonLd: [
       createBreadcrumbJsonLd(origin, [
