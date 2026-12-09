@@ -6,8 +6,8 @@ import {
   buildTrailingSlashRedirect,
   readRuntimeEnv,
   toInquiryRuntimeEnv,
-} from "./server/http";
-import { handleInquiryRequest } from "./server/inquiry";
+} from "./http";
+import { handleInquiryRequest } from "./inquiry";
 
 const middleware: StartMiddleware = async (event, next) => {
   const url = new URL(event.request.url);

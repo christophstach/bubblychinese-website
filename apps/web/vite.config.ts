@@ -11,9 +11,9 @@ export default defineConfig({
     }),
     solidPlugin({
       start: {
-        document: "./src/Document.tsx",
-        middleware: "./src/middleware.ts",
-        serverRenderSetup: "./src/server-render-setup.tsx",
+        document: "./src/document.tsx",
+        middleware: "./src/server/middleware.ts",
+        serverRenderSetup: "./src/server/render-setup.tsx",
       },
       ssr: true,
     }),

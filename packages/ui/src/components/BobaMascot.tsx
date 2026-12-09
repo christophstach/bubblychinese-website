@@ -1,3 +1,5 @@
+import defaultSpriteUrl from "../assets/boba-mascot-sprite.svg?url";
+
 export type BobaMood = "waving" | "curious" | "happy" | "studying";
 
 export interface BobaMascotProps {
@@ -11,7 +13,7 @@ export interface BobaMascotProps {
 export function BobaMascot(props: BobaMascotProps) {
   const mood = () => props.mood ?? "waving";
   const dimension = () => props.size ?? 160;
-  const spriteHref = () => `${props.spriteHref ?? "/images/boba-mascot-sprite.svg"}#boba-${mood()}`;
+  const spriteHref = () => `${props.spriteHref ?? defaultSpriteUrl}#boba-${mood()}`;
 
   return (
     <svg
