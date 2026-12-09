@@ -16,13 +16,17 @@ on:
           - staging
 
 concurrency:
-  group: deploy-${{ inputs.stage || 'production' }}
+  group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy (${{ inputs.stage || 'production' }})
+    name: Deploy (${{ matrix.stage }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.stage) || '["staging", "production"]') }}
 
     steps:
       - name: Validate Cloudflare secrets
@@ -64,4 +68,4 @@ jobs:
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           SITE_URL: ${{ vars.SITE_URL }}
           VITE_APP_URL: ${{ vars.VITE_APP_URL }}
-        run: pnpm --filter @bubbly/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ inputs.stage || 'production' }}" --yes
+        run: pnpm --filter @bubbly/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ matrix.stage }}" --yes
