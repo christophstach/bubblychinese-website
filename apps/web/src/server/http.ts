@@ -1,9 +1,19 @@
 import { getSiteOrigin } from "../lib/env";
+import { isCloudflareSendEmailBinding, type InquiryRuntimeEnv } from "./inquiry";
 
-export type RuntimeEnv = Record<string, string | undefined>;
+export type RuntimeEnv = Record<string, unknown>;
 
 const SITEMAP_PATHS = ["/", "/courses", "/about", "/pricing", "/book"] as const;
 const SITEMAP_LASTMOD = "2026-12-09";
+
+function readEnvString(env: RuntimeEnv, key: string): string | undefined {
+  const value = env[key];
+  if (typeof value !== "string") {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
 
 export function readRuntimeEnv(request: Request): RuntimeEnv {
   const cfEnv = (
@@ -14,15 +24,34 @@ export function readRuntimeEnv(request: Request): RuntimeEnv {
   const globalEnv = (globalThis as { __env__?: RuntimeEnv }).__env__;
   const nodeEnv = typeof process !== "undefined" ? process.env : undefined;
 
-  return {
+  const merged: RuntimeEnv = {
     ...nodeEnv,
     ...globalEnv,
     ...cfEnv,
   };
+
+  const inquiryEmailBinding = cfEnv?.INQUIRY_EMAIL ?? globalEnv?.INQUIRY_EMAIL;
+  if (inquiryEmailBinding !== undefined) {
+    merged.INQUIRY_EMAIL = inquiryEmailBinding;
+  }
+
+  return merged;
+}
+
+export function toInquiryRuntimeEnv(env: RuntimeEnv): InquiryRuntimeEnv {
+  return {
+    ...(isCloudflareSendEmailBinding(env.INQUIRY_EMAIL)
+      ? { INQUIRY_EMAIL: env.INQUIRY_EMAIL }
+      : {}),
+    INQUIRY_TO_EMAIL: readEnvString(env, "INQUIRY_TO_EMAIL"),
+    INQUIRY_FROM_EMAIL: readEnvString(env, "INQUIRY_FROM_EMAIL"),
+    INQUIRY_WEBHOOK_URL: readEnvString(env, "INQUIRY_WEBHOOK_URL"),
+    TURNSTILE_SECRET_KEY: readEnvString(env, "TURNSTILE_SECRET_KEY"),
+  };
 }
 
 export function isNonProductionRequest(url: URL, env: RuntimeEnv): boolean {
-  const stage = env.STAGE?.trim().toLowerCase();
+  const stage = readEnvString(env, "STAGE")?.toLowerCase();
   if (stage === "staging" || stage === "preview" || stage === "dev") {
     return true;
   }
@@ -31,7 +60,7 @@ export function isNonProductionRequest(url: URL, env: RuntimeEnv): boolean {
 }
 
 export function resolveConfiguredSiteOrigin(env: RuntimeEnv): string {
-  const configured = env.SITE_URL?.trim() || env.VITE_SITE_URL?.trim();
+  const configured = readEnvString(env, "SITE_URL") || readEnvString(env, "VITE_SITE_URL");
   if (configured) {
     return configured.replace(/\/+$/, "");
   }

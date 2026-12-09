@@ -53,8 +53,8 @@ function PrivacyPage() {
             When you submit our inquiry form, we collect the information you voluntarily provide:
             your name, email address, preferred lesson option, current Mandarin level, and your
             learning goals message. Your submission is transmitted securely over HTTPS so we can
-            deliver your inquiry by transactional email or notification webhook, reply to your
-            request, schedule your consultation, and tailor your lessons.
+            deliver your inquiry via Cloudflare Email Service (or a configured notification
+            webhook), reply to your request, schedule your consultation, and tailor your lessons.
           </p>
         </section>
 

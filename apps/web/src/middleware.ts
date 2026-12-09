@@ -5,6 +5,7 @@ import {
   buildSitemapXmlResponse,
   buildTrailingSlashRedirect,
   readRuntimeEnv,
+  toInquiryRuntimeEnv,
 } from "./server/http";
 import { handleInquiryRequest } from "./server/inquiry";
 
@@ -29,7 +30,9 @@ const middleware: StartMiddleware = async (event, next) => {
   }
 
   if (url.pathname === "/api/inquiry") {
-    const response = await handleInquiryRequest(event.request, { env });
+    const response = await handleInquiryRequest(event.request, {
+      env: toInquiryRuntimeEnv(env),
+    });
     return applySecurityAndCacheHeaders(response, method, url, env);
   }
 

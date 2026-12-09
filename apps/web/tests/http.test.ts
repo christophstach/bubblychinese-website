@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applySecurityAndCacheHeaders,
   buildRobotsTxtResponse,
   buildSitemapXmlResponse,
   buildTrailingSlashRedirect,
   isNonProductionRequest,
+  readRuntimeEnv,
+  toInquiryRuntimeEnv,
 } from "../src/server/http";
 
 describe("HTTP middleware helpers", () => {
@@ -19,6 +21,30 @@ describe("HTTP middleware helpers", () => {
     expect(
       buildTrailingSlashRedirect(new URL("https://bubblychinese.academy/about")),
     ).toBeUndefined();
+  });
+
+  it("preserves non-enumerable Cloudflare INQUIRY_EMAIL binding alongside string env vars", () => {
+    const emailBinding = { send: vi.fn().mockResolvedValue({ messageId: "msg_1" }) };
+    const cfEnv: Record<string, unknown> = {
+      STAGE: "production",
+      INQUIRY_TO_EMAIL: "ines@example.com",
+      INQUIRY_FROM_EMAIL: "Bubbly Chinese <hello@bubblychinese.academy>",
+    };
+    Object.defineProperty(cfEnv, "INQUIRY_EMAIL", {
+      value: emailBinding,
+      enumerable: false,
+    });
+
+    const request = Object.assign(new Request("https://bubblychinese.academy/api/inquiry"), {
+      runtime: { cloudflare: { env: cfEnv } },
+    });
+
+    const runtimeEnv = readRuntimeEnv(request);
+    const inquiryEnv = toInquiryRuntimeEnv(runtimeEnv);
+
+    expect(inquiryEnv.INQUIRY_EMAIL).toBe(emailBinding);
+    expect(inquiryEnv.INQUIRY_TO_EMAIL).toBe("ines@example.com");
+    expect(inquiryEnv.INQUIRY_FROM_EMAIL).toBe("Bubbly Chinese <hello@bubblychinese.academy>");
   });
 
   it("blocks indexing on staging and workers.dev hosts in robots.txt", async () => {

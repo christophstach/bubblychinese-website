@@ -100,8 +100,73 @@ export class InquiryNotifier extends Context.Service<InquiryNotifier, InquiryNot
   "bubbly/InquiryNotifier",
 ) {}
 
+export interface CloudflareEmailAddress {
+  readonly name: string;
+  readonly email: string;
+}
+
+export interface CloudflareEmailSendMessage {
+  readonly from: string | CloudflareEmailAddress;
+  readonly to: string | string[];
+  readonly subject: string;
+  readonly replyTo?: string | CloudflareEmailAddress;
+  readonly headers?: Record<string, string>;
+  readonly text?: string;
+  readonly html?: string;
+}
+
+export interface CloudflareSendEmailBinding {
+  readonly send: (message: CloudflareEmailSendMessage) => Promise<unknown>;
+}
+
+export function isCloudflareSendEmailBinding(value: unknown): value is CloudflareSendEmailBinding {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { send?: unknown }).send === "function"
+  );
+}
+
+const DEFAULT_SENDER_NAME = "Bubbly Chinese";
+const DEFAULT_SENDER_EMAIL = "noreply@bubblychinese.academy";
+
+export function parseInquirySenderAddress(raw: string | undefined): CloudflareEmailAddress {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return { name: DEFAULT_SENDER_NAME, email: DEFAULT_SENDER_EMAIL };
+  }
+
+  const angleMatch = /^(.*?)<([^<>\s]+@[^<>\s]+)>\s*$/.exec(trimmed);
+  if (angleMatch) {
+    const rawName = (angleMatch[1] ?? "")
+      .trim()
+      .replace(/^["']|["']$/g, "")
+      .trim();
+    const email = (angleMatch[2] ?? "").trim();
+    return {
+      name: rawName || DEFAULT_SENDER_NAME,
+      email: email || DEFAULT_SENDER_EMAIL,
+    };
+  }
+
+  return {
+    name: DEFAULT_SENDER_NAME,
+    email: trimmed,
+  };
+}
+
+function extractEmailAddress(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  const angleMatch = /<([^<>\s]+@[^<>\s]+)>/.exec(trimmed);
+  return angleMatch?.[1]?.trim() || trimmed;
+}
+
 export interface InquiryRuntimeEnv {
-  readonly RESEND_API_KEY?: string;
+  readonly INQUIRY_EMAIL?: CloudflareSendEmailBinding;
   readonly INQUIRY_TO_EMAIL?: string;
   readonly INQUIRY_FROM_EMAIL?: string;
   readonly INQUIRY_WEBHOOK_URL?: string;
@@ -157,41 +222,39 @@ export function createInquiryNotifierLayer(
   env: InquiryRuntimeEnv,
   fetchImpl: typeof fetch = fetch,
 ): Layer.Layer<InquiryNotifier> {
-  const resendApiKey = env.RESEND_API_KEY?.trim();
-  const toEmail = env.INQUIRY_TO_EMAIL?.trim();
-  const fromEmail = env.INQUIRY_FROM_EMAIL?.trim() || "Bubbly Chinese <onboarding@resend.dev>";
+  const emailBinding = isCloudflareSendEmailBinding(env.INQUIRY_EMAIL)
+    ? env.INQUIRY_EMAIL
+    : undefined;
+  const toEmail = extractEmailAddress(env.INQUIRY_TO_EMAIL);
+  const fromAddress = parseInquirySenderAddress(env.INQUIRY_FROM_EMAIL);
   const webhookUrl = env.INQUIRY_WEBHOOK_URL?.trim();
 
-  const hasResend = Boolean(resendApiKey && toEmail);
+  const hasCloudflareEmail = Boolean(emailBinding && toEmail);
   const hasWebhook = Boolean(webhookUrl);
 
   return Layer.succeed(InquiryNotifier, {
     notify: (inquiry, referenceId) =>
       Effect.gen(function* () {
-        if (!hasResend && !hasWebhook) {
+        if (!hasCloudflareEmail && !hasWebhook) {
           return yield* new InquiryUnconfiguredError({
             message:
               "Direct inquiry email delivery is currently being configured. Please book directly on Calendly or use the Google Learning Needs Form.",
           });
         }
 
-        if (hasResend && resendApiKey && toEmail) {
-          const response = yield* Effect.tryPromise({
+        if (hasCloudflareEmail && emailBinding && toEmail) {
+          yield* Effect.tryPromise({
             try: () =>
-              fetchImpl("https://api.resend.com/emails", {
-                method: "POST",
-                headers: {
-                  authorization: `Bearer ${resendApiKey}`,
-                  "content-type": "application/json",
+              emailBinding.send({
+                from: fromAddress,
+                to: toEmail,
+                replyTo: {
+                  name: inquiry.name,
+                  email: inquiry.email,
                 },
-                body: JSON.stringify({
-                  from: fromEmail,
-                  to: [toEmail],
-                  reply_to: inquiry.email,
-                  subject: `[Bubbly Chinese] ${inquiry.plan} inquiry from ${inquiry.name} (${referenceId})`,
-                  html: buildInquiryEmailHtml(inquiry, referenceId),
-                  text: buildInquiryEmailText(inquiry, referenceId),
-                }),
+                subject: `[Bubbly Chinese] ${inquiry.plan} inquiry from ${inquiry.name} (${referenceId})`,
+                html: buildInquiryEmailHtml(inquiry, referenceId),
+                text: buildInquiryEmailText(inquiry, referenceId),
               }),
             catch: (cause) =>
               new InquiryDeliveryError({
@@ -199,13 +262,6 @@ export function createInquiryNotifierLayer(
                 cause,
               }),
           });
-
-          if (!response.ok) {
-            return yield* new InquiryDeliveryError({
-              message: "Email delivery service returned an error.",
-              cause: `HTTP ${response.status}`,
-            });
-          }
         }
 
         if (hasWebhook && webhookUrl) {
