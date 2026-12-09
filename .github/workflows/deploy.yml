@@ -134,14 +134,14 @@ jobs:
             echo "EFFECTIVE_APP_URL=${EFFECTIVE_APP_URL}"
           } >> "$GITHUB_ENV"
 
-      - name: Build @bubbly/web
+      - name: Build @bubblychinese/web
         env:
           VITE_SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
           VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
           VITE_CALENDLY_URL: ${{ vars.VITE_CALENDLY_URL }}
           VITE_CALENDLY_INTRO_URL: ${{ vars.VITE_CALENDLY_INTRO_URL }}
           VITE_CALENDLY_CLASS_URL: ${{ vars.VITE_CALENDLY_CLASS_URL }}
-        run: pnpm --filter @bubbly/web build
+        run: pnpm --filter @bubblychinese/web build
 
       - name: Deploy with Alchemy
         env:
@@ -154,4 +154,4 @@ jobs:
           INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
           INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-        run: pnpm --filter @bubbly/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ matrix.stage }}" --yes
+        run: pnpm --filter @bubblychinese/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ matrix.stage }}" --yes

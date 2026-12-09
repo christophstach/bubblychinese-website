@@ -1,4 +1,4 @@
-import { BobaMascot, buttonClasses } from "@bubbly/ui";
+import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { BookingForm } from "../components/BookingForm";

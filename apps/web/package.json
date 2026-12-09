@@ -1,5 +1,5 @@
 {
-  "name": "@bubbly/web",
+  "name": "@bubblychinese/web",
   "version": "0.0.1",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
     "typecheck": "effect-tsgo tsc --noEmit"
   },
   "dependencies": {
-    "@bubbly/ui": "workspace:*",
+    "@bubblychinese/ui": "workspace:*",
     "@fontsource-variable/fraunces": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@solidjs/web": "^2.0.5",

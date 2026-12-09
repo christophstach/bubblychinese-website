@@ -1,4 +1,4 @@
-import { BobaMascot, buttonClasses } from "@bubbly/ui";
+import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { Link, useLocation } from "@tanstack/solid-router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { SITE_META } from "../data/content";
