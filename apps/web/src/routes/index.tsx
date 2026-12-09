@@ -35,6 +35,7 @@ function HomePage() {
     title: `${SITE_META.name} — ${SITE_META.tagline}`,
     description: SITE_META.description,
     path: "/",
+    ogImageAlt: "Bubbly Chinese — Learn real-life Mandarin Chinese 1-on-1 with Ines from Taiwan",
     jsonLdKey: "jsonld:home",
     jsonLd: [
       {
