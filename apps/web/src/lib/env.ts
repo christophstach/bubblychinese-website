@@ -7,3 +7,8 @@ export function getAppUrl(): string {
 export function getSiteOrigin(): string {
   return (import.meta.env.VITE_SITE_URL || "https://bubblychinese.academy").replace(/\/+$/, "");
 }
+
+export function getCalendlyUrl(): string | undefined {
+  const raw = import.meta.env.VITE_CALENDLY_URL?.trim();
+  return raw ? raw : undefined;
+}
