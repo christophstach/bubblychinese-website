@@ -1,13 +1,16 @@
 import { Effect, Exit, Layer } from "effect";
 import { describe, expect, it, vi } from "vitest";
 import {
+  ALL_COURSES,
   APP_SHOWCASE,
   BOOKING_STEPS,
   CUSTOMIZED_COURSES,
   FAQS,
   GENERAL_COURSES,
+  HOME_FAQS,
   INES_PROFILE,
   INTERACTIVE_SENTENCES,
+  PRICING_FAQS,
   PRICING_TIERS,
   SITE_META,
   TESTIMONIALS,
@@ -428,6 +431,20 @@ describe("migrated Bubbly Chinese content invariants", () => {
     expect(FAQS).toHaveLength(6);
     expect(APP_SHOWCASE.headline).toBe("Read it. Hear it. Learn it. Play it.");
     expect(APP_SHOWCASE.features).toHaveLength(6);
+  });
+
+  it("splits FAQS cleanly between home and pricing pages and provides course level summaries", () => {
+    expect(HOME_FAQS).toHaveLength(3);
+    expect(PRICING_FAQS).toHaveLength(3);
+
+    const homeIds = HOME_FAQS.map((faq) => faq.id);
+    const pricingIds = PRICING_FAQS.map((faq) => faq.id);
+    expect(new Set([...homeIds, ...pricingIds])).toEqual(new Set(FAQS.map((faq) => faq.id)));
+    expect(homeIds.some((id) => pricingIds.includes(id))).toBe(false);
+
+    for (const course of ALL_COURSES) {
+      expect(course.levelSummary.trim().length).toBeGreaterThan(0);
+    }
   });
 
   it("keeps pricing tier totals and highlighted tier consistent", () => {

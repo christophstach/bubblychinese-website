@@ -28,11 +28,11 @@ function ctaLabel(tier: PricingTier): string {
 export function PricingGrid(props: PricingGridProps) {
   const prefix = () => props.idPrefix ?? "pricing";
 
-  const renderTierCard = (tier: PricingTier) => (
+  const renderTierCard = (tier: PricingTier, isIntro = false) => (
     <Card
-      variant={tier.highlighted ? "highlighted" : "elevated"}
+      variant={tier.highlighted ? "highlighted" : isIntro ? "default" : "elevated"}
       interactive
-      class="bc-pricing__card"
+      class={isIntro ? "bc-pricing__card bc-pricing__card--intro" : "bc-pricing__card"}
     >
       <div>
         <div class="bc-pricing__card-top">
@@ -109,14 +109,6 @@ export function PricingGrid(props: PricingGridProps) {
           <span>{ctaLabel(tier)}</span>
           <span aria-hidden="true">↗</span>
         </a>
-        <Link
-          id={`${prefix()}-cta-${tier.id}`}
-          to="/book"
-          search={{ plan: tier.id }}
-          class="bc-pricing__inquiry-link"
-        >
-          Or send a question first →
-        </Link>
       </div>
     </Card>
   );
@@ -126,7 +118,7 @@ export function PricingGrid(props: PricingGridProps) {
       <div>
         <p class="bc-eyebrow bc-pricing__eyebrow">Start Here</p>
         <div class="bc-pricing__intro-grid">
-          <For each={INTRO_TIERS}>{(tier) => renderTierCard(tier)}</For>
+          <For each={INTRO_TIERS}>{(tier) => renderTierCard(tier, true)}</For>
         </div>
       </div>
 
@@ -136,6 +128,13 @@ export function PricingGrid(props: PricingGridProps) {
           <For each={PACKAGE_TIERS}>{(tier) => renderTierCard(tier)}</For>
         </div>
       </div>
+
+      <p class="bc-pricing__footer-note">
+        Not sure which option fits best?{" "}
+        <Link id={`${prefix()}-inquiry-footer-link`} to="/book" class="bc-inline-link">
+          Send Ines a quick message →
+        </Link>
+      </p>
     </div>
   );
 }

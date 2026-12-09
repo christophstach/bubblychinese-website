@@ -9,14 +9,12 @@ import {
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { InteractiveChinesePreview } from "../components/InteractiveChinesePreview";
-import { PricingGrid } from "../components/PricingGrid";
 import { YouTubeFacade } from "../components/YouTubeFacade";
 import {
   APP_SHOWCASE,
-  BOOKING_STEPS,
   CUSTOMIZED_COURSES,
-  FAQS,
   GENERAL_COURSES,
+  HOME_FAQS,
   INES_PROFILE,
   SITE_META,
   TESTIMONIALS,
@@ -41,7 +39,7 @@ function HomePage() {
     jsonLd: [
       {
         "@type": "FAQPage",
-        mainEntity: FAQS.map((faq) => ({
+        mainEntity: HOME_FAQS.map((faq) => ({
           "@type": "Question",
           name: faq.question,
           acceptedAnswer: {
@@ -107,7 +105,7 @@ function HomePage() {
         </div>
       </section>
 
-      {/* Meet Ines & Student Milestones */}
+      {/* Meet Ines */}
       <section aria-labelledby="meet-ines-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <div class="bc-meet__grid">
@@ -118,24 +116,6 @@ function HomePage() {
                 description={INES_PROFILE.bio}
                 headingId="meet-ines-heading"
               />
-              <p class="bc-meet__philosophy">{INES_PROFILE.philosophy}</p>
-
-              <div class="bc-meet__milestones">
-                <p class="bc-eyebrow">Real Student Milestones</p>
-                <ol class="bc-meet__milestone-list">
-                  <For each={INES_PROFILE.milestones}>
-                    {(milestone) => (
-                      <li class="bc-meet__milestone-item">
-                        <div class="bc-meet__milestone-head">
-                          <span class="bc-meet__milestone-label">{milestone.label}</span>
-                          <span class="bc-meet__milestone-time">{milestone.timeframe}</span>
-                        </div>
-                        <p class="bc-meet__milestone-text">{milestone.achievement}</p>
-                      </li>
-                    )}
-                  </For>
-                </ol>
-              </div>
 
               <div class="bc-meet__cta">
                 <Link
@@ -155,16 +135,6 @@ function HomePage() {
                 posterSrc={SITE_META.introVideoPoster}
                 posterAlt="Ines smiling in her Bubbly Chinese introduction video"
               />
-              <div class="bc-meet__expectations">
-                <For each={INES_PROFILE.expectations}>
-                  {(item) => (
-                    <div class="bc-meet__expectation-card">
-                      <h3 class="bc-meet__expectation-title">{item.title}</h3>
-                      <p class="bc-meet__expectation-text">{item.description}</p>
-                    </div>
-                  )}
-                </For>
-              </div>
             </div>
           </div>
         </div>
@@ -200,13 +170,10 @@ function HomePage() {
                 <Card variant="elevated" interactive class="bc-course-card">
                   <div>
                     <div class="bc-course-card__badges">
-                      <For each={course.levels}>
-                        {(level) => <Badge tone="cream">{level}</Badge>}
-                      </For>
+                      <Badge tone="cream">{course.levelSummary}</Badge>
                     </div>
                     <h3 class="bc-course-card__title">{course.title}</h3>
                     <p class="bc-course-card__subtitle">{course.subtitle}</p>
-                    <p class="bc-course-card__desc">{course.description}</p>
                   </div>
                   <div class="bc-course-card__footer">
                     <Link
@@ -234,13 +201,10 @@ function HomePage() {
                   <div>
                     <div class="bc-course-card__badges">
                       <Badge tone="caramel">Customized 1-on-1</Badge>
-                      <For each={course.levels}>
-                        {(level) => <Badge tone="cream">{level}</Badge>}
-                      </For>
+                      <Badge tone="cream">{course.levelSummary}</Badge>
                     </div>
                     <h3 class="bc-course-card__title">{course.title}</h3>
                     <p class="bc-course-card__subtitle">{course.subtitle}</p>
-                    <p class="bc-course-card__desc">{course.description}</p>
                   </div>
                   <div class="bc-course-card__footer">
                     <Link
@@ -374,63 +338,84 @@ function HomePage() {
         </div>
       </section>
 
-      {/* Pricing & 3-Step Booking Flow */}
+      {/* Compact Pricing Teaser */}
       <section aria-labelledby="pricing-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
             eyebrow="Transparent Pricing"
-            title="Start with a free call, then learn at your own pace"
-            description="Every lesson is a live 50-minute 1-on-1 session on Zoom with shared review notes. Pay via PayPal, Wise, or Taiwan bank transfer."
+            title="Start free, then learn at your own pace"
+            description="Live 50-minute 1-on-1 Zoom classes with shared notes. No subscriptions."
             align="center"
             headingId="pricing-heading"
           />
 
-          <div class="bc-pricing-wrap">
-            <PricingGrid idPrefix="home-pricing" />
-          </div>
+          <div class="bc-pricing-teaser">
+            <div class="bc-pricing-teaser__grid">
+              <div class="bc-pricing-teaser__item">
+                <p class="bc-pricing-teaser__price">Free</p>
+                <h3 class="bc-pricing-teaser__title">30-Min Intro Call</h3>
+                <p class="bc-pricing-teaser__desc">
+                  Chat about your goals and map out a study plan.
+                </p>
+              </div>
+              <div class="bc-pricing-teaser__item">
+                <p class="bc-pricing-teaser__price">$20</p>
+                <h3 class="bc-pricing-teaser__title">50-Min Trial Class</h3>
+                <p class="bc-pricing-teaser__desc">
+                  Try one full 1-on-1 lesson before choosing a package.
+                </p>
+              </div>
+              <div class="bc-pricing-teaser__item">
+                <p class="bc-pricing-teaser__price">From $30</p>
+                <h3 class="bc-pricing-teaser__title">Lesson Packages</h3>
+                <p class="bc-pricing-teaser__desc">
+                  6, 10, or 24 classes · PayPal, Wise &amp; bank transfer.
+                </p>
+              </div>
+            </div>
 
-          <div class="bc-steps">
-            <p class="bc-eyebrow bc-eyebrow--center">How Booking Works</p>
-            <h3 class="bc-steps__title">Three calm steps to your first lesson</h3>
-
-            <ol class="bc-steps__grid">
-              <For each={BOOKING_STEPS}>
-                {(step) => (
-                  <li class="bc-steps__card">
-                    <span class="bc-steps__num">{step.step}</span>
-                    <h4 class="bc-steps__step-title">{step.title}</h4>
-                    <p class="bc-steps__step-desc">{step.description}</p>
-                    <p class="bc-steps__step-detail">{step.detail}</p>
-                    {step.step === 1 && (
-                      <a
-                        id="home-step1-learning-form"
-                        href={SITE_META.learningNeedsFormUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="bc-steps__link"
-                      >
-                        Open Learning Needs Form ↗
-                      </a>
-                    )}
-                  </li>
-                )}
-              </For>
-            </ol>
+            <div class="bc-pricing-teaser__actions">
+              <Link
+                id="home-pricing-book"
+                to="/book"
+                class={buttonClasses({ variant: "coral", size: "md" })}
+              >
+                Book Free 30-Min Call
+              </Link>
+              <Link
+                id="home-pricing-compare"
+                to="/pricing"
+                class={buttonClasses({ variant: "secondary", size: "md" })}
+              >
+                Compare All Packages →
+              </Link>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* FAQ Section */}
+      {/* Quick Answers (General FAQs) */}
       <section aria-labelledby="faq-heading" class="bc-container bc-container--narrow bc-section">
         <SectionHeader
-          eyebrow="Questions & Answers"
+          eyebrow="Quick Answers"
           title="Everything you’d like to know before we start"
           align="center"
           headingId="faq-heading"
         />
         <div class="bc-faq-wrap">
-          <Accordion items={FAQS} defaultOpenId={FAQS[0]?.id} />
+          <Accordion items={HOME_FAQS} defaultOpenId={HOME_FAQS[0]?.id} />
         </div>
+        <p class="bc-faq-more">
+          Questions about packages, payments, or scheduling?{" "}
+          <Link
+            id="home-faq-pricing-link"
+            to="/pricing"
+            hash="pricing-faq-heading"
+            class="bc-inline-link"
+          >
+            See Pricing FAQs →
+          </Link>
+        </p>
       </section>
 
       {/* Final CTA */}
