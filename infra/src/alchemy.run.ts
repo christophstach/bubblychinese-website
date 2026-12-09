@@ -30,12 +30,32 @@ export const stack = Alchemy.Stack(
   },
   Effect.gen(function* () {
     const stage = yield* Alchemy.Stage;
-    const customDomain = Option.getOrUndefined(yield* customDomainConfig);
+    const baseDomain = Option.getOrUndefined(yield* customDomainConfig);
     const configuredSiteUrl = Option.getOrUndefined(yield* siteUrlConfig);
-    const appUrl = yield* appUrlConfig;
+    const configuredAppUrl = yield* appUrlConfig;
+
+    // Keep all domains single-level (*.bubblychinese.academy) so Cloudflare's
+    // Free Tier Universal SSL covers both production and staging automatically.
+    const stageDomain = baseDomain
+      ? stage === "production"
+        ? baseDomain
+        : `${stage}.${baseDomain}`
+      : undefined;
+
+    const stageAppDomain = baseDomain
+      ? stage === "production"
+        ? `app.${baseDomain}`
+        : `${stage}-app.${baseDomain}`
+      : undefined;
 
     const siteUrl =
-      configuredSiteUrl ?? (customDomain ? `https://${customDomain}` : DEFAULT_SITE_URL);
+      configuredSiteUrl ?? (stageDomain ? `https://${stageDomain}` : DEFAULT_SITE_URL);
+    const appUrl =
+      stage === "production"
+        ? configuredAppUrl
+        : stageAppDomain
+          ? `https://${stageAppDomain}`
+          : configuredAppUrl;
 
     const workerName = stage === "production" ? INFRA_APP_NAME : `${INFRA_APP_NAME}-${stage}`;
 
@@ -55,7 +75,7 @@ export const stack = Alchemy.Stack(
       compatibility: {
         flags: ["nodejs_compat"],
       },
-      ...(customDomain ? { domain: customDomain } : {}),
+      ...(stageDomain ? { domain: stageDomain } : {}),
       env: {
         SITE_URL: siteUrl,
         VITE_APP_URL: appUrl,
@@ -64,14 +84,15 @@ export const stack = Alchemy.Stack(
       },
     });
 
-    // Future: Add the separate learning portal Worker for `app.bubblychinese.academy`:
+    // Future: Add the separate learning portal Worker for `app.bubblychinese.academy`
+    // (production) and `staging-app.bubblychinese.academy` (staging):
     //
     // const app = yield* Cloudflare.Worker("App", {
     //   name: stage === "production" ? "bubblychinese-app" : `bubblychinese-app-${stage}`,
     //   main: "../apps/app/.output/server/index.mjs",
     //   assets: { directory: "../apps/app/.output/public" },
     //   compatibility: { flags: ["nodejs_compat"] },
-    //   domain: stage === "production" ? "app.bubblychinese.academy" : undefined,
+    //   ...(stageAppDomain ? { domain: stageAppDomain } : {}),
     //   env: {
     //     DB: db,
     //     SITE_URL: siteUrl,
