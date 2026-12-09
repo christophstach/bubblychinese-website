@@ -133,7 +133,7 @@ export function BookingForm(props: BookingFormProps) {
   };
 
   const inputBaseClass =
-    "mt-1.5 block w-full min-h-11 rounded-2xl border bg-cream/60 px-4 py-2.5 font-sans text-base text-ink placeholder:text-ink-muted/80 transition-colors duration-150 focus:bg-surface focus:outline-none";
+    "mt-1.5 block w-full min-h-11 rounded-2xl border bg-cream/60 px-4 py-2.5 font-sans text-base text-ink placeholder:text-ink-muted/80 transition-colors duration-150 focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-caramel-dark";
 
   const successState = () => {
     const state = submitState();

@@ -9,6 +9,26 @@ export const Route = createFileRoute("/about")({
   component: AboutPage,
 });
 
+const CJK_FUN_FACT_PHRASE = "仙草奶茶半糖半冰";
+
+function renderFunFact(fact: string) {
+  const phraseIndex = fact.indexOf(CJK_FUN_FACT_PHRASE);
+  if (phraseIndex === -1) {
+    return fact;
+  }
+  const before = fact.slice(0, phraseIndex);
+  const after = fact.slice(phraseIndex + CJK_FUN_FACT_PHRASE.length);
+  return (
+    <>
+      {before}
+      <span lang="zh-Hant" class="font-cjk">
+        {CJK_FUN_FACT_PHRASE}
+      </span>
+      {after}
+    </>
+  );
+}
+
 function AboutPage() {
   usePageSeo({
     title: "About Ines",
@@ -57,8 +77,8 @@ function AboutPage() {
           <div class="warm-panel overflow-hidden rounded-3xl p-3">
             <img
               src="/images/taipei-tea-story.jpg"
-              width={1200}
-              height={900}
+              width={960}
+              height={720}
               loading="lazy"
               decoding="async"
               alt="Warm Taiwanese old-street tea shop illustration evoking the cultural warmth behind Bubbly Chinese"
@@ -134,7 +154,7 @@ function AboutPage() {
                     {index() + 1}
                   </span>
                   <span class="font-sans text-sm leading-relaxed text-ink-secondary sm:text-base">
-                    {fact}
+                    {renderFunFact(fact)}
                   </span>
                 </li>
               )}

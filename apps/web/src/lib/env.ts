@@ -5,5 +5,5 @@ export function getAppUrl(): string {
 }
 
 export function getSiteOrigin(): string {
-  return (import.meta.env.VITE_SITE_URL || "https://bubblychinese.com").replace(/\/+$/, "");
+  return (import.meta.env.VITE_SITE_URL || "https://bubblychinese.academy").replace(/\/+$/, "");
 }
