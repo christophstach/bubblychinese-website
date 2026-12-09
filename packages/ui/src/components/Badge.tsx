@@ -11,10 +11,10 @@ export interface BadgeProps extends ParentProps<
 }
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  caramel: "bg-caramel-soft text-caramel-ink border border-caramel/25",
-  coral: "bg-coral-soft text-coral-ink border border-coral/25",
-  espresso: "bg-ink text-cream border border-ink",
-  cream: "bg-cream-muted text-ink border border-border",
+  caramel: "bc-badge--caramel",
+  coral: "bc-badge--coral",
+  espresso: "bc-badge--espresso",
+  cream: "bc-badge--cream",
 };
 
 export function Badge(props: BadgeProps) {
@@ -22,11 +22,7 @@ export function Badge(props: BadgeProps) {
 
   return (
     <span
-      class={[
-        "inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-sans text-xs font-semibold tracking-wide",
-        TONE_CLASSES[props.tone ?? "caramel"],
-        props.class,
-      ]
+      class={["bc-badge", TONE_CLASSES[props.tone ?? "caramel"], props.class]
         .filter(Boolean)
         .join(" ")}
       {...rest}

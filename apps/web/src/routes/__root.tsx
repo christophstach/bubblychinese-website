@@ -55,12 +55,12 @@ function RootLayout() {
   });
 
   return (
-    <div class="flex min-h-screen flex-col bg-cream text-ink">
-      <a id="skip-to-content" href="#main-content" class="skip-link">
+    <div class="bc-shell">
+      <a id="skip-to-content" href="#main-content" class="bc-skip-link">
         Skip to main content
       </a>
       <SiteHeader />
-      <main id="main-content" tabindex={-1} class="flex-1 focus:outline-none">
+      <main id="main-content" tabindex={-1} class="bc-main">
         <Outlet />
       </main>
       <SiteFooter />
@@ -70,17 +70,15 @@ function RootLayout() {
 
 function NotFoundView() {
   return (
-    <section class="mx-auto flex max-w-2xl flex-col items-center px-6 py-24 text-center">
+    <section class="bc-notfound">
       <BobaMascot mood="curious" size={132} label="Curious Bubbly Chinese boba mascot" />
-      <p class="editorial-eyebrow mt-6">404 · Page Not Found</p>
-      <h1 class="mt-3 font-serif text-4xl font-semibold text-ink sm:text-5xl">
-        We couldn’t find that page
-      </h1>
-      <p class="mt-4 max-w-md font-sans text-base leading-relaxed text-ink-secondary">
+      <p class="bc-eyebrow bc-notfound__eyebrow">404 · Page Not Found</p>
+      <h1 class="bc-notfound__title">We couldn’t find that page</h1>
+      <p class="bc-notfound__desc">
         The link may have moved, or perhaps it’s a phrase we haven’t covered yet. Let’s head back to
         the homepage.
       </p>
-      <div class="mt-8 flex flex-wrap justify-center gap-3">
+      <div class="bc-notfound__actions">
         <Link
           id="notfound-home-link"
           to="/"

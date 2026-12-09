@@ -30,7 +30,7 @@ export function Accordion(props: AccordionProps) {
   };
 
   return (
-    <div class={["flex flex-col gap-3", props.class].filter(Boolean).join(" ")}>
+    <div class={["bc-accordion", props.class].filter(Boolean).join(" ")}>
       <For each={props.items}>
         {(item) => {
           const triggerId = `${instanceId}-trigger-${item.id}`;
@@ -38,22 +38,24 @@ export function Accordion(props: AccordionProps) {
           const isOpen = () => openIds().includes(item.id);
 
           return (
-            <div class="overflow-hidden rounded-2xl border border-border bg-surface transition-colors duration-150">
-              <h3 class="m-0">
+            <div class="bc-accordion__item">
+              <h3 class="bc-accordion__heading">
                 <button
                   type="button"
                   id={triggerId}
                   aria-expanded={isOpen() ? "true" : "false"}
                   aria-controls={panelId}
                   onClick={() => toggleItem(item.id)}
-                  class="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left font-sans text-base font-semibold text-ink transition-colors duration-150 hover:bg-cream-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-coral-dark sm:px-6 sm:py-5"
+                  class="bc-accordion__trigger"
                 >
                   <span>{item.question}</span>
                   <svg
                     class={[
-                      "h-5 w-5 shrink-0 text-caramel-dark transition-transform duration-200",
-                      isOpen() ? "rotate-180" : "rotate-0",
-                    ].join(" ")}
+                      "bc-accordion__chevron",
+                      isOpen() ? "bc-accordion__chevron--open" : undefined,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     viewBox="0 0 20 20"
                     fill="none"
                     aria-hidden="true"
@@ -72,7 +74,7 @@ export function Accordion(props: AccordionProps) {
                 id={panelId}
                 aria-labelledby={triggerId}
                 hidden={!isOpen()}
-                class="border-t border-border/70 px-5 py-4 font-sans text-sm leading-relaxed text-ink-secondary sm:px-6 sm:py-5 sm:text-base"
+                class="bc-accordion__panel"
               >
                 {item.answer}
               </section>

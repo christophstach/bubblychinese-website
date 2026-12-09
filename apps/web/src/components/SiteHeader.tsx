@@ -44,23 +44,16 @@ export function SiteHeader() {
   const closeMobile = () => setMobileOpen(false);
 
   return (
-    <header class="sticky top-0 z-40 border-b border-border/80 bg-cream/90 backdrop-blur-md">
-      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6 lg:px-8">
-        <Link
-          id="header-brand-link"
-          to="/"
-          onClick={closeMobile}
-          class="group inline-flex items-center gap-2.5 rounded-full pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-dark"
-        >
-          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface shadow-xs ring-1 ring-border transition-transform duration-200 group-hover:-rotate-3">
+    <header class="bc-header">
+      <div class="bc-container bc-header__inner">
+        <Link id="header-brand-link" to="/" onClick={closeMobile} class="bc-header__brand">
+          <span class="bc-header__brand-avatar">
             <BobaMascot mood="waving" size={32} />
           </span>
-          <span class="whitespace-nowrap font-serif text-lg font-semibold tracking-tight text-ink sm:text-xl">
-            {SITE_META.name}
-          </span>
+          <span class="bc-header__brand-name">{SITE_META.name}</span>
         </Link>
 
-        <nav aria-label="Main navigation" class="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Main navigation" class="bc-header__nav">
           <For each={NAV_ITEMS}>
             {(item) => (
               <Link
@@ -68,9 +61,9 @@ export function SiteHeader() {
                 to={item.to}
                 activeOptions={{ exact: item.to === "/" }}
                 activeProps={{
-                  class: "bg-cream-muted text-ink font-semibold",
+                  class: "bc-header__nav-link--active",
                 }}
-                class="rounded-full px-4 py-2 font-sans text-sm font-medium text-ink-secondary transition-colors duration-150 hover:bg-cream-muted/70 hover:text-ink"
+                class="bc-header__nav-link"
               >
                 {item.label}
               </Link>
@@ -82,15 +75,10 @@ export function SiteHeader() {
             href={appUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 font-sans text-sm font-medium text-ink-secondary transition-colors duration-150 hover:bg-cream-muted/70 hover:text-ink"
+            class="bc-header__nav-link"
           >
             <span>Learning App</span>
-            <svg
-              class="h-3.5 w-3.5 text-caramel-dark"
-              viewBox="0 0 16 16"
-              fill="none"
-              aria-hidden="true"
-            >
+            <svg class="bc-header__nav-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path
                 d="M5 11L11 5M11 5H6.5M11 5V9.5"
                 stroke="currentColor"
@@ -102,15 +90,15 @@ export function SiteHeader() {
           </a>
         </nav>
 
-        <div class="flex shrink-0 items-center gap-2.5">
-          <span class="hidden sm:inline-flex">
+        <div class="bc-header__actions">
+          <span class="bc-header__desktop-cta">
             <Link
               id="header-cta-book"
               to="/book"
               class={buttonClasses({
                 variant: "coral",
                 size: "sm",
-                class: "whitespace-nowrap",
+                class: "bc-btn--nowrap",
               })}
             >
               Book Free Call
@@ -124,12 +112,17 @@ export function SiteHeader() {
             aria-controls="mobile-nav-drawer"
             aria-label={mobileOpen() ? "Close navigation menu" : "Open navigation menu"}
             onClick={() => setMobileOpen((open) => !open)}
-            class="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-border bg-surface text-ink transition-colors duration-150 hover:bg-cream-muted lg:hidden"
+            class="bc-header__menu-btn"
           >
             <Show
               when={mobileOpen()}
               fallback={
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <svg
+                  class="bc-header__menu-icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                >
                   <path
                     d="M4 7H20M4 12H20M4 17H20"
                     stroke="currentColor"
@@ -139,7 +132,7 @@ export function SiteHeader() {
                 </svg>
               }
             >
-              <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <svg class="bc-header__menu-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M6 6L18 18M18 6L6 18"
                   stroke="currentColor"
@@ -153,11 +146,8 @@ export function SiteHeader() {
       </div>
 
       <Show when={mobileOpen()}>
-        <div
-          id="mobile-nav-drawer"
-          class="border-t border-border bg-surface px-5 py-5 shadow-lg lg:hidden"
-        >
-          <nav aria-label="Mobile navigation" class="mx-auto flex max-w-6xl flex-col gap-1.5">
+        <div id="mobile-nav-drawer" class="bc-header__drawer">
+          <nav aria-label="Mobile navigation" class="bc-container bc-header__drawer-nav">
             <For each={NAV_ITEMS}>
               {(item) => (
                 <Link
@@ -165,10 +155,10 @@ export function SiteHeader() {
                   to={item.to}
                   activeOptions={{ exact: item.to === "/" }}
                   activeProps={{
-                    class: "bg-cream-muted text-ink font-semibold",
+                    class: "bc-header__drawer-link--active",
                   }}
                   onClick={closeMobile}
-                  class="flex min-h-11 items-center rounded-2xl px-4 py-2.5 font-sans text-base font-medium text-ink-secondary transition-colors duration-150 hover:bg-cream-muted hover:text-ink"
+                  class="bc-header__drawer-link"
                 >
                   {item.label}
                 </Link>
@@ -181,11 +171,11 @@ export function SiteHeader() {
               target="_blank"
               rel="noopener noreferrer"
               onClick={closeMobile}
-              class="flex min-h-11 items-center justify-between rounded-2xl px-4 py-2.5 font-sans text-base font-medium text-ink-secondary transition-colors duration-150 hover:bg-cream-muted hover:text-ink"
+              class="bc-header__drawer-link"
             >
               <span>Learning App</span>
               <svg
-                class="h-4 w-4 text-caramel-dark"
+                class="bc-header__drawer-icon"
                 viewBox="0 0 16 16"
                 fill="none"
                 aria-hidden="true"
@@ -200,7 +190,7 @@ export function SiteHeader() {
               </svg>
             </a>
 
-            <div class="mt-3 border-t border-border pt-4">
+            <div class="bc-header__drawer-cta">
               <Link
                 id="mobile-nav-cta-book"
                 to="/book"
@@ -208,7 +198,7 @@ export function SiteHeader() {
                 class={buttonClasses({
                   variant: "coral",
                   size: "md",
-                  class: "w-full",
+                  class: "bc-btn--full",
                 })}
               >
                 Book Free 30-Min Call

@@ -2,6 +2,7 @@ import { Badge, buttonClasses, Card } from "@bubbly/ui";
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { PRICING_TIERS, type PricingTier } from "../data/content";
+import { getCalendlyUrl } from "../lib/env";
 
 export interface PricingGridProps {
   idPrefix?: string;
@@ -31,23 +32,17 @@ export function PricingGrid(props: PricingGridProps) {
     <Card
       variant={tier.highlighted ? "highlighted" : "elevated"}
       interactive
-      class="flex h-full flex-col justify-between"
+      class="bc-pricing__card"
     >
       <div>
-        <div class="flex items-start justify-between gap-3">
+        <div class="bc-pricing__card-top">
           <div>
-            <h3 class="font-serif text-xl font-semibold text-ink sm:text-2xl">{tier.name}</h3>
+            <h3 class="bc-pricing__title">{tier.name}</h3>
             <Show when={tier.duration}>
-              {(duration) => (
-                <p class="mt-1 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-caramel-dark">
-                  {duration()}
-                </p>
-              )}
+              {(duration) => <p class="bc-pricing__duration">{duration()}</p>}
             </Show>
             <Show when={tier.validity}>
-              {(validity) => (
-                <p class="mt-1 font-sans text-xs font-medium text-ink-secondary">{validity()}</p>
-              )}
+              {(validity) => <p class="bc-pricing__validity">{validity()}</p>}
             </Show>
           </div>
           <Show when={tier.badge}>
@@ -55,33 +50,27 @@ export function PricingGrid(props: PricingGridProps) {
           </Show>
         </div>
 
-        <div class="mt-5 flex items-baseline gap-2">
-          <span class="font-serif text-4xl font-semibold tracking-tight text-ink">
-            {formatPrice(tier)}
-          </span>
+        <div class="bc-pricing__price-row">
+          <span class="bc-pricing__price">{formatPrice(tier)}</span>
           <Show when={tier.priceNote}>
-            {(note) => <span class="font-sans text-sm text-ink-secondary">{note()}</span>}
+            {(note) => <span class="bc-pricing__price-note">{note()}</span>}
           </Show>
         </div>
 
         <Show when={tier.totalUsd !== undefined}>
-          <p class="mt-1 font-sans text-xs font-medium text-ink-muted">
-            Total package: ${tier.totalUsd} USD
-          </p>
+          <p class="bc-pricing__total">Total package: ${tier.totalUsd} USD</p>
         </Show>
 
         <Show when={tier.subtitle}>
-          {(subtitle) => (
-            <p class="mt-3 font-sans text-sm leading-relaxed text-ink-secondary">{subtitle()}</p>
-          )}
+          {(subtitle) => <p class="bc-pricing__subtitle">{subtitle()}</p>}
         </Show>
 
-        <ul class="mt-6 space-y-2.5 border-t border-border/80 pt-5 font-sans text-sm text-ink-secondary">
+        <ul class="bc-pricing__features">
           <For each={tier.features}>
             {(feature) => (
-              <li class="flex items-start gap-2.5">
+              <li class="bc-pricing__feature">
                 <svg
-                  class="mt-0.5 h-4 w-4 shrink-0 text-caramel-dark"
+                  class="bc-pricing__check-icon"
                   viewBox="0 0 16 16"
                   fill="none"
                   aria-hidden="true"
@@ -101,11 +90,12 @@ export function PricingGrid(props: PricingGridProps) {
         </ul>
       </div>
 
-      <div class="mt-7 pt-2">
-        <Link
-          id={`${prefix()}-cta-${tier.id}`}
-          to="/book"
-          search={{ plan: tier.id }}
+      <div class="bc-pricing__cta">
+        <a
+          id={`${prefix()}-calendly-${tier.id}`}
+          href={getCalendlyUrl(tier.id)}
+          target="_blank"
+          rel="noopener noreferrer"
           class={buttonClasses({
             variant: tier.highlighted
               ? "coral"
@@ -113,27 +103,36 @@ export function PricingGrid(props: PricingGridProps) {
                 ? "primary"
                 : "secondary",
             size: "md",
-            class: "w-full",
+            class: "bc-btn--full",
           })}
         >
-          {ctaLabel(tier)}
+          <span>{ctaLabel(tier)}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <Link
+          id={`${prefix()}-cta-${tier.id}`}
+          to="/book"
+          search={{ plan: tier.id }}
+          class="bc-pricing__inquiry-link"
+        >
+          Or send a question first →
         </Link>
       </div>
     </Card>
   );
 
   return (
-    <div class="space-y-8">
+    <div class="bc-pricing">
       <div>
-        <p class="editorial-eyebrow mb-4">Start Here</p>
-        <div class="grid gap-6 md:grid-cols-2">
+        <p class="bc-eyebrow bc-pricing__eyebrow">Start Here</p>
+        <div class="bc-pricing__intro-grid">
           <For each={INTRO_TIERS}>{(tier) => renderTierCard(tier)}</For>
         </div>
       </div>
 
       <div>
-        <p class="editorial-eyebrow mb-4">1-on-1 Lesson Packages</p>
-        <div class="grid gap-6 lg:grid-cols-3">
+        <p class="bc-eyebrow bc-pricing__eyebrow">1-on-1 Lesson Packages</p>
+        <div class="bc-pricing__packages-grid">
           <For each={PACKAGE_TIERS}>{(tier) => renderTierCard(tier)}</For>
         </div>
       </div>

@@ -46,19 +46,17 @@ function HomePage() {
   return (
     <div>
       {/* Hero Section */}
-      <section class="mx-auto max-w-6xl px-5 pb-16 pt-12 sm:px-6 sm:pt-16 lg:px-8 lg:pb-24 lg:pt-20">
-        <div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-          <div class="lg:col-span-6">
-            <p class="editorial-eyebrow">1-on-1 Mandarin Coaching · From Taiwan</p>
-            <h1 class="mt-4 font-serif text-4xl font-semibold leading-[1.1] text-ink sm:text-5xl lg:text-[3.35rem]">
-              Learn real-life Chinese, fun and fast with Ines.
-            </h1>
-            <p class="mt-5 max-w-xl font-sans text-base leading-relaxed text-ink-secondary sm:text-lg">
+      <section class="bc-container bc-hero">
+        <div class="bc-hero__grid">
+          <div class="bc-hero__copy">
+            <p class="bc-eyebrow">1-on-1 Mandarin Coaching · From Taiwan</p>
+            <h1 class="bc-hero__title">Learn real-life Chinese, fun and fast with Ines.</h1>
+            <p class="bc-hero__lead">
               Move beyond stiff textbook dialogues. Build lasting confidence through warm 1-on-1
               Zoom sessions with a Taiwanese tutor—paired with our calm story-driven reading app.
             </p>
 
-            <div class="mt-8 flex flex-wrap items-center gap-3.5">
+            <div class="bc-hero__actions">
               <Link
                 id="hero-cta-book"
                 to="/book"
@@ -75,63 +73,52 @@ function HomePage() {
               </Link>
             </div>
 
-            <div class="mt-8 flex items-center gap-4 border-t border-border/80 pt-6">
+            <div class="bc-hero__trust">
               <BobaMascot mood="waving" size={56} label="Waving Bubbly Chinese boba tea mascot" />
-              <div class="font-sans text-sm text-ink-secondary">
-                <p class="font-semibold text-ink">Traditional &amp; Simplified Chinese</p>
-                <p class="mt-0.5">{INES_PROFILE.experience}</p>
+              <div class="bc-hero__trust-text">
+                <p class="bc-hero__trust-title">Traditional &amp; Simplified Chinese</p>
+                <p class="bc-hero__trust-sub">{INES_PROFILE.experience}</p>
               </div>
             </div>
           </div>
 
-          <div class="lg:col-span-6">
+          <div class="bc-hero__visual">
             <InteractiveChinesePreview />
           </div>
         </div>
       </section>
 
       {/* Meet Ines & Student Milestones */}
-      <section
-        aria-labelledby="meet-ines-heading"
-        class="border-y border-border bg-surface/75 py-16 sm:py-20 lg:py-24"
-      >
-        <div class="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
-          <div class="grid items-start gap-12 lg:grid-cols-12">
-            <div class="lg:col-span-6">
+      <section aria-labelledby="meet-ines-heading" class="bc-section bc-section--tinted">
+        <div class="bc-container">
+          <div class="bc-meet__grid">
+            <div class="bc-meet__left">
               <SectionHeader
                 eyebrow="Meet Your Tutor"
                 title={INES_PROFILE.headline}
                 description={INES_PROFILE.bio}
                 headingId="meet-ines-heading"
               />
-              <p class="mt-4 max-w-xl font-sans text-base leading-relaxed text-ink-secondary">
-                {INES_PROFILE.philosophy}
-              </p>
+              <p class="bc-meet__philosophy">{INES_PROFILE.philosophy}</p>
 
-              <div class="mt-8 border-t border-border pt-7">
-                <p class="editorial-eyebrow">Real Student Milestones</p>
-                <ol class="mt-4 divide-y divide-border/80">
+              <div class="bc-meet__milestones">
+                <p class="bc-eyebrow">Real Student Milestones</p>
+                <ol class="bc-meet__milestone-list">
                   <For each={INES_PROFILE.milestones}>
                     {(milestone) => (
-                      <li class="py-4 first:pt-0 last:pb-0">
-                        <div class="flex flex-wrap items-baseline justify-between gap-2">
-                          <span class="font-serif text-lg font-semibold text-ink">
-                            {milestone.label}
-                          </span>
-                          <span class="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-caramel-dark">
-                            {milestone.timeframe}
-                          </span>
+                      <li class="bc-meet__milestone-item">
+                        <div class="bc-meet__milestone-head">
+                          <span class="bc-meet__milestone-label">{milestone.label}</span>
+                          <span class="bc-meet__milestone-time">{milestone.timeframe}</span>
                         </div>
-                        <p class="mt-1.5 font-sans text-sm leading-relaxed text-ink-secondary">
-                          {milestone.achievement}
-                        </p>
+                        <p class="bc-meet__milestone-text">{milestone.achievement}</p>
                       </li>
                     )}
                   </For>
                 </ol>
               </div>
 
-              <div class="mt-7">
+              <div class="bc-meet__cta">
                 <Link
                   id="home-about-link"
                   to="/about"
@@ -142,16 +129,14 @@ function HomePage() {
               </div>
             </div>
 
-            <div class="lg:col-span-6">
-              <YouTubeFacade idPrefix="home-intro-video" />
-              <div class="mt-6 grid gap-4 sm:grid-cols-3">
+            <div class="bc-meet__right">
+              <YouTubeFacade idPrefix="home-intro-video" videoId={SITE_META.introVideoId} />
+              <div class="bc-meet__expectations">
                 <For each={INES_PROFILE.expectations}>
                   {(item) => (
-                    <div class="rounded-2xl border border-border bg-cream/80 p-4">
-                      <h3 class="font-serif text-base font-semibold text-ink">{item.title}</h3>
-                      <p class="mt-1.5 font-sans text-xs leading-relaxed text-ink-secondary">
-                        {item.description}
-                      </p>
+                    <div class="bc-meet__expectation-card">
+                      <h3 class="bc-meet__expectation-title">{item.title}</h3>
+                      <p class="bc-meet__expectation-text">{item.description}</p>
                     </div>
                   )}
                 </For>
@@ -162,11 +147,8 @@ function HomePage() {
       </section>
 
       {/* Courses Overview */}
-      <section
-        aria-labelledby="courses-heading"
-        class="mx-auto max-w-6xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
-      >
-        <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+      <section aria-labelledby="courses-heading" class="bc-container bc-section">
+        <div class="bc-courses-head">
           <SectionHeader
             eyebrow="Curriculum"
             title="Structured courses tailored to how you actually live and work"
@@ -179,39 +161,35 @@ function HomePage() {
             class={buttonClasses({
               variant: "secondary",
               size: "md",
-              class: "self-start md:self-auto",
+              class: "bc-courses-head__cta",
             })}
           >
             View Full Course Catalog
           </Link>
         </div>
 
-        <div class="mt-10">
-          <p class="editorial-eyebrow mb-4">General Courses</p>
-          <div class="grid gap-6 md:grid-cols-3">
+        <div class="bc-courses-group">
+          <p class="bc-eyebrow bc-courses-group__eyebrow">General Courses</p>
+          <div class="bc-courses-grid--3">
             <For each={GENERAL_COURSES}>
               {(course) => (
-                <Card variant="elevated" interactive class="flex h-full flex-col justify-between">
+                <Card variant="elevated" interactive class="bc-course-card">
                   <div>
-                    <div class="flex flex-wrap gap-1.5">
+                    <div class="bc-course-card__badges">
                       <For each={course.levels}>
                         {(level) => <Badge tone="cream">{level}</Badge>}
                       </For>
                     </div>
-                    <h3 class="mt-4 font-serif text-2xl font-semibold text-ink">{course.title}</h3>
-                    <p class="mt-1.5 font-sans text-sm font-medium text-caramel-ink">
-                      {course.subtitle}
-                    </p>
-                    <p class="mt-3 font-sans text-sm leading-relaxed text-ink-secondary">
-                      {course.description}
-                    </p>
+                    <h3 class="bc-course-card__title">{course.title}</h3>
+                    <p class="bc-course-card__subtitle">{course.subtitle}</p>
+                    <p class="bc-course-card__desc">{course.description}</p>
                   </div>
-                  <div class="mt-6 border-t border-border/80 pt-4">
+                  <div class="bc-course-card__footer">
                     <Link
                       id={`home-course-link-${course.id}`}
                       to="/courses"
                       hash={course.id}
-                      class="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-coral-ink transition-colors hover:text-coral-hover"
+                      class="bc-course-card__link"
                     >
                       <span>Course details</span>
                       <span aria-hidden="true">→</span>
@@ -223,33 +201,29 @@ function HomePage() {
           </div>
         </div>
 
-        <div class="mt-10">
-          <p class="editorial-eyebrow mb-4">Customized Coaching</p>
-          <div class="grid gap-6 md:grid-cols-2">
+        <div class="bc-courses-group">
+          <p class="bc-eyebrow bc-courses-group__eyebrow">Customized Coaching</p>
+          <div class="bc-courses-grid--2">
             <For each={CUSTOMIZED_COURSES}>
               {(course) => (
-                <Card variant="default" interactive class="flex h-full flex-col justify-between">
+                <Card variant="default" interactive class="bc-course-card">
                   <div>
-                    <div class="flex flex-wrap gap-1.5">
+                    <div class="bc-course-card__badges">
                       <Badge tone="caramel">Customized 1-on-1</Badge>
                       <For each={course.levels}>
                         {(level) => <Badge tone="cream">{level}</Badge>}
                       </For>
                     </div>
-                    <h3 class="mt-4 font-serif text-2xl font-semibold text-ink">{course.title}</h3>
-                    <p class="mt-1.5 font-sans text-sm font-medium text-caramel-ink">
-                      {course.subtitle}
-                    </p>
-                    <p class="mt-3 font-sans text-sm leading-relaxed text-ink-secondary">
-                      {course.description}
-                    </p>
+                    <h3 class="bc-course-card__title">{course.title}</h3>
+                    <p class="bc-course-card__subtitle">{course.subtitle}</p>
+                    <p class="bc-course-card__desc">{course.description}</p>
                   </div>
-                  <div class="mt-6 border-t border-border/80 pt-4">
+                  <div class="bc-course-card__footer">
                     <Link
                       id={`home-course-link-${course.id}`}
                       to="/courses"
                       hash={course.id}
-                      class="inline-flex items-center gap-1.5 font-sans text-sm font-semibold text-coral-ink transition-colors hover:text-coral-hover"
+                      class="bc-course-card__link"
                     >
                       <span>Explore custom syllabus</span>
                       <span aria-hidden="true">→</span>
@@ -263,14 +237,11 @@ function HomePage() {
       </section>
 
       {/* Learning App Showcase */}
-      <section
-        aria-labelledby="app-showcase-heading"
-        class="border-y border-border bg-surface/80 py-16 sm:py-20 lg:py-24"
-      >
-        <div class="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
-          <div class="grid items-center gap-12 lg:grid-cols-12">
-            <div class="lg:col-span-5">
-              <div class="warm-panel overflow-hidden rounded-3xl p-3">
+      <section aria-labelledby="app-showcase-heading" class="bc-section bc-section--tinted">
+        <div class="bc-container">
+          <div class="bc-showcase__grid">
+            <div class="bc-showcase__media">
+              <div class="bc-panel bc-story-frame">
                 <img
                   src="/images/taipei-tea-story.jpg"
                   width={1200}
@@ -278,12 +249,12 @@ function HomePage() {
                   loading="lazy"
                   decoding="async"
                   alt="Warm watercolor storybook illustration of a Taiwanese old-street tea shop with a cozy cat resting beside glowing lanterns"
-                  class="aspect-[4/3] w-full rounded-2xl object-cover"
+                  class="bc-story-frame__img"
                 />
-                <div class="flex items-center justify-between gap-3 px-3 pb-2 pt-3">
+                <div class="bc-story-frame__caption">
                   <div>
-                    <p class="font-serif text-base font-semibold text-ink">{APP_SHOWCASE.name}</p>
-                    <p class="font-sans text-xs text-ink-secondary">
+                    <p class="bc-story-frame__title">{APP_SHOWCASE.name}</p>
+                    <p class="bc-story-frame__sub">
                       Graded Taiwanese stories · Audio · Tap-to-translate
                     </p>
                   </div>
@@ -296,7 +267,7 @@ function HomePage() {
               </div>
             </div>
 
-            <div class="lg:col-span-7">
+            <div class="bc-showcase__content">
               <SectionHeader
                 eyebrow="Companion Reading App"
                 title={APP_SHOWCASE.headline}
@@ -304,20 +275,18 @@ function HomePage() {
                 headingId="app-showcase-heading"
               />
 
-              <dl class="mt-8 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+              <dl class="bc-showcase__features">
                 <For each={APP_SHOWCASE.features}>
                   {(feature) => (
-                    <div class="border-t border-border/80 pt-4">
-                      <dt class="font-serif text-lg font-semibold text-ink">{feature.title}</dt>
-                      <dd class="mt-1.5 font-sans text-sm leading-relaxed text-ink-secondary">
-                        {feature.description}
-                      </dd>
+                    <div class="bc-showcase__feature">
+                      <dt class="bc-showcase__feature-title">{feature.title}</dt>
+                      <dd class="bc-showcase__feature-desc">{feature.description}</dd>
                     </div>
                   )}
                 </For>
               </dl>
 
-              <div class="mt-9 flex flex-wrap items-center gap-4">
+              <div class="bc-showcase__actions">
                 <a
                   id="home-app-showcase-cta"
                   href={appUrl}
@@ -328,9 +297,7 @@ function HomePage() {
                   <span>{APP_SHOWCASE.ctaLabel}</span>
                   <span aria-hidden="true">↗</span>
                 </a>
-                <span class="font-sans text-xs font-medium text-ink-muted">
-                  Opens bubblychinese.academy in a new tab
-                </span>
+                <span class="bc-showcase__note">Opens bubblychinese.academy in a new tab</span>
               </div>
             </div>
           </div>
@@ -338,10 +305,7 @@ function HomePage() {
       </section>
 
       {/* Testimonials */}
-      <section
-        aria-labelledby="testimonials-heading"
-        class="mx-auto max-w-6xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
-      >
+      <section aria-labelledby="testimonials-heading" class="bc-container bc-section">
         <SectionHeader
           eyebrow="Student Stories"
           title="Trusted by founders, designers, and global learners"
@@ -350,17 +314,15 @@ function HomePage() {
           headingId="testimonials-heading"
         />
 
-        <div class="mt-12 grid gap-6 md:grid-cols-2">
+        <div class="bc-testimonials__grid">
           <For each={TESTIMONIALS}>
             {(item) => (
-              <Card variant="elevated" class="flex flex-col justify-between">
-                <blockquote class="font-serif text-lg leading-relaxed text-ink sm:text-xl">
-                  “{item.quote}”
-                </blockquote>
-                <div class="mt-6 flex items-center justify-between gap-3 border-t border-border/80 pt-4">
+              <Card variant="elevated" class="bc-testimonials__card">
+                <blockquote class="bc-testimonials__quote">“{item.quote}”</blockquote>
+                <div class="bc-testimonials__footer">
                   <div>
-                    <p class="font-sans text-sm font-semibold text-ink">{item.author}</p>
-                    <p class="font-sans text-xs text-ink-secondary">
+                    <p class="bc-testimonials__author">{item.author}</p>
+                    <p class="bc-testimonials__role">
                       {item.role} · {item.location}
                     </p>
                   </div>
@@ -370,14 +332,24 @@ function HomePage() {
             )}
           </For>
         </div>
+
+        <div class="bc-testimonials__more">
+          <a
+            id="home-linkedin-recommendations"
+            href={SITE_META.linkedinRecommendationsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class={buttonClasses({ variant: "secondary", size: "md" })}
+          >
+            <span>Read More Recommendations on LinkedIn</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
       </section>
 
       {/* Pricing & 3-Step Booking Flow */}
-      <section
-        aria-labelledby="pricing-heading"
-        class="border-y border-border bg-surface/75 py-16 sm:py-20 lg:py-24"
-      >
-        <div class="mx-auto max-w-6xl px-5 sm:px-6 lg:px-8">
+      <section aria-labelledby="pricing-heading" class="bc-section bc-section--tinted">
+        <div class="bc-container">
           <SectionHeader
             eyebrow="Transparent Pricing"
             title="Start with a free call, then learn at your own pace"
@@ -386,28 +358,33 @@ function HomePage() {
             headingId="pricing-heading"
           />
 
-          <div class="mt-12">
+          <div class="bc-pricing-wrap">
             <PricingGrid idPrefix="home-pricing" />
           </div>
 
-          <div class="mt-16 border-t border-border pt-12">
-            <p class="editorial-eyebrow text-center">How Booking Works</p>
-            <h3 class="mt-2 text-center font-serif text-2xl font-semibold text-ink sm:text-3xl">
-              Three calm steps to your first lesson
-            </h3>
+          <div class="bc-steps">
+            <p class="bc-eyebrow bc-eyebrow--center">How Booking Works</p>
+            <h3 class="bc-steps__title">Three calm steps to your first lesson</h3>
 
-            <ol class="mt-8 grid gap-6 md:grid-cols-3">
+            <ol class="bc-steps__grid">
               <For each={BOOKING_STEPS}>
                 {(step) => (
-                  <li class="rounded-3xl border border-border bg-cream/85 p-6">
-                    <span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-caramel-soft font-serif text-base font-semibold text-caramel-ink">
-                      {step.step}
-                    </span>
-                    <h4 class="mt-4 font-serif text-xl font-semibold text-ink">{step.title}</h4>
-                    <p class="mt-2 font-sans text-sm leading-relaxed text-ink-secondary">
-                      {step.description}
-                    </p>
-                    <p class="mt-2 font-sans text-xs font-medium text-ink-muted">{step.detail}</p>
+                  <li class="bc-steps__card">
+                    <span class="bc-steps__num">{step.step}</span>
+                    <h4 class="bc-steps__step-title">{step.title}</h4>
+                    <p class="bc-steps__step-desc">{step.description}</p>
+                    <p class="bc-steps__step-detail">{step.detail}</p>
+                    {step.step === 1 && (
+                      <a
+                        id="home-step1-learning-form"
+                        href={SITE_META.learningNeedsFormUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="bc-steps__link"
+                      >
+                        Open Learning Needs Form ↗
+                      </a>
+                    )}
                   </li>
                 )}
               </For>
@@ -417,44 +394,39 @@ function HomePage() {
       </section>
 
       {/* FAQ Section */}
-      <section
-        aria-labelledby="faq-heading"
-        class="mx-auto max-w-3xl px-5 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24"
-      >
+      <section aria-labelledby="faq-heading" class="bc-container bc-container--narrow bc-section">
         <SectionHeader
           eyebrow="Questions & Answers"
           title="Everything you’d like to know before we start"
           align="center"
           headingId="faq-heading"
         />
-        <div class="mt-10">
+        <div class="bc-faq-wrap">
           <Accordion items={FAQS} defaultOpenId={FAQS[0]?.id} />
         </div>
       </section>
 
       {/* Final CTA */}
-      <section class="mx-auto max-w-6xl px-5 pb-4 sm:px-6 lg:px-8">
-        <div class="rounded-3xl border border-caramel/35 bg-caramel-soft/75 px-6 py-12 sm:px-10 sm:py-14 lg:px-14">
-          <div class="flex flex-col items-center justify-between gap-8 text-center lg:flex-row lg:text-left">
-            <div class="flex flex-col items-center gap-5 sm:flex-row">
+      <section class="bc-container bc-final-cta">
+        <div class="bc-final-cta__box">
+          <div class="bc-final-cta__inner">
+            <div class="bc-final-cta__lead">
               <BobaMascot
                 mood="happy"
                 size={104}
                 label="Happy celebrating Bubbly Chinese boba mascot"
               />
-              <div class="max-w-xl">
-                <p class="editorial-eyebrow">Ready When You Are</p>
-                <h2 class="mt-2 font-serif text-3xl font-semibold text-ink sm:text-4xl">
-                  Let’s map out your Chinese journey together.
-                </h2>
-                <p class="mt-2.5 font-sans text-base leading-relaxed text-ink-secondary">
+              <div class="bc-final-cta__copy">
+                <p class="bc-eyebrow">Ready When You Are</p>
+                <h2 class="bc-final-cta__title">Let’s map out your Chinese journey together.</h2>
+                <p class="bc-final-cta__desc">
                   Book a relaxed 30-minute free consultation on Zoom—zero pressure, just clear next
                   steps tailored to your goals.
                 </p>
               </div>
             </div>
 
-            <div class="shrink-0">
+            <div class="bc-final-cta__action">
               <Link
                 id="final-cta-book"
                 to="/book"

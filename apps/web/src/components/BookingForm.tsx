@@ -132,9 +132,6 @@ export function BookingForm(props: BookingFormProps) {
     }
   };
 
-  const inputBaseClass =
-    "mt-1.5 block w-full min-h-11 rounded-2xl border bg-cream/60 px-4 py-2.5 font-sans text-base text-ink placeholder:text-ink-muted/80 transition-colors duration-150 focus:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-caramel-dark";
-
   const successState = () => {
     const state = submitState();
     return state.status === "success" ? state : undefined;
@@ -146,24 +143,17 @@ export function BookingForm(props: BookingFormProps) {
   };
 
   return (
-    <form
-      id="booking-inquiry-form"
-      onSubmit={handleSubmit}
-      novalidate
-      class="warm-panel rounded-3xl p-6 sm:p-8"
-    >
-      <div class="border-b border-border pb-5">
-        <p class="editorial-eyebrow">Learning Needs Form</p>
-        <h2 class="mt-1 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-          Tell Ines about your Chinese goals
-        </h2>
-        <p class="mt-2 font-sans text-sm leading-relaxed text-ink-secondary">
+    <form id="booking-inquiry-form" onSubmit={handleSubmit} novalidate class="bc-panel bc-form">
+      <div class="bc-form__header">
+        <p class="bc-eyebrow">Learning Needs Form</p>
+        <h2 class="bc-form__title">Tell Ines about your Chinese goals</h2>
+        <p class="bc-form__subtitle">
           Takes less than two minutes. Ines replies personally within 24 hours with a Zoom link for
           your free consultation.
         </p>
       </div>
 
-      <div class="mt-6 space-y-5">
+      <div class="bc-form__body">
         {/* Honeypot anti-spam field */}
         <div class="sr-only" aria-hidden="true">
           <label for="inquiry-website">
@@ -180,11 +170,11 @@ export function BookingForm(props: BookingFormProps) {
           </label>
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="bc-form__row">
           <div>
-            <label for="inquiry-name" class="block font-sans text-sm font-semibold text-ink">
+            <label for="inquiry-name" class="bc-form__label">
               <span>
-                Your Name <span class="text-coral-ink">*</span>
+                Your Name <span class="bc-form__required">*</span>
               </span>
               <input
                 id="inquiry-name"
@@ -197,19 +187,14 @@ export function BookingForm(props: BookingFormProps) {
                 aria-invalid={errors().name ? "true" : "false"}
                 aria-describedby={errors().name ? "inquiry-name-error" : undefined}
                 onInput={(event) => setName(event.currentTarget.value)}
-                class={[
-                  inputBaseClass,
-                  "font-normal",
-                  errors().name ? "border-coral-dark" : "border-border hover:border-caramel/60",
-                ].join(" ")}
+                class={["bc-form__control", errors().name ? "bc-form__control--error" : undefined]
+                  .filter(Boolean)
+                  .join(" ")}
               />
             </label>
             <Show when={errors().name}>
               {(err) => (
-                <p
-                  id="inquiry-name-error"
-                  class="mt-1.5 font-sans text-xs font-medium text-coral-ink"
-                >
+                <p id="inquiry-name-error" class="bc-form__error">
                   {err()}
                 </p>
               )}
@@ -217,9 +202,9 @@ export function BookingForm(props: BookingFormProps) {
           </div>
 
           <div>
-            <label for="inquiry-email" class="block font-sans text-sm font-semibold text-ink">
+            <label for="inquiry-email" class="bc-form__label">
               <span>
-                Email Address <span class="text-coral-ink">*</span>
+                Email Address <span class="bc-form__required">*</span>
               </span>
               <input
                 id="inquiry-email"
@@ -232,19 +217,14 @@ export function BookingForm(props: BookingFormProps) {
                 aria-invalid={errors().email ? "true" : "false"}
                 aria-describedby={errors().email ? "inquiry-email-error" : undefined}
                 onInput={(event) => setEmail(event.currentTarget.value)}
-                class={[
-                  inputBaseClass,
-                  "font-normal",
-                  errors().email ? "border-coral-dark" : "border-border hover:border-caramel/60",
-                ].join(" ")}
+                class={["bc-form__control", errors().email ? "bc-form__control--error" : undefined]
+                  .filter(Boolean)
+                  .join(" ")}
               />
             </label>
             <Show when={errors().email}>
               {(err) => (
-                <p
-                  id="inquiry-email-error"
-                  class="mt-1.5 font-sans text-xs font-medium text-coral-ink"
-                >
+                <p id="inquiry-email-error" class="bc-form__error">
                   {err()}
                 </p>
               )}
@@ -252,16 +232,16 @@ export function BookingForm(props: BookingFormProps) {
           </div>
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="bc-form__row">
           <div>
-            <label for="inquiry-plan" class="block font-sans text-sm font-semibold text-ink">
+            <label for="inquiry-plan" class="bc-form__label">
               <span>Preferred Option</span>
               <select
                 id="inquiry-plan"
                 name="plan"
                 value={plan()}
                 onChange={(event) => setPlan(event.currentTarget.value as InquiryPlan)}
-                class={`${inputBaseClass} cursor-pointer border-border font-normal hover:border-caramel/60`}
+                class="bc-form__control bc-form__control--select"
               >
                 <For each={PRICING_TIERS}>
                   {(tier) => (
@@ -275,14 +255,14 @@ export function BookingForm(props: BookingFormProps) {
           </div>
 
           <div>
-            <label for="inquiry-level" class="block font-sans text-sm font-semibold text-ink">
+            <label for="inquiry-level" class="bc-form__label">
               <span>Current Mandarin Level</span>
               <select
                 id="inquiry-level"
                 name="level"
                 value={level()}
                 onChange={(event) => setLevel(event.currentTarget.value as InquiryLevel)}
-                class={`${inputBaseClass} cursor-pointer border-border font-normal hover:border-caramel/60`}
+                class="bc-form__control bc-form__control--select"
               >
                 <For each={LEVEL_OPTIONS}>
                   {(option) => <option value={option.value}>{option.label}</option>}
@@ -293,9 +273,9 @@ export function BookingForm(props: BookingFormProps) {
         </div>
 
         <div>
-          <label for="inquiry-message" class="block font-sans text-sm font-semibold text-ink">
+          <label for="inquiry-message" class="bc-form__label">
             <span>
-              What would you love to achieve with Chinese? <span class="text-coral-ink">*</span>
+              What would you love to achieve with Chinese? <span class="bc-form__required">*</span>
             </span>
             <textarea
               id="inquiry-message"
@@ -308,36 +288,29 @@ export function BookingForm(props: BookingFormProps) {
               aria-describedby={errors().message ? "inquiry-message-error" : undefined}
               onInput={(event) => setMessage(event.currentTarget.value)}
               class={[
-                inputBaseClass,
-                "min-h-28 resize-y font-normal",
-                errors().message ? "border-coral-dark" : "border-border hover:border-caramel/60",
-              ].join(" ")}
+                "bc-form__control bc-form__control--textarea",
+                errors().message ? "bc-form__control--error" : undefined,
+              ]
+                .filter(Boolean)
+                .join(" ")}
             />
           </label>
           <Show when={errors().message}>
             {(err) => (
-              <p
-                id="inquiry-message-error"
-                class="mt-1.5 font-sans text-xs font-medium text-coral-ink"
-              >
+              <p id="inquiry-message-error" class="bc-form__error">
                 {err()}
               </p>
             )}
           </Show>
         </div>
 
-        <div aria-live="polite" class="min-h-2">
+        <div aria-live="polite" class="bc-form__status">
           <Show when={successState()}>
             {(state) => (
-              <output
-                id="inquiry-status-success"
-                class="block rounded-2xl border border-caramel/40 bg-caramel-soft/75 px-5 py-4 font-sans text-sm text-ink"
-              >
-                <p class="font-semibold text-ink">Inquiry received — thank you!</p>
-                <p class="mt-1 text-ink-secondary">{state().message}</p>
-                <p class="mt-2 font-mono text-xs font-semibold text-caramel-ink">
-                  Reference ID: {state().referenceId}
-                </p>
+              <output id="inquiry-status-success" class="bc-form__alert bc-form__alert--success">
+                <p class="bc-form__alert-title">Inquiry received — thank you!</p>
+                <p class="bc-form__alert-text">{state().message}</p>
+                <p class="bc-form__alert-ref">Reference ID: {state().referenceId}</p>
               </output>
             )}
           </Show>
@@ -347,7 +320,7 @@ export function BookingForm(props: BookingFormProps) {
               <div
                 id="inquiry-status-error"
                 role="alert"
-                class="rounded-2xl border border-coral/40 bg-coral-soft px-5 py-4 font-sans text-sm font-medium text-coral-ink"
+                class="bc-form__alert bc-form__alert--error"
               >
                 {state().message}
               </div>
@@ -355,20 +328,18 @@ export function BookingForm(props: BookingFormProps) {
           </Show>
         </div>
 
-        <div class="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+        <div class="bc-form__footer">
           <Button
             id="inquiry-submit-button"
             type="submit"
             variant="coral"
             size="lg"
             disabled={submitState().status === "submitting"}
-            class="w-full sm:w-auto"
+            class="bc-form__submit"
           >
             {submitState().status === "submitting" ? "Sending Inquiry..." : "Send Learning Inquiry"}
           </Button>
-          <p class="font-sans text-xs text-ink-muted">
-            No payment required today. Reply within 24 hours.
-          </p>
+          <p class="bc-form__note">No payment required today. Reply within 24 hours.</p>
         </div>
       </div>
     </form>

@@ -17,14 +17,14 @@ function ImprintPage() {
   });
 
   return (
-    <article class="mx-auto max-w-3xl px-5 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
-      <p class="editorial-eyebrow">Legal</p>
-      <h1 class="mt-3 font-serif text-4xl font-semibold text-ink sm:text-5xl">Imprint</h1>
+    <article class="bc-container bc-container--narrow bc-page-shell">
+      <p class="bc-eyebrow">Legal</p>
+      <h1 class="bc-page-title">Imprint</h1>
 
-      <div class="mt-10 space-y-8 font-sans text-base leading-relaxed text-ink-secondary">
+      <div class="bc-legal__sections">
         <section>
-          <h2 class="font-serif text-2xl font-semibold text-ink">Service Provider</h2>
-          <p class="mt-2.5">
+          <h2 class="bc-legal__heading">Service Provider</h2>
+          <p class="bc-legal__text">
             {SITE_META.name} — Online Mandarin Chinese Coaching &amp; Educational Content
             <br />
             Instructor: Ines (Taiwan)
@@ -32,10 +32,10 @@ function ImprintPage() {
         </section>
 
         <section>
-          <h2 class="font-serif text-2xl font-semibold text-ink">Contact</h2>
-          <p class="mt-2.5">
+          <h2 class="bc-legal__heading">Contact</h2>
+          <p class="bc-legal__text">
             For class inquiries, scheduling, or legal questions, please contact us via the{" "}
-            <Link id="imprint-book-link" to="/book" class="font-semibold text-coral-ink underline">
+            <Link id="imprint-book-link" to="/book" class="bc-inline-link">
               booking &amp; inquiry page
             </Link>{" "}
             or via Instagram at{" "}
@@ -44,7 +44,7 @@ function ImprintPage() {
               href={SITE_META.instagramUrl}
               target="_blank"
               rel="noopener noreferrer"
-              class="font-semibold text-coral-ink underline"
+              class="bc-inline-link"
             >
               {SITE_META.instagramHandle}
             </a>
@@ -53,15 +53,15 @@ function ImprintPage() {
         </section>
 
         <section>
-          <h2 class="font-serif text-2xl font-semibold text-ink">Companion Learning Platform</h2>
-          <p class="mt-2.5">
+          <h2 class="bc-legal__heading">Companion Learning Platform</h2>
+          <p class="bc-legal__text">
             Our interactive Chinese reading companion app is available at{" "}
             <a
               id="imprint-app-link"
               href={appUrl}
               target="_blank"
               rel="noopener noreferrer"
-              class="font-semibold text-coral-ink underline"
+              class="bc-inline-link"
             >
               {appUrl}
             </a>
@@ -70,8 +70,8 @@ function ImprintPage() {
         </section>
 
         <section>
-          <h2 class="font-serif text-2xl font-semibold text-ink">Liability for External Links</h2>
-          <p class="mt-2.5">
+          <h2 class="bc-legal__heading">Liability for External Links</h2>
+          <p class="bc-legal__text">
             This website contains links to external third-party websites whose content we cannot
             influence. Therefore, we cannot assume any liability for such external content; the
             respective provider or operator of the linked pages is always responsible.
