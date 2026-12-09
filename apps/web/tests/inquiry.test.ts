@@ -18,7 +18,10 @@ import {
   handleInquiryRequest,
   InquiryDeliveryError,
   InquiryNotifier,
+  parseInquirySenderAddress,
   submitInquiry,
+  type CloudflareEmailSendMessage,
+  type CloudflareSendEmailBinding,
   type InquiryInput,
 } from "../src/server/inquiry";
 
@@ -128,10 +131,13 @@ describe("inquiry service (Effect v4)", () => {
     expect(recorded).toHaveLength(1);
   });
 
-  it("delivers inquiries via Resend with escaped HTML and reply_to", async () => {
-    const fetchMock = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(new Response(JSON.stringify({ id: "email_123" }), { status: 200 }));
+  it("delivers inquiries via Cloudflare Email Service send_email binding with escaped HTML and replyTo", async () => {
+    const sendMock = vi
+      .fn<(message: CloudflareEmailSendMessage) => Promise<unknown>>()
+      .mockResolvedValue({ messageId: "cf_msg_123" });
+    const emailBinding: CloudflareSendEmailBinding = {
+      send: sendMock,
+    };
 
     const request = new Request("https://bubblychinese.academy/api/inquiry", {
       method: "POST",
@@ -147,27 +153,69 @@ describe("inquiry service (Effect v4)", () => {
 
     const response = await handleInquiryRequest(request, {
       env: {
-        RESEND_API_KEY: "re_test_key",
+        INQUIRY_EMAIL: emailBinding,
         INQUIRY_TO_EMAIL: "ines@example.com",
         INQUIRY_FROM_EMAIL: "Bubbly Chinese <hello@bubblychinese.academy>",
       },
       rateLimiter: false,
-      fetchImpl: fetchMock,
     });
 
     expect(response.status).toBe(200);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://api.resend.com/emails");
-    const sent = JSON.parse(String(init?.body)) as {
-      reply_to: string;
-      to: string[];
-      html: string;
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    const sent = sendMock.mock.calls[0]?.[0];
+    expect(sent?.from).toEqual({
+      name: "Bubbly Chinese",
+      email: "hello@bubblychinese.academy",
+    });
+    expect(sent?.to).toBe("ines@example.com");
+    expect(sent?.replyTo).toEqual({
+      name: "Alex <script>alert(1)</script>",
+      email: "alex@example.com",
+    });
+    expect(sent?.text).toContain("BC-");
+    expect(sent?.text).toContain("Excited to learn Chinese <b>soon</b>!");
+    expect(sent?.html).not.toContain("<script>");
+    expect(sent?.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+
+    expect(parseInquirySenderAddress(undefined)).toEqual({
+      name: "Bubbly Chinese",
+      email: "noreply@bubblychinese.academy",
+    });
+    expect(parseInquirySenderAddress("hello@bubblychinese.academy")).toEqual({
+      name: "Bubbly Chinese",
+      email: "hello@bubblychinese.academy",
+    });
+  });
+
+  it("returns 500 delivery_error when Cloudflare Email Service send() rejects", async () => {
+    const emailBinding: CloudflareSendEmailBinding = {
+      send: vi.fn().mockRejectedValue(new Error("Destination not verified")),
     };
-    expect(sent.to).toEqual(["ines@example.com"]);
-    expect(sent.reply_to).toBe("alex@example.com");
-    expect(sent.html).not.toContain("<script>");
-    expect(sent.html).toContain("&lt;script&gt;alert(1)&lt;/script&gt;");
+
+    const request = new Request("https://bubblychinese.academy/api/inquiry", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Sam Rivera",
+        email: "sam@example.com",
+        plan: "trial",
+        level: "beginner",
+        message: "Would love to book a 50-minute trial lesson next week.",
+      }),
+    });
+
+    const response = await handleInquiryRequest(request, {
+      env: {
+        INQUIRY_EMAIL: emailBinding,
+        INQUIRY_TO_EMAIL: "ines@example.com",
+      },
+      rateLimiter: false,
+    });
+
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { ok: boolean; error: string };
+    expect(body.ok).toBe(false);
+    expect(body.error).toBe("delivery_error");
   });
 
   it("delivers inquiries via webhook when INQUIRY_WEBHOOK_URL is configured", async () => {

@@ -15,11 +15,15 @@ const appUrlConfig = Config.NonEmptyString("VITE_APP_URL").pipe(
   Config.withDefault(DEFAULT_APP_URL),
 );
 
-const resendApiKeyConfig = Config.Redacted("RESEND_API_KEY").pipe(Config.option);
 const inquiryToEmailConfig = Config.NonEmptyString("INQUIRY_TO_EMAIL").pipe(Config.option);
 const inquiryFromEmailConfig = Config.NonEmptyString("INQUIRY_FROM_EMAIL").pipe(Config.option);
 const inquiryWebhookUrlConfig = Config.Redacted("INQUIRY_WEBHOOK_URL").pipe(Config.option);
 const turnstileSecretKeyConfig = Config.Redacted("TURNSTILE_SECRET_KEY").pipe(Config.option);
+
+function extractBareEmailAddress(value: string): string {
+  const angleMatch = /<([^<>\s]+@[^<>\s]+)>/.exec(value.trim());
+  return angleMatch?.[1]?.trim() ?? value.trim();
+}
 
 /**
  * Alchemy v2 (Effect v4) infrastructure stack for Bubbly Chinese Academy.
@@ -27,6 +31,7 @@ const turnstileSecretKeyConfig = Config.Redacted("TURNSTILE_SECRET_KEY").pipe(Co
  * Targets Cloudflare Workers Free Tier:
  * - Workers: 100,000 requests/day included
  * - Static Assets: unlimited static asset requests included
+ * - Email Service: free sending to verified account destination addresses
  */
 export const stack = Alchemy.Stack(
   INFRA_APP_NAME,
@@ -40,7 +45,6 @@ export const stack = Alchemy.Stack(
     const configuredSiteUrl = Option.getOrUndefined(yield* siteUrlConfig);
     const configuredAppUrl = yield* appUrlConfig;
 
-    const resendApiKey = Option.getOrUndefined(yield* resendApiKeyConfig);
     const inquiryToEmail = Option.getOrUndefined(yield* inquiryToEmailConfig);
     const inquiryFromEmail = Option.getOrUndefined(yield* inquiryFromEmailConfig);
     const inquiryWebhookUrl = Option.getOrUndefined(yield* inquiryWebhookUrlConfig);
@@ -71,6 +75,18 @@ export const stack = Alchemy.Stack(
 
     const workerName = stage === "production" ? INFRA_APP_NAME : `${INFRA_APP_NAME}-${stage}`;
 
+    // Attach Cloudflare Email Service (`send_email`) only when a verified destination
+    // address is configured via INQUIRY_TO_EMAIL so deploys remain zero-config until
+    // the zone and verified destination address are ready.
+    const inquiryEmail = inquiryToEmail
+      ? yield* Cloudflare.Email.SendEmail("InquiryEmail", {
+          destinationAddress: extractBareEmailAddress(inquiryToEmail),
+          ...(inquiryFromEmail
+            ? { allowedSenderAddresses: [extractBareEmailAddress(inquiryFromEmail)] }
+            : {}),
+        })
+      : undefined;
+
     // Future: Add Cloudflare D1 database + Drizzle ORM bindings here when
     // dynamic data / student accounts are introduced:
     //
@@ -93,7 +109,7 @@ export const stack = Alchemy.Stack(
         STAGE: stage,
         SITE_URL: siteUrl,
         VITE_APP_URL: appUrl,
-        ...(resendApiKey ? { RESEND_API_KEY: resendApiKey } : {}),
+        ...(inquiryEmail ? { INQUIRY_EMAIL: inquiryEmail } : {}),
         ...(inquiryToEmail ? { INQUIRY_TO_EMAIL: inquiryToEmail } : {}),
         ...(inquiryFromEmail ? { INQUIRY_FROM_EMAIL: inquiryFromEmail } : {}),
         ...(inquiryWebhookUrl ? { INQUIRY_WEBHOOK_URL: inquiryWebhookUrl } : {}),

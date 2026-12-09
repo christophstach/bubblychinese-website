@@ -32,19 +32,27 @@ The stack deploys the Nitro v3 `cloudflare-module` build from `apps/web/.output/
 
 In the GitHub repository, open **Settings → Secrets and variables → Actions → Repository secrets** and add:
 
-| Secret                  | Required | Description                                                                          |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`  | Yes      | Least-privilege API token created in step 2                                          |
-| `CLOUDFLARE_ACCOUNT_ID` | Yes      | Cloudflare Account ID from step 1                                                    |
-| `CUSTOM_DOMAIN`         | No       | Custom hostname (e.g. `bubblychinese.academy`) once the zone is active on Cloudflare |
-| `RESEND_API_KEY`        | No       | Resend API key so `/api/inquiry` delivers booking inquiries to Ines by email         |
-| `INQUIRY_TO_EMAIL`      | No       | Destination email address receiving `/api/inquiry` notifications                     |
-| `INQUIRY_WEBHOOK_URL`   | No       | Optional webhook URL (e.g. Discord/Slack/n8n) notified on `/api/inquiry` submissions |
-| `TURNSTILE_SECRET_KEY`  | No       | Optional Cloudflare Turnstile secret for server-side inquiry verification            |
+| Secret                  | Required | Description                                                                                      |
+| ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `CLOUDFLARE_API_TOKEN`  | Yes      | Least-privilege API token created in step 2                                                      |
+| `CLOUDFLARE_ACCOUNT_ID` | Yes      | Cloudflare Account ID from step 1                                                                |
+| `CUSTOM_DOMAIN`         | No       | Custom hostname (e.g. `bubblychinese.academy`) once the zone is active on Cloudflare             |
+| `INQUIRY_TO_EMAIL`      | No       | Verified Cloudflare destination email address; attaches a `send_email` binding (`INQUIRY_EMAIL`) |
+| `INQUIRY_WEBHOOK_URL`   | No       | Optional webhook URL (e.g. Discord/Slack/n8n) notified on `/api/inquiry` submissions             |
+| `TURNSTILE_SECRET_KEY`  | No       | Optional Cloudflare Turnstile secret for server-side inquiry verification                        |
 
-Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL`, `VITE_APP_URL`, `INQUIRY_FROM_EMAIL`, `VITE_CALENDLY_INTRO_URL`, or `VITE_CALENDLY_CLASS_URL` (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
+Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL`, `VITE_APP_URL`, `INQUIRY_FROM_EMAIL` (sender address on your Cloudflare Email Service domain, e.g. `Bubbly Chinese <hello@bubblychinese.academy>`; defaults to `noreply@bubblychinese.academy`), `VITE_CALENDLY_INTRO_URL`, or `VITE_CALENDLY_CLASS_URL` (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
 
-### 4. Continuous & Manual Deployments
+### 4. Enabling Inquiry Emails with Cloudflare Email Service
+
+Cloudflare Workers Free Tier supports sending inquiry emails for free when sending to a verified destination address in your Cloudflare account:
+
+1. Onboard your custom domain (e.g. `bubblychinese.academy`) onto Cloudflare and enable **Email Service / Email Sending** (Cloudflare configures SPF/DKIM/DMARC records automatically).
+2. In the Cloudflare dashboard under **Email → Email Routing → Destination addresses**, add Ines's inbox address and confirm the verification email.
+3. Add `INQUIRY_TO_EMAIL` (that verified destination address) and optionally `INQUIRY_FROM_EMAIL` (on your Cloudflare domain, e.g. `Bubbly Chinese <hello@bubblychinese.academy>`) in GitHub Actions **Settings → Secrets and variables → Actions**.
+4. Re-run the **Deploy** workflow. `alchemy.run.ts` automatically attaches the `INQUIRY_EMAIL` (`send_email`) binding restricted to that verified destination address.
+
+### 5. Continuous & Manual Deployments
 
 Pushes to `main` automatically run format, lint, typecheck, and Vitest checks before deploying both `staging` (`bubblychinese-website-staging`) and `production` (`bubblychinese-website`).
 
@@ -75,6 +83,6 @@ To tear down deployed resources:
 pnpm --filter @bubbly/infra destroy
 ```
 
-### 5. Optional: Remote Alchemy State Store
+### 6. Optional: Remote Alchemy State Store
 
 By default, `alchemy.run.ts` uses `Alchemy.localState()`, which is stateless across ephemeral CI runners. Before adding custom domains, D1 databases, or KV bindings that require cross-run resource diffing/cleanup, switch `state: Alchemy.localState()` to `Cloudflare.StateStore.state()` and grant the deploy API token permission for Cloudflare Secrets Store.

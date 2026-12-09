@@ -150,7 +150,6 @@ jobs:
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
           VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           INQUIRY_TO_EMAIL: ${{ vars.INQUIRY_TO_EMAIL || secrets.INQUIRY_TO_EMAIL }}
           INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
           INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}
