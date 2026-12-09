@@ -52,10 +52,10 @@ export function SiteHeader() {
           onClick={closeMobile}
           class="group inline-flex items-center gap-2.5 rounded-full pr-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-coral-dark"
         >
-          <span class="flex h-10 w-10 items-center justify-center rounded-full bg-surface shadow-xs ring-1 ring-border transition-transform duration-200 group-hover:-rotate-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface shadow-xs ring-1 ring-border transition-transform duration-200 group-hover:-rotate-3">
             <BobaMascot mood="waving" size={32} />
           </span>
-          <span class="font-serif text-lg font-semibold tracking-tight text-ink sm:text-xl">
+          <span class="whitespace-nowrap font-serif text-lg font-semibold tracking-tight text-ink sm:text-xl">
             {SITE_META.name}
           </span>
         </Link>
@@ -102,18 +102,20 @@ export function SiteHeader() {
           </a>
         </nav>
 
-        <div class="flex items-center gap-2.5">
-          <Link
-            id="header-cta-book"
-            to="/book"
-            class={buttonClasses({
-              variant: "coral",
-              size: "sm",
-              class: "hidden sm:inline-flex",
-            })}
-          >
-            Book Free Call
-          </Link>
+        <div class="flex shrink-0 items-center gap-2.5">
+          <span class="hidden sm:inline-flex">
+            <Link
+              id="header-cta-book"
+              to="/book"
+              class={buttonClasses({
+                variant: "coral",
+                size: "sm",
+                class: "whitespace-nowrap",
+              })}
+            >
+              Book Free Call
+            </Link>
+          </span>
 
           <button
             id="mobile-menu-toggle"

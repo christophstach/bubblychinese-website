@@ -1,8 +1,9 @@
-import { BobaMascot } from "@bubbly/ui";
+import { BobaMascot, buttonClasses } from "@bubbly/ui";
 import { createFileRoute } from "@tanstack/solid-router";
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 import { BookingForm } from "../components/BookingForm";
 import { BOOKING_STEPS } from "../data/content";
+import { getCalendlyUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import type { InquiryPlan } from "../server/inquiry";
 
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/book")({
 
 function BookPage() {
   const search = Route.useSearch();
+  const calendlyUrl = getCalendlyUrl();
 
   usePageSeo({
     title: "Book a Free Consultation",
@@ -58,6 +60,45 @@ function BookPage() {
         </div>
 
         <aside aria-label="What happens next" class="space-y-6 lg:col-span-5">
+          <Show when={calendlyUrl}>
+            {(url) => (
+              <div class="warm-panel rounded-3xl border-caramel/35 bg-gradient-to-br from-surface to-cream-muted/70 p-6 sm:p-7">
+                <p class="editorial-eyebrow">Instant Scheduling</p>
+                <h2 class="mt-1 font-serif text-xl font-semibold text-ink">
+                  Schedule Directly on Calendly
+                </h2>
+                <p class="mt-2 font-sans text-sm leading-relaxed text-ink-secondary">
+                  Prefer to pick a time slot right away? Choose a 30-minute Zoom slot directly on
+                  Ines’s calendar, or use the message form alongside for general questions.
+                </p>
+                <div class="mt-5">
+                  <a
+                    id="book-calendly-cta"
+                    href={url()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class={buttonClasses({
+                      variant: "coral",
+                      size: "md",
+                      class: "w-full",
+                    })}
+                  >
+                    Open Calendly Schedule
+                    <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path
+                        d="M5 11L11 5M11 5H6.5M11 5V9.5"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </a>
+                </div>
+              </div>
+            )}
+          </Show>
+
           <div class="warm-panel rounded-3xl p-6 sm:p-7">
             <div class="flex items-center justify-between gap-4 border-b border-border pb-4">
               <div>

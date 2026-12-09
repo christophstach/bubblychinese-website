@@ -1,5 +1,5 @@
 import type { StartServerRenderSetup } from "@solidjs/vite-plugin";
-import App from "./app";
+import { RouterProvider } from "@tanstack/solid-router";
 import { createAppRouter } from "./router";
 
 const serverRenderSetup: StartServerRenderSetup = async (event) => {
@@ -7,7 +7,7 @@ const serverRenderSetup: StartServerRenderSetup = async (event) => {
   const url = `${requestUrl.pathname}${requestUrl.search}${requestUrl.hash}`;
   const router = createAppRouter({ url });
   await router.load();
-  return () => <App router={router} />;
+  return () => <RouterProvider router={router} />;
 };
 
 export default serverRenderSetup;
