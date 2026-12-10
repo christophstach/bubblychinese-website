@@ -79,7 +79,7 @@ describe("SSR dynamic origin SEO tags", () => {
   it("resolves route-specific OG images and canonical URLs for /classes, /pricing, and /about", async () => {
     const prodOrigin = "https://bubblychinese.academy";
     const routes = [
-      ["/classes", "/images/og-courses.jpg?v=2"],
+      ["/classes", "/images/og-classes.jpg"],
       ["/pricing", "/images/og-pricing.jpg?v=2"],
       ["/about", "/images/og-about.jpg?v=2"],
     ] as const;

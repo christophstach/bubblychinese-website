@@ -534,9 +534,9 @@ function templateOgCover(ctx: AssetContext): string {
   });
 }
 
-function templateOgCourses(ctx: AssetContext): string {
+function templateOgClasses(ctx: AssetContext): string {
   const extraCss = `
-.courses-poster-card {
+.classes-poster-card {
   position: relative;
   width: 100%;
   height: 492px;
@@ -548,7 +548,7 @@ function templateOgCourses(ctx: AssetContext): string {
     radial-gradient(circle at 50% 54%, #FAF0E2 0%, #FFFDF9 70%);
 }
 
-.courses-poster-mascot {
+.classes-poster-mascot {
   width: 340px;
   height: 360px;
   display: flex;
@@ -556,12 +556,12 @@ function templateOgCourses(ctx: AssetContext): string {
   justify-content: center;
 }
 
-.courses-poster-mascot svg {
+.classes-poster-mascot svg {
   width: 330px;
   height: 355px;
 }
 
-.courses-cjk-badge {
+.classes-cjk-badge {
   position: absolute;
   top: 24px;
   right: 24px;
@@ -577,8 +577,8 @@ function templateOgCourses(ctx: AssetContext): string {
 `;
   const leftBodyHtml = `
 <div class="poster-copy">
-  <h1 class="poster-headline">5 Mandarin Courses.</h1>
-  <p class="poster-subline">1-on-1 live classes on Zoom</p>
+  <h1 class="poster-headline">5 Mandarin Classes.</h1>
+  <p class="poster-subline">1-on-1 live lessons on Zoom</p>
 </div>
 <div class="poster-pills">
   <span class="poster-pill-coral">Travel &amp; Daily Life</span>
@@ -587,9 +587,9 @@ function templateOgCourses(ctx: AssetContext): string {
 </div>
 `;
   const rightHtml = `
-<div class="poster-card courses-poster-card">
-  <span class="courses-cjk-badge cjk">中文</span>
-  <div class="courses-poster-mascot">${ctx.boba["boba-studying"]}</div>
+<div class="poster-card classes-poster-card">
+  <span class="classes-cjk-badge cjk">中文</span>
+  <div class="classes-poster-mascot">${ctx.boba["boba-studying"]}</div>
 </div>
 `;
   return renderOgShell(ctx, {
@@ -780,97 +780,6 @@ function templateOgPricing(ctx: AssetContext): string {
   return renderOgShell(ctx, {
     mascotKey: "boba-happy",
     gridColumns: "0.92fr 1.08fr",
-    extraCss,
-    leftBodyHtml,
-    rightHtml,
-  });
-}
-
-function templateOgBook(ctx: AssetContext): string {
-  const extraCss = `
-.book-poster-card {
-  width: 100%;
-  height: 492px;
-  padding: 34px 28px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 26px;
-}
-
-.book-poster-visual {
-  position: relative;
-  width: 296px;
-  height: 296px;
-}
-
-.book-poster-circle {
-  width: 296px;
-  height: 296px;
-  border-radius: 9999px;
-  overflow: hidden;
-  border: 6px solid var(--color-border-strong);
-  box-shadow: 0 14px 32px -14px rgba(58, 38, 24, 0.25);
-}
-
-.book-poster-circle img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 14%;
-  display: block;
-}
-
-.book-poster-boba {
-  position: absolute;
-  right: -12px;
-  bottom: -6px;
-  width: 106px;
-  height: 106px;
-  border-radius: 9999px;
-  background: var(--color-surface);
-  border: 4px solid var(--color-border-strong);
-  box-shadow: 0 10px 22px -8px rgba(58, 38, 24, 0.28);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px;
-}
-
-.book-poster-boba svg {
-  width: 80px;
-  height: 80px;
-}
-
-.book-poster-caption {
-  font-family: var(--font-serif);
-  font-size: 30px;
-  font-weight: 600;
-  color: var(--color-ink);
-  text-align: center;
-}
-`;
-  const leftBodyHtml = `
-<div class="poster-copy">
-  <h1 class="poster-headline">Book Your Free <span style="white-space: nowrap;">30-Min</span> Call.</h1>
-</div>
-<div class="poster-cta">Schedule on Zoom →</div>
-`;
-  const rightHtml = `
-<div class="poster-card book-poster-card">
-  <div class="book-poster-visual">
-    <div class="book-poster-circle">
-      <img src="${ctx.inesPortraitUri}" alt="Ines portrait" />
-    </div>
-    <div class="book-poster-boba">${ctx.boba["boba-waving"]}</div>
-  </div>
-  <div class="book-poster-caption">Chat 1-on-1 with Ines</div>
-</div>
-`;
-  return renderOgShell(ctx, {
-    mascotKey: "boba-waving",
-    gridColumns: "1.12fr 0.88fr",
     extraCss,
     leftBodyHtml,
     rightHtml,
@@ -2006,11 +1915,11 @@ async function main(): Promise<void> {
       html: templateOgCover(ctx),
     },
     {
-      targetPath: path.join(WEB_IMAGES_DIR, "og-courses.jpg"),
+      targetPath: path.join(WEB_IMAGES_DIR, "og-classes.jpg"),
       width: 1200,
       height: 630,
       format: "JPEG",
-      html: templateOgCourses(ctx),
+      html: templateOgClasses(ctx),
     },
     {
       targetPath: path.join(WEB_IMAGES_DIR, "og-about.jpg"),
@@ -2025,13 +1934,6 @@ async function main(): Promise<void> {
       height: 630,
       format: "JPEG",
       html: templateOgPricing(ctx),
-    },
-    {
-      targetPath: path.join(WEB_IMAGES_DIR, "og-book.jpg"),
-      width: 1200,
-      height: 630,
-      format: "JPEG",
-      html: templateOgBook(ctx),
     },
     // Social media brand kit (optimized PNG)
     {

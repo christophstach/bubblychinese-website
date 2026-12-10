@@ -15,8 +15,8 @@ describe("SEO & social preview metadata", () => {
     expect(resolveOgImageUrl("https://bubblychinese.academy/")).toBe(
       "https://bubblychinese.academy/images/og-cover.jpg?v=3",
     );
-    expect(resolveOgImageUrl("https://bubblychinese.academy", "/images/og-courses.jpg")).toBe(
-      "https://bubblychinese.academy/images/og-courses.jpg",
+    expect(resolveOgImageUrl("https://bubblychinese.academy", "/images/og-classes.jpg")).toBe(
+      "https://bubblychinese.academy/images/og-classes.jpg",
     );
     expect(resolveOgImageUrl("https://bubblychinese.academy", "images/og-about.jpg")).toBe(
       "https://bubblychinese.academy/images/og-about.jpg",
@@ -42,15 +42,15 @@ describe("SEO & social preview metadata", () => {
   it("emits complete default Open Graph and Twitter card tags", () => {
     const tags = buildPageSeoHeadTags(
       {
-        title: "Mandarin Courses",
-        description: "Explore 1-on-1 Mandarin courses with Ines.",
+        title: "1-on-1 Mandarin Classes",
+        description: "Explore 1-on-1 Mandarin classes with Ines.",
         path: "/",
       },
       "https://bubblychinese.academy",
     );
 
     const titleTag = tags.find((tag) => tag.tag === "title");
-    expect(titleTag?.props.children).toBe("Mandarin Courses | Bubbly Chinese");
+    expect(titleTag?.props.children).toBe("1-on-1 Mandarin Classes | Bubbly Chinese");
     expect(findMetaContent(tags, "og:image")).toBe(
       "https://bubblychinese.academy/images/og-cover.jpg?v=3",
     );
@@ -77,30 +77,34 @@ describe("SEO & social preview metadata", () => {
   });
 
   it("resolves relative route OG images and emits og:image:secure_url only for HTTPS", () => {
-    const coursesTags = buildPageSeoHeadTags(
+    const classesTags = buildPageSeoHeadTags(
       {
-        title: "Mandarin Courses",
-        description: "5 tailored Mandarin tracks.",
-        path: "courses",
-        ogImage: "/images/og-courses.jpg",
-        ogImageAlt: "Bubbly Chinese course tracks",
+        title: "1-on-1 Mandarin Classes",
+        description: "5 tailored Mandarin focus areas.",
+        path: "classes",
+        ogImage: "/images/og-classes.jpg",
+        ogImageAlt: "Bubbly Chinese 1-on-1 Mandarin classes",
       },
       "https://bubblychinese.academy/",
     );
 
-    expect(findMetaContent(coursesTags, "og:image")).toBe(
-      "https://bubblychinese.academy/images/og-courses.jpg",
+    expect(findMetaContent(classesTags, "og:image")).toBe(
+      "https://bubblychinese.academy/images/og-classes.jpg",
     );
-    expect(findMetaContent(coursesTags, "og:image:secure_url")).toBe(
-      "https://bubblychinese.academy/images/og-courses.jpg",
+    expect(findMetaContent(classesTags, "og:image:secure_url")).toBe(
+      "https://bubblychinese.academy/images/og-classes.jpg",
     );
-    expect(findMetaContent(coursesTags, "og:image:type")).toBe("image/jpeg");
-    expect(findMetaContent(coursesTags, "twitter:image")).toBe(
-      "https://bubblychinese.academy/images/og-courses.jpg",
+    expect(findMetaContent(classesTags, "og:image:type")).toBe("image/jpeg");
+    expect(findMetaContent(classesTags, "twitter:image")).toBe(
+      "https://bubblychinese.academy/images/og-classes.jpg",
     );
-    expect(findMetaContent(coursesTags, "og:image:alt")).toBe("Bubbly Chinese course tracks");
-    expect(findMetaContent(coursesTags, "twitter:image:alt")).toBe("Bubbly Chinese course tracks");
-    expect(findMetaContent(coursesTags, "og:url")).toBe("https://bubblychinese.academy/courses");
+    expect(findMetaContent(classesTags, "og:image:alt")).toBe(
+      "Bubbly Chinese 1-on-1 Mandarin classes",
+    );
+    expect(findMetaContent(classesTags, "twitter:image:alt")).toBe(
+      "Bubbly Chinese 1-on-1 Mandarin classes",
+    );
+    expect(findMetaContent(classesTags, "og:url")).toBe("https://bubblychinese.academy/classes");
 
     const httpTags = buildPageSeoHeadTags(
       {
@@ -170,10 +174,9 @@ describe("SEO & social preview metadata", () => {
       "icon-512.png",
       "manifest.webmanifest",
       "images/og-cover.jpg",
-      "images/og-courses.jpg",
+      "images/og-classes.jpg",
       "images/og-about.jpg",
       "images/og-pricing.jpg",
-      "images/og-book.jpg",
     ] as const;
 
     for (const assetPath of requiredPublicAssets) {
