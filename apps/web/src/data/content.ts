@@ -45,6 +45,9 @@ export interface ClassTopic {
   readonly title: string;
   readonly levelSummary: string;
   readonly summary: string;
+  readonly imageWebp: string;
+  readonly imageJpg: string;
+  readonly imageAlt: string;
 }
 
 export interface AppMention {
@@ -73,8 +76,10 @@ export interface TestimonialItem {
   readonly quote: string;
   readonly author: string;
   readonly role: string;
-  readonly location: string;
-  readonly course: string;
+  readonly detail: string;
+  readonly avatarWebp: string;
+  readonly avatarJpg: string;
+  readonly avatarAlt: string;
 }
 
 export interface FaqItem {
@@ -166,12 +171,20 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "Beginner",
     summary:
       "Essential phrases for trips to Taiwan—ordering food, transit, and chatting with locals.",
+    imageWebp: "/images/classes/survival-chinese.webp",
+    imageJpg: "/images/classes/survival-chinese.jpg",
+    imageAlt:
+      "Warm watercolor illustration of a cozy Taiwanese night market stall with glowing lanterns, xiaolongbao, pearl milk tea, mango shaved ice, and Taipei 101 in the distance",
   },
   {
     id: "general-mandarin",
     title: "General Mandarin",
     levelSummary: "Beginner – Upper-Int.",
     summary: "Structured 0-to-100 progress covering tones, grammar, and everyday conversation.",
+    imageWebp: "/images/classes/general-mandarin.webp",
+    imageJpg: "/images/classes/general-mandarin.jpg",
+    imageAlt:
+      "Warm watercolor illustration of a sunlit Taiwanese study desk with stacked Mandarin textbooks, an open notebook, fountain pen, and steaming tea beside an open window",
   },
   {
     id: "decode-hanzi",
@@ -179,6 +192,10 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "Beginner – Int.",
     summary:
       "Learn 78 core radicals and 500 high-frequency characters logically—no blind memorization.",
+    imageWebp: "/images/classes/decode-hanzi.webp",
+    imageJpg: "/images/classes/decode-hanzi.jpg",
+    imageAlt:
+      "Warm watercolor illustration of Chinese character study cards showing Traditional Hanzi radicals beside a bamboo calligraphy brush and inkstone",
   },
   {
     id: "business-chinese",
@@ -186,6 +203,10 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "All Levels",
     summary:
       "Client pitches, negotiations, supplier calls, and industry terminology tailored to your work.",
+    imageWebp: "/images/classes/business-chinese.webp",
+    imageJpg: "/images/classes/business-chinese.jpg",
+    imageAlt:
+      "Warm watercolor illustration of two professionals smiling and shaking hands across a sunny Taipei studio table with a laptop, notebook, and tea",
   },
   {
     id: "topical-chinese",
@@ -193,6 +214,10 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "All Levels",
     summary:
       "Natural, deeper conversations around news, culture, hobbies, and topics you care about.",
+    imageWebp: "/images/classes/topical-chinese.webp",
+    imageJpg: "/images/classes/topical-chinese.jpg",
+    imageAlt:
+      "Warm watercolor illustration of two friends talking warmly at an outdoor Taiwanese cafe over milk tea, a folded newspaper, camera, and sketchbook",
   },
 ];
 
@@ -256,31 +281,48 @@ export const PRICING_TIERS: readonly PricingTier[] = [
 
 export const TESTIMONIALS: readonly TestimonialItem[] = [
   {
-    id: "testimonial-entrepreneur",
+    id: "testimonial-davis",
     quote:
-      "Ines helped me go from basic introductions to pitching and closing a real project with our manufacturing partner in Chinese. Practical, structured, and genuinely fun.",
-    author: "Daniel K.",
-    role: "E-commerce Founder",
-    location: "Germany",
-    course: "Business Chinese",
+      "After 3 months of working with Ines just once a week, I was able to give a full speech in Chinese without any prior knowledge of the language. Ines is so awesome I've referred at least 17 students to her.",
+    author: "Davis Nguyen",
+    role: "Management Consulting Coach",
+    detail: "Beginner to full speech in 3 months",
+    avatarWebp: "/images/testimonials/davis-nguyen.webp",
+    avatarJpg: "/images/testimonials/davis-nguyen.jpg",
+    avatarAlt: "Portrait of Davis Nguyen",
   },
   {
-    id: "testimonial-taiwan-life",
+    id: "testimonial-tammy",
     quote:
-      "Within three months I could keep up with my Taiwanese partner's family at dinner and order everything at the night market without switching to English.",
-    author: "Marcus T.",
-    role: "Product Designer",
-    location: "United Kingdom",
-    course: "General Mandarin",
+      "Ines has been my private Chinese tutor for nearly 2 years, and I've progressed from a near beginner to comfortably conversational doing 1–2 lessons a week. She's versatile, fun to talk with, and keeps all our vocabulary organized in shared notes.",
+    author: "Tammy Huie",
+    role: "Co-founder & Expat in Taiwan",
+    detail: "Near-beginner to conversational · 2 years",
+    avatarWebp: "/images/testimonials/tammy-huie.webp",
+    avatarJpg: "/images/testimonials/tammy-huie.jpg",
+    avatarAlt: "Portrait of Tammy Huie",
   },
   {
-    id: "testimonial-hanzi",
+    id: "testimonial-eric",
     quote:
-      "Decode Hanzi completely changed how I see reading—once the radicals clicked, street signs and menus started making sense right away.",
-    author: "Sophie L.",
-    role: "UX Researcher",
-    location: "Canada",
-    course: "Decode Hanzi",
+      "I've been taking lessons with Ines for about two years, and my Chinese has really improved. Each session is a great balance of chatting about our lives and reading native texts together at my own pace.",
+    author: "Eric Shrewsberry",
+    role: "Software Engineer",
+    detail: "Intermediate conversation & reading · 2 years",
+    avatarWebp: "/images/testimonials/eric-shrewsberry.webp",
+    avatarJpg: "/images/testimonials/eric-shrewsberry.jpg",
+    avatarAlt: "Portrait of Eric Shrewsberry",
+  },
+  {
+    id: "testimonial-yasin",
+    quote:
+      "Her dedication and encouragement made a real difference in my learning journey. Despite the challenges of learning Chinese, Ines made our sessions both fun and effective—I made significant progress.",
+    author: "Yasin Tokat",
+    role: "Purchasing Manager & Tech Policy",
+    detail: "1-on-1 Mandarin coaching",
+    avatarWebp: "/images/testimonials/yasin-tokat.webp",
+    avatarJpg: "/images/testimonials/yasin-tokat.jpg",
+    avatarAlt: "Portrait of Yasin Tokat",
   },
 ];
 

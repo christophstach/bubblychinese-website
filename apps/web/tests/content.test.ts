@@ -1,3 +1,5 @@
+import { statSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   APP_MENTION,
@@ -9,6 +11,8 @@ import {
   SITE_META,
   TESTIMONIALS,
 } from "../src/data/content";
+
+const PUBLIC_DIR = path.resolve(import.meta.dirname, "../public");
 
 describe("site content data", () => {
   it("provides expected site metadata, Ines profile expectations, and home pathways", () => {
@@ -33,20 +37,42 @@ describe("site content data", () => {
     }
   });
 
-  it("provides 5 scannable class topics, companion app mention, 3 testimonials, and 4 FAQs", () => {
+  it("provides 5 illustrated class topics, companion app mention, 4 portrait testimonials, and 4 FAQs", () => {
     expect(CLASS_TOPICS).toHaveLength(5);
     for (const topic of CLASS_TOPICS) {
       expect(topic.id.trim().length).toBeGreaterThan(0);
       expect(topic.title.trim().length).toBeGreaterThan(0);
       expect(topic.levelSummary.trim().length).toBeGreaterThan(0);
       expect(topic.summary.trim().length).toBeGreaterThan(0);
+      expect(topic.imageAlt.trim().length).toBeGreaterThan(0);
+
+      for (const relPath of [topic.imageWebp, topic.imageJpg]) {
+        const stats = statSync(path.join(PUBLIC_DIR, relPath.replace(/^\/+/u, "")));
+        expect(stats.isFile(), `${relPath} should exist`).toBe(true);
+        expect(stats.size, `${relPath} should be non-empty`).toBeGreaterThan(0);
+      }
     }
 
     expect(APP_MENTION.name).toBe("Bubbly Chinese Academy");
     expect(APP_MENTION.ctaLabel.trim().length).toBeGreaterThan(0);
     expect(APP_MENTION.url).toBe(SITE_META.defaultAppUrl);
 
-    expect(TESTIMONIALS).toHaveLength(3);
+    expect(TESTIMONIALS).toHaveLength(4);
+    for (const item of TESTIMONIALS) {
+      expect(item.id.trim().length).toBeGreaterThan(0);
+      expect(item.quote.trim().length).toBeGreaterThan(0);
+      expect(item.author.trim().length).toBeGreaterThan(0);
+      expect(item.role.trim().length).toBeGreaterThan(0);
+      expect(item.detail.trim().length).toBeGreaterThan(0);
+      expect(item.avatarAlt.trim().length).toBeGreaterThan(0);
+
+      for (const relPath of [item.avatarWebp, item.avatarJpg]) {
+        const stats = statSync(path.join(PUBLIC_DIR, relPath.replace(/^\/+/u, "")));
+        expect(stats.isFile(), `${relPath} should exist`).toBe(true);
+        expect(stats.size, `${relPath} should be non-empty`).toBeGreaterThan(0);
+      }
+    }
+
     expect(FAQS).toHaveLength(4);
   });
 
