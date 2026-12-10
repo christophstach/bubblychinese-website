@@ -28,7 +28,7 @@ function ClassesPage() {
     description:
       "Tailored 50-minute 1-on-1 Mandarin classes on Zoom with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese.",
     path: "/classes",
-    ogImage: "/images/og-classes.jpg?v=2",
+    ogImage: "/images/og-classes.jpg?v=3",
     ogImageAlt:
       "Bubbly Chinese 1-on-1 Mandarin classes — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
     jsonLdKey: "jsonld:classes",
@@ -135,9 +135,9 @@ function ClassesPage() {
       <section aria-labelledby="classes-app-heading" class="bc-container bc-section">
         <div class="bc-app-strip">
           <picture class="bc-app-strip__media">
-            <source type="image/webp" srcset="/images/taipei-tea-story-480.webp" />
+            <source type="image/webp" srcset="/images/taipei-tea-story-480.webp?v=2" />
             <img
-              src="/images/taipei-tea-story.jpg"
+              src="/images/taipei-tea-story.jpg?v=2"
               width={96}
               height={72}
               loading="lazy"

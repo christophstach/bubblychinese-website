@@ -26,7 +26,7 @@ function AboutPage() {
     description:
       "Meet Ines from Taiwan—your 1-on-1 Mandarin tutor, coach, and friend with 4+ years teaching learners from 15+ countries on Zoom.",
     path: "/about",
-    ogImage: "/images/og-about.jpg?v=2",
+    ogImage: "/images/og-about.jpg?v=3",
     ogImageAlt:
       "Meet Ines from Taiwan — 1-on-1 Mandarin tutor, coach, and founder of Bubbly Chinese",
     jsonLdKey: "jsonld:about",
