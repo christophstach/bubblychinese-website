@@ -92,7 +92,7 @@ export const SITE_META: SiteMeta = {
   name: "Bubbly Chinese",
   tagline: "Learn real-life Chinese, fun and fast with Ines",
   description:
-    "Warm 1-on-1 Mandarin Chinese coaching on Zoom with Ines from Taiwan. Learn natural phrases, Traditional or Simplified Chinese, at your own pace.",
+    "Upbeat 1-on-1 Mandarin Chinese coaching on Zoom with Ines from Taiwan. Learn natural phrases, Traditional or Simplified Chinese, in fun, friendly lessons.",
   defaultAppUrl: "https://app.bubblychinese.academy",
   instagramHandle: "@bubbly.chinese",
   instagramUrl: "https://instagram.com/bubbly.chinese",
@@ -112,9 +112,9 @@ export const INES_PROFILE: InesProfile = {
   headline: "Your tutor, coach, and friend from Taiwan",
   origin: "Taiwan",
   experience: "4+ years teaching · Students from 15+ countries",
-  bio: "Hi, I'm Ines! Born and raised in Taiwan, I help travelers, founders, and curious learners move past stiff textbooks and speak natural, everyday Chinese.",
+  bio: "Hi, I’m Ines! Born and raised in Taiwan, I love helping travelers, founders, and curious learners ditch stiff textbooks and start speaking lively, everyday Chinese with a smile.",
   approach:
-    "Every 50-minute Zoom session is built around real-life Taiwanese Mandarin—available in Traditional or Simplified Chinese—with clear explanations, shared lesson notes, and plenty of space to practice without pressure.",
+    "Every 50-minute Zoom session is upbeat, practical, and built around real-life Taiwanese Mandarin—in Traditional or Simplified Chinese—with clear explanations, shared lesson notes, and plenty of laughs along the way.",
   expectations: [
     {
       id: "speak-like-locals",
@@ -128,8 +128,9 @@ export const INES_PROFILE: InesProfile = {
     },
     {
       id: "warm-low-pressure",
-      title: "Warm, low-pressure space",
-      description: "Mistakes are welcome—every session feels like catching up with a friend.",
+      title: "Fun, zero-pressure vibe",
+      description:
+        "Mistakes are totally welcome—every lesson feels like catching up over boba with a cheerful friend.",
     },
   ],
 };
@@ -158,7 +159,7 @@ export const HOME_PATHWAYS: readonly HomePathway[] = [
     step: "03",
     title: "Meet Your Tutor, Ines",
     description:
-      "Watch a quick intro video and see how calm, structured coaching helps Mandarin finally click.",
+      "Watch a quick intro video and see how upbeat, structured coaching makes Mandarin finally click!",
     to: "/about",
     ctaLabel: "Meet Ines",
   },

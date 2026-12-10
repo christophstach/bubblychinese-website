@@ -19,7 +19,7 @@ export function SiteFooter() {
               </span>
               <span class="bc-footer__brand-name">{SITE_META.name}</span>
             </Link>
-            <p class="bc-footer__tagline">1-on-1 online Mandarin with Ines · From Taiwan</p>
+            <p class="bc-footer__tagline">Fun 1-on-1 online Mandarin with Ines · From Taiwan</p>
           </div>
 
           <div class="bc-footer__nav-groups">

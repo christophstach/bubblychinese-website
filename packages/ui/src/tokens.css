@@ -4,32 +4,46 @@
   :root {
     color-scheme: light;
 
-    /* Surfaces & Borders — Warm Oat Cream */
-    --color-cream: #faf6ee;
-    --color-cream-muted: #f3ebdc;
-    --color-surface: #fffdf9;
-    --color-surface-tint: #f8f2e7;
-    --color-border: #e8dec9;
-    --color-border-strong: #d4c3a6;
+    /* Surfaces & Borders — Sunlit Warm Cream */
+    --color-cream: #fffbf3;
+    --color-cream-muted: #fff1db;
+    --color-surface: #ffffff;
+    --color-surface-tint: #fff6e6;
+    --color-border: #f0dec2;
+    --color-border-strong: #e3c89e;
 
-    /* Ink — Espresso & Warm Roast (all >= 4.5:1 on cream/cream-muted) */
-    --color-ink: #3a2618;
-    --color-ink-secondary: #6b5442;
-    --color-ink-muted: #6d5746;
+    /* Ink — Warm Espresso (all >= 4.5:1 on sunlit cream & soft tints) */
+    --color-ink: #351f14;
+    --color-ink-secondary: #664836;
+    --color-ink-muted: #6c4f3d;
 
-    /* Brand Accent — Caramel Milk-Tea */
-    --color-caramel: #a9753e;
-    --color-caramel-dark: #8c5e2e;
-    --color-caramel-hover: #754d24;
-    --color-caramel-ink: #734c24;
-    --color-caramel-soft: #f4e6d3;
+    /* Brand Accent — Honey Caramel */
+    --color-caramel: #c87d28;
+    --color-caramel-dark: #945613;
+    --color-caramel-hover: #7c460e;
+    --color-caramel-ink: #764615;
+    --color-caramel-soft: #fbe8ce;
 
-    /* Brand Accent — Coral Straw (dark/hover meet >= 4.5:1 with white text) */
-    --color-coral: #e0483e;
-    --color-coral-dark: #c7372e;
-    --color-coral-hover: #ad2d25;
-    --color-coral-ink: #a62820;
-    --color-coral-soft: #fdeceb;
+    /* Brand Accent — Juicy Coral (dark/hover meet >= 4.5:1 with white text) */
+    --color-coral: #ff5a4e;
+    --color-coral-dark: #d8392b;
+    --color-coral-hover: #bc2c20;
+    --color-coral-ink: #b3261e;
+    --color-coral-soft: #ffe7e3;
+
+    /* Joyful Taipei Boba Shop Accents — Sunny Mango, Blossom Peach, Fresh Matcha */
+    --color-mango: #ffc940;
+    --color-mango-bright: #ffd86b;
+    --color-mango-soft: #fff2c2;
+    --color-mango-tint: #fff8df;
+    --color-mango-ink: #7a4800;
+    --color-peach: #ff9c8f;
+    --color-peach-soft: #ffebe7;
+    --color-peach-tint: #fff3f0;
+    --color-matcha: #3ba368;
+    --color-matcha-soft: #dff5e8;
+    --color-matcha-tint: #effaf3;
+    --color-matcha-ink: #1b603a;
 
     /* Semantic Feedback */
     --color-success: #2f6b47;
@@ -67,10 +81,10 @@
     --leading-snug: 1.28;
     --leading-normal: 1.5;
     --leading-relaxed: 1.65;
-    --tracking-tight: -0.02em;
+    --tracking-tight: -0.024em;
     --tracking-normal: 0;
     --tracking-wide: 0.03em;
-    --tracking-eyebrow: 0.15em;
+    --tracking-eyebrow: 0.14em;
 
     /* Spacing Scale */
     --space-1: 0.25rem;
@@ -95,23 +109,30 @@
     /* Border Radii */
     --radius-sm: 0.5rem;
     --radius-md: 0.75rem;
-    --radius-lg: 1rem;
-    --radius-xl: 1.25rem;
-    --radius-2xl: 1.5rem;
+    --radius-lg: 1.125rem;
+    --radius-xl: 1.375rem;
+    --radius-2xl: 1.75rem;
+    --radius-3xl: 2.25rem;
     --radius-pill: 9999px;
 
-    /* Layered Warm Elevation Shadows */
-    --shadow-xs: 0 1px 2px rgba(58, 38, 24, 0.06);
-    --shadow-sm: 0 1px 2px rgba(58, 38, 24, 0.06), 0 4px 12px -4px rgba(58, 38, 24, 0.1);
-    --shadow-md: 0 1px 2px rgba(58, 38, 24, 0.04), 0 10px 28px -12px rgba(58, 38, 24, 0.14);
-    --shadow-lg: 0 2px 6px rgba(58, 38, 24, 0.06), 0 16px 38px -14px rgba(58, 38, 24, 0.2);
-    --shadow-caramel:
-      0 1px 2px rgba(169, 117, 62, 0.08), 0 10px 28px -12px rgba(169, 117, 62, 0.22);
+    /* Layered Warm & Tactile Elevation Shadows */
+    --shadow-xs: 0 1px 3px rgba(53, 31, 20, 0.06);
+    --shadow-sm: 0 2px 4px rgba(53, 31, 20, 0.05), 0 8px 18px -6px rgba(148, 86, 19, 0.14);
+    --shadow-md: 0 2px 6px rgba(53, 31, 20, 0.05), 0 14px 30px -12px rgba(148, 86, 19, 0.18);
+    --shadow-lg: 0 4px 10px rgba(53, 31, 20, 0.06), 0 20px 42px -14px rgba(148, 86, 19, 0.24);
+    --shadow-caramel: 0 2px 4px rgba(200, 125, 40, 0.1), 0 12px 28px -10px rgba(200, 125, 40, 0.26);
+    --shadow-coral: 0 4px 0 #a8251a, 0 10px 22px -6px rgba(216, 57, 43, 0.34);
+    --shadow-coral-hover: 0 5px 0 #962016, 0 14px 26px -6px rgba(216, 57, 43, 0.42);
+    --shadow-coral-active: 0 1px 0 #a8251a, 0 4px 10px -4px rgba(216, 57, 43, 0.3);
+    --shadow-btn-secondary: 0 3px 0 #e6cfa9, 0 6px 14px -6px rgba(53, 31, 20, 0.1);
+    --shadow-btn-primary: 0 4px 0 #6e3d0b, 0 10px 20px -6px rgba(148, 86, 19, 0.28);
+    --shadow-mango: 0 2px 6px rgba(200, 125, 40, 0.1), 0 14px 32px -12px rgba(255, 190, 48, 0.34);
 
     /* Motion */
     --duration-fast: 150ms;
-    --duration-base: 220ms;
+    --duration-base: 240ms;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 }
 
@@ -207,7 +228,7 @@
   }
 
   ::selection {
-    background-color: var(--color-caramel-soft);
+    background-color: var(--color-mango-soft);
     color: var(--color-ink);
   }
 
@@ -216,6 +237,9 @@
   h3,
   h4 {
     font-family: var(--font-serif);
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 1;
     letter-spacing: var(--tracking-tight);
     color: var(--color-ink);
   }
