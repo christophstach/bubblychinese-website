@@ -27,7 +27,17 @@ export interface InesProfile {
   readonly origin: string;
   readonly experience: string;
   readonly bio: string;
+  readonly approach: string;
   readonly expectations: readonly TeachingExpectation[];
+}
+
+export interface HomePathway {
+  readonly id: string;
+  readonly step: string;
+  readonly title: string;
+  readonly description: string;
+  readonly to: "/classes" | "/pricing" | "/about";
+  readonly ctaLabel: string;
 }
 
 export interface ClassTopic {
@@ -98,6 +108,8 @@ export const INES_PROFILE: InesProfile = {
   origin: "Taiwan",
   experience: "4+ years teaching · Students from 15+ countries",
   bio: "Hi, I'm Ines! Born and raised in Taiwan, I help travelers, founders, and curious learners move past stiff textbooks and speak natural, everyday Chinese.",
+  approach:
+    "Every 50-minute Zoom session is built around real-life Taiwanese Mandarin—available in Traditional or Simplified Chinese—with clear explanations, shared lesson notes, and plenty of space to practice without pressure.",
   expectations: [
     {
       id: "speak-like-locals",
@@ -116,6 +128,36 @@ export const INES_PROFILE: InesProfile = {
     },
   ],
 };
+
+export const HOME_PATHWAYS: readonly HomePathway[] = [
+  {
+    id: "classes",
+    step: "01",
+    title: "Tailored 1-on-1 Classes",
+    description:
+      "From survival phrases for Taiwan trips to logical character reading and business meetings.",
+    to: "/classes",
+    ctaLabel: "Explore classes",
+  },
+  {
+    id: "pricing",
+    step: "02",
+    title: "Simple, Flexible Pricing",
+    description:
+      "Begin with a free 30-minute intro call or $20 trial class, then pick a pace that fits your week.",
+    to: "/pricing",
+    ctaLabel: "See pricing & FAQs",
+  },
+  {
+    id: "about",
+    step: "03",
+    title: "Meet Your Tutor, Ines",
+    description:
+      "Watch a quick intro video and see how calm, structured coaching helps Mandarin finally click.",
+    to: "/about",
+    ctaLabel: "Meet Ines",
+  },
+];
 
 export const CLASS_TOPICS: readonly ClassTopic[] = [
   {

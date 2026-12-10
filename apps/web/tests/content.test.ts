@@ -3,6 +3,7 @@ import {
   APP_MENTION,
   CLASS_TOPICS,
   FAQS,
+  HOME_PATHWAYS,
   INES_PROFILE,
   PRICING_TIERS,
   SITE_META,
@@ -10,7 +11,7 @@ import {
 } from "../src/data/content";
 
 describe("site content data", () => {
-  it("provides expected site metadata and Ines profile expectations", () => {
+  it("provides expected site metadata, Ines profile expectations, and home pathways", () => {
     expect(SITE_META.name).toBe("Bubbly Chinese");
     expect(SITE_META.defaultAppUrl).toBe("https://app.bubblychinese.academy");
     expect(SITE_META.instagramHandle).toBe("@bubbly.chinese");
@@ -18,7 +19,18 @@ describe("site content data", () => {
     expect(SITE_META.calendlyIntroUrl).toContain("calendly.com");
     expect(SITE_META.calendlyClassUrl).toContain("calendly.com");
     expect(INES_PROFILE.origin).toBe("Taiwan");
+    expect(INES_PROFILE.approach.trim().length).toBeGreaterThan(0);
     expect(INES_PROFILE.expectations).toHaveLength(3);
+
+    expect(HOME_PATHWAYS).toHaveLength(3);
+    expect(HOME_PATHWAYS.map((item) => item.to)).toEqual(["/classes", "/pricing", "/about"]);
+    for (const pathway of HOME_PATHWAYS) {
+      expect(pathway.id.trim().length).toBeGreaterThan(0);
+      expect(pathway.step.trim().length).toBeGreaterThan(0);
+      expect(pathway.title.trim().length).toBeGreaterThan(0);
+      expect(pathway.description.trim().length).toBeGreaterThan(0);
+      expect(pathway.ctaLabel.trim().length).toBeGreaterThan(0);
+    }
   });
 
   it("provides 5 scannable class topics, companion app mention, 3 testimonials, and 4 FAQs", () => {

@@ -75,4 +75,31 @@ describe("SSR dynamic origin SEO tags", () => {
     expect(meta.ogUrl).toBe(`${prodOrigin}/`);
     expect(meta.canonical).toBe(`${prodOrigin}/`);
   });
+
+  it("resolves route-specific OG images and canonical URLs for /classes, /pricing, and /about", async () => {
+    const prodOrigin = "https://bubblychinese.academy";
+    const routes = [
+      ["/classes", "/images/og-courses.jpg?v=2"],
+      ["/pricing", "/images/og-pricing.jpg?v=2"],
+      ["/about", "/images/og-about.jpg?v=2"],
+    ] as const;
+
+    const rendered = await Promise.all(
+      routes.map(async ([routePath, expectedOgImage]) => ({
+        routePath,
+        expectedOgImage,
+        html: await renderSsrDocument(routePath, prodOrigin),
+      })),
+    );
+
+    for (const { routePath, expectedOgImage, html } of rendered) {
+      const meta = readHeadAttributes(html);
+
+      expect(meta.ogImage).toBe(`${prodOrigin}${expectedOgImage}`);
+      expect(meta.ogImageSecureUrl).toBe(`${prodOrigin}${expectedOgImage}`);
+      expect(meta.twitterImage).toBe(`${prodOrigin}${expectedOgImage}`);
+      expect(meta.ogUrl).toBe(`${prodOrigin}${routePath}`);
+      expect(meta.canonical).toBe(`${prodOrigin}${routePath}`);
+    }
+  });
 });

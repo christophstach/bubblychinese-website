@@ -1,0 +1,105 @@
+import { Accordion, SectionHeader } from "@bubblychinese/ui";
+import { createFileRoute } from "@tanstack/solid-router";
+import { BookingCta } from "../components/BookingCta";
+import { PricingGrid } from "../components/PricingGrid";
+import { FAQS, PRICING_TIERS } from "../data/content";
+import { getCalendlyUrl } from "../lib/env";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
+
+export const Route = createFileRoute("/pricing")({
+  component: PricingPage,
+});
+
+function PricingPage() {
+  const origin = useSiteOrigin();
+
+  usePageSeo({
+    title: "Pricing & Packages",
+    description:
+      "Simple, transparent pricing for 1-on-1 Mandarin classes on Zoom with Ines. Start with a free 30-minute intro call or $20 trial class.",
+    path: "/pricing",
+    ogImage: "/images/og-pricing.jpg?v=2",
+    ogImageAlt:
+      "Bubbly Chinese transparent pricing — Free 30-minute intro call, $20 trial class, and flexible lesson packages from $30 per class",
+    jsonLdKey: "jsonld:pricing",
+    jsonLd: [
+      createBreadcrumbJsonLd(origin, [
+        { name: "Home", path: "/" },
+        { name: "Pricing", path: "/pricing" },
+      ]),
+      {
+        "@type": "Service",
+        name: "1-on-1 Online Mandarin Coaching",
+        serviceType: "Mandarin Chinese Language Tutoring",
+        provider: {
+          "@id": `${origin}/#organization`,
+        },
+        hasOfferCatalog: {
+          "@type": "OfferCatalog",
+          name: "Lesson Packages & Trial Options",
+          itemListElement: PRICING_TIERS.map((tier) => ({
+            "@type": "Offer",
+            name: tier.name,
+            description:
+              tier.summary ??
+              `1-on-1 online Mandarin lesson package (${tier.validity ?? "flexible scheduling"}).`,
+            price: String(tier.totalUsd ?? tier.priceUsd),
+            priceCurrency: "USD",
+            url: getCalendlyUrl(tier.id),
+          })),
+        },
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: FAQS.map((faq) => ({
+          "@type": "Question",
+          name: faq.question,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: faq.answer,
+          },
+        })),
+      },
+    ],
+  });
+
+  return (
+    <div>
+      <section class="bc-container bc-page-header-wrap">
+        <div class="bc-page-header bc-page-header--center">
+          <p class="bc-eyebrow">Simple Pricing</p>
+          <h1 class="bc-page-title">Start free, then learn at your own pace.</h1>
+          <p class="bc-page-lead">
+            All lessons are 50-minute 1-on-1 sessions on Zoom with shared notes. No subscriptions or
+            hidden fees.
+          </p>
+        </div>
+      </section>
+
+      <section aria-label="Lesson pricing options" class="bc-container bc-pricing-section">
+        <PricingGrid idPrefix="pricing-page" />
+      </section>
+
+      <section aria-labelledby="pricing-faq-heading" class="bc-section bc-section--tinted">
+        <div class="bc-container bc-container--narrow">
+          <SectionHeader
+            eyebrow="Common Questions"
+            title="Good to know before you book"
+            align="center"
+            headingId="pricing-faq-heading"
+          />
+          <div class="bc-faq-wrap">
+            <Accordion items={FAQS} />
+          </div>
+        </div>
+      </section>
+
+      <BookingCta
+        idPrefix="pricing-cta"
+        title="Start with a free 30-minute intro call"
+        description="Chat about your goals, check your level, and choose a pace that fits your week."
+      />
+    </div>
+  );
+}
