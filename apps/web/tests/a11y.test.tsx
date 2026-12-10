@@ -115,17 +115,7 @@ async function inspectHtmlA11y(html: string, url: string): Promise<RouteA11yRepo
   }
 }
 
-const ROUTES_TO_AUDIT = [
-  "/",
-  "/courses",
-  "/about",
-  "/pricing",
-  "/book",
-  "/book?plan=pack-10&course=business-chinese",
-  "/imprint",
-  "/privacy",
-  "/does-not-exist",
-] as const;
+const ROUTES_TO_AUDIT = ["/", "/imprint", "/privacy", "/does-not-exist"] as const;
 
 describe("DOM accessibility audit (axe-core)", () => {
   for (const routePath of ROUTES_TO_AUDIT) {

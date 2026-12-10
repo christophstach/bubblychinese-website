@@ -1,50 +1,64 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   applySecurityAndCacheHeaders,
+  buildLegacyRouteRedirect,
   buildRobotsTxtResponse,
   buildSitemapXmlResponse,
   buildTrailingSlashRedirect,
   isNonProductionRequest,
   readRuntimeEnv,
-  toInquiryRuntimeEnv,
 } from "../src/server/http";
 
 describe("HTTP middleware helpers", () => {
-  it("redirects non-root trailing-slash paths with 308", () => {
-    const redirect = buildTrailingSlashRedirect(
-      new URL("https://bubblychinese.academy/courses/?ref=nav"),
-    );
-    expect(redirect?.status).toBe(308);
-    expect(redirect?.headers.get("location")).toBe("/courses?ref=nav");
+  it("redirects legacy multi-page routes permanently to home sections with 308", () => {
+    const legacyPaths = [
+      ["/courses", "/#classes"],
+      ["/courses/", "/#classes"],
+      ["/about", "/#about"],
+      ["/pricing", "/#pricing"],
+      ["/book", "/#book"],
+    ] as const;
 
-    expect(buildTrailingSlashRedirect(new URL("https://bubblychinese.academy/"))).toBeUndefined();
+    for (const [pathname, expectedLocation] of legacyPaths) {
+      const redirect = buildLegacyRouteRedirect(
+        new URL(`https://bubblychinese.academy${pathname}`),
+      );
+      expect(redirect?.status).toBe(308);
+      expect(redirect?.headers.get("location")).toBe(expectedLocation);
+    }
+
+    expect(buildLegacyRouteRedirect(new URL("https://bubblychinese.academy/"))).toBeUndefined();
     expect(
-      buildTrailingSlashRedirect(new URL("https://bubblychinese.academy/about")),
+      buildLegacyRouteRedirect(new URL("https://bubblychinese.academy/privacy")),
     ).toBeUndefined();
   });
 
-  it("preserves non-enumerable Cloudflare INQUIRY_EMAIL binding alongside string env vars", () => {
-    const emailBinding = { send: vi.fn().mockResolvedValue({ messageId: "msg_1" }) };
+  it("redirects non-root trailing-slash paths with 308", () => {
+    const redirect = buildTrailingSlashRedirect(
+      new URL("https://bubblychinese.academy/privacy/?ref=nav"),
+    );
+    expect(redirect?.status).toBe(308);
+    expect(redirect?.headers.get("location")).toBe("/privacy?ref=nav");
+
+    expect(buildTrailingSlashRedirect(new URL("https://bubblychinese.academy/"))).toBeUndefined();
+    expect(
+      buildTrailingSlashRedirect(new URL("https://bubblychinese.academy/imprint")),
+    ).toBeUndefined();
+  });
+
+  it("reads runtime STAGE and SITE_URL from Cloudflare runtime env", () => {
     const cfEnv: Record<string, unknown> = {
       STAGE: "production",
-      INQUIRY_TO_EMAIL: "ines@example.com",
-      INQUIRY_FROM_EMAIL: "Bubbly Chinese <hello@bubblychinese.academy>",
+      SITE_URL: "https://bubblychinese.academy",
     };
-    Object.defineProperty(cfEnv, "INQUIRY_EMAIL", {
-      value: emailBinding,
-      enumerable: false,
-    });
 
-    const request = Object.assign(new Request("https://bubblychinese.academy/api/inquiry"), {
+    const request = Object.assign(new Request("https://bubblychinese.academy/"), {
       runtime: { cloudflare: { env: cfEnv } },
     });
 
     const runtimeEnv = readRuntimeEnv(request);
-    const inquiryEnv = toInquiryRuntimeEnv(runtimeEnv);
-
-    expect(inquiryEnv.INQUIRY_EMAIL).toBe(emailBinding);
-    expect(inquiryEnv.INQUIRY_TO_EMAIL).toBe("ines@example.com");
-    expect(inquiryEnv.INQUIRY_FROM_EMAIL).toBe("Bubbly Chinese <hello@bubblychinese.academy>");
+    expect(runtimeEnv.STAGE).toBe("production");
+    expect(runtimeEnv.SITE_URL).toBe("https://bubblychinese.academy");
   });
 
   it("blocks indexing on staging and workers.dev hosts in robots.txt", async () => {
@@ -73,11 +87,11 @@ describe("HTTP middleware helpers", () => {
     expect(prodRobots.headers.get("x-robots-tag")).toBeNull();
     const prodText = await prodRobots.text();
     expect(prodText).toContain("Allow: /");
-    expect(prodText).toContain("Disallow: /api/");
+    expect(prodText).not.toContain("Disallow: /api/");
     expect(prodText).toContain("Sitemap: https://bubblychinese.academy/sitemap.xml");
   });
 
-  it("generates clean sitemap.xml with marketing pages and lastmod", async () => {
+  it("generates clean sitemap.xml with only the home landing page and lastmod", async () => {
     const response = buildSitemapXmlResponse(new URL("https://bubblychinese.academy/sitemap.xml"), {
       STAGE: "production",
       SITE_URL: "https://bubblychinese.academy",
@@ -87,11 +101,11 @@ describe("HTTP middleware helpers", () => {
 
     const xml = await response.text();
     expect(xml).toContain("<loc>https://bubblychinese.academy/</loc>");
-    expect(xml).toContain("<loc>https://bubblychinese.academy/courses</loc>");
-    expect(xml).toContain("<loc>https://bubblychinese.academy/about</loc>");
-    expect(xml).toContain("<loc>https://bubblychinese.academy/pricing</loc>");
-    expect(xml).toContain("<loc>https://bubblychinese.academy/book</loc>");
     expect(xml).toContain("<lastmod>2026-12-09</lastmod>");
+    expect(xml).not.toContain("/courses");
+    expect(xml).not.toContain("/about");
+    expect(xml).not.toContain("/pricing");
+    expect(xml).not.toContain("/book");
     expect(xml).not.toContain("/privacy");
     expect(xml).not.toContain("/imprint");
     expect(xml).not.toContain("<changefreq>");

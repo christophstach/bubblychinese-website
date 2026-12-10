@@ -52,16 +52,16 @@ describe("SSR dynamic origin SEO tags", () => {
     expect(meta.ogImage).not.toContain("https://bubblychinese.academy/images/og-cover.jpg");
   });
 
-  it("resolves route OG image URLs to the workers.dev request origin on /courses", async () => {
+  it("resolves OG and canonical URLs to the workers.dev request origin on /imprint", async () => {
     const workersOrigin = "https://bubblychinese-website.bubblychinese.workers.dev";
-    const html = await renderSsrDocument("/courses", workersOrigin);
+    const html = await renderSsrDocument("/imprint", workersOrigin);
     const meta = readHeadAttributes(html);
 
-    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-courses.jpg?v=2`);
-    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-courses.jpg?v=2`);
-    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-courses.jpg?v=2`);
-    expect(meta.ogUrl).toBe(`${workersOrigin}/courses`);
-    expect(meta.canonical).toBe(`${workersOrigin}/courses`);
+    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=3`);
+    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-cover.jpg?v=3`);
+    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=3`);
+    expect(meta.ogUrl).toBe(`${workersOrigin}/imprint`);
+    expect(meta.canonical).toBe(`${workersOrigin}/imprint`);
   });
 
   it("resolves OG and canonical URLs to bubblychinese.academy when served on the custom domain", async () => {

@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import {
+  APP_MENTION,
+  CLASS_TOPICS,
+  FAQS,
+  INES_PROFILE,
+  PRICING_TIERS,
+  SITE_META,
+  TESTIMONIALS,
+} from "../src/data/content";
+
+describe("site content data", () => {
+  it("provides expected site metadata and Ines profile expectations", () => {
+    expect(SITE_META.name).toBe("Bubbly Chinese");
+    expect(SITE_META.defaultAppUrl).toBe("https://app.bubblychinese.academy");
+    expect(SITE_META.instagramHandle).toBe("@bubbly.chinese");
+    expect(SITE_META.youtubeHandle).toBe("@bubblychinese");
+    expect(SITE_META.calendlyIntroUrl).toContain("calendly.com");
+    expect(SITE_META.calendlyClassUrl).toContain("calendly.com");
+    expect(INES_PROFILE.origin).toBe("Taiwan");
+    expect(INES_PROFILE.expectations).toHaveLength(3);
+  });
+
+  it("provides 5 scannable class topics, companion app mention, 3 testimonials, and 4 FAQs", () => {
+    expect(CLASS_TOPICS).toHaveLength(5);
+    for (const topic of CLASS_TOPICS) {
+      expect(topic.id.trim().length).toBeGreaterThan(0);
+      expect(topic.title.trim().length).toBeGreaterThan(0);
+      expect(topic.levelSummary.trim().length).toBeGreaterThan(0);
+      expect(topic.summary.trim().length).toBeGreaterThan(0);
+    }
+
+    expect(APP_MENTION.name).toBe("Bubbly Chinese Academy");
+    expect(APP_MENTION.ctaLabel.trim().length).toBeGreaterThan(0);
+    expect(APP_MENTION.url).toBe(SITE_META.defaultAppUrl);
+
+    expect(TESTIMONIALS).toHaveLength(3);
+    expect(FAQS).toHaveLength(4);
+  });
+
+  it("keeps pricing tier totals and highlighted tier consistent", () => {
+    expect(PRICING_TIERS).toHaveLength(5);
+
+    const highlighted = PRICING_TIERS.filter((tier) => tier.highlighted);
+    expect(highlighted).toHaveLength(1);
+    expect(highlighted[0]?.id).toBe("pack-10");
+
+    const pack6 = PRICING_TIERS.find((tier) => tier.id === "pack-6");
+    const pack10 = PRICING_TIERS.find((tier) => tier.id === "pack-10");
+    const pack24 = PRICING_TIERS.find((tier) => tier.id === "pack-24");
+    expect(pack6?.totalUsd).toBe(38 * 6);
+    expect(pack10?.totalUsd).toBe(35 * 10);
+    expect(pack24?.totalUsd).toBe(30 * 24);
+  });
+});

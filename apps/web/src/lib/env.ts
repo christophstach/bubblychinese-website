@@ -9,14 +9,6 @@ export function getAppUrl(): string {
   return nonEmpty(import.meta.env.VITE_APP_URL) ?? SITE_META.defaultAppUrl;
 }
 
-export function getAppHostname(): string {
-  try {
-    return new URL(getAppUrl()).host;
-  } catch {
-    return "app.bubblychinese.academy";
-  }
-}
-
 export function getSiteOrigin(): string {
   return (nonEmpty(import.meta.env.VITE_SITE_URL) ?? "https://bubblychinese.academy").replace(
     /\/+$/u,

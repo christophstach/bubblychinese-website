@@ -1,13 +1,12 @@
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import {
   applySecurityAndCacheHeaders,
+  buildLegacyRouteRedirect,
   buildRobotsTxtResponse,
   buildSitemapXmlResponse,
   buildTrailingSlashRedirect,
   readRuntimeEnv,
-  toInquiryRuntimeEnv,
 } from "./http";
-import { handleInquiryRequest } from "./inquiry";
 
 const middleware: StartMiddleware = async (event, next) => {
   const url = new URL(event.request.url);
@@ -15,6 +14,11 @@ const middleware: StartMiddleware = async (event, next) => {
   const env = readRuntimeEnv(event.request);
 
   if (method === "GET" || method === "HEAD") {
+    const legacyRedirect = buildLegacyRouteRedirect(url);
+    if (legacyRedirect) {
+      return applySecurityAndCacheHeaders(legacyRedirect, method, url, env);
+    }
+
     const redirectResponse = buildTrailingSlashRedirect(url);
     if (redirectResponse) {
       return applySecurityAndCacheHeaders(redirectResponse, method, url, env);
@@ -27,13 +31,6 @@ const middleware: StartMiddleware = async (event, next) => {
     if (url.pathname === "/sitemap.xml") {
       return applySecurityAndCacheHeaders(buildSitemapXmlResponse(url, env), method, url, env);
     }
-  }
-
-  if (url.pathname === "/api/inquiry") {
-    const response = await handleInquiryRequest(event.request, {
-      env: toInquiryRuntimeEnv(env),
-    });
-    return applySecurityAndCacheHeaders(response, method, url, env);
   }
 
   const response = await next();

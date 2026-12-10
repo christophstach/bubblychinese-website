@@ -1,10 +1,16 @@
 import { getSiteOrigin } from "../lib/env";
-import { isCloudflareSendEmailBinding, type InquiryRuntimeEnv } from "./inquiry";
 
 export type RuntimeEnv = Record<string, unknown>;
 
-const SITEMAP_PATHS = ["/", "/courses", "/about", "/pricing", "/book"] as const;
+const SITEMAP_PATHS = ["/"] as const;
 const SITEMAP_LASTMOD = "2026-12-09";
+
+const LEGACY_ROUTE_REDIRECTS: Readonly<Record<string, string>> = {
+  "/courses": "/#classes",
+  "/about": "/#about",
+  "/pricing": "/#pricing",
+  "/book": "/#book",
+};
 
 function readEnvString(env: RuntimeEnv, key: string): string | undefined {
   const value = env[key];
@@ -29,34 +35,10 @@ export function readRuntimeEnv(request: Request): RuntimeEnv {
   const globalEnv = isRecord(rawGlobalEnv) ? rawGlobalEnv : undefined;
   const nodeEnv = typeof process !== "undefined" ? process.env : undefined;
 
-  const merged: RuntimeEnv = {
+  return {
     ...nodeEnv,
     ...globalEnv,
     ...cfEnv,
-  };
-
-  const inquiryEmailBinding = cfEnv?.INQUIRY_EMAIL ?? globalEnv?.INQUIRY_EMAIL;
-  if (inquiryEmailBinding !== undefined) {
-    merged.INQUIRY_EMAIL = inquiryEmailBinding;
-  }
-
-  return merged;
-}
-
-export function toInquiryRuntimeEnv(env: RuntimeEnv): InquiryRuntimeEnv {
-  const toEmail = readEnvString(env, "INQUIRY_TO_EMAIL");
-  const fromEmail = readEnvString(env, "INQUIRY_FROM_EMAIL");
-  const webhookUrl = readEnvString(env, "INQUIRY_WEBHOOK_URL");
-  const turnstileSecretKey = readEnvString(env, "TURNSTILE_SECRET_KEY");
-
-  return {
-    ...(isCloudflareSendEmailBinding(env.INQUIRY_EMAIL)
-      ? { INQUIRY_EMAIL: env.INQUIRY_EMAIL }
-      : {}),
-    ...(toEmail !== undefined ? { INQUIRY_TO_EMAIL: toEmail } : {}),
-    ...(fromEmail !== undefined ? { INQUIRY_FROM_EMAIL: fromEmail } : {}),
-    ...(webhookUrl !== undefined ? { INQUIRY_WEBHOOK_URL: webhookUrl } : {}),
-    ...(turnstileSecretKey !== undefined ? { TURNSTILE_SECRET_KEY: turnstileSecretKey } : {}),
   };
 }
 
@@ -75,6 +57,24 @@ export function resolveConfiguredSiteOrigin(env: RuntimeEnv): string {
     return configured.replace(/\/+$/u, "");
   }
   return getSiteOrigin();
+}
+
+export function buildLegacyRouteRedirect(url: URL): Response | undefined {
+  const normalizedPath = url.pathname.replace(/\/+$/u, "") || "/";
+  if (!Object.hasOwn(LEGACY_ROUTE_REDIRECTS, normalizedPath)) {
+    return undefined;
+  }
+  const target = LEGACY_ROUTE_REDIRECTS[normalizedPath];
+  if (!target) {
+    return undefined;
+  }
+  return new Response(null, {
+    status: 308,
+    headers: {
+      location: target,
+      "cache-control": "public, max-age=3600",
+    },
+  });
 }
 
 export function buildTrailingSlashRedirect(url: URL): Response | undefined {
@@ -97,7 +97,7 @@ export function buildRobotsTxtResponse(url: URL, env: RuntimeEnv): Response {
   const siteOrigin = resolveConfiguredSiteOrigin(env);
   const body = nonProduction
     ? "User-agent: *\nDisallow: /\n"
-    : `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${siteOrigin}/sitemap.xml\n`;
+    : `User-agent: *\nAllow: /\n\nSitemap: ${siteOrigin}/sitemap.xml\n`;
 
   const headers = new Headers({
     "content-type": "text/plain; charset=utf-8",

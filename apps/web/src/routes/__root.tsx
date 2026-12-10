@@ -4,7 +4,7 @@ import { createRootRoute, Link, Outlet } from "@tanstack/solid-router";
 import { SiteFooter } from "../components/SiteFooter";
 import { SiteHeader } from "../components/SiteHeader";
 import { INES_PROFILE, SITE_META } from "../data/content";
-import { getAppUrl } from "../lib/env";
+import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -95,6 +95,8 @@ function RootLayout() {
 }
 
 function NotFoundView() {
+  const calendlyIntroUrl = getCalendlyIntroUrl();
+
   usePageSeo({
     title: "Page Not Found",
     description: "The page you requested could not be found on Bubbly Chinese.",
@@ -119,13 +121,15 @@ function NotFoundView() {
         >
           Back to Home
         </Link>
-        <Link
+        <a
           id="notfound-book-link"
-          to="/book"
+          href={calendlyIntroUrl}
+          target="_blank"
+          rel="noopener noreferrer"
           class={buttonClasses({ variant: "secondary", size: "md" })}
         >
           Book a Free Call
-        </Link>
+        </a>
       </div>
     </section>
   );
