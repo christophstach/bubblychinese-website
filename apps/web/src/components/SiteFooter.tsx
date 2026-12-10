@@ -22,45 +22,59 @@ export function SiteFooter() {
             <p class="bc-footer__tagline">1-on-1 online Mandarin with Ines · From Taiwan</p>
           </div>
 
-          <nav aria-label="Footer social and app links" class="bc-footer__links">
-            <a
-              id="footer-link-instagram"
-              href={SITE_META.instagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-footer__link"
-            >
-              Instagram
-            </a>
-            <a
-              id="footer-link-youtube"
-              href={SITE_META.youtubeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-footer__link"
-            >
-              YouTube
-            </a>
-            <a
-              id="footer-link-linkedin"
-              href={SITE_META.linkedinRecommendationsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-footer__link"
-            >
-              LinkedIn
-            </a>
-            <a
-              id="footer-link-app"
-              href={appUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-footer__link bc-footer__link--accent"
-            >
-              <span>Learning App</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-          </nav>
+          <div class="bc-footer__nav-groups">
+            <nav aria-label="Footer pages" class="bc-footer__links">
+              <Link id="footer-link-classes" to="/classes" class="bc-footer__link">
+                Classes
+              </Link>
+              <Link id="footer-link-pricing" to="/pricing" class="bc-footer__link">
+                Pricing
+              </Link>
+              <Link id="footer-link-about" to="/about" class="bc-footer__link">
+                About
+              </Link>
+            </nav>
+
+            <nav aria-label="Footer social and app links" class="bc-footer__links">
+              <a
+                id="footer-link-instagram"
+                href={SITE_META.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="bc-footer__link"
+              >
+                Instagram
+              </a>
+              <a
+                id="footer-link-youtube"
+                href={SITE_META.youtubeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="bc-footer__link"
+              >
+                YouTube
+              </a>
+              <a
+                id="footer-link-linkedin"
+                href={SITE_META.linkedinRecommendationsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="bc-footer__link"
+              >
+                LinkedIn
+              </a>
+              <a
+                id="footer-link-app"
+                href={appUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="bc-footer__link bc-footer__link--accent"
+              >
+                <span>Learning App</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+            </nav>
+          </div>
         </div>
 
         <div class="bc-footer__bottom">

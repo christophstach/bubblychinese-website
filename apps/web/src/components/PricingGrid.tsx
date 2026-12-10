@@ -114,14 +114,14 @@ export function PricingGrid(props: PricingGridProps) {
   return (
     <div class="bc-pricing">
       <div>
-        <p class="bc-eyebrow bc-pricing__eyebrow">Start Here</p>
+        <h2 class="bc-eyebrow bc-pricing__eyebrow">Start Here</h2>
         <div class="bc-pricing__intro-grid">
           <For each={INTRO_TIERS}>{(tier) => renderIntroCard(tier)}</For>
         </div>
       </div>
 
       <div>
-        <p class="bc-eyebrow bc-pricing__eyebrow">1-on-1 Lesson Packages</p>
+        <h2 class="bc-eyebrow bc-pricing__eyebrow">1-on-1 Lesson Packages</h2>
         <div class="bc-pricing__packages-grid">
           <For each={PACKAGE_TIERS}>{(tier) => renderPackageCard(tier)}</For>
         </div>

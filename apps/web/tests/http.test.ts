@@ -10,13 +10,12 @@ import {
 } from "../src/server/http";
 
 describe("HTTP middleware helpers", () => {
-  it("redirects legacy multi-page routes permanently to home sections with 308", () => {
+  it("redirects legacy multi-page routes permanently with 308", () => {
     const legacyPaths = [
-      ["/courses", "/#classes"],
-      ["/courses/", "/#classes"],
-      ["/about", "/#about"],
-      ["/pricing", "/#pricing"],
-      ["/book", "/#book"],
+      ["/courses", "/classes"],
+      ["/courses/", "/classes"],
+      ["/book", "/pricing"],
+      ["/book/", "/pricing"],
     ] as const;
 
     for (const [pathname, expectedLocation] of legacyPaths) {
@@ -28,6 +27,15 @@ describe("HTTP middleware helpers", () => {
     }
 
     expect(buildLegacyRouteRedirect(new URL("https://bubblychinese.academy/"))).toBeUndefined();
+    expect(
+      buildLegacyRouteRedirect(new URL("https://bubblychinese.academy/classes")),
+    ).toBeUndefined();
+    expect(
+      buildLegacyRouteRedirect(new URL("https://bubblychinese.academy/pricing")),
+    ).toBeUndefined();
+    expect(
+      buildLegacyRouteRedirect(new URL("https://bubblychinese.academy/about")),
+    ).toBeUndefined();
     expect(
       buildLegacyRouteRedirect(new URL("https://bubblychinese.academy/privacy")),
     ).toBeUndefined();
@@ -91,7 +99,7 @@ describe("HTTP middleware helpers", () => {
     expect(prodText).toContain("Sitemap: https://bubblychinese.academy/sitemap.xml");
   });
 
-  it("generates clean sitemap.xml with only the home landing page and lastmod", async () => {
+  it("generates clean sitemap.xml with primary public pages and lastmod", async () => {
     const response = buildSitemapXmlResponse(new URL("https://bubblychinese.academy/sitemap.xml"), {
       STAGE: "production",
       SITE_URL: "https://bubblychinese.academy",
@@ -101,10 +109,11 @@ describe("HTTP middleware helpers", () => {
 
     const xml = await response.text();
     expect(xml).toContain("<loc>https://bubblychinese.academy/</loc>");
+    expect(xml).toContain("<loc>https://bubblychinese.academy/classes</loc>");
+    expect(xml).toContain("<loc>https://bubblychinese.academy/pricing</loc>");
+    expect(xml).toContain("<loc>https://bubblychinese.academy/about</loc>");
     expect(xml).toContain("<lastmod>2026-12-09</lastmod>");
     expect(xml).not.toContain("/courses");
-    expect(xml).not.toContain("/about");
-    expect(xml).not.toContain("/pricing");
     expect(xml).not.toContain("/book");
     expect(xml).not.toContain("/privacy");
     expect(xml).not.toContain("/imprint");

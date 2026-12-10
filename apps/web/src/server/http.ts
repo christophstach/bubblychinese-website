@@ -2,14 +2,12 @@ import { getSiteOrigin } from "../lib/env";
 
 export type RuntimeEnv = Record<string, unknown>;
 
-const SITEMAP_PATHS = ["/"] as const;
+const SITEMAP_PATHS = ["/", "/classes", "/pricing", "/about"] as const;
 const SITEMAP_LASTMOD = "2026-12-09";
 
 const LEGACY_ROUTE_REDIRECTS: Readonly<Record<string, string>> = {
-  "/courses": "/#classes",
-  "/about": "/#about",
-  "/pricing": "/#pricing",
-  "/book": "/#book",
+  "/courses": "/classes",
+  "/book": "/pricing",
 };
 
 function readEnvString(env: RuntimeEnv, key: string): string | undefined {

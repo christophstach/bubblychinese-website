@@ -1,0 +1,151 @@
+import { buttonClasses, SectionHeader } from "@bubblychinese/ui";
+import { createFileRoute, Link } from "@tanstack/solid-router";
+import { For } from "solid-js";
+import { BookingCta } from "../components/BookingCta";
+import { APP_MENTION, CLASS_TOPICS } from "../data/content";
+import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
+import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
+import { useSiteOrigin } from "../lib/site-origin";
+
+export const Route = createFileRoute("/classes")({
+  component: ClassesPage,
+});
+
+function ClassesPage() {
+  const origin = useSiteOrigin();
+  const appUrl = getAppUrl();
+  const calendlyIntroUrl = getCalendlyIntroUrl();
+
+  usePageSeo({
+    title: "1-on-1 Mandarin Classes",
+    description:
+      "Tailored 50-minute 1-on-1 Mandarin classes on Zoom with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese.",
+    path: "/classes",
+    ogImage: "/images/og-courses.jpg?v=2",
+    ogImageAlt:
+      "Bubbly Chinese 1-on-1 Mandarin classes — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
+    jsonLdKey: "jsonld:classes",
+    jsonLd: [
+      createBreadcrumbJsonLd(origin, [
+        { name: "Home", path: "/" },
+        { name: "Classes", path: "/classes" },
+      ]),
+      {
+        "@type": "ItemList",
+        name: "Bubbly Chinese 1-on-1 Classes",
+        itemListElement: CLASS_TOPICS.map((topic, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          item: {
+            "@type": "Course",
+            name: topic.title,
+            description: topic.summary,
+            url: `${origin}/classes#${topic.id}`,
+            provider: {
+              "@id": `${origin}/#organization`,
+            },
+          },
+        })),
+      },
+    ],
+  });
+
+  return (
+    <div>
+      <section class="bc-container bc-page-header-wrap">
+        <div class="bc-page-header">
+          <p class="bc-eyebrow">1-on-1 Online Classes</p>
+          <h1 class="bc-page-title">Every lesson is tailored to your goals.</h1>
+          <p class="bc-page-lead">
+            Choose Traditional or Simplified Chinese, learn live on Zoom with shared notes, and mix
+            any focus areas as your Mandarin grows.
+          </p>
+          <div class="bc-page-actions">
+            <a
+              id="classes-header-book"
+              href={calendlyIntroUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class={buttonClasses({ variant: "coral", size: "md" })}
+            >
+              <span>Book Free 30-Min Call</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <Link
+              id="classes-header-pricing"
+              to="/pricing"
+              class={buttonClasses({ variant: "secondary", size: "md" })}
+            >
+              See Pricing
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="classes-topics-heading" class="bc-section bc-section--tinted">
+        <div class="bc-container">
+          <SectionHeader
+            eyebrow="Focus Areas"
+            title="Five ways we can work together"
+            description="Every 50-minute Zoom lesson adapts to your pace—you can follow one structured track or blend topics week by week."
+            headingId="classes-topics-heading"
+          />
+
+          <ul class="bc-topics-editorial">
+            <For each={CLASS_TOPICS}>
+              {(topic) => (
+                <li id={topic.id} class="bc-topics-editorial__row">
+                  <div class="bc-topics-editorial__meta">
+                    <h3 class="bc-topics-editorial__title">{topic.title}</h3>
+                    <p class="bc-topics-editorial__level">{topic.levelSummary}</p>
+                  </div>
+                  <p class="bc-topics-editorial__desc">{topic.summary}</p>
+                </li>
+              )}
+            </For>
+          </ul>
+        </div>
+      </section>
+
+      <section aria-labelledby="classes-app-heading" class="bc-container bc-section">
+        <div class="bc-app-strip">
+          <picture class="bc-app-strip__media">
+            <source type="image/webp" srcset="/images/taipei-tea-story-480.webp" />
+            <img
+              src="/images/taipei-tea-story.jpg"
+              width={96}
+              height={72}
+              loading="lazy"
+              decoding="async"
+              alt="Watercolor illustration of a cozy Taiwanese tea shop from the Bubbly Chinese Academy reading app"
+              class="bc-app-strip__thumb"
+            />
+          </picture>
+          <div class="bc-app-strip__copy">
+            <p class="bc-eyebrow">{APP_MENTION.eyebrow}</p>
+            <h2 id="classes-app-heading" class="bc-app-strip__name">
+              {APP_MENTION.name}
+            </h2>
+            <p class="bc-app-strip__desc">{APP_MENTION.description}</p>
+          </div>
+          <a
+            id="classes-app-link"
+            href={appUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class={buttonClasses({ variant: "secondary", size: "sm", class: "bc-btn--nowrap" })}
+          >
+            <span>{APP_MENTION.ctaLabel}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
+
+      <BookingCta
+        idPrefix="classes-cta"
+        title="Not sure where to start?"
+        description="We’ll pick the right focus together during a relaxed 30-minute free intro call on Zoom."
+      />
+    </div>
+  );
+}

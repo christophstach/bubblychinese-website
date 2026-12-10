@@ -7,13 +7,13 @@ import { getCalendlyIntroUrl } from "../lib/env";
 interface NavItem {
   readonly id: string;
   readonly label: string;
-  readonly hash: "about" | "classes" | "pricing";
+  readonly to: "/classes" | "/pricing" | "/about";
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { id: "about", label: "About", hash: "about" },
-  { id: "classes", label: "Classes", hash: "classes" },
-  { id: "pricing", label: "Pricing", hash: "pricing" },
+  { id: "classes", label: "Classes", to: "/classes" },
+  { id: "pricing", label: "Pricing", to: "/pricing" },
+  { id: "about", label: "About", to: "/about" },
 ];
 
 export function SiteHeader() {
@@ -43,7 +43,7 @@ export function SiteHeader() {
   };
 
   createEffect(
-    () => `${location().pathname}${location().hash}`,
+    () => location().pathname,
     () => {
       setMobileOpen(false);
     },
@@ -85,9 +85,8 @@ export function SiteHeader() {
             {(item) => (
               <Link
                 id={`nav-link-${item.id}`}
-                to="/"
-                hash={item.hash}
-                activeOptions={{ exact: true, includeHash: true }}
+                to={item.to}
+                activeOptions={{ exact: true }}
                 activeProps={{}}
                 class="bc-header__nav-link"
               >
@@ -166,9 +165,8 @@ export function SiteHeader() {
               {(item) => (
                 <Link
                   id={`mobile-nav-link-${item.id}`}
-                  to="/"
-                  hash={item.hash}
-                  activeOptions={{ exact: true, includeHash: true }}
+                  to={item.to}
+                  activeOptions={{ exact: true }}
                   activeProps={{}}
                   onClick={closeMobile}
                   class="bc-header__drawer-link"

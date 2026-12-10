@@ -41,6 +41,10 @@
     max-width: var(--container-narrow);
   }
 
+  .bc-container--reading {
+    max-width: 56rem;
+  }
+
   /* ==========================================================================
      Sections & Page Wrappers
      ========================================================================== */
@@ -65,10 +69,6 @@
     background-color: color-mix(in srgb, var(--color-surface) 78%, var(--color-cream));
   }
 
-  .bc-anchor-section {
-    scroll-margin-top: 5.5rem;
-  }
-
   .bc-page-shell {
     padding-block: var(--space-12);
   }
@@ -79,6 +79,34 @@
     }
   }
 
+  .bc-page-header-wrap {
+    padding-top: var(--space-10);
+    padding-bottom: var(--space-10);
+  }
+
+  @media (min-width: 640px) {
+    .bc-page-header-wrap {
+      padding-top: var(--space-12);
+      padding-bottom: var(--space-12);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .bc-page-header-wrap {
+      padding-top: var(--space-16);
+      padding-bottom: var(--space-14);
+    }
+  }
+
+  .bc-page-header {
+    max-width: 44rem;
+  }
+
+  .bc-page-header--center {
+    margin-inline: auto;
+    text-align: center;
+  }
+
   .bc-page-title {
     margin-top: var(--space-3);
     font-family: var(--font-serif);
@@ -87,6 +115,22 @@
     line-height: var(--leading-tight);
     letter-spacing: var(--tracking-tight);
     color: var(--color-ink);
+  }
+
+  .bc-page-lead {
+    margin-top: var(--space-4);
+    font-family: var(--font-sans);
+    font-size: var(--text-lg);
+    line-height: var(--leading-relaxed);
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-page-actions {
+    margin-top: var(--space-6);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
 
   /* ==========================================================================
