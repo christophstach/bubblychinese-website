@@ -1,4 +1,4 @@
-import { Badge, buttonClasses, Card } from "@bubblychinese/ui";
+import { Badge, type BadgeTone, buttonClasses, Card } from "@bubblychinese/ui";
 import { For, Show } from "solid-js";
 import { PRICING_TIERS, type PricingTier } from "../data/content";
 import { getCalendlyUrl } from "../lib/env";
@@ -24,18 +24,37 @@ function ctaLabel(tier: PricingTier): string {
   return `Book ${tier.name}`;
 }
 
+function packageBadgeTone(tier: PricingTier): BadgeTone {
+  if (tier.highlighted) return "coral";
+  if (tier.id === "pack-24") return "matcha";
+  return "caramel";
+}
+
 export function PricingGrid(props: PricingGridProps) {
   const prefix = () => props.idPrefix ?? "pricing";
 
   const renderIntroCard = (tier: PricingTier) => (
-    <Card variant="default" interactive class="bc-pricing__card bc-pricing__card--intro">
+    <Card
+      variant="default"
+      interactive
+      class={[
+        "bc-pricing__card",
+        "bc-pricing__card--intro",
+        tier.id === "consultation" ? "bc-pricing__card--consultation" : undefined,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <div>
         <div class="bc-pricing__card-top">
           <div>
             <h3 class="bc-pricing__title">{tier.name}</h3>
-            <Show when={tier.duration}>
-              {(duration) => <p class="bc-pricing__duration">{duration()}</p>}
-            </Show>
+            <div class="bc-pricing__duration-row">
+              <Show when={tier.duration}>
+                {(duration) => <p class="bc-pricing__duration">{duration()}</p>}
+              </Show>
+              <Show when={tier.badge}>{(badge) => <Badge tone="matcha">{badge()}</Badge>}</Show>
+            </div>
           </div>
           <span class="bc-pricing__price bc-pricing__price--intro">{formatPrice(tier)}</span>
         </div>
@@ -74,7 +93,7 @@ export function PricingGrid(props: PricingGridProps) {
         <div class="bc-pricing__card-top">
           <h3 class="bc-pricing__title">{tier.name}</h3>
           <Show when={tier.badge}>
-            {(badge) => <Badge tone={tier.highlighted ? "coral" : "caramel"}>{badge()}</Badge>}
+            {(badge) => <Badge tone={packageBadgeTone(tier)}>{badge()}</Badge>}
           </Show>
         </div>
 

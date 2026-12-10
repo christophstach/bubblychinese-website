@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { omit, type ParentProps } from "solid-js";
 
-export type BadgeTone = "caramel" | "coral" | "espresso" | "cream";
+export type BadgeTone = "caramel" | "coral" | "espresso" | "cream" | "mango" | "matcha";
 
 export interface BadgeProps extends ParentProps<
   Omit<JSX.HTMLAttributes<HTMLSpanElement>, "class">
@@ -15,6 +15,8 @@ const TONE_CLASSES: Record<BadgeTone, string> = {
   coral: "bc-badge--coral",
   espresso: "bc-badge--espresso",
   cream: "bc-badge--cream",
+  mango: "bc-badge--mango",
+  matcha: "bc-badge--matcha",
 };
 
 export function Badge(props: BadgeProps) {

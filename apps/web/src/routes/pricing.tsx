@@ -2,6 +2,7 @@ import { Accordion, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { BookingCta } from "../components/BookingCta";
 import { PricingGrid } from "../components/PricingGrid";
+import { WaveDivider } from "../components/WaveDivider";
 import { FAQS, PRICING_TIERS } from "../data/content";
 import { getCalendlyUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
@@ -66,14 +67,18 @@ function PricingPage() {
 
   return (
     <div>
-      <section class="bc-container bc-page-header-wrap">
-        <div class="bc-page-header bc-page-header--center">
-          <p class="bc-eyebrow">Simple Pricing</p>
-          <h1 class="bc-page-title">Start free, then learn at your own pace.</h1>
-          <p class="bc-page-lead">
-            All lessons are 50-minute 1-on-1 sessions on Zoom with shared notes. No subscriptions or
-            hidden fees.
-          </p>
+      <section class="bc-page-header-wrap bc-page-header-wrap--sunny">
+        <div class="bc-container">
+          <div class="bc-page-header bc-page-header--center">
+            <p class="bc-eyebrow">Simple Pricing</p>
+            <h1 class="bc-page-title">
+              Start free, then learn <span class="bc-highlight">at your own pace!</span>
+            </h1>
+            <p class="bc-page-lead">
+              All lessons are 50-minute 1-on-1 sessions on Zoom with shared notes. No subscriptions
+              or hidden fees.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -81,6 +86,7 @@ function PricingPage() {
         <PricingGrid idPrefix="pricing-page" />
       </section>
 
+      <WaveDivider tone="honey" />
       <section aria-labelledby="pricing-faq-heading" class="bc-section bc-section--tinted">
         <div class="bc-container bc-container--narrow">
           <SectionHeader
@@ -94,11 +100,12 @@ function PricingPage() {
           </div>
         </div>
       </section>
+      <WaveDivider tone="honey" flip />
 
       <BookingCta
         idPrefix="pricing-cta"
         title="Start with a free 30-minute intro call"
-        description="Chat about your goals, check your level, and choose a pace that fits your week."
+        description="Say hi, share your goals, and pick a pace that fits your week—zero pressure, zero payment required!"
       />
     </div>
   );

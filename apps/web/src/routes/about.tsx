@@ -2,6 +2,7 @@ import { SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { BookingCta } from "../components/BookingCta";
+import { WaveDivider } from "../components/WaveDivider";
 import { YouTubeFacade } from "../components/YouTubeFacade";
 import { INES_PROFILE, SITE_META } from "../data/content";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
@@ -42,67 +43,86 @@ function AboutPage() {
 
   return (
     <div>
-      <section class="bc-container bc-about-hero">
-        <div class="bc-about-hero__grid">
-          <div class="bc-about-hero__copy">
-            <p class="bc-eyebrow">Meet Ines</p>
-            <h1 class="bc-page-title">{INES_PROFILE.headline}.</h1>
-            <p class="bc-page-lead">{INES_PROFILE.bio}</p>
-            <p class="bc-about-hero__body">{INES_PROFILE.approach}</p>
-            <p class="bc-about-hero__meta">
-              {INES_PROFILE.experience} · Born &amp; raised in {INES_PROFILE.origin}
-            </p>
+      <div class="bc-hero-band">
+        <section class="bc-container bc-about-hero">
+          <div class="bc-about-hero__grid">
+            <div class="bc-about-hero__copy">
+              <p class="bc-eyebrow">Meet Ines</p>
+              <h1 class="bc-page-title">
+                Your tutor, coach, and <span class="bc-highlight">friend from Taiwan!</span>
+              </h1>
+              <p class="bc-page-lead">{INES_PROFILE.bio}</p>
+              <p class="bc-about-hero__body">{INES_PROFILE.approach}</p>
 
-            <div class="bc-about-hero__links">
-              <a
-                id="about-youtube-link"
-                href={SITE_META.youtubeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="bc-inline-link"
-              >
-                Watch on YouTube ↗
-              </a>
-              <a
-                id="about-instagram-link"
-                href={SITE_META.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="bc-inline-link"
-              >
-                Instagram ({SITE_META.instagramHandle}) ↗
-              </a>
-              <a
-                id="about-linkedin-link"
-                href={SITE_META.linkedinRecommendationsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="bc-inline-link"
-              >
-                LinkedIn recommendations ↗
-              </a>
+              <ul class="bc-about-hero__meta" aria-label="Teaching credentials">
+                <li class="bc-hero__meta-item">{INES_PROFILE.experience}</li>
+                <li class="bc-hero__meta-item">Born &amp; raised in {INES_PROFILE.origin}</li>
+              </ul>
+
+              <div class="bc-about-hero__links">
+                <a
+                  id="about-youtube-link"
+                  href={SITE_META.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="bc-inline-link"
+                >
+                  Watch on YouTube ↗
+                </a>
+                <a
+                  id="about-instagram-link"
+                  href={SITE_META.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="bc-inline-link"
+                >
+                  Instagram ({SITE_META.instagramHandle}) ↗
+                </a>
+                <a
+                  id="about-linkedin-link"
+                  href={SITE_META.linkedinRecommendationsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="bc-inline-link"
+                >
+                  LinkedIn recommendations ↗
+                </a>
+              </div>
+            </div>
+
+            <div class="bc-about-hero__media">
+              <span class="bc-bubble bc-bubble--1" aria-hidden="true" />
+              <span class="bc-bubble bc-bubble--2" aria-hidden="true" />
+              <span class="bc-bubble bc-bubble--3" aria-hidden="true" />
+
+              <div class="bc-panel bc-about-hero__frame">
+                <div class="bc-about-hero__frame-media">
+                  <picture>
+                    <source type="image/webp" srcset="/images/ines-portrait.webp" />
+                    <img
+                      src="/images/ines-portrait.jpg"
+                      width={547}
+                      height={720}
+                      fetchpriority="high"
+                      decoding="async"
+                      alt="Portrait of Ines, Taiwanese Mandarin tutor and founder of Bubbly Chinese"
+                      class="bc-about-hero__img"
+                    />
+                  </picture>
+                  <div class="bc-hero__greeting">
+                    <span lang="zh-Hant" class="bc-font-cjk bc-hero__greeting-zh">
+                      嗨！我是 Ines
+                    </span>
+                    <span class="bc-hero__greeting-text">Hi, I’m Ines!</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
+        </section>
+      </div>
 
-          <div class="bc-about-hero__media">
-            <div class="bc-panel bc-about-hero__frame">
-              <picture>
-                <source type="image/webp" srcset="/images/ines-portrait.webp" />
-                <img
-                  src="/images/ines-portrait.jpg"
-                  width={547}
-                  height={720}
-                  fetchpriority="high"
-                  decoding="async"
-                  alt="Portrait of Ines, Taiwanese Mandarin tutor and founder of Bubbly Chinese"
-                  class="bc-about-hero__img"
-                />
-              </picture>
-            </div>
-          </div>
-        </div>
-      </section>
-
+      <WaveDivider tone="honey" />
       <section aria-labelledby="about-style-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
@@ -126,6 +146,7 @@ function AboutPage() {
           </ol>
         </div>
       </section>
+      <WaveDivider tone="honey" flip />
 
       <section
         aria-labelledby="about-video-heading"
@@ -152,7 +173,7 @@ function AboutPage() {
       <BookingCta
         idPrefix="about-cta"
         title="Come say hi on a free intro call"
-        description="Spend 30 relaxed minutes on Zoom with Ines to talk through your goals—no pressure."
+        description="Hop on a friendly 30-minute Zoom chat with Ines—share your goals, try a few phrases, and see how fun Mandarin can be!"
       />
     </div>
   );

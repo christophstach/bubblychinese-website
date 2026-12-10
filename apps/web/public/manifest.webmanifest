@@ -4,8 +4,8 @@
   "description": "1-on-1 online Mandarin coaching with Ines from Taiwan and interactive Chinese reading.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#FAF6EE",
-  "theme_color": "#FAF6EE",
+  "background_color": "#FFFBF3",
+  "theme_color": "#FFFBF3",
   "icons": [
     {
       "src": "/icon-192.png",

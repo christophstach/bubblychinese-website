@@ -13,17 +13,17 @@ export function BookingCta(props: BookingCtaProps) {
   const calendlyClassUrl = getCalendlyClassUrl();
 
   const eyebrow = () => props.eyebrow ?? "Get Started";
-  const title = () => props.title ?? "Ready to start speaking Chinese?";
+  const title = () => props.title ?? "Ready to start speaking Chinese with a smile?";
   const description = () =>
     props.description ??
-    "Pick a time for a relaxed 30-minute free intro call on Zoom—no pressure, no payment required.";
+    "Grab a spot for a fun, friendly 30-minute free intro call on Zoom—say hi, share your goals, and zero payment required!";
 
   return (
     <section aria-labelledby={`${props.idPrefix}-heading`} class="bc-container bc-final-cta">
       <div class="bc-final-cta__box">
         <div class="bc-final-cta__inner">
           <div class="bc-final-cta__lead">
-            <BobaMascot mood="happy" size={76} />
+            <BobaMascot mood="happy" size={96} class="bc-mascot--bob" />
             <div class="bc-final-cta__copy">
               <p class="bc-eyebrow">{eyebrow()}</p>
               <h2 id={`${props.idPrefix}-heading`} class="bc-final-cta__title">

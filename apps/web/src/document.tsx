@@ -1,4 +1,4 @@
-import frauncesLatinUrl from "@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2?url";
+import frauncesLatinUrl from "@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2?url";
 import jakartaLatinUrl from "@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2?url";
 import { HydrationScript } from "@solidjs/web";
 import type { ParentProps } from "solid-js";
@@ -16,7 +16,7 @@ export default function Document(props: ParentProps) {
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
-        <meta name="theme-color" content="#FAF6EE" />
+        <meta name="theme-color" content="#FFFBF3" />
         <HydrationScript />
       </head>
       <body>{props.children}</body>

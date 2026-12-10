@@ -1,7 +1,8 @@
-import { buttonClasses, SectionHeader } from "@bubblychinese/ui";
+import { Badge, type BadgeTone, BobaMascot, buttonClasses, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { BookingCta } from "../components/BookingCta";
+import { WaveDivider } from "../components/WaveDivider";
 import { APP_MENTION, CLASS_TOPICS } from "../data/content";
 import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
@@ -10,6 +11,12 @@ import { useSiteOrigin } from "../lib/site-origin";
 export const Route = createFileRoute("/classes")({
   component: ClassesPage,
 });
+
+const TOPIC_TONES: readonly BadgeTone[] = ["mango", "coral", "matcha", "caramel", "mango"];
+
+function topicBadgeTone(index: number): BadgeTone {
+  return TOPIC_TONES[index % TOPIC_TONES.length] ?? "mango";
+}
 
 function ClassesPage() {
   const origin = useSiteOrigin();
@@ -52,36 +59,41 @@ function ClassesPage() {
 
   return (
     <div>
-      <section class="bc-container bc-page-header-wrap">
-        <div class="bc-page-header">
-          <p class="bc-eyebrow">1-on-1 Online Classes</p>
-          <h1 class="bc-page-title">Every lesson is tailored to your goals.</h1>
-          <p class="bc-page-lead">
-            Choose Traditional or Simplified Chinese, learn live on Zoom with shared notes, and mix
-            any focus areas as your Mandarin grows.
-          </p>
-          <div class="bc-page-actions">
-            <a
-              id="classes-header-book"
-              href={calendlyIntroUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class={buttonClasses({ variant: "coral", size: "md" })}
-            >
-              <span>Book Free 30-Min Call</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-            <Link
-              id="classes-header-pricing"
-              to="/pricing"
-              class={buttonClasses({ variant: "secondary", size: "md" })}
-            >
-              See Pricing
-            </Link>
+      <section class="bc-page-header-wrap bc-page-header-wrap--sunny">
+        <div class="bc-container">
+          <div class="bc-page-header">
+            <p class="bc-eyebrow">1-on-1 Online Classes</p>
+            <h1 class="bc-page-title">
+              Every lesson is <span class="bc-highlight">tailored to you!</span>
+            </h1>
+            <p class="bc-page-lead">
+              Choose Traditional or Simplified Chinese, learn live on Zoom with shared notes, and
+              mix any focus areas as your Mandarin grows.
+            </p>
+            <div class="bc-page-actions">
+              <a
+                id="classes-header-book"
+                href={calendlyIntroUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={buttonClasses({ variant: "coral", size: "md" })}
+              >
+                <span>Book Free 30-Min Call</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <Link
+                id="classes-header-pricing"
+                to="/pricing"
+                class={buttonClasses({ variant: "secondary", size: "md" })}
+              >
+                See Pricing
+              </Link>
+            </div>
           </div>
         </div>
       </section>
 
+      <WaveDivider tone="honey" />
       <section aria-labelledby="classes-topics-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
@@ -93,7 +105,7 @@ function ClassesPage() {
 
           <ul class="bc-topics-editorial">
             <For each={CLASS_TOPICS}>
-              {(topic) => (
+              {(topic, index) => (
                 <li id={topic.id} class="bc-topics-editorial__row">
                   <picture class="bc-topics-editorial__thumb">
                     <source type="image/webp" srcset={topic.imageWebp} />
@@ -108,7 +120,7 @@ function ClassesPage() {
                     />
                   </picture>
                   <div class="bc-topics-editorial__body">
-                    <p class="bc-topics-editorial__level">{topic.levelSummary}</p>
+                    <Badge tone={topicBadgeTone(index())}>{topic.levelSummary}</Badge>
                     <h3 class="bc-topics-editorial__title">{topic.title}</h3>
                     <p class="bc-topics-editorial__desc">{topic.summary}</p>
                   </div>
@@ -118,6 +130,7 @@ function ClassesPage() {
           </ul>
         </div>
       </section>
+      <WaveDivider tone="honey" flip />
 
       <section aria-labelledby="classes-app-heading" class="bc-container bc-section">
         <div class="bc-app-strip">
@@ -140,6 +153,7 @@ function ClassesPage() {
             </h2>
             <p class="bc-app-strip__desc">{APP_MENTION.description}</p>
           </div>
+          <BobaMascot mood="studying" size={56} class="bc-mascot--bob bc-app-strip__mascot" />
           <a
             id="classes-app-link"
             href={appUrl}
@@ -156,7 +170,7 @@ function ClassesPage() {
       <BookingCta
         idPrefix="classes-cta"
         title="Not sure where to start?"
-        description="We’ll pick the right focus together during a relaxed 30-minute free intro call on Zoom."
+        description="Let’s chat! We’ll pick the right focus together on a fun, zero-pressure 30-minute free intro call on Zoom."
       />
     </div>
   );
