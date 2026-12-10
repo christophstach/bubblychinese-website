@@ -6,20 +6,20 @@ import {
   Card,
   SectionHeader,
 } from "@bubblychinese/ui";
-import { createFileRoute, Link } from "@tanstack/solid-router";
+import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
-import { InteractiveChinesePreview } from "../components/InteractiveChinesePreview";
+import { PricingGrid } from "../components/PricingGrid";
 import { YouTubeFacade } from "../components/YouTubeFacade";
 import {
-  APP_SHOWCASE,
-  CUSTOMIZED_COURSES,
-  GENERAL_COURSES,
-  HOME_FAQS,
+  APP_MENTION,
+  CLASS_TOPICS,
+  FAQS,
   INES_PROFILE,
+  PRICING_TIERS,
   SITE_META,
   TESTIMONIALS,
 } from "../data/content";
-import { getAppHostname, getAppUrl } from "../lib/env";
+import { getAppUrl, getCalendlyClassUrl, getCalendlyIntroUrl, getCalendlyUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -30,7 +30,8 @@ export const Route = createFileRoute("/")({
 function HomePage() {
   const origin = useSiteOrigin();
   const appUrl = getAppUrl();
-  const appHostname = getAppHostname();
+  const calendlyIntroUrl = getCalendlyIntroUrl();
+  const calendlyClassUrl = getCalendlyClassUrl();
 
   usePageSeo({
     title: `${SITE_META.name} — ${SITE_META.tagline}`,
@@ -40,8 +41,39 @@ function HomePage() {
     jsonLdKey: "jsonld:home",
     jsonLd: [
       {
+        "@type": "Service",
+        name: "1-on-1 Online Mandarin Coaching",
+        serviceType: "Mandarin Chinese Language Tutoring",
+        provider: {
+          "@id": `${origin}/#organization`,
+        },
+        hasOfferCatalog: {
+          "@type": "OfferCatalog",
+          name: "Lesson Packages & Trial Options",
+          itemListElement: PRICING_TIERS.map((tier) => ({
+            "@type": "Offer",
+            name: tier.name,
+            description:
+              tier.summary ??
+              `1-on-1 online Mandarin lesson package (${tier.validity ?? "flexible scheduling"}).`,
+            price: String(tier.totalUsd ?? tier.priceUsd),
+            priceCurrency: "USD",
+            url: getCalendlyUrl(tier.id),
+          })),
+        },
+      },
+      {
+        "@type": "VideoObject",
+        name: "Meet Ines — How 1-on-1 Classes Work",
+        description:
+          "A quick look at Ines's teaching style, Taiwanese Mandarin nuances, and your free 30-minute intro call.",
+        thumbnailUrl: `${origin}${SITE_META.introVideoPoster}`,
+        embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_META.introVideoId}`,
+        url: `https://www.youtube.com/watch?v=${SITE_META.introVideoId}`,
+      },
+      {
         "@type": "FAQPage",
-        mainEntity: HOME_FAQS.map((faq) => ({
+        mainEntity: FAQS.map((faq) => ({
           "@type": "Question",
           name: faq.question,
           acceptedAnswer: {
@@ -50,83 +82,117 @@ function HomePage() {
           },
         })),
       },
-      {
-        "@type": "VideoObject",
-        name: "Meet Ines — How 1-on-1 Mandarin Classes Work",
-        description:
-          "A warm introduction to Ines's teaching style, Taiwanese Mandarin nuances, and what your first 30-minute consultation feels like.",
-        thumbnailUrl: `${origin}${SITE_META.introVideoPoster}`,
-        embedUrl: `https://www.youtube-nocookie.com/embed/${SITE_META.introVideoId}`,
-        url: `https://www.youtube.com/watch?v=${SITE_META.introVideoId}`,
-      },
     ],
   });
 
   return (
     <div>
-      {/* Hero Section */}
+      {/* Hero */}
       <section class="bc-container bc-hero">
         <div class="bc-hero__grid">
           <div class="bc-hero__copy">
-            <p class="bc-eyebrow">1-on-1 Mandarin Coaching · From Taiwan</p>
+            <p class="bc-eyebrow">1-on-1 Mandarin Coaching · Live on Zoom</p>
             <h1 class="bc-hero__title">Learn real-life Chinese, fun and fast with Ines.</h1>
             <p class="bc-hero__lead">
-              Move beyond stiff textbook dialogues. Build lasting confidence through warm 1-on-1
-              Zoom sessions with a Taiwanese tutor—paired with our calm story-driven reading app.
+              Relaxed 1-on-1 Zoom lessons with a native tutor from Taiwan—tailored to your goals, in
+              Traditional or Simplified Chinese.
             </p>
 
             <div class="bc-hero__actions">
-              <Link
+              <a
                 id="hero-cta-book"
-                to="/book"
+                href={calendlyIntroUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 class={buttonClasses({ variant: "coral", size: "lg" })}
               >
-                Book Free 30-Min Call
-              </Link>
-              <Link
-                id="hero-cta-courses"
-                to="/courses"
+                <span>Book Free 30-Min Call</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <a
+                id="hero-cta-pricing"
+                href="#pricing"
                 class={buttonClasses({ variant: "secondary", size: "lg" })}
               >
-                Explore Courses
-              </Link>
+                See Pricing
+              </a>
             </div>
 
-            <div class="bc-hero__trust">
-              <BobaMascot mood="waving" size={56} />
-              <div class="bc-hero__trust-text">
-                <p class="bc-hero__trust-title">Traditional &amp; Simplified Chinese</p>
-                <p class="bc-hero__trust-sub">{INES_PROFILE.experience}</p>
-              </div>
-            </div>
+            <p class="bc-hero__meta">{INES_PROFILE.experience} · Traditional &amp; Simplified</p>
           </div>
 
           <div class="bc-hero__visual">
-            <InteractiveChinesePreview />
+            <div class="bc-panel bc-hero__portrait">
+              <picture>
+                <source type="image/webp" srcset="/images/ines-portrait.webp" />
+                <img
+                  src="/images/ines-portrait.jpg"
+                  width={547}
+                  height={720}
+                  fetchpriority="high"
+                  decoding="async"
+                  alt="Portrait of Ines, Taiwanese Mandarin tutor and founder of Bubbly Chinese"
+                  class="bc-hero__portrait-img"
+                />
+              </picture>
+              <div class="bc-hero__portrait-caption">
+                <div>
+                  <p class="bc-hero__portrait-name">{INES_PROFILE.name}</p>
+                  <p class="bc-hero__portrait-sub">Born &amp; raised in {INES_PROFILE.origin}</p>
+                </div>
+                <BobaMascot mood="waving" size={40} />
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Meet Ines */}
-      <section aria-labelledby="meet-ines-heading" class="bc-section bc-section--tinted">
+      <section
+        id="about"
+        aria-labelledby="meet-ines-heading"
+        class="bc-section bc-section--tinted bc-anchor-section"
+      >
         <div class="bc-container">
           <div class="bc-meet__grid">
             <div class="bc-meet__left">
               <SectionHeader
-                eyebrow="Meet Your Tutor"
+                eyebrow="Meet Ines"
                 title={INES_PROFILE.headline}
                 description={INES_PROFILE.bio}
                 headingId="meet-ines-heading"
               />
 
-              <div class="bc-meet__cta">
-                <Link
-                  id="home-about-link"
-                  to="/about"
-                  class={buttonClasses({ variant: "secondary", size: "md" })}
+              <ul class="bc-meet__points">
+                <For each={INES_PROFILE.expectations}>
+                  {(item) => (
+                    <li class="bc-meet__point">
+                      <span class="bc-meet__point-title">{item.title}</span>
+                      <span class="bc-meet__point-desc"> — {item.description}</span>
+                    </li>
+                  )}
+                </For>
+              </ul>
+
+              <div class="bc-meet__links">
+                <a
+                  id="home-youtube-link"
+                  href={SITE_META.youtubeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="bc-inline-link"
                 >
-                  Read Ines’s Full Story
-                </Link>
+                  Watch more on YouTube ↗
+                </a>
+                <a
+                  id="home-instagram-link"
+                  href={SITE_META.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="bc-inline-link"
+                >
+                  Instagram ({SITE_META.instagramHandle}) ↗
+                </a>
               </div>
             </div>
 
@@ -136,173 +202,103 @@ function HomePage() {
                 videoId={SITE_META.introVideoId}
                 posterSrc={SITE_META.introVideoPoster}
                 posterAlt="Ines smiling in her Bubbly Chinese introduction video"
+                title="Meet Ines — How 1-on-1 Classes Work"
+                subtitle="A quick look at my teaching style and your free 30-minute intro call."
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* Courses Overview */}
-      <section aria-labelledby="courses-heading" class="bc-container bc-section">
-        <div class="bc-courses-head">
-          <SectionHeader
-            eyebrow="Curriculum"
-            title="Structured courses tailored to how you actually live and work"
-            description="Choose a clear foundational track or customize every session around your career, travels, and personal curiosities."
-            headingId="courses-heading"
-          />
-          <Link
-            id="home-courses-all-link"
-            to="/courses"
-            class={buttonClasses({
-              variant: "secondary",
-              size: "md",
-              class: "bc-courses-head__cta",
-            })}
-          >
-            View Full Course Catalog
-          </Link>
-        </div>
+      {/* What We Focus On + Companion App */}
+      <section
+        id="classes"
+        aria-labelledby="classes-heading"
+        class="bc-container bc-section bc-anchor-section"
+      >
+        <SectionHeader
+          eyebrow="What We Focus On"
+          title="Every lesson is tailored to your goals"
+          description="Whether you’re starting from zero or preparing for business meetings, we build a custom 1-on-1 plan around what you actually need."
+          headingId="classes-heading"
+        />
 
-        <div class="bc-courses-group">
-          <p class="bc-eyebrow bc-courses-group__eyebrow">General Courses</p>
-          <div class="bc-courses-grid--3">
-            <For each={GENERAL_COURSES}>
-              {(course) => (
-                <Card variant="elevated" interactive class="bc-course-card">
-                  <div>
-                    <div class="bc-course-card__badges">
-                      <Badge tone="cream">{course.levelSummary}</Badge>
-                    </div>
-                    <h3 class="bc-course-card__title">{course.title}</h3>
-                    <p class="bc-course-card__subtitle">{course.subtitle}</p>
-                  </div>
-                  <div class="bc-course-card__footer">
-                    <Link
-                      id={`home-course-link-${course.id}`}
-                      to="/courses"
-                      hash={course.id}
-                      class="bc-course-card__link"
-                    >
-                      <span>Course details</span>
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  </div>
-                </Card>
-              )}
-            </For>
-          </div>
-        </div>
-
-        <div class="bc-courses-group">
-          <p class="bc-eyebrow bc-courses-group__eyebrow">Customized Coaching</p>
-          <div class="bc-courses-grid--2">
-            <For each={CUSTOMIZED_COURSES}>
-              {(course) => (
-                <Card variant="default" interactive class="bc-course-card">
-                  <div>
-                    <div class="bc-course-card__badges">
-                      <Badge tone="caramel">Customized 1-on-1</Badge>
-                      <Badge tone="cream">{course.levelSummary}</Badge>
-                    </div>
-                    <h3 class="bc-course-card__title">{course.title}</h3>
-                    <p class="bc-course-card__subtitle">{course.subtitle}</p>
-                  </div>
-                  <div class="bc-course-card__footer">
-                    <Link
-                      id={`home-course-link-${course.id}`}
-                      to="/courses"
-                      hash={course.id}
-                      class="bc-course-card__link"
-                    >
-                      <span>Explore custom syllabus</span>
-                      <span aria-hidden="true">→</span>
-                    </Link>
-                  </div>
-                </Card>
-              )}
-            </For>
-          </div>
-        </div>
-      </section>
-
-      {/* Learning App Showcase */}
-      <section aria-labelledby="app-showcase-heading" class="bc-section bc-section--tinted">
-        <div class="bc-container">
-          <div class="bc-showcase__grid">
-            <div class="bc-showcase__media">
-              <div class="bc-panel bc-story-frame">
-                <picture>
-                  <source
-                    type="image/webp"
-                    srcset="/images/taipei-tea-story-480.webp 480w, /images/taipei-tea-story-960.webp 960w"
-                    sizes="(min-width: 1024px) 440px, 100vw"
-                  />
-                  <img
-                    src="/images/taipei-tea-story.jpg"
-                    width={960}
-                    height={720}
-                    loading="lazy"
-                    decoding="async"
-                    alt="Warm watercolor storybook illustration of a Taiwanese old-street tea shop with a cozy cat resting beside glowing lanterns"
-                    class="bc-story-frame__img"
-                  />
-                </picture>
-                <div class="bc-story-frame__caption">
-                  <div>
-                    <p class="bc-story-frame__title">{APP_SHOWCASE.name}</p>
-                    <p class="bc-story-frame__sub">
-                      Graded Taiwanese stories · Audio · Tap-to-translate
-                    </p>
-                  </div>
-                  <BobaMascot mood="curious" size={54} />
+        <ul class="bc-panel bc-topics">
+          <For each={CLASS_TOPICS}>
+            {(topic) => (
+              <li class="bc-topics__item">
+                <div class="bc-topics__head">
+                  <h3 class="bc-topics__title">{topic.title}</h3>
+                  <Badge tone="cream">{topic.levelSummary}</Badge>
                 </div>
-              </div>
-            </div>
+                <p class="bc-topics__desc">{topic.summary}</p>
+              </li>
+            )}
+          </For>
+        </ul>
 
-            <div class="bc-showcase__content">
-              <SectionHeader
-                eyebrow="Companion Reading App"
-                title={APP_SHOWCASE.headline}
-                description={APP_SHOWCASE.subheadline}
-                headingId="app-showcase-heading"
-              />
+        <div class="bc-app-strip">
+          <picture class="bc-app-strip__media">
+            <source type="image/webp" srcset="/images/taipei-tea-story-480.webp" />
+            <img
+              src="/images/taipei-tea-story.jpg"
+              width={96}
+              height={72}
+              loading="lazy"
+              decoding="async"
+              alt="Watercolor illustration of a cozy Taiwanese tea shop from the Bubbly Chinese Academy reading app"
+              class="bc-app-strip__thumb"
+            />
+          </picture>
+          <div class="bc-app-strip__copy">
+            <p class="bc-app-strip__title">
+              <span class="bc-eyebrow">{APP_MENTION.eyebrow}</span>
+              <span class="bc-app-strip__sep" aria-hidden="true">
+                ·
+              </span>
+              <span>{APP_MENTION.name}</span>
+            </p>
+            <p class="bc-app-strip__desc">{APP_MENTION.description}</p>
+          </div>
+          <a
+            id="home-app-link"
+            href={appUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class={buttonClasses({ variant: "secondary", size: "sm", class: "bc-btn--nowrap" })}
+          >
+            <span>{APP_MENTION.ctaLabel}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+      </section>
 
-              <dl class="bc-showcase__features">
-                <For each={APP_SHOWCASE.features}>
-                  {(feature) => (
-                    <div class="bc-showcase__feature">
-                      <dt class="bc-showcase__feature-title">{feature.title}</dt>
-                      <dd class="bc-showcase__feature-desc">{feature.description}</dd>
-                    </div>
-                  )}
-                </For>
-              </dl>
+      {/* Simple Pricing */}
+      <section
+        id="pricing"
+        aria-labelledby="pricing-heading"
+        class="bc-section bc-section--tinted bc-anchor-section"
+      >
+        <div class="bc-container">
+          <SectionHeader
+            eyebrow="Simple Pricing"
+            title="Start free, then learn at your own pace"
+            description="All lessons are 50-minute 1-on-1 sessions on Zoom with shared notes. No subscriptions."
+            align="center"
+            headingId="pricing-heading"
+          />
 
-              <div class="bc-showcase__actions">
-                <a
-                  id="home-app-showcase-cta"
-                  href={appUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class={buttonClasses({ variant: "primary", size: "lg" })}
-                >
-                  <span>{APP_SHOWCASE.ctaLabel}</span>
-                  <span aria-hidden="true">↗</span>
-                </a>
-                <span class="bc-showcase__note">Opens {appHostname} in a new tab</span>
-              </div>
-            </div>
+          <div class="bc-pricing-wrap">
+            <PricingGrid idPrefix="home-pricing" />
           </div>
         </div>
       </section>
 
-      {/* Testimonials */}
+      {/* Student Stories */}
       <section aria-labelledby="testimonials-heading" class="bc-container bc-section">
         <SectionHeader
           eyebrow="Student Stories"
-          title="Trusted by founders, designers, and global learners"
-          description="From closing client projects in Mandarin to chatting warmly with family at a Taiwanese night market."
+          title="Trusted by learners worldwide"
           align="center"
           headingId="testimonials-heading"
         />
@@ -326,124 +322,77 @@ function HomePage() {
           </For>
         </div>
 
-        <div class="bc-testimonials__more">
+        <p class="bc-testimonials__more">
           <a
             id="home-linkedin-recommendations"
             href={SITE_META.linkedinRecommendationsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            class={buttonClasses({ variant: "secondary", size: "md" })}
+            class="bc-inline-link"
           >
-            <span>Read More Recommendations on LinkedIn</span>
-            <span aria-hidden="true">↗</span>
+            Read more recommendations on LinkedIn ↗
           </a>
-        </div>
+        </p>
       </section>
 
-      {/* Compact Pricing Teaser */}
-      <section aria-labelledby="pricing-heading" class="bc-section bc-section--tinted">
-        <div class="bc-container">
-          <SectionHeader
-            eyebrow="Transparent Pricing"
-            title="Start free, then learn at your own pace"
-            description="Live 50-minute 1-on-1 Zoom classes with shared notes. No subscriptions."
-            align="center"
-            headingId="pricing-heading"
-          />
-
-          <div class="bc-pricing-teaser">
-            <div class="bc-pricing-teaser__grid">
-              <div class="bc-pricing-teaser__item">
-                <p class="bc-pricing-teaser__price">Free</p>
-                <h3 class="bc-pricing-teaser__title">30-Min Intro Call</h3>
-                <p class="bc-pricing-teaser__desc">
-                  Chat about your goals and map out a study plan.
-                </p>
-              </div>
-              <div class="bc-pricing-teaser__item">
-                <p class="bc-pricing-teaser__price">$20</p>
-                <h3 class="bc-pricing-teaser__title">50-Min Trial Class</h3>
-                <p class="bc-pricing-teaser__desc">
-                  Try one full 1-on-1 lesson before choosing a package.
-                </p>
-              </div>
-              <div class="bc-pricing-teaser__item">
-                <p class="bc-pricing-teaser__price">From $30</p>
-                <h3 class="bc-pricing-teaser__title">Lesson Packages</h3>
-                <p class="bc-pricing-teaser__desc">
-                  6, 10, or 24 classes · PayPal, Wise &amp; bank transfer.
-                </p>
-              </div>
-            </div>
-
-            <div class="bc-pricing-teaser__actions">
-              <Link
-                id="home-pricing-book"
-                to="/book"
-                class={buttonClasses({ variant: "coral", size: "md" })}
-              >
-                Book Free 30-Min Call
-              </Link>
-              <Link
-                id="home-pricing-compare"
-                to="/pricing"
-                class={buttonClasses({ variant: "secondary", size: "md" })}
-              >
-                Compare All Packages →
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Answers (General FAQs) */}
-      <section aria-labelledby="faq-heading" class="bc-container bc-container--narrow bc-section">
+      {/* Quick Answers */}
+      <section
+        aria-labelledby="faq-heading"
+        class="bc-container bc-container--narrow bc-faq-section"
+      >
         <SectionHeader
           eyebrow="Quick Answers"
-          title="Everything you’d like to know before we start"
+          title="Common questions"
           align="center"
           headingId="faq-heading"
         />
         <div class="bc-faq-wrap">
-          <Accordion items={HOME_FAQS} defaultOpenId={HOME_FAQS[0]?.id} />
+          <Accordion items={FAQS} />
         </div>
-        <p class="bc-faq-more">
-          Questions about packages, payments, or scheduling?{" "}
-          <Link
-            id="home-faq-pricing-link"
-            to="/pricing"
-            hash="pricing-faq-heading"
-            class="bc-inline-link"
-          >
-            See Pricing FAQs →
-          </Link>
-        </p>
       </section>
 
-      {/* Final CTA */}
-      <section class="bc-container bc-final-cta">
+      {/* Final Booking CTA */}
+      <section
+        id="book"
+        aria-labelledby="book-heading"
+        class="bc-container bc-final-cta bc-anchor-section"
+      >
         <div class="bc-final-cta__box">
           <div class="bc-final-cta__inner">
             <div class="bc-final-cta__lead">
-              <BobaMascot mood="happy" size={104} />
+              <BobaMascot mood="happy" size={88} />
               <div class="bc-final-cta__copy">
-                <p class="bc-eyebrow">Ready When You Are</p>
-                <h2 class="bc-final-cta__title">Let’s map out your Chinese journey together.</h2>
+                <p class="bc-eyebrow">Get Started</p>
+                <h2 id="book-heading" class="bc-final-cta__title">
+                  Ready to start speaking Chinese?
+                </h2>
                 <p class="bc-final-cta__desc">
-                  Book a relaxed 30-minute free consultation on Zoom—zero pressure, just clear next
-                  steps tailored to your goals.
+                  Pick a time for a relaxed 30-minute free intro call on Zoom—no pressure, no
+                  payment required.
                 </p>
               </div>
             </div>
 
             <div class="bc-final-cta__action">
-              <Link
+              <a
                 id="final-cta-book"
-                to="/book"
+                href={calendlyIntroUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 class={buttonClasses({ variant: "coral", size: "lg" })}
               >
-                Book Free Consultation
-              </Link>
+                <span>Book Free 30-Min Call</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <a
+                id="final-cta-class"
+                href={calendlyClassUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="bc-final-cta__secondary"
+              >
+                Already had an intro call? Book a 1-on-1 class ↗
+              </a>
             </div>
           </div>
         </div>

@@ -45,18 +45,18 @@
      Sections & Page Wrappers
      ========================================================================== */
   .bc-section {
-    padding-block: var(--space-16);
+    padding-block: var(--space-14);
   }
 
   @media (min-width: 640px) {
     .bc-section {
-      padding-block: var(--space-20);
+      padding-block: var(--space-16);
     }
   }
 
   @media (min-width: 1024px) {
     .bc-section {
-      padding-block: var(--space-24);
+      padding-block: var(--space-20);
     }
   }
 
@@ -65,10 +65,8 @@
     background-color: color-mix(in srgb, var(--color-surface) 78%, var(--color-cream));
   }
 
-  .bc-section--divided {
-    margin-top: var(--space-20);
-    border-top: 1px solid var(--color-border);
-    padding-top: var(--space-16);
+  .bc-anchor-section {
+    scroll-margin-top: 5.5rem;
   }
 
   .bc-page-shell {
@@ -81,21 +79,6 @@
     }
   }
 
-  @media (min-width: 1024px) {
-    .bc-page-shell {
-      padding-block: var(--space-20);
-    }
-  }
-
-  .bc-page-header {
-    max-width: 48rem;
-  }
-
-  .bc-page-header--center {
-    margin-inline: auto;
-    text-align: center;
-  }
-
   .bc-page-title {
     margin-top: var(--space-3);
     font-family: var(--font-serif);
@@ -106,24 +89,8 @@
     color: var(--color-ink);
   }
 
-  .bc-page-lead {
-    margin-top: var(--space-4);
-    font-family: var(--font-sans);
-    font-size: var(--text-lg);
-    line-height: var(--leading-relaxed);
-    color: var(--color-ink-secondary);
-  }
-
-  .bc-page-actions {
-    margin-top: var(--space-6);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
   /* ==========================================================================
-     Shared Primitives: Skip Link, SR-Only, Eyebrow, Panel, Prose, Stack/Cluster
+     Shared Primitives
      ========================================================================== */
   .bc-skip-link {
     position: absolute;
@@ -166,10 +133,6 @@
     color: var(--color-caramel-dark);
   }
 
-  .bc-eyebrow--center {
-    text-align: center;
-  }
-
   .bc-font-cjk {
     font-family: var(--font-cjk);
   }
@@ -196,37 +159,5 @@
 
   .bc-inline-link:hover {
     color: var(--color-coral-hover);
-  }
-
-  .bc-stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-  }
-
-  .bc-stack--sm {
-    gap: var(--space-3);
-  }
-
-  .bc-stack--lg {
-    gap: var(--space-10);
-  }
-
-  .bc-cluster {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .bc-prose {
-    font-family: var(--font-sans);
-    font-size: var(--text-base);
-    line-height: var(--leading-relaxed);
-    color: var(--color-ink-secondary);
-  }
-
-  .bc-prose > * + * {
-    margin-top: var(--space-4);
   }
 }

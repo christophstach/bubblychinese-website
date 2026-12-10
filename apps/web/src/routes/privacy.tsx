@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { SITE_META } from "../data/content";
-import { getAppUrl } from "../lib/env";
+import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -11,11 +11,12 @@ export const Route = createFileRoute("/privacy")({
 function PrivacyPage() {
   const origin = useSiteOrigin();
   const appUrl = getAppUrl();
+  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
     title: "Privacy Policy",
     description:
-      "How Bubbly Chinese handles contact inquiry details, session scheduling information, third-party tools, and your privacy rights.",
+      "How Bubbly Chinese handles hosting, session scheduling via Calendly and Zoom, embedded videos, and your privacy rights.",
     path: "/privacy",
     jsonLdKey: "jsonld:privacy",
     jsonLd: createBreadcrumbJsonLd(origin, [
@@ -35,11 +36,17 @@ function PrivacyPage() {
           <h2 class="bc-legal__heading">1. Who We Are</h2>
           <p class="bc-legal__text">
             This website is operated by {SITE_META.name}, offering 1-on-1 online Mandarin Chinese
-            coaching and educational resources. If you have questions about how your data is
-            handled, please reach out through our{" "}
-            <Link id="privacy-book-link" to="/book" class="bc-inline-link">
-              consultation form
-            </Link>{" "}
+            coaching with Ines. If you have questions about how your data is handled, please reach
+            out via Instagram at{" "}
+            <a
+              id="privacy-instagram-link"
+              href={SITE_META.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="bc-inline-link"
+            >
+              {SITE_META.instagramHandle}
+            </a>{" "}
             or see our{" "}
             <Link id="privacy-imprint-link" to="/imprint" class="bc-inline-link">
               Imprint
@@ -49,31 +56,35 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">2. Information You Share</h2>
+          <h2 class="bc-legal__heading">2. Hosting &amp; Technical Logs</h2>
           <p class="bc-legal__text">
-            When you submit our inquiry form, we collect the information you voluntarily provide:
-            your name, email address, preferred lesson option, current Mandarin level, and your
-            learning goals message. Your submission is transmitted securely over HTTPS so we can
-            deliver your inquiry via Cloudflare Email Service (or a configured notification
-            webhook), reply to your request, schedule your consultation, and tailor your lessons.
+            This website is hosted on Cloudflare Workers and designed to be lightweight and
+            privacy-friendly. We do not collect personal data through on-site forms, sell personal
+            information, set advertising cookies, or run cross-site tracking scripts. Cloudflare may
+            process standard technical network logs (such as IP address and request metadata)
+            strictly to deliver pages and protect the service from abuse.
           </p>
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">3. Hosting, Cookies &amp; Third-Party Services</h2>
-          <p class="bc-legal__text">
-            This website is hosted on Cloudflare Workers and designed to be lightweight and
-            privacy-friendly. We do not sell your personal data, set advertising cookies, or run
-            cross-site tracking scripts. Cloudflare may process standard technical network logs
-            (such as IP address and request metadata) strictly to deliver pages, mitigate abuse, and
-            enforce rate limits on the inquiry endpoint.
-          </p>
+          <h2 class="bc-legal__heading">3. Scheduling, Lessons &amp; Third-Party Services</h2>
           <p class="bc-legal__text">
             Embedded introduction videos use YouTube’s privacy-enhanced mode (
             <code>youtube-nocookie.com</code>) behind a static preview card—no YouTube scripts or
-            cookies load unless you explicitly click Play. If you choose to schedule directly via
-            Calendly, submit the optional Google Forms questionnaire, join live lessons on Zoom, or
-            visit the{" "}
+            cookies load unless you explicitly click Play.
+          </p>
+          <p class="bc-legal__text">
+            If you choose to{" "}
+            <a
+              id="privacy-calendly-link"
+              href={calendlyIntroUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="bc-inline-link"
+            >
+              schedule a session via Calendly
+            </a>
+            , join live 1-on-1 classes on Zoom, or visit the{" "}
             <a
               id="privacy-app-link"
               href={appUrl}
@@ -83,19 +94,26 @@ function PrivacyPage() {
             >
               Bubbly Chinese Academy app
             </a>
-            , those services process information under their respective privacy policies.
+            , those external platforms process any information you share under their respective
+            privacy policies.
           </p>
         </section>
 
         <section>
           <h2 class="bc-legal__heading">4. Data Retention &amp; Your Rights</h2>
           <p class="bc-legal__text">
-            We retain inquiry details only for as long as necessary to communicate with you about
-            lessons or fulfill legal obligations. You may request access to, correction of, or
-            deletion of your personal data at any time through our{" "}
-            <Link id="privacy-rights-book-link" to="/book" class="bc-inline-link">
-              inquiry page
-            </Link>
+            Information shared when scheduling or attending lessons is kept only as long as
+            necessary to coordinate your coaching or meet legal obligations. You may request access
+            to, correction of, or deletion of your personal data at any time by contacting us via{" "}
+            <a
+              id="privacy-rights-instagram-link"
+              href={SITE_META.instagramUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="bc-inline-link"
+            >
+              Instagram ({SITE_META.instagramHandle})
+            </a>
             .
           </p>
         </section>

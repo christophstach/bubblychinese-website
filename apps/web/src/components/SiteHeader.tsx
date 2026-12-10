@@ -2,25 +2,24 @@ import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { Link, useLocation } from "@tanstack/solid-router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { SITE_META } from "../data/content";
-import { getAppUrl } from "../lib/env";
+import { getCalendlyIntroUrl } from "../lib/env";
 
 interface NavItem {
   readonly id: string;
   readonly label: string;
-  readonly to: "/" | "/courses" | "/about" | "/pricing";
+  readonly hash: "about" | "classes" | "pricing";
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { id: "home", label: "Home", to: "/" },
-  { id: "courses", label: "Courses", to: "/courses" },
-  { id: "about", label: "About", to: "/about" },
-  { id: "pricing", label: "Pricing", to: "/pricing" },
+  { id: "about", label: "About", hash: "about" },
+  { id: "classes", label: "Classes", hash: "classes" },
+  { id: "pricing", label: "Pricing", hash: "pricing" },
 ];
 
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = createSignal(false);
   const location = useLocation();
-  const appUrl = getAppUrl();
+  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   let headerRef: HTMLElement | undefined;
   let menuButtonRef: HTMLButtonElement | undefined;
@@ -44,7 +43,7 @@ export function SiteHeader() {
   };
 
   createEffect(
-    () => location().pathname,
+    () => `${location().pathname}${location().hash}`,
     () => {
       setMobileOpen(false);
     },
@@ -86,43 +85,25 @@ export function SiteHeader() {
             {(item) => (
               <Link
                 id={`nav-link-${item.id}`}
-                to={item.to}
-                activeOptions={{ exact: item.to === "/" }}
-                activeProps={{
-                  class: "bc-header__nav-link--active",
-                }}
+                to="/"
+                hash={item.hash}
+                activeOptions={{ exact: true, includeHash: true }}
+                activeProps={{}}
                 class="bc-header__nav-link"
               >
                 {item.label}
               </Link>
             )}
           </For>
-
-          <a
-            id="nav-link-learning-app"
-            href={appUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="bc-header__nav-link"
-          >
-            <span>Learning App</span>
-            <svg class="bc-header__nav-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path
-                d="M5 11L11 5M11 5H6.5M11 5V9.5"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </a>
         </nav>
 
         <div class="bc-header__actions">
           <span class="bc-header__desktop-cta">
-            <Link
+            <a
               id="header-cta-book"
-              to="/book"
+              href={calendlyIntroUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               class={buttonClasses({
                 variant: "coral",
                 size: "sm",
@@ -130,7 +111,7 @@ export function SiteHeader() {
               })}
             >
               Book Free Call
-            </Link>
+            </a>
           </span>
 
           <button
@@ -185,11 +166,10 @@ export function SiteHeader() {
               {(item) => (
                 <Link
                   id={`mobile-nav-link-${item.id}`}
-                  to={item.to}
-                  activeOptions={{ exact: item.to === "/" }}
-                  activeProps={{
-                    class: "bc-header__drawer-link--active",
-                  }}
+                  to="/"
+                  hash={item.hash}
+                  activeOptions={{ exact: true, includeHash: true }}
+                  activeProps={{}}
                   onClick={closeMobile}
                   class="bc-header__drawer-link"
                 >
@@ -198,35 +178,12 @@ export function SiteHeader() {
               )}
             </For>
 
-            <a
-              id="mobile-nav-link-learning-app"
-              href={appUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={closeMobile}
-              class="bc-header__drawer-link"
-            >
-              <span>Learning App</span>
-              <svg
-                class="bc-header__drawer-icon"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 11L11 5M11 5H6.5M11 5V9.5"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </a>
-
             <div class="bc-header__drawer-cta">
-              <Link
+              <a
                 id="mobile-nav-cta-book"
-                to="/book"
+                href={calendlyIntroUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 onClick={closeMobile}
                 class={buttonClasses({
                   variant: "coral",
@@ -235,7 +192,7 @@ export function SiteHeader() {
                 })}
               >
                 Book Free 30-Min Call
-              </Link>
+              </a>
             </div>
           </nav>
         </div>
