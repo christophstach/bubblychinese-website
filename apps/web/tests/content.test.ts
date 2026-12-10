@@ -47,7 +47,8 @@ describe("site content data", () => {
       expect(topic.imageAlt.trim().length).toBeGreaterThan(0);
 
       for (const relPath of [topic.imageWebp, topic.imageJpg]) {
-        const stats = statSync(path.join(PUBLIC_DIR, relPath.replace(/^\/+/u, "")));
+        const cleanRelPath = (relPath.split(/[?#]/u)[0] ?? relPath).replace(/^\/+/u, "");
+        const stats = statSync(path.join(PUBLIC_DIR, cleanRelPath));
         expect(stats.isFile(), `${relPath} should exist`).toBe(true);
         expect(stats.size, `${relPath} should be non-empty`).toBeGreaterThan(0);
       }

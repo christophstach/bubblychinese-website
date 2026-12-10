@@ -20,7 +20,7 @@ function PricingPage() {
     description:
       "Simple, transparent pricing for 1-on-1 Mandarin classes on Zoom with Ines. Start with a free 30-minute intro call or $20 trial class.",
     path: "/pricing",
-    ogImage: "/images/og-pricing.jpg?v=2",
+    ogImage: "/images/og-pricing.jpg?v=3",
     ogImageAlt:
       "Bubbly Chinese transparent pricing — Free 30-minute intro call, $20 trial class, and flexible lesson packages from $30 per class",
     jsonLdKey: "jsonld:pricing",

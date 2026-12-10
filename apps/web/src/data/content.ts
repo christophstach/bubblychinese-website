@@ -172,8 +172,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "Beginner",
     summary:
       "Essential phrases for trips to Taiwan—ordering food, transit, and chatting with locals.",
-    imageWebp: "/images/classes/survival-chinese.webp",
-    imageJpg: "/images/classes/survival-chinese.jpg",
+    imageWebp: "/images/classes/survival-chinese.webp?v=2",
+    imageJpg: "/images/classes/survival-chinese.jpg?v=2",
     imageAlt:
       "Bright editorial gouache illustration of a sunlit Taiwanese night market street with coral and mango lanterns, Taipei 101 in the blue sky, steaming xiaolongbao, iced pearl milk teas, and golden mango shaved ice",
   },
@@ -182,8 +182,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     title: "General Mandarin",
     levelSummary: "Beginner – Upper-Int.",
     summary: "Structured 0-to-100 progress covering tones, grammar, and everyday conversation.",
-    imageWebp: "/images/classes/general-mandarin.webp",
-    imageJpg: "/images/classes/general-mandarin.jpg",
+    imageWebp: "/images/classes/general-mandarin.webp?v=2",
+    imageJpg: "/images/classes/general-mandarin.jpg?v=2",
     imageAlt:
       "Bright editorial gouache illustration of a sunlit Taipei study desk beside an open window with cherry blossoms and tiled roofs, colorful notebooks, highlighters, an iced boba tea, and a monstera plant",
   },
@@ -193,8 +193,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "Beginner – Int.",
     summary:
       "Learn 78 core radicals and 500 high-frequency characters logically—no blind memorization.",
-    imageWebp: "/images/classes/decode-hanzi.webp",
-    imageJpg: "/images/classes/decode-hanzi.jpg",
+    imageWebp: "/images/classes/decode-hanzi.webp?v=2",
+    imageJpg: "/images/classes/decode-hanzi.jpg?v=2",
     imageAlt:
       "Bright editorial gouache illustration of four pastel flash cards showing Traditional Hanzi characters with icons (wood, water, bright, tea) beside a coral brush pen, yellow highlighter, and iced boba milk tea",
   },
@@ -204,8 +204,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "All Levels",
     summary:
       "Client pitches, negotiations, supplier calls, and industry terminology tailored to your work.",
-    imageWebp: "/images/classes/business-chinese.webp",
-    imageJpg: "/images/classes/business-chinese.jpg",
+    imageWebp: "/images/classes/business-chinese.webp?v=2",
+    imageJpg: "/images/classes/business-chinese.jpg?v=2",
     imageAlt:
       "Bright editorial gouache illustration of two smiling professionals collaborating over a laptop, colorful sticky notes, and iced bubble tea in a sunlit Taipei studio cafe",
   },
@@ -215,8 +215,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "All Levels",
     summary:
       "Natural, deeper conversations around news, culture, hobbies, and topics you care about.",
-    imageWebp: "/images/classes/topical-chinese.webp",
-    imageJpg: "/images/classes/topical-chinese.jpg",
+    imageWebp: "/images/classes/topical-chinese.webp?v=2",
+    imageJpg: "/images/classes/topical-chinese.jpg?v=2",
     imageAlt:
       "Bright editorial gouache illustration of two happy friends laughing at a sunlit outdoor Taipei cafe over pearl milk teas, golden pineapple cakes, a colorful retro camera, and a sketchbook under pink bougainvillea",
   },
