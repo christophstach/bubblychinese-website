@@ -37,7 +37,7 @@ export const stack = Alchemy.Stack(
   INFRA_APP_NAME,
   {
     providers: Cloudflare.providers(),
-    state: Alchemy.localState(),
+    state: Cloudflare.state(),
   },
   Effect.gen(function* () {
     const stage = yield* Alchemy.Stage;

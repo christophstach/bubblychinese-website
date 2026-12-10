@@ -47,7 +47,7 @@ Shared packages to introduce across phases:
 1. **Phase 1 — Marketing Redesign & `/courses` Migration (`apps/web`):**
    - Implement the ultra-minimal twin-Ines desk hero, 5-item bubbly feature strip (desktop 5-column strip + mobile 2-column bento grid), omit bottom `BookingCta` on `/`, move student testimonials to `/about`, migrate `/classes` → `/courses`, and remove legacy redirects.
 2. **Phase 2 — Learning App Merge & Stateful Cloudflare Infra (`apps/app`, `packages/db`, `infra`):**
-   - **Critical prerequisite:** Migrate `Alchemy.localState()` in `infra/src/alchemy.run.ts` to `Cloudflare.StateStore.state()` before introducing stateful bindings so D1/R2 IDs persist across CI runs.
+   - **Completed prerequisite:** Migrated `infra/src/alchemy.run.ts` from `Alchemy.localState()` to `Cloudflare.state()` so D1/R2 IDs and domain bindings persist across CI runs (`CLOUDFLARE_API_TOKEN` must include **Account → Workers Secrets Store → Edit**).
    - Merge the existing Learning App codebase into `apps/app`, align UI via `@bubblychinese/ui`, provision Cloudflare D1 and R2 (audio, worksheets, video assets), and deploy `app.bubblychinese.academy` / `staging-app.bubblychinese.academy`.
 3. **Phase 3 — Shared Auth, Student Login & Exercise Tracking (`packages/auth`, `apps/app`, `apps/web`):**
    - Add cross-subdomain authentication (`Student Login`), connect student accounts to reading/listening exercises and shared lesson materials, and launch `/resources` for worksheets and vocabulary packs.

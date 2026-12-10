@@ -87,7 +87,7 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 8. **Infrastructure safety (`infra/`):**
    - Always build `@bubblychinese/web` before running `plan` or `deploy`.
    - Never run `deploy` or `destroy` without explicit user confirmation.
-   - Uses `Alchemy.localState()` (ephemeral in CI) — migrate to `Cloudflare.StateStore.state()` before introducing stateful resources (D1, KV, managed DNS).
+   - Uses `Cloudflare.state()` (remote SQLite Durable Object state store Worker `alchemy-state-store` + Secrets Store; requires `Account -> Workers Secrets Store -> Edit` on `CLOUDFLARE_API_TOKEN`).
    - Non-production stages use single-level subdomains (`${stage}.${CUSTOM_DOMAIN}`, `${stage}-app.${CUSTOM_DOMAIN}`) to stay compatible with Cloudflare Free Tier Universal SSL.
 
 ## Environment Variables

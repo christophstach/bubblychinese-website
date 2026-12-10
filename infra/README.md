@@ -22,8 +22,8 @@ The stack deploys the Nitro v3 `cloudflare-module` build from `apps/web/.output/
 2. Name the token (e.g. `bubblychinese-website-deploy`) and grant only these permissions:
    - **Account → Workers Scripts → Edit**
    - **Account → Account Settings → Read**
+   - **Account → Workers Secrets Store → Edit** (required for Alchemy remote state via `Cloudflare.state()`)
    - _(Optional, only if binding `CUSTOM_DOMAIN`)_ **Zone → Workers Routes → Edit** and **Zone → DNS → Edit** (scoped to the `bubblychinese.academy` zone)
-   - _(Optional, for remote Alchemy state via `Cloudflare.StateStore`)_ **Account → Workers Secrets Store → Edit** (or switch to `Cloudflare.state()` once bootstrapped)
    - _(Optional, for future D1 database)_ **Account → D1 → Edit**
 3. Under **Account Resources**, scope the token strictly to the Bubbly Chinese Academy account.
 4. Create the token and copy it once (Cloudflare will not display it again).
@@ -83,6 +83,6 @@ To tear down deployed resources:
 pnpm --filter @bubblychinese/infra destroy
 ```
 
-### 6. Optional: Remote Alchemy State Store
+### 6. Remote Alchemy State Store
 
-By default, `alchemy.run.ts` uses `Alchemy.localState()`, which is stateless across ephemeral CI runners. Before adding custom domains, D1 databases, or KV bindings that require cross-run resource diffing/cleanup, switch `state: Alchemy.localState()` to `Cloudflare.StateStore.state()` and grant the deploy API token permission for Cloudflare Secrets Store.
+`alchemy.run.ts` uses `Cloudflare.state()`, which deploys and manages a remote SQLite Durable Object state store Worker (`alchemy-state-store`) backed by Cloudflare Secrets Store. In GitHub Actions CI, `--yes` auto-bootstraps and upgrades the state store on first run as long as `CLOUDFLARE_API_TOKEN` includes **Account → Workers Secrets Store → Edit**.
