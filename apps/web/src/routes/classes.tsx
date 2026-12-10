@@ -95,11 +95,23 @@ function ClassesPage() {
             <For each={CLASS_TOPICS}>
               {(topic) => (
                 <li id={topic.id} class="bc-topics-editorial__row">
-                  <div class="bc-topics-editorial__meta">
-                    <h3 class="bc-topics-editorial__title">{topic.title}</h3>
+                  <picture class="bc-topics-editorial__thumb">
+                    <source type="image/webp" srcset={topic.imageWebp} />
+                    <img
+                      src={topic.imageJpg}
+                      width={640}
+                      height={480}
+                      loading="lazy"
+                      decoding="async"
+                      alt={topic.imageAlt}
+                      class="bc-topics-editorial__img"
+                    />
+                  </picture>
+                  <div class="bc-topics-editorial__body">
                     <p class="bc-topics-editorial__level">{topic.levelSummary}</p>
+                    <h3 class="bc-topics-editorial__title">{topic.title}</h3>
+                    <p class="bc-topics-editorial__desc">{topic.summary}</p>
                   </div>
-                  <p class="bc-topics-editorial__desc">{topic.summary}</p>
                 </li>
               )}
             </For>

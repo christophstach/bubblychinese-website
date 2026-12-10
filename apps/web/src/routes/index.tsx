@@ -140,10 +140,24 @@ function HomePage() {
               <article class="bc-testimonials__card">
                 <blockquote class="bc-testimonials__quote">“{item.quote}”</blockquote>
                 <div class="bc-testimonials__footer">
-                  <p class="bc-testimonials__author">{item.author}</p>
-                  <p class="bc-testimonials__meta">
-                    {item.role} · {item.location} · {item.course}
-                  </p>
+                  <picture class="bc-testimonials__avatar-wrap">
+                    <source type="image/webp" srcset={item.avatarWebp} />
+                    <img
+                      src={item.avatarJpg}
+                      width={52}
+                      height={52}
+                      loading="lazy"
+                      decoding="async"
+                      alt={item.avatarAlt}
+                      class="bc-testimonials__avatar"
+                    />
+                  </picture>
+                  <div class="bc-testimonials__identity">
+                    <p class="bc-testimonials__author">{item.author}</p>
+                    <p class="bc-testimonials__meta">
+                      {item.role} · {item.detail}
+                    </p>
+                  </div>
                 </div>
               </article>
             )}
