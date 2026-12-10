@@ -1,3 +1,25 @@
+import {
+  businessChineseJpgUrl,
+  businessChineseWebpUrl,
+  davisNguyenJpgUrl,
+  davisNguyenWebpUrl,
+  decodeHanziJpgUrl,
+  decodeHanziWebpUrl,
+  ericShrewsberryJpgUrl,
+  ericShrewsberryWebpUrl,
+  generalMandarinJpgUrl,
+  generalMandarinWebpUrl,
+  survivalChineseJpgUrl,
+  survivalChineseWebpUrl,
+  tammyHuieJpgUrl,
+  tammyHuieWebpUrl,
+  topicalChineseJpgUrl,
+  topicalChineseWebpUrl,
+  videoIntroPosterUrl,
+  yasinTokatJpgUrl,
+  yasinTokatWebpUrl,
+} from "../lib/assets";
+
 export interface SiteMeta {
   readonly name: string;
   readonly tagline: string;
@@ -103,7 +125,7 @@ export const SITE_META: SiteMeta = {
   calendlyIntroUrl: "https://calendly.com/bubblychinese/bubbly-chinese-intro-session",
   calendlyClassUrl: "https://calendly.com/bubblychinese/1-1-customized-chinese-class",
   introVideoId: "wNXbzgdjqE8",
-  introVideoPoster: "/images/video-intro-poster.webp",
+  introVideoPoster: videoIntroPosterUrl,
   teachingFormat: "1-on-1 live classes on Zoom",
 };
 
@@ -172,8 +194,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "Beginner",
     summary:
       "Essential phrases for trips to Taiwan—ordering food, transit, and chatting with locals.",
-    imageWebp: "/images/classes/survival-chinese.webp?v=2",
-    imageJpg: "/images/classes/survival-chinese.jpg?v=2",
+    imageWebp: survivalChineseWebpUrl,
+    imageJpg: survivalChineseJpgUrl,
     imageAlt:
       "Bright editorial gouache illustration of a sunlit Taiwanese night market street with coral and mango lanterns, Taipei 101 in the blue sky, steaming xiaolongbao, iced pearl milk teas, and golden mango shaved ice",
   },
@@ -182,8 +204,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     title: "General Mandarin",
     levelSummary: "Beginner – Upper-Int.",
     summary: "Structured 0-to-100 progress covering tones, grammar, and everyday conversation.",
-    imageWebp: "/images/classes/general-mandarin.webp?v=2",
-    imageJpg: "/images/classes/general-mandarin.jpg?v=2",
+    imageWebp: generalMandarinWebpUrl,
+    imageJpg: generalMandarinJpgUrl,
     imageAlt:
       "Bright editorial gouache illustration of a sunlit Taipei study desk beside an open window with cherry blossoms and tiled roofs, colorful notebooks, highlighters, an iced boba tea, and a monstera plant",
   },
@@ -193,8 +215,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "Beginner – Int.",
     summary:
       "Learn 78 core radicals and 500 high-frequency characters logically—no blind memorization.",
-    imageWebp: "/images/classes/decode-hanzi.webp?v=2",
-    imageJpg: "/images/classes/decode-hanzi.jpg?v=2",
+    imageWebp: decodeHanziWebpUrl,
+    imageJpg: decodeHanziJpgUrl,
     imageAlt:
       "Bright editorial gouache illustration of four pastel flash cards showing Traditional Hanzi characters with icons (wood, water, bright, tea) beside a coral brush pen, yellow highlighter, and iced boba milk tea",
   },
@@ -204,8 +226,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "All Levels",
     summary:
       "Client pitches, negotiations, supplier calls, and industry terminology tailored to your work.",
-    imageWebp: "/images/classes/business-chinese.webp?v=2",
-    imageJpg: "/images/classes/business-chinese.jpg?v=2",
+    imageWebp: businessChineseWebpUrl,
+    imageJpg: businessChineseJpgUrl,
     imageAlt:
       "Bright editorial gouache illustration of two smiling professionals collaborating over a laptop, colorful sticky notes, and iced bubble tea in a sunlit Taipei studio cafe",
   },
@@ -215,8 +237,8 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     levelSummary: "All Levels",
     summary:
       "Natural, deeper conversations around news, culture, hobbies, and topics you care about.",
-    imageWebp: "/images/classes/topical-chinese.webp?v=2",
-    imageJpg: "/images/classes/topical-chinese.jpg?v=2",
+    imageWebp: topicalChineseWebpUrl,
+    imageJpg: topicalChineseJpgUrl,
     imageAlt:
       "Bright editorial gouache illustration of two happy friends laughing at a sunlit outdoor Taipei cafe over pearl milk teas, golden pineapple cakes, a colorful retro camera, and a sketchbook under pink bougainvillea",
   },
@@ -288,8 +310,8 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
     author: "Davis Nguyen",
     role: "Management Consulting Coach",
     detail: "Beginner to full speech in 3 months",
-    avatarWebp: "/images/testimonials/davis-nguyen.webp",
-    avatarJpg: "/images/testimonials/davis-nguyen.jpg",
+    avatarWebp: davisNguyenWebpUrl,
+    avatarJpg: davisNguyenJpgUrl,
     avatarAlt: "Portrait of Davis Nguyen",
   },
   {
@@ -299,8 +321,8 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
     author: "Tammy Huie",
     role: "Co-founder & Expat in Taiwan",
     detail: "Near-beginner to conversational · 2 years",
-    avatarWebp: "/images/testimonials/tammy-huie.webp",
-    avatarJpg: "/images/testimonials/tammy-huie.jpg",
+    avatarWebp: tammyHuieWebpUrl,
+    avatarJpg: tammyHuieJpgUrl,
     avatarAlt: "Portrait of Tammy Huie",
   },
   {
@@ -310,8 +332,8 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
     author: "Eric Shrewsberry",
     role: "Software Engineer",
     detail: "Intermediate conversation & reading · 2 years",
-    avatarWebp: "/images/testimonials/eric-shrewsberry.webp",
-    avatarJpg: "/images/testimonials/eric-shrewsberry.jpg",
+    avatarWebp: ericShrewsberryWebpUrl,
+    avatarJpg: ericShrewsberryJpgUrl,
     avatarAlt: "Portrait of Eric Shrewsberry",
   },
   {
@@ -321,8 +343,8 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
     author: "Yasin Tokat",
     role: "Purchasing Manager & Tech Policy",
     detail: "1-on-1 Mandarin coaching",
-    avatarWebp: "/images/testimonials/yasin-tokat.webp",
-    avatarJpg: "/images/testimonials/yasin-tokat.jpg",
+    avatarWebp: yasinTokatWebpUrl,
+    avatarJpg: yasinTokatJpgUrl,
     avatarAlt: "Portrait of Yasin Tokat",
   },
 ];

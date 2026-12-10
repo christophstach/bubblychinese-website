@@ -3,6 +3,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import App from "../src/app";
 import Document from "../src/document";
+import { ogAboutUrl, ogClassesUrl, ogCoverUrl, ogPricingUrl } from "../src/lib/assets";
 import { createAppRouter } from "../src/router";
 
 async function renderSsrDocument(routePath: string, origin: string): Promise<string> {
@@ -44,12 +45,13 @@ describe("SSR dynamic origin SEO tags", () => {
     const html = await renderSsrDocument("/", workersOrigin);
     const meta = readHeadAttributes(html);
 
-    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=5`);
-    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-cover.jpg?v=5`);
-    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=5`);
+    expect(ogCoverUrl.startsWith("data:")).toBe(false);
+    expect(meta.ogImage).toBe(`${workersOrigin}${ogCoverUrl}`);
+    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}${ogCoverUrl}`);
+    expect(meta.twitterImage).toBe(`${workersOrigin}${ogCoverUrl}`);
     expect(meta.ogUrl).toBe(`${workersOrigin}/`);
     expect(meta.canonical).toBe(`${workersOrigin}/`);
-    expect(meta.ogImage).not.toContain("https://bubblychinese.academy/images/og-cover.jpg");
+    expect(meta.ogImage).not.toContain(`https://bubblychinese.academy${ogCoverUrl}`);
   });
 
   it("resolves OG and canonical URLs to the workers.dev request origin on /imprint", async () => {
@@ -57,9 +59,9 @@ describe("SSR dynamic origin SEO tags", () => {
     const html = await renderSsrDocument("/imprint", workersOrigin);
     const meta = readHeadAttributes(html);
 
-    expect(meta.ogImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=5`);
-    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}/images/og-cover.jpg?v=5`);
-    expect(meta.twitterImage).toBe(`${workersOrigin}/images/og-cover.jpg?v=5`);
+    expect(meta.ogImage).toBe(`${workersOrigin}${ogCoverUrl}`);
+    expect(meta.ogImageSecureUrl).toBe(`${workersOrigin}${ogCoverUrl}`);
+    expect(meta.twitterImage).toBe(`${workersOrigin}${ogCoverUrl}`);
     expect(meta.ogUrl).toBe(`${workersOrigin}/imprint`);
     expect(meta.canonical).toBe(`${workersOrigin}/imprint`);
   });
@@ -69,9 +71,9 @@ describe("SSR dynamic origin SEO tags", () => {
     const html = await renderSsrDocument("/", prodOrigin);
     const meta = readHeadAttributes(html);
 
-    expect(meta.ogImage).toBe(`${prodOrigin}/images/og-cover.jpg?v=5`);
-    expect(meta.ogImageSecureUrl).toBe(`${prodOrigin}/images/og-cover.jpg?v=5`);
-    expect(meta.twitterImage).toBe(`${prodOrigin}/images/og-cover.jpg?v=5`);
+    expect(meta.ogImage).toBe(`${prodOrigin}${ogCoverUrl}`);
+    expect(meta.ogImageSecureUrl).toBe(`${prodOrigin}${ogCoverUrl}`);
+    expect(meta.twitterImage).toBe(`${prodOrigin}${ogCoverUrl}`);
     expect(meta.ogUrl).toBe(`${prodOrigin}/`);
     expect(meta.canonical).toBe(`${prodOrigin}/`);
   });
@@ -79,9 +81,9 @@ describe("SSR dynamic origin SEO tags", () => {
   it("resolves route-specific OG images and canonical URLs for /classes, /pricing, and /about", async () => {
     const prodOrigin = "https://bubblychinese.academy";
     const routes = [
-      ["/classes", "/images/og-classes.jpg?v=3"],
-      ["/pricing", "/images/og-pricing.jpg?v=3"],
-      ["/about", "/images/og-about.jpg?v=3"],
+      ["/classes", ogClassesUrl],
+      ["/pricing", ogPricingUrl],
+      ["/about", ogAboutUrl],
     ] as const;
 
     const rendered = await Promise.all(
@@ -95,6 +97,7 @@ describe("SSR dynamic origin SEO tags", () => {
     for (const { routePath, expectedOgImage, html } of rendered) {
       const meta = readHeadAttributes(html);
 
+      expect(expectedOgImage.startsWith("data:")).toBe(false);
       expect(meta.ogImage).toBe(`${prodOrigin}${expectedOgImage}`);
       expect(meta.ogImageSecureUrl).toBe(`${prodOrigin}${expectedOgImage}`);
       expect(meta.twitterImage).toBe(`${prodOrigin}${expectedOgImage}`);

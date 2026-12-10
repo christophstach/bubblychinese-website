@@ -5,6 +5,7 @@ import { BookingCta } from "../components/BookingCta";
 import { WaveDivider } from "../components/WaveDivider";
 import { YouTubeFacade } from "../components/YouTubeFacade";
 import { INES_PROFILE, SITE_META } from "../data/content";
+import { inesPortraitJpgUrl, inesPortraitWebpUrl, ogAboutUrl } from "../lib/assets";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -26,7 +27,7 @@ function AboutPage() {
     description:
       "Meet Ines from Taiwan—your 1-on-1 Mandarin tutor, coach, and friend with 4+ years teaching learners from 15+ countries on Zoom.",
     path: "/about",
-    ogImage: "/images/og-about.jpg?v=3",
+    ogImage: ogAboutUrl,
     ogImageAlt:
       "Meet Ines from Taiwan — 1-on-1 Mandarin tutor, coach, and founder of Bubbly Chinese",
     jsonLdKey: "jsonld:about",
@@ -104,9 +105,9 @@ function AboutPage() {
               <div class="bc-panel bc-about-hero__frame">
                 <div class="bc-about-hero__frame-media">
                   <picture>
-                    <source type="image/webp" srcset="/images/ines-portrait.webp" />
+                    <source type="image/webp" srcset={inesPortraitWebpUrl} />
                     <img
-                      src="/images/ines-portrait.jpg"
+                      src={inesPortraitJpgUrl}
                       width={547}
                       height={720}
                       fetchpriority="high"

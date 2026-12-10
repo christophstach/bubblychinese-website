@@ -17,6 +17,7 @@ import {
   SITE_META,
   TESTIMONIALS,
 } from "../data/content";
+import { inesPortraitJpgUrl, inesPortraitWebpUrl } from "../lib/assets";
 import { getCalendlyIntroUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
@@ -120,9 +121,9 @@ function HomePage() {
               <div class="bc-panel bc-hero__portrait">
                 <div class="bc-hero__portrait-media">
                   <picture>
-                    <source type="image/webp" srcset="/images/ines-portrait.webp" />
+                    <source type="image/webp" srcset={inesPortraitWebpUrl} />
                     <img
-                      src="/images/ines-portrait.jpg"
+                      src={inesPortraitJpgUrl}
                       width={547}
                       height={720}
                       fetchpriority="high"

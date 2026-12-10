@@ -4,6 +4,7 @@ import { BookingCta } from "../components/BookingCta";
 import { PricingGrid } from "../components/PricingGrid";
 import { WaveDivider } from "../components/WaveDivider";
 import { FAQS, PRICING_TIERS } from "../data/content";
+import { ogPricingUrl } from "../lib/assets";
 import { getCalendlyUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
@@ -20,7 +21,7 @@ function PricingPage() {
     description:
       "Simple, transparent pricing for 1-on-1 Mandarin classes on Zoom with Ines. Start with a free 30-minute intro call or $20 trial class.",
     path: "/pricing",
-    ogImage: "/images/og-pricing.jpg?v=3",
+    ogImage: ogPricingUrl,
     ogImageAlt:
       "Bubbly Chinese transparent pricing — Free 30-minute intro call, $20 trial class, and flexible lesson packages from $30 per class",
     jsonLdKey: "jsonld:pricing",

@@ -22,4 +22,7 @@ export default defineConfig({
       preset: "cloudflare-module",
     }),
   ],
+  build: {
+    assetsInlineLimit: 0,
+  },
 });

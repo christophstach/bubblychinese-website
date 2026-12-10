@@ -15,7 +15,7 @@ import sharp from "sharp";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..");
 const WEB_PUBLIC_DIR = path.join(REPO_ROOT, "apps", "web", "public");
-const WEB_IMAGES_DIR = path.join(WEB_PUBLIC_DIR, "images");
+const WEB_IMAGES_DIR = path.join(REPO_ROOT, "apps", "web", "src", "assets", "images");
 const SOCIAL_KIT_DIR = path.join(REPO_ROOT, "assets", "social");
 
 const FONTS_FRAUNCES_DIR = path.join(
@@ -1927,7 +1927,7 @@ Ready-to-upload social avatars, banners, and promo cards matching the Bubbly Chi
 
 ## Regenerating Assets
 
-Both the website Open Graph cards (\`apps/web/public/images/og-*.jpg\`), multi-size \`apps/web/public/favicon.ico\`, and all assets in this directory are generated reproducibly from repo fonts, vector mascots, and photography:
+Both the website Open Graph cards (\`apps/web/src/assets/images/og-*.jpg\`), multi-size \`apps/web/public/favicon.ico\`, and all assets in this directory are generated reproducibly from repo fonts, vector mascots, and photography:
 
 \`\`\`bash
 pnpm generate:social
