@@ -2,9 +2,11 @@ import { statSync } from "node:fs";
 import path from "node:path";
 import type { HeadTag } from "@solidjs/web";
 import { describe, expect, it } from "vitest";
+import { ogCoverUrl } from "../src/lib/assets";
 import { buildPageSeoHeadTags, inferImageMimeType, resolveOgImageUrl } from "../src/lib/seo-meta";
 
 const PUBLIC_DIR = path.resolve(import.meta.dirname, "../public");
+const IMAGES_DIR = path.resolve(import.meta.dirname, "../src/assets/images");
 
 function findMetaContent(tags: readonly HeadTag[], key: string): unknown {
   return tags.find((tag) => tag.key === key)?.props.content;
@@ -12,8 +14,9 @@ function findMetaContent(tags: readonly HeadTag[], key: string): unknown {
 
 describe("SEO & social preview metadata", () => {
   it("resolves default, relative, and absolute OG image URLs", () => {
+    expect(ogCoverUrl.startsWith("data:")).toBe(false);
     expect(resolveOgImageUrl("https://bubblychinese.academy/")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=5",
+      `https://bubblychinese.academy${ogCoverUrl}`,
     );
     expect(resolveOgImageUrl("https://bubblychinese.academy", "/images/og-classes.jpg")).toBe(
       "https://bubblychinese.academy/images/og-classes.jpg",
@@ -51,11 +54,9 @@ describe("SEO & social preview metadata", () => {
 
     const titleTag = tags.find((tag) => tag.tag === "title");
     expect(titleTag?.props.children).toBe("1-on-1 Mandarin Classes | Bubbly Chinese");
-    expect(findMetaContent(tags, "og:image")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=5",
-    );
+    expect(findMetaContent(tags, "og:image")).toBe(`https://bubblychinese.academy${ogCoverUrl}`);
     expect(findMetaContent(tags, "og:image:secure_url")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=5",
+      `https://bubblychinese.academy${ogCoverUrl}`,
     );
     expect(findMetaContent(tags, "og:image:type")).toBe("image/jpeg");
     expect(findMetaContent(tags, "og:image:w")).toBe("1200");
@@ -65,7 +66,7 @@ describe("SEO & social preview metadata", () => {
     );
     expect(findMetaContent(tags, "twitter:card")).toBe("summary_large_image");
     expect(findMetaContent(tags, "twitter:image")).toBe(
-      "https://bubblychinese.academy/images/og-cover.jpg?v=5",
+      `https://bubblychinese.academy${ogCoverUrl}`,
     );
     expect(findMetaContent(tags, "twitter:image:alt")).toBe(
       "Bubbly Chinese — 1-on-1 Mandarin Chinese coaching with Ines from Taiwan",
@@ -164,7 +165,7 @@ describe("SEO & social preview metadata", () => {
     expect(tags.find((tag) => tag.key === "og:url")).toBeUndefined();
   });
 
-  it("includes all public Open Graph cards, favicons, and manifest assets with non-zero size", () => {
+  it("includes all public favicons, manifest assets, and source Open Graph cards with non-zero size", () => {
     const requiredPublicAssets = [
       "favicon.ico",
       "favicon.svg",
@@ -173,14 +174,24 @@ describe("SEO & social preview metadata", () => {
       "icon-192.png",
       "icon-512.png",
       "manifest.webmanifest",
-      "images/og-cover.jpg",
-      "images/og-classes.jpg",
-      "images/og-about.jpg",
-      "images/og-pricing.jpg",
     ] as const;
 
     for (const assetPath of requiredPublicAssets) {
       const fullPath = path.join(PUBLIC_DIR, assetPath);
+      const stats = statSync(fullPath);
+      expect(stats.isFile(), `${assetPath} should exist as a regular file`).toBe(true);
+      expect(stats.size, `${assetPath} should be non-empty`).toBeGreaterThan(0);
+    }
+
+    const requiredOgSourceAssets = [
+      "og-cover.jpg",
+      "og-classes.jpg",
+      "og-about.jpg",
+      "og-pricing.jpg",
+    ] as const;
+
+    for (const assetPath of requiredOgSourceAssets) {
+      const fullPath = path.join(IMAGES_DIR, assetPath);
       const stats = statSync(fullPath);
       expect(stats.isFile(), `${assetPath} should exist as a regular file`).toBe(true);
       expect(stats.size, `${assetPath} should be non-empty`).toBeGreaterThan(0);

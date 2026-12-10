@@ -4,6 +4,7 @@ import { For } from "solid-js";
 import { BookingCta } from "../components/BookingCta";
 import { WaveDivider } from "../components/WaveDivider";
 import { APP_MENTION, CLASS_TOPICS } from "../data/content";
+import { ogClassesUrl, taipeiTeaStory480WebpUrl, taipeiTeaStoryJpgUrl } from "../lib/assets";
 import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
@@ -28,7 +29,7 @@ function ClassesPage() {
     description:
       "Tailored 50-minute 1-on-1 Mandarin classes on Zoom with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese.",
     path: "/classes",
-    ogImage: "/images/og-classes.jpg?v=3",
+    ogImage: ogClassesUrl,
     ogImageAlt:
       "Bubbly Chinese 1-on-1 Mandarin classes — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
     jsonLdKey: "jsonld:classes",
@@ -135,9 +136,9 @@ function ClassesPage() {
       <section aria-labelledby="classes-app-heading" class="bc-container bc-section">
         <div class="bc-app-strip">
           <picture class="bc-app-strip__media">
-            <source type="image/webp" srcset="/images/taipei-tea-story-480.webp?v=2" />
+            <source type="image/webp" srcset={taipeiTeaStory480WebpUrl} />
             <img
-              src="/images/taipei-tea-story.jpg?v=2"
+              src={taipeiTeaStoryJpgUrl}
               width={96}
               height={72}
               loading="lazy"

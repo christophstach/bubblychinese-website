@@ -1,5 +1,6 @@
 import type { HeadTag } from "@solidjs/web";
 import { SITE_META } from "../data/content";
+import { ogCoverUrl } from "./assets";
 import { getSiteOrigin } from "./env";
 
 export interface PageSeoOptions {
@@ -43,7 +44,7 @@ export function createBreadcrumbJsonLd(
 export function resolveOgImageUrl(origin: string, ogImage?: string): string {
   const normalizedOrigin = origin.replace(/\/+$/u, "");
   if (!ogImage) {
-    return `${normalizedOrigin}/images/og-cover.jpg?v=5`;
+    return resolveOgImageUrl(normalizedOrigin, ogCoverUrl);
   }
   if (ogImage.startsWith("http://") || ogImage.startsWith("https://")) {
     return ogImage;

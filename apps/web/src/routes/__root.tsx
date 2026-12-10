@@ -4,6 +4,7 @@ import { createRootRoute, Link, Outlet } from "@tanstack/solid-router";
 import { SiteFooter } from "../components/SiteFooter";
 import { SiteHeader } from "../components/SiteHeader";
 import { INES_PROFILE, SITE_META } from "../data/content";
+import { inesPortraitJpgUrl } from "../lib/assets";
 import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
@@ -54,7 +55,7 @@ function RootLayout() {
         name: INES_PROFILE.name,
         jobTitle: "Mandarin Chinese Tutor & Founder",
         description: INES_PROFILE.bio,
-        image: `${origin}/images/ines-portrait.jpg`,
+        image: `${origin}${inesPortraitJpgUrl}`,
         homeLocation: {
           "@type": "Place",
           name: INES_PROFILE.origin,

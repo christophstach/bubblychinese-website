@@ -6,6 +6,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { YouTubeFacade } from "../src/components/YouTubeFacade";
 import Document from "../src/document";
+import { ogCoverUrl } from "../src/lib/assets";
 import { createAppRouter } from "../src/router";
 
 interface AxeApi {
@@ -148,7 +149,7 @@ describe("DOM accessibility audit (axe-core)", () => {
         <YouTubeFacade
           idPrefix="test-video-with-id"
           videoId="dQw4w9WgXcQ"
-          posterSrc="/images/og-cover.jpg"
+          posterSrc={ogCoverUrl}
           posterAlt="Video preview poster"
         />
       ),
@@ -165,7 +166,7 @@ describe("DOM accessibility audit (axe-core)", () => {
       () => (
         <YouTubeFacade
           idPrefix="test-video-fallback"
-          posterSrc="/images/og-cover.jpg"
+          posterSrc={ogCoverUrl}
           posterAlt="YouTube channel poster"
         />
       ),

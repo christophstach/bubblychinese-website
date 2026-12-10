@@ -12,7 +12,7 @@ import {
   TESTIMONIALS,
 } from "../src/data/content";
 
-const PUBLIC_DIR = path.resolve(import.meta.dirname, "../public");
+const APP_ROOT = path.resolve(import.meta.dirname, "..");
 
 describe("site content data", () => {
   it("provides expected site metadata, Ines profile expectations, and home pathways", () => {
@@ -47,8 +47,10 @@ describe("site content data", () => {
       expect(topic.imageAlt.trim().length).toBeGreaterThan(0);
 
       for (const relPath of [topic.imageWebp, topic.imageJpg]) {
+        expect(relPath.startsWith("/"), `${relPath} should be root-relative`).toBe(true);
+        expect(relPath.startsWith("data:"), `${relPath} must not be data URI`).toBe(false);
         const cleanRelPath = (relPath.split(/[?#]/u)[0] ?? relPath).replace(/^\/+/u, "");
-        const stats = statSync(path.join(PUBLIC_DIR, cleanRelPath));
+        const stats = statSync(path.join(APP_ROOT, cleanRelPath));
         expect(stats.isFile(), `${relPath} should exist`).toBe(true);
         expect(stats.size, `${relPath} should be non-empty`).toBeGreaterThan(0);
       }
@@ -68,7 +70,10 @@ describe("site content data", () => {
       expect(item.avatarAlt.trim().length).toBeGreaterThan(0);
 
       for (const relPath of [item.avatarWebp, item.avatarJpg]) {
-        const stats = statSync(path.join(PUBLIC_DIR, relPath.replace(/^\/+/u, "")));
+        expect(relPath.startsWith("/"), `${relPath} should be root-relative`).toBe(true);
+        expect(relPath.startsWith("data:"), `${relPath} must not be data URI`).toBe(false);
+        const cleanRelPath = (relPath.split(/[?#]/u)[0] ?? relPath).replace(/^\/+/u, "");
+        const stats = statSync(path.join(APP_ROOT, cleanRelPath));
         expect(stats.isFile(), `${relPath} should exist`).toBe(true);
         expect(stats.size, `${relPath} should be non-empty`).toBeGreaterThan(0);
       }

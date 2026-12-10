@@ -13,7 +13,7 @@ Ready-to-upload social avatars, banners, and promo cards matching the Bubbly Chi
 
 ## Regenerating Assets
 
-Both the website Open Graph cards (`apps/web/public/images/og-*.jpg`), multi-size `apps/web/public/favicon.ico`, and all assets in this directory are generated reproducibly from repo fonts, vector mascots, and photography:
+Both the website Open Graph cards (`apps/web/src/assets/images/og-*.jpg`), multi-size `apps/web/public/favicon.ico`, and all assets in this directory are generated reproducibly from repo fonts, vector mascots, and photography:
 
 ```bash
 pnpm generate:social
