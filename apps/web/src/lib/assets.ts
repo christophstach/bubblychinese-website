@@ -8,6 +8,8 @@ import survivalChineseJpgUrl from "../assets/images/classes/survival-chinese.jpg
 import survivalChineseWebpUrl from "../assets/images/classes/survival-chinese.webp?url";
 import topicalChineseJpgUrl from "../assets/images/classes/topical-chinese.jpg?url";
 import topicalChineseWebpUrl from "../assets/images/classes/topical-chinese.webp?url";
+import heroBobaCupPngUrl from "../assets/images/hero/hero-boba-cup.png?url";
+import heroBobaCupWebpUrl from "../assets/images/hero/hero-boba-cup.webp?url";
 import inesHeroModernPngUrl from "../assets/images/hero/ines-hero-modern.png?url";
 import inesHeroModernWebpUrl from "../assets/images/hero/ines-hero-modern.webp?url";
 import inesHeroTraditionalPngUrl from "../assets/images/hero/ines-hero-traditional.png?url";
@@ -41,6 +43,8 @@ export {
   ericShrewsberryWebpUrl,
   generalMandarinJpgUrl,
   generalMandarinWebpUrl,
+  heroBobaCupPngUrl,
+  heroBobaCupWebpUrl,
   inesHeroModernPngUrl,
   inesHeroModernWebpUrl,
   inesHeroTraditionalPngUrl,

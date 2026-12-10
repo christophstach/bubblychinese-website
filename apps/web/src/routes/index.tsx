@@ -1,9 +1,11 @@
-import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
+import { buttonClasses } from "@bubblychinese/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For, Match, Show, Switch } from "solid-js";
 import { WaveDivider } from "../components/WaveDivider";
 import { HOME_FEATURES, type HomeFeatureItem, SITE_META } from "../data/content";
 import {
+  heroBobaCupPngUrl,
+  heroBobaCupWebpUrl,
   inesHeroModernPngUrl,
   inesHeroModernWebpUrl,
   inesHeroTraditionalPngUrl,
@@ -243,11 +245,20 @@ function HomePage() {
                   class="bc-hero__cutout"
                 />
               </picture>
-              <BobaMascot
-                mood="waving"
-                size={68}
-                class="bc-hero__desk-boba bc-hero__desk-boba--left bc-mascot--bob"
-              />
+              <div class="bc-hero__cup bc-hero__cup--left" aria-hidden="true">
+                <picture class="bc-hero__cup-picture">
+                  <source type="image/webp" srcset={heroBobaCupWebpUrl} />
+                  <img
+                    src={heroBobaCupPngUrl}
+                    width={153}
+                    height={273}
+                    fetchpriority="high"
+                    decoding="async"
+                    alt=""
+                    class="bc-hero__cup-img"
+                  />
+                </picture>
+              </div>
             </div>
 
             <div class="bc-hero__figure bc-hero__figure--right">
@@ -263,16 +274,28 @@ function HomePage() {
                   class="bc-hero__cutout"
                 />
               </picture>
-              <BobaMascot
-                mood="happy"
-                size={68}
-                class="bc-hero__desk-boba bc-hero__desk-boba--right bc-mascot--bob"
-              />
+              <div class="bc-hero__cup bc-hero__cup--right" aria-hidden="true">
+                <picture class="bc-hero__cup-picture">
+                  <source type="image/webp" srcset={heroBobaCupWebpUrl} />
+                  <img
+                    src={heroBobaCupPngUrl}
+                    width={153}
+                    height={273}
+                    fetchpriority="high"
+                    decoding="async"
+                    alt=""
+                    class="bc-hero__cup-img"
+                  />
+                </picture>
+              </div>
             </div>
           </div>
         </section>
 
-        <div class="bc-hero__desk" aria-hidden="true" />
+        <div class="bc-hero__desk" aria-hidden="true">
+          <div class="bc-hero__desk-top" />
+          <div class="bc-hero__desk-front" />
+        </div>
       </div>
 
       {/* 5-Item Feature Strip / Mobile Bubbly Bento Grid */}

@@ -11,7 +11,10 @@
   }
 
   .bc-hero-band--stage {
+    isolation: isolate;
     overflow: hidden;
+    --hero-desk-top: 1.45rem;
+    --hero-desk-front: 0.55rem;
     background:
       radial-gradient(circle at 12% 20%, rgba(255, 216, 107, 0.32) 0%, transparent 44%),
       radial-gradient(circle at 88% 24%, rgba(255, 180, 168, 0.3) 0%, transparent 46%),
@@ -164,7 +167,6 @@
      ========================================================================== */
   .bc-hero-stage {
     position: relative;
-    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -283,8 +285,11 @@
   }
 
   .bc-hero__picture {
+    position: relative;
+    z-index: 1;
     display: block;
     width: 100%;
+    margin-bottom: -2px;
   }
 
   .bc-hero__cutout {
@@ -296,24 +301,81 @@
     filter: drop-shadow(0 12px 24px rgba(53, 31, 20, 0.09));
   }
 
-  .bc-hero__desk-boba {
+  .bc-hero__cup {
     position: absolute;
-    bottom: -0.25rem;
-    z-index: 2;
-    width: clamp(2.75rem, 11vw, 4rem);
-    height: auto;
-    filter: drop-shadow(0 6px 12px rgba(53, 31, 20, 0.14));
+    bottom: calc(var(--hero-desk-top) * -0.72);
+    z-index: 4;
+    width: clamp(3.5rem, 14.5vw, 4.75rem);
+    pointer-events: none;
   }
 
-  .bc-hero__desk-boba--left {
+  .bc-hero__cup::before,
+  .bc-hero__cup::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .bc-hero__cup::before {
+    bottom: 1%;
+    transform: translateX(-50%);
+    width: 76%;
+    height: 11%;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(46, 24, 10, 0.45) 0%,
+      rgba(46, 24, 10, 0.2) 52%,
+      transparent 78%
+    );
+    filter: blur(2px);
+  }
+
+  .bc-hero__cup::after {
+    bottom: -2%;
+    left: 54%;
+    transform: translateX(-50%);
+    width: 98%;
+    height: 15%;
+    background: radial-gradient(
+      ellipse at center,
+      rgba(64, 36, 16, 0.25) 0%,
+      rgba(64, 36, 16, 0.09) 55%,
+      transparent 80%
+    );
+    filter: blur(5px);
+  }
+
+  .bc-hero__cup--left {
     left: -0.35rem;
   }
 
-  .bc-hero__desk-boba--right {
-    left: -0.75rem;
+  .bc-hero__cup--right {
+    left: -0.15rem;
+  }
+
+  .bc-hero__cup-picture {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+  }
+
+  .bc-hero__cup-img {
+    display: block;
+    width: 100%;
+    height: auto;
+    filter: drop-shadow(0 3px 6px rgba(53, 31, 20, 0.1));
   }
 
   @media (min-width: 1024px) {
+    .bc-hero-band--stage {
+      --hero-desk-top: clamp(1.85rem, 2.6vw, 2.45rem);
+      --hero-desk-front: clamp(0.6rem, 0.8vw, 0.8rem);
+    }
+
     .bc-hero-stage {
       max-width: 78rem;
       display: grid;
@@ -359,30 +421,62 @@
       max-height: clamp(18.5rem, 26vw, 24rem);
     }
 
-    .bc-hero__desk-boba {
-      width: 4.5rem;
-      bottom: -0.2rem;
+    .bc-hero__cup {
+      width: clamp(5rem, 6.8vw, 6.25rem);
+      bottom: calc(var(--hero-desk-top) * -0.74);
     }
 
-    .bc-hero__desk-boba--left {
-      left: -1rem;
+    .bc-hero__cup--left {
+      left: clamp(-1.35rem, -1.1vw, -0.5rem);
     }
 
-    .bc-hero__desk-boba--right {
-      left: -2.5rem;
+    .bc-hero__cup--right {
+      left: -0.6rem;
     }
   }
 
   .bc-hero__desk {
     position: relative;
-    z-index: 3;
+    z-index: 2;
     width: 100%;
-    height: clamp(1.25rem, 2.1vw, 1.95rem);
-    background: linear-gradient(180deg, #f3d5a5 0%, #e4b777 32%, #d49f59 86%, #b98241 100%);
-    border-top: 1px solid rgba(255, 248, 232, 0.85);
-    box-shadow:
-      0 -2px 10px rgba(53, 31, 20, 0.05),
-      0 6px 16px -6px rgba(102, 72, 54, 0.28);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 10px 20px -8px rgba(72, 46, 24, 0.28);
+  }
+
+  .bc-hero__desk-top {
+    width: 100%;
+    height: var(--hero-desk-top);
+    background-color: #e2be8a;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(255, 248, 232, 0.42) 0%,
+        rgba(255, 244, 222, 0.08) 28%,
+        rgba(168, 118, 66, 0.14) 100%
+      ),
+      url("../assets/images/hero/hero-desk-wood.webp");
+    background-size:
+      100% 100%,
+      auto 100%;
+    background-repeat: no-repeat, repeat-x;
+    border-top: 1px solid rgba(255, 250, 238, 0.8);
+    box-shadow: inset 0 -1px 0 rgba(255, 242, 214, 0.55);
+  }
+
+  .bc-hero__desk-front {
+    width: 100%;
+    height: var(--hero-desk-front);
+    background-color: #b78145;
+    background-image:
+      linear-gradient(180deg, rgba(154, 102, 48, 0.5) 0%, rgba(116, 70, 28, 0.72) 100%),
+      url("../assets/images/hero/hero-desk-wood.webp");
+    background-size:
+      100% 100%,
+      auto 160%;
+    background-repeat: no-repeat, repeat-x;
+    border-top: 1px solid rgba(255, 236, 198, 0.5);
+    border-bottom: 1px solid rgba(92, 54, 22, 0.35);
   }
 
   /* ==========================================================================
