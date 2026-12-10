@@ -472,42 +472,68 @@ function renderOgShell(
 
 function templateOgCover(ctx: AssetContext): string {
   const extraCss = `
-.home-poster-frame {
-  position: relative;
-  width: 100%;
-  padding: 12px;
+.home-portrait-card {
+  width: 446px;
+  padding: 14px;
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
 }
 
-.home-poster-art {
+.home-portrait-photo {
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 400px;
   border-radius: 20px;
   overflow: hidden;
   border: 1.5px solid var(--color-border);
   background: var(--color-cream-muted);
 }
 
-.home-poster-art img {
+.home-portrait-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center center;
+  object-position: center 14%;
   display: block;
 }
 
-.home-cjk-badge {
-  position: absolute;
-  top: 26px;
-  right: 26px;
-  padding: 10px 20px;
-  border-radius: 16px;
-  background: rgba(255, 253, 249, 0.96);
-  border: 2px solid #F2B5B0;
-  box-shadow: 0 10px 22px -10px rgba(58, 38, 24, 0.35);
-  color: var(--color-coral-ink);
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.1;
+.home-portrait-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 8px 4px;
+}
+
+.home-portrait-name {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--color-ink);
+}
+
+.home-portrait-sub {
+  margin-top: 2px;
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-ink-secondary);
+}
+
+.home-portrait-boba {
+  width: 58px;
+  height: 58px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-portrait-boba svg {
+  width: 58px;
+  height: 58px;
 }
 `;
   const leftBodyHtml = `
@@ -518,16 +544,22 @@ function templateOgCover(ctx: AssetContext): string {
 <div class="poster-cta">Free 30-Min Call</div>
 `;
   const rightHtml = `
-<div class="poster-card home-poster-frame">
-  <div class="home-poster-art">
-    <img src="${ctx.taipeiTeaUri}" alt="Taipei tea street illustration" />
+<div class="poster-card home-portrait-card">
+  <div class="home-portrait-photo">
+    <img src="${ctx.inesPortraitUri}" alt="Ines portrait" />
   </div>
-  <div class="home-cjk-badge cjk">珍珠奶茶</div>
+  <div class="home-portrait-caption">
+    <div>
+      <div class="home-portrait-name">Ines</div>
+      <div class="home-portrait-sub">Born &amp; raised in Taiwan</div>
+    </div>
+    <div class="home-portrait-boba">${ctx.boba["boba-waving"]}</div>
+  </div>
 </div>
 `;
   return renderOgShell(ctx, {
     mascotKey: "boba-waving",
-    gridColumns: "0.94fr 1.06fr",
+    gridColumns: "1.08fr 0.92fr",
     extraCss,
     leftBodyHtml,
     rightHtml,
@@ -577,8 +609,8 @@ function templateOgClasses(ctx: AssetContext): string {
 `;
   const leftBodyHtml = `
 <div class="poster-copy">
-  <h1 class="poster-headline">5 Mandarin Classes.</h1>
-  <p class="poster-subline">1-on-1 live lessons on Zoom</p>
+  <h1 class="poster-headline">1-on-1 Mandarin Classes.</h1>
+  <p class="poster-subline">5 tailored focus areas on Zoom</p>
 </div>
 <div class="poster-pills">
   <span class="poster-pill-coral">Travel &amp; Daily Life</span>
