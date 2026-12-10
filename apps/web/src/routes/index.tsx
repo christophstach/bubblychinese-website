@@ -1,9 +1,22 @@
-import { Badge, type BadgeTone, BobaMascot, buttonClasses, SectionHeader } from "@bubblychinese/ui";
+import {
+  Badge,
+  type BadgeTone,
+  BobaMascot,
+  type BobaMood,
+  buttonClasses,
+  SectionHeader,
+} from "@bubblychinese/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { BookingCta } from "../components/BookingCta";
 import { WaveDivider } from "../components/WaveDivider";
-import { HOME_PATHWAYS, INES_PROFILE, SITE_META, TESTIMONIALS } from "../data/content";
+import {
+  CLASS_TOPICS,
+  HOME_PATHWAYS,
+  INES_PROFILE,
+  SITE_META,
+  TESTIMONIALS,
+} from "../data/content";
 import { getCalendlyIntroUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
@@ -13,9 +26,26 @@ export const Route = createFileRoute("/")({
 });
 
 const TESTIMONIAL_TONES: readonly BadgeTone[] = ["mango", "coral", "matcha", "caramel"];
+const FEATURED_TOPIC_TONES: readonly BadgeTone[] = ["mango", "matcha", "coral"];
+const FEATURED_TOPICS = CLASS_TOPICS.filter(
+  (topic) =>
+    topic.id === "survival-chinese" ||
+    topic.id === "decode-hanzi" ||
+    topic.id === "topical-chinese",
+);
 
 function testimonialBadgeTone(index: number): BadgeTone {
   return TESTIMONIAL_TONES[index % TESTIMONIAL_TONES.length] ?? "mango";
+}
+
+function featuredTopicTone(index: number): BadgeTone {
+  return FEATURED_TOPIC_TONES[index % FEATURED_TOPIC_TONES.length] ?? "mango";
+}
+
+function pathwayMascotMood(id: string): BobaMood {
+  if (id === "classes") return "studying";
+  if (id === "pricing") return "happy";
+  return "waving";
 }
 
 function HomePage() {
@@ -135,9 +165,12 @@ function HomePage() {
             <For each={HOME_PATHWAYS}>
               {(item) => (
                 <li class="bc-pathways__item">
-                  <span class="bc-pathways__index" aria-hidden="true">
-                    {item.step}
-                  </span>
+                  <div class="bc-pathways__top">
+                    <span class="bc-pathways__index" aria-hidden="true">
+                      {item.step}
+                    </span>
+                    <BobaMascot mood={pathwayMascotMood(item.id)} size={52} />
+                  </div>
                   <h3 class="bc-pathways__title">{item.title}</h3>
                   <p class="bc-pathways__desc">{item.description}</p>
                   <Link id={`home-pathway-${item.id}`} to={item.to} class="bc-pathways__link">
@@ -154,63 +187,120 @@ function HomePage() {
       </section>
       <WaveDivider tone="honey" flip />
 
-      {/* Student Stories */}
-      <section aria-labelledby="testimonials-heading" class="bc-container bc-section">
+      {/* Featured Focus Areas */}
+      <section aria-labelledby="home-topics-heading" class="bc-container bc-section">
         <SectionHeader
-          eyebrow="Student Stories"
-          title="Happy learners around the world"
+          eyebrow="What You’ll Practice"
+          title="Real-life Mandarin for every adventure"
           align="center"
-          headingId="testimonials-heading"
+          headingId="home-topics-heading"
         />
 
-        <div class="bc-testimonials__grid">
-          <For each={TESTIMONIALS}>
-            {(item, index) => (
-              <article class="bc-testimonials__card">
-                <div>
-                  <div class="bc-testimonials__header">
-                    <span class="bc-testimonials__quote-mark" aria-hidden="true">
-                      “
+        <div class="bc-topics-preview">
+          <For each={FEATURED_TOPICS}>
+            {(topic, index) => (
+              <article class="bc-topics-preview__card">
+                <picture class="bc-topics-preview__thumb">
+                  <source type="image/webp" srcset={topic.imageWebp} />
+                  <img
+                    src={topic.imageJpg}
+                    width={640}
+                    height={480}
+                    loading="lazy"
+                    decoding="async"
+                    alt={topic.imageAlt}
+                    class="bc-topics-preview__img"
+                  />
+                </picture>
+                <div class="bc-topics-preview__body">
+                  <Badge tone={featuredTopicTone(index())}>{topic.levelSummary}</Badge>
+                  <h3 class="bc-topics-preview__title">{topic.title}</h3>
+                  <p class="bc-topics-preview__desc">{topic.summary}</p>
+                  <Link id={`home-topic-${topic.id}`} to="/classes" class="bc-pathways__link">
+                    <span>Explore {topic.title}</span>
+                    <span class="bc-pathways__arrow" aria-hidden="true">
+                      →
                     </span>
-                    <Badge tone={testimonialBadgeTone(index())}>{item.detail}</Badge>
-                  </div>
-                  <blockquote class="bc-testimonials__quote">“{item.quote}”</blockquote>
-                </div>
-                <div class="bc-testimonials__footer">
-                  <picture class="bc-testimonials__avatar-wrap">
-                    <source type="image/webp" srcset={item.avatarWebp} />
-                    <img
-                      src={item.avatarJpg}
-                      width={52}
-                      height={52}
-                      loading="lazy"
-                      decoding="async"
-                      alt={item.avatarAlt}
-                      class="bc-testimonials__avatar"
-                    />
-                  </picture>
-                  <div class="bc-testimonials__identity">
-                    <p class="bc-testimonials__author">{item.author}</p>
-                    <p class="bc-testimonials__meta">{item.role}</p>
-                  </div>
+                  </Link>
                 </div>
               </article>
             )}
           </For>
         </div>
 
-        <p class="bc-testimonials__more">
-          <a
-            id="home-linkedin-recommendations"
-            href={SITE_META.linkedinRecommendationsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="bc-inline-link"
+        <div class="bc-topics-preview__actions">
+          <Link
+            id="home-topics-all"
+            to="/classes"
+            class={buttonClasses({ variant: "secondary", size: "md" })}
           >
-            Read more recommendations on LinkedIn ↗
-          </a>
-        </p>
+            <span>See All 5 Focus Areas</span>
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       </section>
+
+      {/* Student Stories */}
+      <WaveDivider tone="honey" />
+      <section aria-labelledby="testimonials-heading" class="bc-section bc-section--tinted">
+        <div class="bc-container">
+          <SectionHeader
+            eyebrow="Student Stories"
+            title="Happy learners around the world"
+            align="center"
+            headingId="testimonials-heading"
+          />
+
+          <div class="bc-testimonials__grid">
+            <For each={TESTIMONIALS}>
+              {(item, index) => (
+                <article class="bc-testimonials__card">
+                  <div>
+                    <div class="bc-testimonials__header">
+                      <span class="bc-testimonials__quote-mark" aria-hidden="true">
+                        “
+                      </span>
+                      <Badge tone={testimonialBadgeTone(index())}>{item.detail}</Badge>
+                    </div>
+                    <blockquote class="bc-testimonials__quote">“{item.quote}”</blockquote>
+                  </div>
+                  <div class="bc-testimonials__footer">
+                    <picture class="bc-testimonials__avatar-wrap">
+                      <source type="image/webp" srcset={item.avatarWebp} />
+                      <img
+                        src={item.avatarJpg}
+                        width={52}
+                        height={52}
+                        loading="lazy"
+                        decoding="async"
+                        alt={item.avatarAlt}
+                        class="bc-testimonials__avatar"
+                      />
+                    </picture>
+                    <div class="bc-testimonials__identity">
+                      <p class="bc-testimonials__author">{item.author}</p>
+                      <p class="bc-testimonials__meta">{item.role}</p>
+                    </div>
+                  </div>
+                </article>
+              )}
+            </For>
+          </div>
+
+          <p class="bc-testimonials__more">
+            <a
+              id="home-linkedin-recommendations"
+              href={SITE_META.linkedinRecommendationsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="bc-inline-link"
+            >
+              Read more recommendations on LinkedIn ↗
+            </a>
+          </p>
+        </div>
+      </section>
+      <WaveDivider tone="honey" flip />
 
       <BookingCta idPrefix="home-cta" />
     </div>
