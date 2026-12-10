@@ -299,6 +299,14 @@
     border-color: color-mix(in srgb, var(--color-matcha) 35%, var(--color-border));
   }
 
+  .bc-pathways__top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
   .bc-pathways__index,
   .bc-pillars__index {
     display: inline-flex;
@@ -375,6 +383,94 @@
 
   .bc-pathways__link:hover .bc-pathways__arrow {
     transform: translateX(4px);
+  }
+
+  /* ==========================================================================
+     Home — Featured Focus Areas Preview
+     ========================================================================== */
+  .bc-topics-preview {
+    margin-top: var(--space-10);
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  @media (min-width: 768px) {
+    .bc-topics-preview {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .bc-topics-preview__card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: var(--radius-2xl);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+    transition:
+      transform var(--duration-base) var(--ease-bounce),
+      box-shadow var(--duration-base) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-topics-preview__card:hover {
+    transform: translateY(-4px);
+    border-color: var(--color-mango);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .bc-topics-preview__thumb {
+    display: block;
+    overflow: hidden;
+    border-bottom: 1px solid var(--color-border);
+    background-color: var(--color-cream-muted);
+  }
+
+  .bc-topics-preview__img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    transition: transform var(--duration-base) var(--ease-out);
+  }
+
+  .bc-topics-preview__card:hover .bc-topics-preview__img {
+    transform: scale(1.04);
+  }
+
+  .bc-topics-preview__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--space-6);
+  }
+
+  .bc-topics-preview__title {
+    margin-top: var(--space-3);
+    font-family: var(--font-serif);
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 1;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: var(--leading-snug);
+    color: var(--color-ink);
+  }
+
+  .bc-topics-preview__desc {
+    margin-top: var(--space-2);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: var(--leading-relaxed);
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-topics-preview__actions {
+    margin-top: var(--space-8);
+    display: flex;
+    justify-content: center;
   }
 
   /* ==========================================================================
@@ -631,11 +727,18 @@
   }
 
   .bc-app-strip__thumb {
-    width: 4.75rem;
-    height: 3.5rem;
-    border-radius: var(--radius-md);
+    width: 5.5rem;
+    height: 4.125rem;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--color-border);
     object-fit: cover;
+  }
+
+  @media (min-width: 640px) {
+    .bc-app-strip__thumb {
+      width: 6.75rem;
+      height: 5.0625rem;
+    }
   }
 
   .bc-app-strip__copy {

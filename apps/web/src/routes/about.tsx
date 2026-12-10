@@ -1,4 +1,4 @@
-import { SectionHeader } from "@bubblychinese/ui";
+import { BobaMascot, type BobaMood, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { BookingCta } from "../components/BookingCta";
@@ -11,6 +11,12 @@ import { useSiteOrigin } from "../lib/site-origin";
 export const Route = createFileRoute("/about")({
   component: AboutPage,
 });
+
+const PILLAR_MOODS: readonly BobaMood[] = ["waving", "studying", "happy"];
+
+function pillarMascotMood(index: number): BobaMood {
+  return PILLAR_MOODS[index % PILLAR_MOODS.length] ?? "happy";
+}
 
 function AboutPage() {
   const origin = useSiteOrigin();
@@ -135,9 +141,12 @@ function AboutPage() {
             <For each={INES_PROFILE.expectations}>
               {(item, index) => (
                 <li class="bc-pillars__item">
-                  <span class="bc-pillars__index" aria-hidden="true">
-                    {String(index() + 1).padStart(2, "0")}
-                  </span>
+                  <div class="bc-pathways__top">
+                    <span class="bc-pillars__index" aria-hidden="true">
+                      {String(index() + 1).padStart(2, "0")}
+                    </span>
+                    <BobaMascot mood={pillarMascotMood(index())} size={50} />
+                  </div>
                   <h3 class="bc-pillars__title">{item.title}</h3>
                   <p class="bc-pillars__desc">{item.description}</p>
                 </li>

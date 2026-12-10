@@ -142,7 +142,7 @@ function ClassesPage() {
               height={72}
               loading="lazy"
               decoding="async"
-              alt="Watercolor illustration of a cozy Taiwanese tea shop from the Bubbly Chinese Academy reading app"
+              alt="Bright editorial gouache illustration of a sunny coral-and-mango striped Taiwanese bubble tea and story shop with an orange tabby cat, iced boba milk teas, pineapple cakes, and an open storybook"
               class="bc-app-strip__thumb"
             />
           </picture>

@@ -114,9 +114,9 @@ async function loadAssetContext(): Promise<AssetContext> {
     inesPortraitUri,
     boba,
   ] = await Promise.all([
-    fileToDataUri(path.join(FONTS_FRAUNCES_DIR, "fraunces-latin-wght-normal.woff2"), "font/woff2"),
+    fileToDataUri(path.join(FONTS_FRAUNCES_DIR, "fraunces-latin-full-normal.woff2"), "font/woff2"),
     fileToDataUri(
-      path.join(FONTS_FRAUNCES_DIR, "fraunces-latin-ext-wght-normal.woff2"),
+      path.join(FONTS_FRAUNCES_DIR, "fraunces-latin-ext-full-normal.woff2"),
       "font/woff2",
     ),
     fileToDataUri(
@@ -192,23 +192,29 @@ function buildBaseCss(ctx: AssetContext, width: number, height: number): string 
 }
 
 :root {
-  --color-cream: #FAF6EE;
-  --color-cream-muted: #F3EBDC;
-  --color-surface: #FFFDF9;
-  --color-surface-tint: #F8F2E7;
-  --color-border: #E8DEC9;
-  --color-border-strong: #D4C3A6;
-  --color-ink: #3A2618;
-  --color-ink-secondary: #6B5442;
-  --color-ink-muted: #6D5746;
-  --color-caramel: #A9753E;
-  --color-caramel-dark: #8C5E2E;
-  --color-caramel-ink: #734C24;
-  --color-caramel-soft: #F4E6D3;
-  --color-coral: #E0483E;
-  --color-coral-dark: #C7372E;
-  --color-coral-ink: #A62820;
-  --color-coral-soft: #FDECEB;
+  --color-cream: #FFFBF3;
+  --color-cream-muted: #FFF1DB;
+  --color-surface: #FFFFFF;
+  --color-surface-tint: #FFF6E6;
+  --color-border: #F0DEC2;
+  --color-border-strong: #E3C89E;
+  --color-ink: #351F14;
+  --color-ink-secondary: #664836;
+  --color-ink-muted: #6C4F3D;
+  --color-caramel: #C87D28;
+  --color-caramel-dark: #945613;
+  --color-caramel-ink: #764615;
+  --color-caramel-soft: #FBE8CE;
+  --color-coral: #FF5A4E;
+  --color-coral-dark: #D8392B;
+  --color-coral-ink: #B3261E;
+  --color-coral-soft: #FFE7E3;
+  --color-mango: #FFC940;
+  --color-mango-soft: #FFF2C2;
+  --color-mango-ink: #7A4800;
+  --color-matcha: #3BA368;
+  --color-matcha-soft: #DFF5E8;
+  --color-matcha-ink: #1B603A;
   --color-success: #2F6B47;
   --color-success-soft: #EAF5EE;
 
@@ -236,6 +242,13 @@ html, body {
 
 .cjk {
   font-family: var(--font-cjk);
+}
+
+h1, h2, h3, .serif, .poster-brand, .poster-headline, .home-portrait-name,
+.price-tile__num, .price-highlight__num, .yt-title, .li-title,
+.ig-brand-name, .ig-title, .ig-caption-name, .story-brand-name,
+.story-headline, .story-caption-title {
+  font-variation-settings: "SOFT" 100, "WONK" 1;
 }
 
 .serif {
@@ -296,9 +309,9 @@ function renderOgShell(
   align-items: center;
   gap: 38px;
   background:
-    radial-gradient(circle at 92% 10%, rgba(224, 72, 62, 0.11) 0%, transparent 44%),
-    radial-gradient(circle at 8% 92%, rgba(169, 117, 62, 0.14) 0%, transparent 48%),
-    linear-gradient(155deg, #FAF6EE 0%, #F3EADF 100%);
+    radial-gradient(circle at 86% 18%, rgba(255, 216, 107, 0.42) 0%, transparent 46%),
+    radial-gradient(circle at 12% 88%, rgba(255, 180, 168, 0.30) 0%, transparent 48%),
+    linear-gradient(155deg, #FFFBF3 0%, #FFF1DB 100%);
 }
 
 .og-poster-canvas::after {
@@ -308,7 +321,7 @@ function renderOgShell(
   right: 0;
   bottom: 0;
   height: 8px;
-  background: linear-gradient(90deg, var(--color-caramel) 0%, var(--color-coral) 55%, var(--color-caramel) 100%);
+  background: linear-gradient(90deg, #FFC940 0%, #FF5A4E 55%, #3BA368 100%);
 }
 
 .og-poster-left {
@@ -338,9 +351,9 @@ function renderOgShell(
   width: 58px;
   height: 58px;
   border-radius: 9999px;
-  background: var(--color-surface);
-  border: 2px solid var(--color-border-strong);
-  box-shadow: 0 4px 10px rgba(58, 38, 24, 0.09);
+  background: var(--color-mango-soft);
+  border: 2px solid var(--color-mango);
+  box-shadow: 0 4px 10px rgba(53, 31, 20, 0.09);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -356,7 +369,7 @@ function renderOgShell(
 .poster-brand {
   font-family: var(--font-serif);
   font-size: 31px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--color-ink);
 }
@@ -371,7 +384,7 @@ function renderOgShell(
   margin: 0;
   font-family: var(--font-serif);
   font-size: 64px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.04;
   letter-spacing: -0.025em;
   color: var(--color-ink);
@@ -403,7 +416,7 @@ function renderOgShell(
   font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  box-shadow: 0 10px 24px -8px rgba(199, 55, 46, 0.55);
+  box-shadow: 0 6px 0 #A8251A, 0 12px 24px -8px rgba(216, 57, 43, 0.50);
 }
 
 .poster-pill-coral {
@@ -577,7 +590,7 @@ function templateOgClasses(ctx: AssetContext): string {
   justify-content: center;
   padding: 28px;
   background:
-    radial-gradient(circle at 50% 54%, #FAF0E2 0%, #FFFDF9 70%);
+    radial-gradient(circle at 50% 54%, var(--color-mango-soft) 0%, #FFFFFF 72%);
 }
 
 .classes-poster-mascot {
@@ -729,9 +742,9 @@ function templateOgPricing(ctx: AssetContext): string {
 .price-highlight {
   padding: 28px 30px;
   border-radius: 26px;
-  background: linear-gradient(135deg, #FFFDF9 0%, #FAF0E2 100%);
-  border: 2.5px solid var(--color-caramel);
-  box-shadow: 0 16px 34px -14px rgba(169, 117, 62, 0.36);
+  background: linear-gradient(135deg, var(--color-mango-soft) 0%, #FFEBE7 100%);
+  border: 2.5px solid var(--color-mango);
+  box-shadow: 0 16px 34px -14px rgba(200, 125, 40, 0.34);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -827,18 +840,18 @@ function templateProfileAvatarBoba(ctx: AssetContext): string {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(circle at 50% 42%, #FFFDF9 0%, #FAF6EE 54%, #EFE3D0 100%);
+    radial-gradient(circle at 50% 42%, #FFFBF3 0%, #FFF2C2 60%, #FFE7E3 100%);
 }
 
 .avatar-medallion {
   width: 860px;
   height: 860px;
   border-radius: 9999px;
-  background: #FFFDF9;
-  border: 14px solid #E5D4BA;
+  background: #FFFFFF;
+  border: 14px solid #FFC940;
   box-shadow:
-    inset 0 0 0 6px #FAF6EE,
-    0 24px 60px -20px rgba(58, 38, 24, 0.22);
+    inset 0 0 0 6px #FFF8DF,
+    0 24px 60px -20px rgba(53, 31, 20, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -870,9 +883,9 @@ function templateProfileAvatarInes(ctx: AssetContext): string {
   align-items: center;
   justify-content: center;
   background:
-    radial-gradient(circle at 30% 20%, rgba(224, 72, 62, 0.10) 0%, transparent 48%),
-    radial-gradient(circle at 80% 85%, rgba(169, 117, 62, 0.16) 0%, transparent 52%),
-    linear-gradient(155deg, #FAF6EE 0%, #EFE4D2 100%);
+    radial-gradient(circle at 30% 20%, rgba(255, 216, 107, 0.42) 0%, transparent 48%),
+    radial-gradient(circle at 80% 85%, rgba(255, 180, 168, 0.36) 0%, transparent 52%),
+    linear-gradient(155deg, #FFFBF3 0%, #FFF1DB 100%);
 }
 
 .ines-circle-frame {
@@ -880,9 +893,9 @@ function templateProfileAvatarInes(ctx: AssetContext): string {
   height: 960px;
   border-radius: 9999px;
   padding: 16px;
-  background: #FFFDF9;
-  border: 10px solid #DECBB0;
-  box-shadow: 0 24px 60px -20px rgba(58, 38, 24, 0.26);
+  background: #FFFFFF;
+  border: 10px solid #FFC940;
+  box-shadow: 0 24px 60px -20px rgba(53, 31, 20, 0.24);
 }
 
 .ines-photo-mask {
@@ -908,9 +921,9 @@ function templateProfileAvatarInes(ctx: AssetContext): string {
   width: 186px;
   height: 186px;
   border-radius: 9999px;
-  background: #FFFDF9;
-  border: 8px solid #DECBB0;
-  box-shadow: 0 14px 32px -10px rgba(58, 38, 24, 0.30);
+  background: #FFF2C2;
+  border: 8px solid #FFC940;
+  box-shadow: 0 14px 32px -10px rgba(53, 31, 20, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -944,9 +957,9 @@ function templateYoutubeBanner(ctx: AssetContext): string {
   width: 2560px;
   height: 1440px;
   background:
-    radial-gradient(circle at 82% 24%, rgba(224, 72, 62, 0.12) 0%, transparent 40%),
-    radial-gradient(circle at 18% 78%, rgba(169, 117, 62, 0.16) 0%, transparent 44%),
-    linear-gradient(155deg, #FAF6EE 0%, #F1E6D4 100%);
+    radial-gradient(circle at 82% 24%, rgba(255, 216, 107, 0.42) 0%, transparent 42%),
+    radial-gradient(circle at 18% 78%, rgba(255, 180, 168, 0.34) 0%, transparent 46%),
+    linear-gradient(155deg, #FFFBF3 0%, #FFF1DB 100%);
 }
 
 /* Subtle decorative framing spanning TV & desktop zones without interfering with text */
@@ -1115,9 +1128,9 @@ function templateLinkedinBanner(ctx: AssetContext): string {
   width: 1584px;
   height: 396px;
   background:
-    radial-gradient(circle at 92% 18%, rgba(224, 72, 62, 0.11) 0%, transparent 38%),
-    radial-gradient(circle at 22% 84%, rgba(169, 117, 62, 0.15) 0%, transparent 46%),
-    linear-gradient(155deg, #FAF6EE 0%, #F2E7D5 100%);
+    radial-gradient(circle at 92% 18%, rgba(255, 216, 107, 0.40) 0%, transparent 40%),
+    radial-gradient(circle at 22% 84%, rgba(255, 180, 168, 0.30) 0%, transparent 46%),
+    linear-gradient(155deg, #FFFBF3 0%, #FFF1DB 100%);
   display: flex;
   align-items: center;
   padding: 32px 64px 32px 430px;
@@ -1130,7 +1143,7 @@ function templateLinkedinBanner(ctx: AssetContext): string {
   right: 0;
   bottom: 0;
   height: 6px;
-  background: linear-gradient(90deg, var(--color-caramel) 0%, var(--color-coral) 55%, var(--color-caramel) 100%);
+  background: linear-gradient(90deg, #FFC940 0%, #FF5A4E 55%, #3BA368 100%);
 }
 
 .li-content {
@@ -1244,9 +1257,9 @@ function templateInstagramPostIntro(ctx: AssetContext): string {
   flex-direction: column;
   justify-content: space-between;
   background:
-    radial-gradient(circle at 90% 10%, rgba(224, 72, 62, 0.11) 0%, transparent 42%),
-    radial-gradient(circle at 12% 88%, rgba(169, 117, 62, 0.14) 0%, transparent 48%),
-    linear-gradient(155deg, #FAF6EE 0%, #F4ECE0 100%);
+    radial-gradient(circle at 90% 10%, rgba(255, 216, 107, 0.40) 0%, transparent 44%),
+    radial-gradient(circle at 12% 88%, rgba(255, 180, 168, 0.30) 0%, transparent 48%),
+    linear-gradient(155deg, #FFFBF3 0%, #FFF1DB 100%);
 }
 
 .ig-post::after {
@@ -1256,7 +1269,7 @@ function templateInstagramPostIntro(ctx: AssetContext): string {
   right: 0;
   bottom: 0;
   height: 8px;
-  background: linear-gradient(90deg, var(--color-caramel) 0%, var(--color-coral) 55%, var(--color-caramel) 100%);
+  background: linear-gradient(90deg, #FFC940 0%, #FF5A4E 55%, #3BA368 100%);
 }
 
 .ig-top {
@@ -1456,7 +1469,7 @@ function templateInstagramPostIntro(ctx: AssetContext): string {
   <section class="ig-hero-copy">
     <p class="ig-eyebrow">1-on-1 Mandarin Coaching · From Taiwan</p>
     <h1 class="ig-title">Learn real-life Chinese, fun and fast with Ines.</h1>
-    <p class="ig-sub">Warm 1-on-1 Zoom classes paired with our calm story-driven reading app.</p>
+    <p class="ig-sub">Upbeat 1-on-1 Zoom classes paired with our fun story-driven reading app.</p>
   </section>
 
   <section class="ig-feature-card">
@@ -1498,9 +1511,9 @@ function templateInstagramStoryIntro(ctx: AssetContext): string {
   flex-direction: column;
   justify-content: space-between;
   background:
-    radial-gradient(circle at 86% 18%, rgba(224, 72, 62, 0.13) 0%, transparent 40%),
-    radial-gradient(circle at 14% 82%, rgba(169, 117, 62, 0.16) 0%, transparent 44%),
-    linear-gradient(160deg, #FAF6EE 0%, #F2E7D5 100%);
+    radial-gradient(circle at 86% 18%, rgba(255, 216, 107, 0.42) 0%, transparent 42%),
+    radial-gradient(circle at 14% 82%, rgba(255, 180, 168, 0.34) 0%, transparent 46%),
+    linear-gradient(160deg, #FFFBF3 0%, #FFF1DB 100%);
 }
 
 .story-header {

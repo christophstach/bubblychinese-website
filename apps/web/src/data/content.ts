@@ -175,7 +175,7 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     imageWebp: "/images/classes/survival-chinese.webp",
     imageJpg: "/images/classes/survival-chinese.jpg",
     imageAlt:
-      "Warm watercolor illustration of a cozy Taiwanese night market stall with glowing lanterns, xiaolongbao, pearl milk tea, mango shaved ice, and Taipei 101 in the distance",
+      "Bright editorial gouache illustration of a sunlit Taiwanese night market street with coral and mango lanterns, Taipei 101 in the blue sky, steaming xiaolongbao, iced pearl milk teas, and golden mango shaved ice",
   },
   {
     id: "general-mandarin",
@@ -185,7 +185,7 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     imageWebp: "/images/classes/general-mandarin.webp",
     imageJpg: "/images/classes/general-mandarin.jpg",
     imageAlt:
-      "Warm watercolor illustration of a sunlit Taiwanese study desk with stacked Mandarin textbooks, an open notebook, fountain pen, and steaming tea beside an open window",
+      "Bright editorial gouache illustration of a sunlit Taipei study desk beside an open window with cherry blossoms and tiled roofs, colorful notebooks, highlighters, an iced boba tea, and a monstera plant",
   },
   {
     id: "decode-hanzi",
@@ -196,7 +196,7 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     imageWebp: "/images/classes/decode-hanzi.webp",
     imageJpg: "/images/classes/decode-hanzi.jpg",
     imageAlt:
-      "Warm watercolor illustration of Chinese character study cards showing Traditional Hanzi radicals beside a bamboo calligraphy brush and inkstone",
+      "Bright editorial gouache illustration of four pastel flash cards showing Traditional Hanzi characters with icons (wood, water, bright, tea) beside a coral brush pen, yellow highlighter, and iced boba milk tea",
   },
   {
     id: "business-chinese",
@@ -207,7 +207,7 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     imageWebp: "/images/classes/business-chinese.webp",
     imageJpg: "/images/classes/business-chinese.jpg",
     imageAlt:
-      "Warm watercolor illustration of two professionals smiling and shaking hands across a sunny Taipei studio table with a laptop, notebook, and tea",
+      "Bright editorial gouache illustration of two smiling professionals collaborating over a laptop, colorful sticky notes, and iced bubble tea in a sunlit Taipei studio cafe",
   },
   {
     id: "topical-chinese",
@@ -218,7 +218,7 @@ export const CLASS_TOPICS: readonly ClassTopic[] = [
     imageWebp: "/images/classes/topical-chinese.webp",
     imageJpg: "/images/classes/topical-chinese.jpg",
     imageAlt:
-      "Warm watercolor illustration of two friends talking warmly at an outdoor Taiwanese cafe over milk tea, a folded newspaper, camera, and sketchbook",
+      "Bright editorial gouache illustration of two happy friends laughing at a sunlit outdoor Taipei cafe over pearl milk teas, golden pineapple cakes, a colorful retro camera, and a sketchbook under pink bougainvillea",
   },
 ];
 
