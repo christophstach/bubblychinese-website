@@ -4,13 +4,13 @@ import { For } from "solid-js";
 import { BookingCta } from "../components/BookingCta";
 import { WaveDivider } from "../components/WaveDivider";
 import { APP_MENTION, CLASS_TOPICS } from "../data/content";
-import { ogClassesUrl, taipeiTeaStory480WebpUrl, taipeiTeaStoryJpgUrl } from "../lib/assets";
+import { ogCoursesUrl, taipeiTeaStory480WebpUrl, taipeiTeaStoryJpgUrl } from "../lib/assets";
 import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
-export const Route = createFileRoute("/classes")({
-  component: ClassesPage,
+export const Route = createFileRoute("/courses")({
+  component: CoursesPage,
 });
 
 const TOPIC_TONES: readonly BadgeTone[] = ["mango", "coral", "matcha", "caramel", "mango"];
@@ -19,28 +19,28 @@ function topicBadgeTone(index: number): BadgeTone {
   return TOPIC_TONES[index % TOPIC_TONES.length] ?? "mango";
 }
 
-function ClassesPage() {
+function CoursesPage() {
   const origin = useSiteOrigin();
   const appUrl = getAppUrl();
   const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
-    title: "1-on-1 Mandarin Classes",
+    title: "1-on-1 Mandarin Courses",
     description:
-      "Tailored 50-minute 1-on-1 Mandarin classes on Zoom with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese.",
-    path: "/classes",
-    ogImage: ogClassesUrl,
+      "Tailored 50-minute 1-on-1 Mandarin courses on Zoom with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese.",
+    path: "/courses",
+    ogImage: ogCoursesUrl,
     ogImageAlt:
-      "Bubbly Chinese 1-on-1 Mandarin classes — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
-    jsonLdKey: "jsonld:classes",
+      "Bubbly Chinese 1-on-1 Mandarin courses — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
+    jsonLdKey: "jsonld:courses",
     jsonLd: [
       createBreadcrumbJsonLd(origin, [
         { name: "Home", path: "/" },
-        { name: "Classes", path: "/classes" },
+        { name: "Courses", path: "/courses" },
       ]),
       {
         "@type": "ItemList",
-        name: "Bubbly Chinese 1-on-1 Classes",
+        name: "Bubbly Chinese 1-on-1 Courses",
         itemListElement: CLASS_TOPICS.map((topic, index) => ({
           "@type": "ListItem",
           position: index + 1,
@@ -48,7 +48,7 @@ function ClassesPage() {
             "@type": "Course",
             name: topic.title,
             description: topic.summary,
-            url: `${origin}/classes#${topic.id}`,
+            url: `${origin}/courses#${topic.id}`,
             provider: {
               "@id": `${origin}/#organization`,
             },
@@ -63,7 +63,7 @@ function ClassesPage() {
       <section class="bc-page-header-wrap bc-page-header-wrap--sunny">
         <div class="bc-container">
           <div class="bc-page-header">
-            <p class="bc-eyebrow">1-on-1 Online Classes</p>
+            <p class="bc-eyebrow">1-on-1 Online Courses</p>
             <h1 class="bc-page-title">
               Every lesson is <span class="bc-highlight">tailored to you!</span>
             </h1>
@@ -73,7 +73,7 @@ function ClassesPage() {
             </p>
             <div class="bc-page-actions">
               <a
-                id="classes-header-book"
+                id="courses-header-book"
                 href={calendlyIntroUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -83,7 +83,7 @@ function ClassesPage() {
                 <span aria-hidden="true">↗</span>
               </a>
               <Link
-                id="classes-header-pricing"
+                id="courses-header-pricing"
                 to="/pricing"
                 class={buttonClasses({ variant: "secondary", size: "md" })}
               >
@@ -95,13 +95,13 @@ function ClassesPage() {
       </section>
 
       <WaveDivider tone="honey" />
-      <section aria-labelledby="classes-topics-heading" class="bc-section bc-section--tinted">
+      <section aria-labelledby="courses-topics-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
             eyebrow="Focus Areas"
             title="Five ways we can work together"
             description="Every 50-minute Zoom lesson adapts to your pace—you can follow one structured track or blend topics week by week."
-            headingId="classes-topics-heading"
+            headingId="courses-topics-heading"
           />
 
           <ul class="bc-topics-editorial">
@@ -133,7 +133,7 @@ function ClassesPage() {
       </section>
       <WaveDivider tone="honey" flip />
 
-      <section aria-labelledby="classes-app-heading" class="bc-container bc-section">
+      <section aria-labelledby="courses-app-heading" class="bc-container bc-section">
         <div class="bc-app-strip">
           <picture class="bc-app-strip__media">
             <source type="image/webp" srcset={taipeiTeaStory480WebpUrl} />
@@ -149,14 +149,14 @@ function ClassesPage() {
           </picture>
           <div class="bc-app-strip__copy">
             <p class="bc-eyebrow">{APP_MENTION.eyebrow}</p>
-            <h2 id="classes-app-heading" class="bc-app-strip__name">
+            <h2 id="courses-app-heading" class="bc-app-strip__name">
               {APP_MENTION.name}
             </h2>
             <p class="bc-app-strip__desc">{APP_MENTION.description}</p>
           </div>
           <BobaMascot mood="studying" size={56} class="bc-mascot--bob bc-app-strip__mascot" />
           <a
-            id="classes-app-link"
+            id="courses-app-link"
             href={appUrl}
             target="_blank"
             rel="noopener noreferrer"
@@ -169,7 +169,7 @@ function ClassesPage() {
       </section>
 
       <BookingCta
-        idPrefix="classes-cta"
+        idPrefix="courses-cta"
         title="Not sure where to start?"
         description="Let’s chat! We’ll pick the right focus together on a fun, zero-pressure 30-minute free intro call on Zoom."
       />

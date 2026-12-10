@@ -579,7 +579,7 @@ function templateOgCover(ctx: AssetContext): string {
   });
 }
 
-function templateOgClasses(ctx: AssetContext): string {
+function templateOgCourses(ctx: AssetContext): string {
   const extraCss = `
 .classes-poster-card {
   position: relative;
@@ -622,7 +622,7 @@ function templateOgClasses(ctx: AssetContext): string {
 `;
   const leftBodyHtml = `
 <div class="poster-copy">
-  <h1 class="poster-headline">1-on-1 Mandarin Classes.</h1>
+  <h1 class="poster-headline">1-on-1 Mandarin Courses.</h1>
   <p class="poster-subline">5 tailored focus areas on Zoom</p>
 </div>
 <div class="poster-pills">
@@ -1960,11 +1960,11 @@ async function main(): Promise<void> {
       html: templateOgCover(ctx),
     },
     {
-      targetPath: path.join(WEB_IMAGES_DIR, "og-classes.jpg"),
+      targetPath: path.join(WEB_IMAGES_DIR, "og-courses.jpg"),
       width: 1200,
       height: 630,
       format: "JPEG",
-      html: templateOgClasses(ctx),
+      html: templateOgCourses(ctx),
     },
     {
       targetPath: path.join(WEB_IMAGES_DIR, "og-about.jpg"),

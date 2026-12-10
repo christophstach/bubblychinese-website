@@ -36,21 +36,21 @@ Always run `pnpm check` before concluding code changes.
 
 Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`.
 
-| Path                                   | Responsibility                                                                                                                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/src/data/content.ts`         | Single source of truth for all site copy: `SITE_META`, `INES_PROFILE`, `HOME_PATHWAYS`, `CLASS_TOPICS`, `APP_MENTION`, `PRICING_TIERS`, `TESTIMONIALS`, `FAQS`                                    |
-| `apps/web/src/routes/`                 | File-based TanStack Router routes: `__root.tsx`, `index.tsx`, `classes.tsx`, `pricing.tsx`, `about.tsx`, `imprint.tsx`, `privacy.tsx`                                                             |
-| `apps/web/src/routeTree.gen.ts`        | Auto-generated route tree — **never hand-edit**                                                                                                                                                   |
-| `apps/web/src/components/`             | App components: `SiteHeader`, `SiteFooter`, `BookingCta`, `PricingGrid`, `YouTubeFacade`                                                                                                          |
-| `apps/web/src/lib/`                    | `env.ts` (`VITE_*` getters, Calendly URLs), `seo.ts` (`usePageSeo`, `createBreadcrumbJsonLd`), `seo-meta.ts`, `site-origin.tsx`                                                                   |
-| `apps/web/src/server/middleware.ts`    | `StartMiddleware`: 308 legacy route redirects (`/courses` -> `/classes`, `/book` -> `/pricing`) and trailing-slash redirects, `/robots.txt`, `/sitemap.xml`, security/cache headers               |
-| `apps/web/src/server/http.ts`          | `readRuntimeEnv`, CSP & security/cache headers (`applySecurityAndCacheHeaders`), `buildLegacyRouteRedirect`, hardcoded `SITEMAP_PATHS` / `SITEMAP_LASTMOD`, `robots.txt` / `sitemap.xml` builders |
-| `apps/web/src/server/render-setup.tsx` | Per-request SSR memory-history router + HTTP 404 detection                                                                                                                                        |
-| `apps/web/src/document.tsx`            | HTML shell, `?url` preloads for `@fontsource-variable/fraunces` & `plus-jakarta-sans` (`latin` subsets)                                                                                           |
-| `apps/web/src/styles/`                 | `app.css` (imported in `__root.tsx`), `fonts.css` (`latin` + `latin-ext` `@font-face` rules for Pinyin tone marks), `layout.css`, `sections.css`, `pages.css`                                     |
-| `apps/web/public/_headers`             | Cache and security headers for static assets                                                                                                                                                      |
-| `packages/ui` (`@bubblychinese/ui`)    | Source-only UI primitives (`Button`, `buttonClasses`, `Card`, `Badge`, `SectionHeader`, `Accordion`, `BobaMascot`) + CSS exports (`./tokens.css`, `./components.css`)                             |
-| `infra/src/alchemy.run.ts`             | Alchemy v2 Cloudflare Workers deployment of `apps/web/.output/` (`nodejs_compat`, `runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"]`)                                                    |
+| Path                                   | Responsibility                                                                                                                                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/data/content.ts`         | Single source of truth for all site copy: `SITE_META`, `INES_PROFILE`, `HOME_FEATURES`, `HOME_PATHWAYS`, `CLASS_TOPICS`, `APP_MENTION`, `PRICING_TIERS`, `TESTIMONIALS`, `FAQS`                       |
+| `apps/web/src/routes/`                 | File-based TanStack Router routes: `__root.tsx`, `index.tsx`, `courses.tsx`, `pricing.tsx`, `about.tsx`, `imprint.tsx`, `privacy.tsx`                                                                 |
+| `apps/web/src/routeTree.gen.ts`        | Auto-generated route tree — **never hand-edit**                                                                                                                                                       |
+| `apps/web/src/components/`             | App components: `SiteHeader`, `SiteFooter`, `BookingCta`, `PricingGrid`, `YouTubeFacade`                                                                                                              |
+| `apps/web/src/lib/`                    | `env.ts` (`VITE_*` getters, Calendly URLs), `seo.ts` (`usePageSeo`, `createBreadcrumbJsonLd`), `seo-meta.ts`, `site-origin.tsx`                                                                       |
+| `apps/web/src/server/middleware.ts`    | `StartMiddleware`: trailing-slash redirects, `/robots.txt`, `/sitemap.xml`, security/cache headers                                                                                                    |
+| `apps/web/src/server/http.ts`          | `readRuntimeEnv`, CSP & security/cache headers (`applySecurityAndCacheHeaders`), trailing-slash redirect helper, hardcoded `SITEMAP_PATHS` / `SITEMAP_LASTMOD`, `robots.txt` / `sitemap.xml` builders |
+| `apps/web/src/server/render-setup.tsx` | Per-request SSR memory-history router + HTTP 404 detection                                                                                                                                            |
+| `apps/web/src/document.tsx`            | HTML shell, `?url` preloads for `@fontsource-variable/fraunces` & `plus-jakarta-sans` (`latin` subsets)                                                                                               |
+| `apps/web/src/styles/`                 | `app.css` (imported in `__root.tsx`), `fonts.css` (`latin` + `latin-ext` `@font-face` rules for Pinyin tone marks), `layout.css`, `sections.css`, `pages.css`                                         |
+| `apps/web/public/_headers`             | Cache and security headers for static assets                                                                                                                                                          |
+| `packages/ui` (`@bubblychinese/ui`)    | Source-only UI primitives (`Button`, `buttonClasses`, `Card`, `Badge`, `SectionHeader`, `Accordion`, `BobaMascot`) + CSS exports (`./tokens.css`, `./components.css`)                                 |
+| `infra/src/alchemy.run.ts`             | Alchemy v2 Cloudflare Workers deployment of `apps/web/.output/` (`nodejs_compat`, `runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"]`)                                                        |
 
 ## Bleeding-Edge API Guardrails
 
@@ -78,9 +78,9 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 ## Critical Gotchas & Footguns
 
 1. **Never hand-edit `apps/web/src/routeTree.gen.ts`:** Auto-generated by `@tanstack/router-plugin` during `dev`/`build`.
-2. **Legacy route 308 redirects (`apps/web/src/server/http.ts`):** `/courses` -> `/classes` and `/book` -> `/pricing` redirect permanently (`308`) before trailing-slash normalization.
+2. **Pre-launch clean routing (`apps/web/src/server/http.ts`):** Legacy route 308 redirects were removed pre-launch; only non-root trailing-slash paths redirect (`308`).
 3. **Strict CSP (`apps/web/src/server/http.ts`):** `default-src 'self'`, `script-src 'self' 'unsafe-inline'`, `connect-src 'self'`, `frame-src https://www.youtube-nocookie.com https://www.youtube.com`, `font-src 'self'`. Adding external scripts, APIs, or embeds requires updating the CSP header.
-4. **Hardcoded sitemap (`apps/web/src/server/http.ts`):** `SITEMAP_PATHS` (`["/", "/classes", "/pricing", "/about"]`, excluding `/privacy` and `/imprint`) and `SITEMAP_LASTMOD` are maintained manually — update them if adding indexed public routes.
+4. **Hardcoded sitemap (`apps/web/src/server/http.ts`):** `SITEMAP_PATHS` (`["/", "/courses", "/pricing", "/about"]`, excluding `/privacy` and `/imprint`) and `SITEMAP_LASTMOD` are maintained manually — update them if adding indexed public routes.
 5. **Split HTTP headers:** Static asset headers live in `apps/web/public/_headers`; SSR response headers live in `applySecurityAndCacheHeaders` (`apps/web/src/server/http.ts`). Update both when changing global security headers.
 6. **Non-production indexing block:** Setting `STAGE` to `staging`, `preview`, or `dev` forces `X-Robots-Tag: noindex, nofollow` and `Disallow: /` in `/robots.txt`.
 7. **Source-only `@bubblychinese/ui`:** `packages/ui` has no build step and exports `./src/*` directly; `BobaMascot.tsx` relies on Vite `?url` SVG imports (`packages/ui/src/assets.d.ts`).

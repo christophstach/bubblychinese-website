@@ -1,24 +1,15 @@
-import {
-  Badge,
-  type BadgeTone,
-  BobaMascot,
-  type BobaMood,
-  buttonClasses,
-  SectionHeader,
-} from "@bubblychinese/ui";
+import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
-import { For } from "solid-js";
-import { BookingCta } from "../components/BookingCta";
+import { For, Match, Show, Switch } from "solid-js";
 import { WaveDivider } from "../components/WaveDivider";
+import { HOME_FEATURES, type HomeFeatureItem, SITE_META } from "../data/content";
 import {
-  CLASS_TOPICS,
-  HOME_PATHWAYS,
-  INES_PROFILE,
-  SITE_META,
-  TESTIMONIALS,
-} from "../data/content";
-import { inesPortraitJpgUrl, inesPortraitWebpUrl } from "../lib/assets";
-import { getCalendlyIntroUrl } from "../lib/env";
+  inesHeroModernPngUrl,
+  inesHeroModernWebpUrl,
+  inesHeroTraditionalPngUrl,
+  inesHeroTraditionalWebpUrl,
+} from "../lib/assets";
+import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -26,31 +17,131 @@ export const Route = createFileRoute("/")({
   component: HomePage,
 });
 
-const TESTIMONIAL_TONES: readonly BadgeTone[] = ["mango", "coral", "matcha", "caramel"];
-const FEATURED_TOPIC_TONES: readonly BadgeTone[] = ["mango", "matcha", "coral"];
-const FEATURED_TOPICS = CLASS_TOPICS.filter(
-  (topic) =>
-    topic.id === "survival-chinese" ||
-    topic.id === "decode-hanzi" ||
-    topic.id === "topical-chinese",
-);
-
-function testimonialBadgeTone(index: number): BadgeTone {
-  return TESTIMONIAL_TONES[index % TESTIMONIAL_TONES.length] ?? "mango";
+function FeatureIcon(props: { id: HomeFeatureItem["id"] }) {
+  return (
+    <Switch>
+      <Match when={props.id === "courses"}>
+        <svg class="bc-feature-card__svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect
+            x="3"
+            y="4.5"
+            width="18"
+            height="12.5"
+            rx="2.2"
+            stroke="currentColor"
+            stroke-width="1.8"
+          />
+          <path d="M2 19.5H22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <path d="M10.25 8.5L14.75 10.75L10.25 13V8.5Z" fill="currentColor" />
+        </svg>
+      </Match>
+      <Match when={props.id === "reading-app"}>
+        <svg class="bc-feature-card__svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 6.5C9.6 4.9 6.6 4.5 3.5 5V18C6.6 17.5 9.6 17.9 12 19.5C14.4 17.9 17.4 17.5 20.5 18V5C17.4 4.5 14.4 4.9 12 6.5Z"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          />
+          <path d="M12 6.5V19.5" stroke="currentColor" stroke-width="1.8" />
+        </svg>
+      </Match>
+      <Match when={props.id === "beginner-package"}>
+        <svg class="bc-feature-card__svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 20V11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          <path
+            d="M12 12C12 7.8 8.8 5 4.5 5C4.5 9.2 7.5 12 12 12Z"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M12 13.5C12 9.5 15.2 6.8 19.5 6.8C19.5 10.8 16.5 13.5 12 13.5Z"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </Match>
+      <Match when={props.id === "resources"}>
+        <svg class="bc-feature-card__svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M12 4L3.5 8.5L12 13L20.5 8.5L12 4Z"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M3.5 12.5L12 17L20.5 12.5"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M3.5 16.5L12 21L20.5 16.5"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </Match>
+      <Match when={props.id === "student-login"}>
+        <svg class="bc-feature-card__svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="8.5" r="3.75" stroke="currentColor" stroke-width="1.8" />
+          <path
+            d="M5 19.5C5.9 15.9 8.6 14.2 12 14.2C15.4 14.2 18.1 15.9 19 19.5"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          />
+        </svg>
+      </Match>
+    </Switch>
+  );
 }
 
-function featuredTopicTone(index: number): BadgeTone {
-  return FEATURED_TOPIC_TONES[index % FEATURED_TOPIC_TONES.length] ?? "mango";
-}
-
-function pathwayMascotMood(id: string): BobaMood {
-  if (id === "classes") return "studying";
-  if (id === "pricing") return "happy";
-  return "waving";
+function FeatureCardInner(props: { item: HomeFeatureItem }) {
+  return (
+    <>
+      <span
+        class={`bc-feature-card__icon-wrap bc-feature-card__icon-wrap--${props.item.tone}`}
+        aria-hidden="true"
+      >
+        <FeatureIcon id={props.item.id} />
+      </span>
+      <div class="bc-feature-card__copy">
+        <div class="bc-feature-card__head">
+          <h3 class="bc-feature-card__title">
+            {props.item.title}
+            <Show when={props.item.externalKind === "app"}>
+              <span class="bc-feature-card__ext" aria-hidden="true">
+                {"\u00A0"}↗
+              </span>
+            </Show>
+          </h3>
+          <Show when={props.item.comingSoon}>
+            <span class="bc-feature-card__soon-pill">Soon</span>
+          </Show>
+        </div>
+        <p
+          class={
+            props.item.subtitleAccent
+              ? "bc-feature-card__sub bc-feature-card__sub--accent"
+              : "bc-feature-card__sub"
+          }
+        >
+          {props.item.subtitle}
+        </p>
+      </div>
+    </>
+  );
 }
 
 function HomePage() {
   const origin = useSiteOrigin();
+  const appUrl = getAppUrl();
   const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
@@ -71,239 +162,177 @@ function HomePage() {
   });
 
   return (
-    <div>
+    <div class="bc-home">
       {/* Hero */}
-      <div class="bc-hero-band">
-        <section class="bc-container bc-hero">
-          <div class="bc-hero__grid">
-            <div class="bc-hero__copy">
-              <p class="bc-eyebrow">1-on-1 Mandarin Coaching · Live on Zoom</p>
-              <h1 class="bc-hero__title">
-                Learn real-life Chinese, <span class="bc-highlight">fun and fast</span> with Ines!
-              </h1>
-              <p class="bc-hero__lead">
-                Upbeat, joyful 1-on-1 Zoom lessons with a native tutor from Taiwan—full of laughs,
-                real-life Mandarin, and zero textbook boredom.
-              </p>
+      <div class="bc-hero-band bc-hero-band--stage">
+        <span class="bc-bubble bc-bubble--stage-1" aria-hidden="true" />
+        <span class="bc-bubble bc-bubble--stage-2" aria-hidden="true" />
+        <span class="bc-bubble bc-bubble--stage-3" aria-hidden="true" />
+        <span class="bc-bubble bc-bubble--stage-4" aria-hidden="true" />
 
-              <div class="bc-hero__actions">
-                <a
-                  id="hero-cta-book"
-                  href={calendlyIntroUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class={buttonClasses({ variant: "coral", size: "lg" })}
+        <section aria-labelledby="home-hero-heading" class="bc-container bc-hero-stage">
+          <div class="bc-hero-stage__copy">
+            <h1 id="home-hero-heading" class="bc-hero-stage__title">
+              Learn Chinese
+              <br />
+              with a{" "}
+              <span class="bc-hero__accent-wrap">
+                <em class="bc-hero__accent">Taiwanese</em>
+                <svg
+                  class="bc-hero__underline"
+                  viewBox="0 0 220 14"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
                 >
-                  <span>Book Free 30-Min Call</span>
-                  <span aria-hidden="true">↗</span>
-                </a>
-                <Link
-                  id="hero-cta-classes"
-                  to="/classes"
-                  class={buttonClasses({ variant: "secondary", size: "lg" })}
-                >
-                  Explore Classes
-                </Link>
-              </div>
+                  <path
+                    d="M3 10.5C64 4.2 145 3.4 217 8.5"
+                    stroke="currentColor"
+                    stroke-width="5.5"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>{" "}
+              Touch
+            </h1>
 
-              <ul class="bc-hero__meta-list" aria-label="Coaching highlights">
-                <li class="bc-hero__meta-item">4+ years teaching</li>
-                <li class="bc-hero__meta-item">Students from 15+ countries</li>
-                <li class="bc-hero__meta-item">Traditional &amp; Simplified</li>
-              </ul>
+            <p class="bc-hero-stage__tagline">
+              Traditional Roots{" "}
+              <span class="bc-hero-stage__dot" aria-hidden="true">
+                •
+              </span>{" "}
+              Modern Life{" "}
+              <span class="bc-hero-stage__dot" aria-hidden="true">
+                •
+              </span>{" "}
+              Real Chinese
+            </p>
+
+            <div class="bc-hero-stage__actions">
+              <a
+                id="hero-cta-book"
+                href={calendlyIntroUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={buttonClasses({ variant: "coral", size: "lg" })}
+              >
+                <span>Book Free 30-Min Call</span>
+                <span aria-hidden="true">↗</span>
+              </a>
+              <Link
+                id="hero-cta-courses"
+                to="/courses"
+                class={buttonClasses({ variant: "secondary", size: "lg" })}
+              >
+                Explore Courses
+              </Link>
+            </div>
+          </div>
+
+          <div class="bc-hero-stage__visual">
+            <div class="bc-hero__figure bc-hero__figure--left">
+              <picture class="bc-hero__picture">
+                <source type="image/webp" srcset={inesHeroTraditionalWebpUrl} />
+                <img
+                  src={inesHeroTraditionalPngUrl}
+                  width={560}
+                  height={727}
+                  fetchpriority="high"
+                  decoding="async"
+                  alt="Ines wearing a traditional blue-and-white floral qipao smiling warmly toward the right"
+                  class="bc-hero__cutout"
+                />
+              </picture>
+              <BobaMascot
+                mood="waving"
+                size={68}
+                class="bc-hero__desk-boba bc-hero__desk-boba--left bc-mascot--bob"
+              />
             </div>
 
-            <div class="bc-hero__visual">
-              <span class="bc-bubble bc-bubble--1" aria-hidden="true" />
-              <span class="bc-bubble bc-bubble--2" aria-hidden="true" />
-              <span class="bc-bubble bc-bubble--3" aria-hidden="true" />
-
-              <div class="bc-panel bc-hero__portrait">
-                <div class="bc-hero__portrait-media">
-                  <picture>
-                    <source type="image/webp" srcset={inesPortraitWebpUrl} />
-                    <img
-                      src={inesPortraitJpgUrl}
-                      width={547}
-                      height={720}
-                      fetchpriority="high"
-                      decoding="async"
-                      alt="Portrait of Ines, Taiwanese Mandarin tutor and founder of Bubbly Chinese"
-                      class="bc-hero__portrait-img"
-                    />
-                  </picture>
-                  <div class="bc-hero__greeting">
-                    <span lang="zh-Hant" class="bc-font-cjk bc-hero__greeting-zh">
-                      你好！
-                    </span>
-                    <span class="bc-hero__greeting-text">Nǐ hǎo! Let’s chat!</span>
-                  </div>
-                </div>
-                <div class="bc-hero__portrait-caption">
-                  <div>
-                    <p class="bc-hero__portrait-name">{INES_PROFILE.name}</p>
-                    <p class="bc-hero__portrait-sub">Born &amp; raised in {INES_PROFILE.origin}</p>
-                  </div>
-                  <BobaMascot mood="waving" size={48} class="bc-mascot--bob" />
-                </div>
-              </div>
+            <div class="bc-hero__figure bc-hero__figure--right">
+              <picture class="bc-hero__picture">
+                <source type="image/webp" srcset={inesHeroModernWebpUrl} />
+                <img
+                  src={inesHeroModernPngUrl}
+                  width={560}
+                  height={742}
+                  fetchpriority="high"
+                  decoding="async"
+                  alt="Ines wearing a tailored teal blazer smiling warmly toward the left"
+                  class="bc-hero__cutout"
+                />
+              </picture>
+              <BobaMascot
+                mood="happy"
+                size={68}
+                class="bc-hero__desk-boba bc-hero__desk-boba--right bc-mascot--bob"
+              />
             </div>
           </div>
         </section>
+
+        <div class="bc-hero__desk" aria-hidden="true" />
       </div>
 
-      {/* Explore */}
-      <WaveDivider tone="honey" />
-      <section aria-labelledby="home-overview-heading" class="bc-section bc-section--tinted">
+      {/* 5-Item Feature Strip / Mobile Bubbly Bento Grid */}
+      <section aria-labelledby="home-features-heading" class="bc-home-features">
         <div class="bc-container">
-          <SectionHeader
-            eyebrow="How It Works"
-            title="How we make Mandarin click (and actually fun!)"
-            headingId="home-overview-heading"
-          />
+          <h2 id="home-features-heading" class="sr-only">
+            Explore Bubbly Chinese
+          </h2>
 
-          <ol class="bc-pathways">
-            <For each={HOME_PATHWAYS}>
+          <ul class="bc-feature-grid">
+            <For each={HOME_FEATURES}>
               {(item) => (
-                <li class="bc-pathways__item">
-                  <div class="bc-pathways__top">
-                    <span class="bc-pathways__index" aria-hidden="true">
-                      {item.step}
-                    </span>
-                    <BobaMascot mood={pathwayMascotMood(item.id)} size={52} />
-                  </div>
-                  <h3 class="bc-pathways__title">{item.title}</h3>
-                  <p class="bc-pathways__desc">{item.description}</p>
-                  <Link id={`home-pathway-${item.id}`} to={item.to} class="bc-pathways__link">
-                    <span>{item.ctaLabel}</span>
-                    <span class="bc-pathways__arrow" aria-hidden="true">
-                      →
-                    </span>
-                  </Link>
+                <li
+                  class={
+                    item.id === "student-login"
+                      ? "bc-feature-grid__item bc-feature-grid__item--wide"
+                      : "bc-feature-grid__item"
+                  }
+                >
+                  <Switch
+                    fallback={
+                      <div
+                        id={`home-feature-${item.id}`}
+                        class={`bc-feature-card bc-feature-card--soon bc-feature-card--${item.tone}`}
+                      >
+                        <FeatureCardInner item={item} />
+                      </div>
+                    }
+                  >
+                    <Match when={item.to}>
+                      {(routePath) => (
+                        <Link
+                          id={`home-feature-${item.id}`}
+                          to={routePath()}
+                          class={`bc-feature-card bc-feature-card--interactive bc-feature-card--${item.tone}`}
+                        >
+                          <FeatureCardInner item={item} />
+                        </Link>
+                      )}
+                    </Match>
+                    <Match when={item.externalKind === "app"}>
+                      <a
+                        id={`home-feature-${item.id}`}
+                        href={appUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class={`bc-feature-card bc-feature-card--interactive bc-feature-card--${item.tone}`}
+                      >
+                        <FeatureCardInner item={item} />
+                      </a>
+                    </Match>
+                  </Switch>
                 </li>
               )}
             </For>
-          </ol>
-        </div>
-      </section>
-      <WaveDivider tone="honey" flip />
-
-      {/* Featured Focus Areas */}
-      <section aria-labelledby="home-topics-heading" class="bc-container bc-section">
-        <SectionHeader
-          eyebrow="What You’ll Practice"
-          title="Real-life Mandarin for every adventure"
-          align="center"
-          headingId="home-topics-heading"
-        />
-
-        <div class="bc-topics-preview">
-          <For each={FEATURED_TOPICS}>
-            {(topic, index) => (
-              <article class="bc-topics-preview__card">
-                <picture class="bc-topics-preview__thumb">
-                  <source type="image/webp" srcset={topic.imageWebp} />
-                  <img
-                    src={topic.imageJpg}
-                    width={640}
-                    height={480}
-                    loading="lazy"
-                    decoding="async"
-                    alt={topic.imageAlt}
-                    class="bc-topics-preview__img"
-                  />
-                </picture>
-                <div class="bc-topics-preview__body">
-                  <Badge tone={featuredTopicTone(index())}>{topic.levelSummary}</Badge>
-                  <h3 class="bc-topics-preview__title">{topic.title}</h3>
-                  <p class="bc-topics-preview__desc">{topic.summary}</p>
-                  <Link id={`home-topic-${topic.id}`} to="/classes" class="bc-pathways__link">
-                    <span>Explore {topic.title}</span>
-                    <span class="bc-pathways__arrow" aria-hidden="true">
-                      →
-                    </span>
-                  </Link>
-                </div>
-              </article>
-            )}
-          </For>
-        </div>
-
-        <div class="bc-topics-preview__actions">
-          <Link
-            id="home-topics-all"
-            to="/classes"
-            class={buttonClasses({ variant: "secondary", size: "md" })}
-          >
-            <span>See All 5 Focus Areas</span>
-            <span aria-hidden="true">→</span>
-          </Link>
+          </ul>
         </div>
       </section>
 
-      {/* Student Stories */}
       <WaveDivider tone="honey" />
-      <section aria-labelledby="testimonials-heading" class="bc-section bc-section--tinted">
-        <div class="bc-container">
-          <SectionHeader
-            eyebrow="Student Stories"
-            title="Happy learners around the world"
-            align="center"
-            headingId="testimonials-heading"
-          />
-
-          <div class="bc-testimonials__grid">
-            <For each={TESTIMONIALS}>
-              {(item, index) => (
-                <article class="bc-testimonials__card">
-                  <div>
-                    <div class="bc-testimonials__header">
-                      <span class="bc-testimonials__quote-mark" aria-hidden="true">
-                        “
-                      </span>
-                      <Badge tone={testimonialBadgeTone(index())}>{item.detail}</Badge>
-                    </div>
-                    <blockquote class="bc-testimonials__quote">“{item.quote}”</blockquote>
-                  </div>
-                  <div class="bc-testimonials__footer">
-                    <picture class="bc-testimonials__avatar-wrap">
-                      <source type="image/webp" srcset={item.avatarWebp} />
-                      <img
-                        src={item.avatarJpg}
-                        width={52}
-                        height={52}
-                        loading="lazy"
-                        decoding="async"
-                        alt={item.avatarAlt}
-                        class="bc-testimonials__avatar"
-                      />
-                    </picture>
-                    <div class="bc-testimonials__identity">
-                      <p class="bc-testimonials__author">{item.author}</p>
-                      <p class="bc-testimonials__meta">{item.role}</p>
-                    </div>
-                  </div>
-                </article>
-              )}
-            </For>
-          </div>
-
-          <p class="bc-testimonials__more">
-            <a
-              id="home-linkedin-recommendations"
-              href={SITE_META.linkedinRecommendationsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-inline-link"
-            >
-              Read more recommendations on LinkedIn ↗
-            </a>
-          </p>
-        </div>
-      </section>
-      <WaveDivider tone="honey" flip />
-
-      <BookingCta idPrefix="home-cta" />
     </div>
   );
 }

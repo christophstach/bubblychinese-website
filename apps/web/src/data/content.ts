@@ -58,8 +58,21 @@ export interface HomePathway {
   readonly step: string;
   readonly title: string;
   readonly description: string;
-  readonly to: "/classes" | "/pricing" | "/about";
+  readonly to: "/courses" | "/pricing" | "/about";
   readonly ctaLabel: string;
+}
+
+export type HomeFeatureTone = "mango" | "coral" | "matcha" | "caramel" | "peach";
+
+export interface HomeFeatureItem {
+  readonly id: "courses" | "reading-app" | "beginner-package" | "resources" | "student-login";
+  readonly title: string;
+  readonly subtitle: string;
+  readonly subtitleAccent?: boolean;
+  readonly tone: HomeFeatureTone;
+  readonly to?: "/courses" | "/pricing" | "/about";
+  readonly externalKind?: "app";
+  readonly comingSoon?: boolean;
 }
 
 export interface ClassTopic {
@@ -157,15 +170,54 @@ export const INES_PROFILE: InesProfile = {
   ],
 };
 
+export const HOME_FEATURES: readonly HomeFeatureItem[] = [
+  {
+    id: "courses",
+    title: "Chinese Courses",
+    subtitle: "Video lessons & practice",
+    tone: "mango",
+    to: "/courses",
+  },
+  {
+    id: "reading-app",
+    title: "Reading Web App",
+    subtitle: "Read, listen & learn",
+    tone: "coral",
+    externalKind: "app",
+  },
+  {
+    id: "beginner-package",
+    title: "Beginner Package",
+    subtitle: "From 0 to 1",
+    subtitleAccent: true,
+    tone: "matcha",
+    to: "/pricing",
+  },
+  {
+    id: "resources",
+    title: "Resources",
+    subtitle: "Worksheets, vocabulary & more",
+    tone: "caramel",
+    comingSoon: true,
+  },
+  {
+    id: "student-login",
+    title: "Student Login",
+    subtitle: "Access your courses & materials",
+    tone: "peach",
+    comingSoon: true,
+  },
+];
+
 export const HOME_PATHWAYS: readonly HomePathway[] = [
   {
-    id: "classes",
+    id: "courses",
     step: "01",
-    title: "Tailored 1-on-1 Classes",
+    title: "Tailored 1-on-1 Courses",
     description:
       "From survival phrases for Taiwan trips to logical character reading and business meetings.",
-    to: "/classes",
-    ctaLabel: "Explore classes",
+    to: "/courses",
+    ctaLabel: "Explore courses",
   },
   {
     id: "pricing",

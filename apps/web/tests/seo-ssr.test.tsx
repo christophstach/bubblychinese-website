@@ -3,7 +3,7 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import App from "../src/app";
 import Document from "../src/document";
-import { ogAboutUrl, ogClassesUrl, ogCoverUrl, ogPricingUrl } from "../src/lib/assets";
+import { ogAboutUrl, ogCoursesUrl, ogCoverUrl, ogPricingUrl } from "../src/lib/assets";
 import { createAppRouter } from "../src/router";
 
 async function renderSsrDocument(routePath: string, origin: string): Promise<string> {
@@ -78,10 +78,10 @@ describe("SSR dynamic origin SEO tags", () => {
     expect(meta.canonical).toBe(`${prodOrigin}/`);
   });
 
-  it("resolves route-specific OG images and canonical URLs for /classes, /pricing, and /about", async () => {
+  it("resolves route-specific OG images and canonical URLs for /courses, /pricing, and /about", async () => {
     const prodOrigin = "https://bubblychinese.academy";
     const routes = [
-      ["/classes", ogClassesUrl],
+      ["/courses", ogCoursesUrl],
       ["/pricing", ogPricingUrl],
       ["/about", ogAboutUrl],
     ] as const;

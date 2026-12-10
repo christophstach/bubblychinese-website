@@ -78,6 +78,7 @@
   }
 
   .bc-header__nav-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
     border-radius: var(--radius-pill);
@@ -97,9 +98,19 @@
   }
 
   .bc-header__nav-link[aria-current="page"] {
-    background-color: var(--color-mango-soft);
     color: var(--color-ink);
     font-weight: 700;
+  }
+
+  .bc-header__nav-link[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: var(--space-4);
+    right: var(--space-4);
+    bottom: 0.15rem;
+    height: 2.5px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-coral-dark);
   }
 
   .bc-header__actions {
@@ -214,6 +225,11 @@
       var(--color-cream-muted) 0%,
       color-mix(in srgb, var(--color-peach-tint) 65%, var(--color-cream-muted)) 100%
     );
+  }
+
+  .bc-shell:has(.bc-home) .bc-footer {
+    margin-top: 0;
+    border-top: 0;
   }
 
   .bc-footer__inner {

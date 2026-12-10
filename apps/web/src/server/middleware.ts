@@ -1,7 +1,6 @@
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import {
   applySecurityAndCacheHeaders,
-  buildLegacyRouteRedirect,
   buildRobotsTxtResponse,
   buildSitemapXmlResponse,
   buildTrailingSlashRedirect,
@@ -14,11 +13,6 @@ const middleware: StartMiddleware = async (event, next) => {
   const env = readRuntimeEnv(event.request);
 
   if (method === "GET" || method === "HEAD") {
-    const legacyRedirect = buildLegacyRouteRedirect(url);
-    if (legacyRedirect) {
-      return applySecurityAndCacheHeaders(legacyRedirect, method, url, env);
-    }
-
     const redirectResponse = buildTrailingSlashRedirect(url);
     if (redirectResponse) {
       return applySecurityAndCacheHeaders(redirectResponse, method, url, env);

@@ -5,6 +5,7 @@ import {
   APP_MENTION,
   CLASS_TOPICS,
   FAQS,
+  HOME_FEATURES,
   HOME_PATHWAYS,
   INES_PROFILE,
   PRICING_TIERS,
@@ -15,7 +16,7 @@ import {
 const APP_ROOT = path.resolve(import.meta.dirname, "..");
 
 describe("site content data", () => {
-  it("provides expected site metadata, Ines profile expectations, and home pathways", () => {
+  it("provides expected site metadata, Ines profile expectations, home pathways, and 5 homepage features", () => {
     expect(SITE_META.name).toBe("Bubbly Chinese");
     expect(SITE_META.defaultAppUrl).toBe("https://app.bubblychinese.academy");
     expect(SITE_META.instagramHandle).toBe("@bubbly.chinese");
@@ -26,8 +27,27 @@ describe("site content data", () => {
     expect(INES_PROFILE.approach.trim().length).toBeGreaterThan(0);
     expect(INES_PROFILE.expectations).toHaveLength(3);
 
+    expect(HOME_FEATURES).toHaveLength(5);
+    expect(HOME_FEATURES.map((item) => item.id)).toEqual([
+      "courses",
+      "reading-app",
+      "beginner-package",
+      "resources",
+      "student-login",
+    ]);
+    for (const feature of HOME_FEATURES) {
+      expect(feature.title.trim().length).toBeGreaterThan(0);
+      expect(feature.subtitle.trim().length).toBeGreaterThan(0);
+      const targetModes = [
+        feature.to !== undefined,
+        feature.externalKind !== undefined,
+        feature.comingSoon === true,
+      ].filter(Boolean);
+      expect(targetModes).toHaveLength(1);
+    }
+
     expect(HOME_PATHWAYS).toHaveLength(3);
-    expect(HOME_PATHWAYS.map((item) => item.to)).toEqual(["/classes", "/pricing", "/about"]);
+    expect(HOME_PATHWAYS.map((item) => item.to)).toEqual(["/courses", "/pricing", "/about"]);
     for (const pathway of HOME_PATHWAYS) {
       expect(pathway.id.trim().length).toBeGreaterThan(0);
       expect(pathway.step.trim().length).toBeGreaterThan(0);

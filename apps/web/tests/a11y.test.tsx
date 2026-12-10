@@ -118,7 +118,7 @@ async function inspectHtmlA11y(html: string, url: string): Promise<RouteA11yRepo
 
 const ROUTES_TO_AUDIT = [
   "/",
-  "/classes",
+  "/courses",
   "/pricing",
   "/about",
   "/imprint",

@@ -7,13 +7,14 @@ import { getCalendlyIntroUrl } from "../lib/env";
 interface NavItem {
   readonly id: string;
   readonly label: string;
-  readonly to: "/classes" | "/pricing" | "/about";
+  readonly to: "/" | "/about" | "/courses" | "/pricing";
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { id: "classes", label: "Classes", to: "/classes" },
-  { id: "pricing", label: "Pricing", to: "/pricing" },
+  { id: "home", label: "Home", to: "/" },
   { id: "about", label: "About", to: "/about" },
+  { id: "courses", label: "Courses", to: "/courses" },
+  { id: "pricing", label: "Pricing", to: "/pricing" },
 ];
 
 export function SiteHeader() {

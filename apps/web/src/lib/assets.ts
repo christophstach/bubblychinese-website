@@ -8,10 +8,14 @@ import survivalChineseJpgUrl from "../assets/images/classes/survival-chinese.jpg
 import survivalChineseWebpUrl from "../assets/images/classes/survival-chinese.webp?url";
 import topicalChineseJpgUrl from "../assets/images/classes/topical-chinese.jpg?url";
 import topicalChineseWebpUrl from "../assets/images/classes/topical-chinese.webp?url";
+import inesHeroModernPngUrl from "../assets/images/hero/ines-hero-modern.png?url";
+import inesHeroModernWebpUrl from "../assets/images/hero/ines-hero-modern.webp?url";
+import inesHeroTraditionalPngUrl from "../assets/images/hero/ines-hero-traditional.png?url";
+import inesHeroTraditionalWebpUrl from "../assets/images/hero/ines-hero-traditional.webp?url";
 import inesPortraitJpgUrl from "../assets/images/ines-portrait.jpg?url";
 import inesPortraitWebpUrl from "../assets/images/ines-portrait.webp?url";
 import ogAboutUrl from "../assets/images/og-about.jpg?url";
-import ogClassesUrl from "../assets/images/og-classes.jpg?url";
+import ogCoursesUrl from "../assets/images/og-courses.jpg?url";
 import ogCoverUrl from "../assets/images/og-cover.jpg?url";
 import ogPricingUrl from "../assets/images/og-pricing.jpg?url";
 import taipeiTeaStory480WebpUrl from "../assets/images/taipei-tea-story-480.webp?url";
@@ -37,10 +41,14 @@ export {
   ericShrewsberryWebpUrl,
   generalMandarinJpgUrl,
   generalMandarinWebpUrl,
+  inesHeroModernPngUrl,
+  inesHeroModernWebpUrl,
+  inesHeroTraditionalPngUrl,
+  inesHeroTraditionalWebpUrl,
   inesPortraitJpgUrl,
   inesPortraitWebpUrl,
   ogAboutUrl,
-  ogClassesUrl,
+  ogCoursesUrl,
   ogCoverUrl,
   ogPricingUrl,
   survivalChineseJpgUrl,

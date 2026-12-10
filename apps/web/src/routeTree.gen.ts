@@ -11,7 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
-import { Route as ClassesRouteImport } from './routes/classes'
+import { Route as CoursesRouteImport } from './routes/courses'
 import { Route as ImprintRouteImport } from './routes/imprint'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
@@ -26,9 +26,9 @@ const AboutRoute = AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ClassesRoute = ClassesRouteImport.update({
-  id: '/classes',
-  path: '/classes',
+const CoursesRoute = CoursesRouteImport.update({
+  id: '/courses',
+  path: '/courses',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ImprintRoute = ImprintRouteImport.update({
@@ -50,7 +50,7 @@ const PrivacyRoute = PrivacyRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/classes': typeof ClassesRoute
+  '/courses': typeof CoursesRoute
   '/imprint': typeof ImprintRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -58,7 +58,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/classes': typeof ClassesRoute
+  '/courses': typeof CoursesRoute
   '/imprint': typeof ImprintRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
@@ -67,21 +67,21 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
-  '/classes': typeof ClassesRoute
+  '/courses': typeof CoursesRoute
   '/imprint': typeof ImprintRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/classes' | '/imprint' | '/pricing' | '/privacy'
+  fullPaths: '/' | '/about' | '/courses' | '/imprint' | '/pricing' | '/privacy'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/classes' | '/imprint' | '/pricing' | '/privacy'
+  to: '/' | '/about' | '/courses' | '/imprint' | '/pricing' | '/privacy'
   id:
     | '__root__'
     | '/'
     | '/about'
-    | '/classes'
+    | '/courses'
     | '/imprint'
     | '/pricing'
     | '/privacy'
@@ -90,7 +90,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
-  ClassesRoute: typeof ClassesRoute
+  CoursesRoute: typeof CoursesRoute
   ImprintRoute: typeof ImprintRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
@@ -112,11 +112,11 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof AboutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/classes': {
-      id: '/classes'
-      path: '/classes'
-      fullPath: '/classes'
-      preLoaderRoute: typeof ClassesRouteImport
+    '/courses': {
+      id: '/courses'
+      path: '/courses'
+      fullPath: '/courses'
+      preLoaderRoute: typeof CoursesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/imprint': {
@@ -146,7 +146,7 @@ declare module '@tanstack/solid-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
-  ClassesRoute: ClassesRoute,
+  CoursesRoute: CoursesRoute,
   ImprintRoute: ImprintRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,

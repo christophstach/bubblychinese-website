@@ -24,8 +24,8 @@ export function SiteFooter() {
 
           <div class="bc-footer__nav-groups">
             <nav aria-label="Footer pages" class="bc-footer__links">
-              <Link id="footer-link-classes" to="/classes" class="bc-footer__link">
-                Classes
+              <Link id="footer-link-courses" to="/courses" class="bc-footer__link">
+                Courses
               </Link>
               <Link id="footer-link-pricing" to="/pricing" class="bc-footer__link">
                 Pricing

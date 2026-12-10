@@ -2,13 +2,8 @@ import { getSiteOrigin } from "../lib/env";
 
 export type RuntimeEnv = Record<string, unknown>;
 
-const SITEMAP_PATHS = ["/", "/classes", "/pricing", "/about"] as const;
-const SITEMAP_LASTMOD = "2026-12-09";
-
-const LEGACY_ROUTE_REDIRECTS: Readonly<Record<string, string>> = {
-  "/courses": "/classes",
-  "/book": "/pricing",
-};
+const SITEMAP_PATHS = ["/", "/courses", "/pricing", "/about"] as const;
+const SITEMAP_LASTMOD = "2026-12-10";
 
 function readEnvString(env: RuntimeEnv, key: string): string | undefined {
   const value = env[key];
@@ -55,24 +50,6 @@ export function resolveConfiguredSiteOrigin(env: RuntimeEnv): string {
     return configured.replace(/\/+$/u, "");
   }
   return getSiteOrigin();
-}
-
-export function buildLegacyRouteRedirect(url: URL): Response | undefined {
-  const normalizedPath = url.pathname.replace(/\/+$/u, "") || "/";
-  if (!Object.hasOwn(LEGACY_ROUTE_REDIRECTS, normalizedPath)) {
-    return undefined;
-  }
-  const target = LEGACY_ROUTE_REDIRECTS[normalizedPath];
-  if (!target) {
-    return undefined;
-  }
-  return new Response(null, {
-    status: 308,
-    headers: {
-      location: target,
-      "cache-control": "public, max-age=3600",
-    },
-  });
 }
 
 export function buildTrailingSlashRedirect(url: URL): Response | undefined {

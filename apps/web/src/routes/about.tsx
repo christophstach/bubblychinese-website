@@ -1,10 +1,10 @@
-import { BobaMascot, type BobaMood, SectionHeader } from "@bubblychinese/ui";
+import { Badge, type BadgeTone, BobaMascot, type BobaMood, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { For } from "solid-js";
 import { BookingCta } from "../components/BookingCta";
 import { WaveDivider } from "../components/WaveDivider";
 import { YouTubeFacade } from "../components/YouTubeFacade";
-import { INES_PROFILE, SITE_META } from "../data/content";
+import { INES_PROFILE, SITE_META, TESTIMONIALS } from "../data/content";
 import { inesPortraitJpgUrl, inesPortraitWebpUrl, ogAboutUrl } from "../lib/assets";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
@@ -14,9 +14,14 @@ export const Route = createFileRoute("/about")({
 });
 
 const PILLAR_MOODS: readonly BobaMood[] = ["waving", "studying", "happy"];
+const TESTIMONIAL_TONES: readonly BadgeTone[] = ["mango", "coral", "matcha", "caramel"];
 
 function pillarMascotMood(index: number): BobaMood {
   return PILLAR_MOODS[index % PILLAR_MOODS.length] ?? "happy";
+}
+
+function testimonialBadgeTone(index: number): BadgeTone {
+  return TESTIMONIAL_TONES[index % TESTIMONIAL_TONES.length] ?? "mango";
 }
 
 function AboutPage() {
@@ -179,6 +184,68 @@ function AboutPage() {
           />
         </div>
       </section>
+
+      {/* Student Stories */}
+      <WaveDivider tone="honey" />
+      <section aria-labelledby="testimonials-heading" class="bc-section bc-section--tinted">
+        <div class="bc-container">
+          <SectionHeader
+            eyebrow="Student Stories"
+            title="Happy learners around the world"
+            align="center"
+            headingId="testimonials-heading"
+          />
+
+          <div class="bc-testimonials__grid">
+            <For each={TESTIMONIALS}>
+              {(item, index) => (
+                <article class="bc-testimonials__card">
+                  <div>
+                    <div class="bc-testimonials__header">
+                      <span class="bc-testimonials__quote-mark" aria-hidden="true">
+                        “
+                      </span>
+                      <Badge tone={testimonialBadgeTone(index())}>{item.detail}</Badge>
+                    </div>
+                    <blockquote class="bc-testimonials__quote">“{item.quote}”</blockquote>
+                  </div>
+                  <div class="bc-testimonials__footer">
+                    <picture class="bc-testimonials__avatar-wrap">
+                      <source type="image/webp" srcset={item.avatarWebp} />
+                      <img
+                        src={item.avatarJpg}
+                        width={52}
+                        height={52}
+                        loading="lazy"
+                        decoding="async"
+                        alt={item.avatarAlt}
+                        class="bc-testimonials__avatar"
+                      />
+                    </picture>
+                    <div class="bc-testimonials__identity">
+                      <p class="bc-testimonials__author">{item.author}</p>
+                      <p class="bc-testimonials__meta">{item.role}</p>
+                    </div>
+                  </div>
+                </article>
+              )}
+            </For>
+          </div>
+
+          <p class="bc-testimonials__more">
+            <a
+              id="about-linkedin-recommendations"
+              href={SITE_META.linkedinRecommendationsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="bc-inline-link"
+            >
+              Read more recommendations on LinkedIn ↗
+            </a>
+          </p>
+        </div>
+      </section>
+      <WaveDivider tone="honey" flip />
 
       <BookingCta
         idPrefix="about-cta"
