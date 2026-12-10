@@ -21,7 +21,7 @@ function ClassesPage() {
     description:
       "Tailored 50-minute 1-on-1 Mandarin classes on Zoom with Ines: Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese.",
     path: "/classes",
-    ogImage: "/images/og-courses.jpg?v=2",
+    ogImage: "/images/og-classes.jpg",
     ogImageAlt:
       "Bubbly Chinese 1-on-1 Mandarin classes — Survival Chinese, General Mandarin, Decode Hanzi, Business Chinese, and Topical Chinese",
     jsonLdKey: "jsonld:classes",
