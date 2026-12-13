@@ -129,7 +129,7 @@ function AboutPage() {
         </section>
       </div>
 
-      <WaveDivider tone="honey" />
+      <WaveDivider />
       <section aria-labelledby="about-style-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
@@ -156,7 +156,7 @@ function AboutPage() {
           </ol>
         </div>
       </section>
-      <WaveDivider tone="honey" flip />
+      <WaveDivider flip />
 
       <section
         aria-labelledby="about-video-heading"

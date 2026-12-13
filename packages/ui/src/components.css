@@ -107,15 +107,6 @@
     transform: translateY(1px);
   }
 
-  .bc-btn--ghost {
-    background-color: transparent;
-    color: var(--color-ink);
-  }
-
-  .bc-btn--ghost:hover {
-    background-color: var(--color-mango-soft);
-  }
-
   .bc-btn--full {
     width: 100%;
   }
@@ -215,18 +206,6 @@
     background-color: var(--color-matcha-soft);
     color: var(--color-matcha-ink);
     border-color: color-mix(in srgb, var(--color-matcha) 35%, transparent);
-  }
-
-  .bc-badge--espresso {
-    background-color: var(--color-ink);
-    color: var(--color-cream);
-    border-color: var(--color-ink);
-  }
-
-  .bc-badge--cream {
-    background-color: var(--color-cream-muted);
-    color: var(--color-ink);
-    border-color: var(--color-border);
   }
 
   /* ==========================================================================

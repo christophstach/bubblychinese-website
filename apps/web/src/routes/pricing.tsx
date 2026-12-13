@@ -87,7 +87,7 @@ function PricingPage() {
         <PricingGrid idPrefix="pricing-page" />
       </section>
 
-      <WaveDivider tone="honey" />
+      <WaveDivider />
       <section aria-labelledby="pricing-faq-heading" class="bc-section bc-section--tinted">
         <div class="bc-container bc-container--narrow">
           <SectionHeader
@@ -101,7 +101,7 @@ function PricingPage() {
           </div>
         </div>
       </section>
-      <WaveDivider tone="honey" flip />
+      <WaveDivider flip />
 
       <BookingCta
         idPrefix="pricing-cta"

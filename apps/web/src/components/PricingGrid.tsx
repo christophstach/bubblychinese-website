@@ -3,7 +3,7 @@ import { For, Show } from "solid-js";
 import { PRICING_TIERS, type PricingTier } from "../data/content";
 import { getCalendlyUrl } from "../lib/env";
 
-export interface PricingGridProps {
+interface PricingGridProps {
   idPrefix?: string;
 }
 

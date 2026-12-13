@@ -20,7 +20,7 @@ import {
   yasinTokatWebpUrl,
 } from "../lib/assets";
 
-export interface SiteMeta {
+interface SiteMeta {
   readonly name: string;
   readonly tagline: string;
   readonly description: string;
@@ -37,13 +37,13 @@ export interface SiteMeta {
   readonly teachingFormat: string;
 }
 
-export interface TeachingExpectation {
+interface TeachingExpectation {
   readonly id: string;
   readonly title: string;
   readonly description: string;
 }
 
-export interface InesProfile {
+interface InesProfile {
   readonly name: string;
   readonly headline: string;
   readonly origin: string;
@@ -53,7 +53,7 @@ export interface InesProfile {
   readonly expectations: readonly TeachingExpectation[];
 }
 
-export interface HomePathway {
+interface HomePathway {
   readonly id: string;
   readonly step: string;
   readonly title: string;
@@ -62,7 +62,7 @@ export interface HomePathway {
   readonly ctaLabel: string;
 }
 
-export interface ClassTopic {
+interface ClassTopic {
   readonly id: string;
   readonly title: string;
   readonly levelSummary: string;
@@ -72,7 +72,7 @@ export interface ClassTopic {
   readonly imageAlt: string;
 }
 
-export interface AppMention {
+interface AppMention {
   readonly name: string;
   readonly eyebrow: string;
   readonly description: string;
@@ -93,7 +93,7 @@ export interface PricingTier {
   readonly highlighted: boolean;
 }
 
-export interface TestimonialItem {
+interface TestimonialItem {
   readonly id: string;
   readonly quote: string;
   readonly author: string;
@@ -104,7 +104,7 @@ export interface TestimonialItem {
   readonly avatarAlt: string;
 }
 
-export interface FaqItem {
+interface FaqItem {
   readonly id: string;
   readonly question: string;
   readonly answer: string;

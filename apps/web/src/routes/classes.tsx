@@ -94,7 +94,7 @@ function ClassesPage() {
         </div>
       </section>
 
-      <WaveDivider tone="honey" />
+      <WaveDivider />
       <section aria-labelledby="classes-topics-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
@@ -131,7 +131,7 @@ function ClassesPage() {
           </ul>
         </div>
       </section>
-      <WaveDivider tone="honey" flip />
+      <WaveDivider flip />
 
       <section aria-labelledby="classes-app-heading" class="bc-container bc-section">
         <div class="bc-app-strip">

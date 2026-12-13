@@ -3,7 +3,7 @@ import { getSiteOrigin } from "./env";
 
 const SiteOriginContext = createContext<string | null>(null);
 
-export interface SiteOriginProviderProps extends ParentProps {
+interface SiteOriginProviderProps extends ParentProps {
   origin?: string | null | undefined;
 }
 

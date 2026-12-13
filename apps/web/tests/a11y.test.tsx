@@ -1,13 +1,11 @@
 import { runInContext } from "node:vm";
 import { renderToString } from "@solidjs/web";
-import { RouterProvider } from "@tanstack/solid-router";
 import axe, { type AxeResults, type Result, type RunOptions } from "axe-core";
 import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { YouTubeFacade } from "../src/components/YouTubeFacade";
-import Document from "../src/document";
 import { ogCoverUrl } from "../src/lib/assets";
-import { createAppRouter } from "../src/router";
+import { renderSsrDocument } from "./renderSsrDocument";
 
 interface AxeApi {
   readonly run: (context: globalThis.Document, options?: RunOptions) => Promise<AxeResults>;
@@ -39,20 +37,6 @@ function formatViolations(violations: readonly Result[]): string {
       return `[${violation.impact ?? "unknown"}] ${violation.id}: ${violation.help}\n${targets}`;
     })
     .join("\n\n");
-}
-
-async function renderRouteHtml(routePath: string): Promise<string> {
-  const router = createAppRouter({ url: routePath });
-  await router.load();
-  const markup = renderToString(
-    () => (
-      <Document>
-        <RouterProvider router={router} />
-      </Document>
-    ),
-    { noScripts: true },
-  );
-  return markup.startsWith("<!doctype") ? markup : `<!doctype html>${markup}`;
 }
 
 async function inspectHtmlA11y(html: string, url: string): Promise<RouteA11yReport> {
@@ -129,7 +113,7 @@ const ROUTES_TO_AUDIT = [
 describe("DOM accessibility audit (axe-core)", () => {
   for (const routePath of ROUTES_TO_AUDIT) {
     it(`passes axe-core and document landmark checks on ${routePath}`, async () => {
-      const html = await renderRouteHtml(routePath);
+      const html = await renderSsrDocument(routePath, "https://bubblychinese.academy");
       const report = await inspectHtmlA11y(html, `https://bubblychinese.academy${routePath}`);
 
       expect(report.violations, formatViolations(report.violations)).toEqual([]);
@@ -143,36 +127,15 @@ describe("DOM accessibility audit (axe-core)", () => {
     });
   }
 
-  it("passes axe-core for YouTubeFacade with videoId (Play Video button)", async () => {
+  it.each([
+    ["play button", { videoId: "dQw4w9WgXcQ" }],
+    ["channel fallback", {}],
+  ] as const)("passes axe-core for the YouTubeFacade %s", async (_, props) => {
     const fragment = renderToString(
-      () => (
-        <YouTubeFacade
-          idPrefix="test-video-with-id"
-          videoId="dQw4w9WgXcQ"
-          posterSrc={ogCoverUrl}
-          posterAlt="Video preview poster"
-        />
-      ),
+      () => <YouTubeFacade {...props} posterSrc={ogCoverUrl} posterAlt="Video preview poster" />,
       { noScripts: true },
     );
     const html = `<!doctype html><html lang="en"><head><title>Video Facade Test</title></head><body><main><h1>Video Preview</h1><section aria-label="Video showcase"><h2>Intro Video</h2>${fragment}</section></main></body></html>`;
-    const report = await inspectHtmlA11y(html, "https://bubblychinese.academy/test");
-
-    expect(report.violations, formatViolations(report.violations)).toEqual([]);
-  });
-
-  it("passes axe-core for YouTubeFacade without videoId (YouTube channel fallback link)", async () => {
-    const fragment = renderToString(
-      () => (
-        <YouTubeFacade
-          idPrefix="test-video-fallback"
-          posterSrc={ogCoverUrl}
-          posterAlt="YouTube channel poster"
-        />
-      ),
-      { noScripts: true },
-    );
-    const html = `<!doctype html><html lang="en"><head><title>Video Fallback Test</title></head><body><main><h1>Video Fallback</h1><section aria-label="Video showcase"><h2>Intro Video</h2>${fragment}</section></main></body></html>`;
     const report = await inspectHtmlA11y(html, "https://bubblychinese.academy/test");
 
     expect(report.violations, formatViolations(report.violations)).toEqual([]);

@@ -2,7 +2,7 @@ import { RouterProvider } from "@tanstack/solid-router";
 import { SiteOriginProvider } from "./lib/site-origin";
 import { createAppRouter, type AppRouter } from "./router";
 
-export interface AppProps {
+interface AppProps {
   router?: AppRouter | undefined;
   origin?: string | null | undefined;
 }

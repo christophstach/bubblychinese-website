@@ -1,33 +1,19 @@
 import { createSignal, createUniqueId, For } from "solid-js";
 
-export interface AccordionItem {
+interface AccordionItem {
   id: string;
   question: string;
   answer: string;
 }
 
-export interface AccordionProps {
+interface AccordionProps {
   items: readonly AccordionItem[];
-  defaultOpenId?: string | undefined;
-  allowMultiple?: boolean | undefined;
   class?: string | undefined;
 }
 
 export function Accordion(props: AccordionProps) {
   const instanceId = createUniqueId();
-  const [openIds, setOpenIds] = createSignal<readonly string[]>(
-    props.defaultOpenId ? [props.defaultOpenId] : [],
-  );
-
-  const toggleItem = (id: string) => {
-    setOpenIds((current) => {
-      const isAlreadyOpen = current.includes(id);
-      if (props.allowMultiple) {
-        return isAlreadyOpen ? current.filter((openId) => openId !== id) : [...current, id];
-      }
-      return isAlreadyOpen ? [] : [id];
-    });
-  };
+  const [openId, setOpenId] = createSignal<string | null>(null);
 
   const handleKeyDown = (index: number, event: KeyboardEvent) => {
     const count = props.items.length;
@@ -58,7 +44,7 @@ export function Accordion(props: AccordionProps) {
         {(item, index) => {
           const triggerId = `${instanceId}-trigger-${item.id}`;
           const panelId = `${instanceId}-panel-${item.id}`;
-          const isOpen = () => openIds().includes(item.id);
+          const isOpen = () => openId() === item.id;
 
           return (
             <div class="bc-accordion__item">
@@ -69,7 +55,7 @@ export function Accordion(props: AccordionProps) {
                   aria-expanded={isOpen() ? "true" : "false"}
                   aria-controls={panelId}
                   onClick={() => {
-                    toggleItem(item.id);
+                    setOpenId((current) => (current === item.id ? null : item.id));
                   }}
                   onKeyDown={(event) => {
                     handleKeyDown(index(), event);

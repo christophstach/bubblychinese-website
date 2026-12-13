@@ -1,9 +1,9 @@
 import type { JSX } from "@solidjs/web";
 import { omit, type ParentProps } from "solid-js";
 
-export type CardVariant = "default" | "elevated" | "highlighted";
+type CardVariant = "default" | "elevated" | "highlighted";
 
-export interface CardProps extends ParentProps<Omit<JSX.HTMLAttributes<HTMLDivElement>, "class">> {
+interface CardProps extends ParentProps<Omit<JSX.HTMLAttributes<HTMLDivElement>, "class">> {
   variant?: CardVariant;
   interactive?: boolean;
   class?: string;

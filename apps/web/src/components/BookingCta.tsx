@@ -1,7 +1,7 @@
 import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { getCalendlyClassUrl, getCalendlyIntroUrl } from "../lib/env";
 
-export interface BookingCtaProps {
+interface BookingCtaProps {
   idPrefix: string;
   eyebrow?: string;
   title?: string;

@@ -1,6 +1,6 @@
 import { getSiteOrigin } from "../lib/env";
 
-export type RuntimeEnv = Record<string, unknown>;
+type RuntimeEnv = Record<string, unknown>;
 
 const SITEMAP_PATHS = ["/", "/classes", "/pricing", "/about"] as const;
 const SITEMAP_LASTMOD = "2026-12-09";
