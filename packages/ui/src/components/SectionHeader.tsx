@@ -1,6 +1,6 @@
 import { Show } from "solid-js";
 
-export interface SectionHeaderProps {
+interface SectionHeaderProps {
   eyebrow: string;
   title: string;
   description?: string;

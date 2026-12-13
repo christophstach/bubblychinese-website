@@ -1,7 +1,7 @@
 import { createSignal, Show } from "solid-js";
 import { SITE_META } from "../data/content";
 
-export interface YouTubeFacadeProps {
+interface YouTubeFacadeProps {
   videoId?: string;
   title?: string;
   subtitle?: string;

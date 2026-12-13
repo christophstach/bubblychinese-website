@@ -195,13 +195,11 @@ function buildBaseCss(ctx: AssetContext, width: number, height: number): string 
   --color-cream: #FFFBF3;
   --color-cream-muted: #FFF1DB;
   --color-surface: #FFFFFF;
-  --color-surface-tint: #FFF6E6;
   --color-border: #F0DEC2;
   --color-border-strong: #E3C89E;
   --color-ink: #351F14;
   --color-ink-secondary: #664836;
   --color-ink-muted: #6C4F3D;
-  --color-caramel: #C87D28;
   --color-caramel-dark: #945613;
   --color-caramel-ink: #764615;
   --color-caramel-soft: #FBE8CE;
@@ -211,12 +209,7 @@ function buildBaseCss(ctx: AssetContext, width: number, height: number): string 
   --color-coral-soft: #FFE7E3;
   --color-mango: #FFC940;
   --color-mango-soft: #FFF2C2;
-  --color-mango-ink: #7A4800;
-  --color-matcha: #3BA368;
-  --color-matcha-soft: #DFF5E8;
-  --color-matcha-ink: #1B603A;
   --color-success: #2F6B47;
-  --color-success-soft: #EAF5EE;
 
   --font-serif: "Fraunces Variable", Georgia, serif;
   --font-sans: "Plus Jakarta Sans Variable", system-ui, -apple-system, sans-serif;

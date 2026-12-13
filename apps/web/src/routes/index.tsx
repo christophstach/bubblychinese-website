@@ -153,7 +153,7 @@ function HomePage() {
       </div>
 
       {/* Explore */}
-      <WaveDivider tone="honey" />
+      <WaveDivider />
       <section aria-labelledby="home-overview-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
@@ -186,7 +186,7 @@ function HomePage() {
           </ol>
         </div>
       </section>
-      <WaveDivider tone="honey" flip />
+      <WaveDivider flip />
 
       {/* Featured Focus Areas */}
       <section aria-labelledby="home-topics-heading" class="bc-container bc-section">
@@ -242,7 +242,7 @@ function HomePage() {
       </section>
 
       {/* Student Stories */}
-      <WaveDivider tone="honey" />
+      <WaveDivider />
       <section aria-labelledby="testimonials-heading" class="bc-section bc-section--tinted">
         <div class="bc-container">
           <SectionHeader
@@ -301,7 +301,7 @@ function HomePage() {
           </p>
         </div>
       </section>
-      <WaveDivider tone="honey" flip />
+      <WaveDivider flip />
 
       <BookingCta idPrefix="home-cta" />
     </div>

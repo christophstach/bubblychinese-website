@@ -2,7 +2,7 @@ import defaultSpriteUrl from "../assets/boba-mascot-sprite.svg?url";
 
 export type BobaMood = "waving" | "curious" | "happy" | "studying";
 
-export interface BobaMascotProps {
+interface BobaMascotProps {
   mood?: BobaMood;
   size?: number | string;
   class?: string;

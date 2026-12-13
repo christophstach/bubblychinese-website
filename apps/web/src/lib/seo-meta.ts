@@ -18,7 +18,7 @@ export interface PageSeoOptions {
   jsonLdKey?: string;
 }
 
-export interface BreadcrumbItem {
+interface BreadcrumbItem {
   readonly name: string;
   readonly path: string;
 }
