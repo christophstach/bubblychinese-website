@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@bubblychinese/ui": "workspace:*",
-    "@fontsource-variable/fraunces": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@solidjs/web": "^2.0.5",
     "@tanstack/solid-router": "2.0.0-rc.12",
@@ -24,9 +24,9 @@
     "@tanstack/router-plugin": "^1.170.1",
     "@types/jsdom": "^30.0.0",
     "axe-core": "^4.14.1",
-    "jsdom": "^31.0.1",
-    "nitro": "3.0.261103-rc",
+    "jsdom": "^31.2.0",
+    "nitro": "3.0.261211-rc",
     "vite": "^8.4.2",
-    "vitest": "^4.0.0"
+    "vitest": "^5.1.2"
   }
 }

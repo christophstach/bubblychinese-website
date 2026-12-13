@@ -14,14 +14,14 @@
     "generate:social": "node scripts/generate-social-assets.ts"
   },
   "devDependencies": {
-    "@effect/tsgo": "^0.74.2",
-    "@types/node": "^26.6.11",
+    "@effect/tsgo": "^0.77.1",
+    "@types/node": "^26.6.12",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "sharp": "^0.35.6",
     "typescript": "^7.0.2",
-    "vitest": "^4.0.0"
+    "vitest": "^5.1.2"
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.29.0"
 }
