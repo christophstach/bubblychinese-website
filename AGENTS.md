@@ -98,8 +98,7 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 | Server Runtime (`apps/web/src/server/http.ts`) | `STAGE`, `SITE_URL` (fallback `VITE_SITE_URL`)                                                                              | Runtime staging detection & canonical origin resolution                       |
 | Infra (`infra/src/alchemy.run.ts`)             | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (required); `CUSTOM_DOMAIN`, plus optional runtime vars above               | `INQUIRY_EMAIL` binding in infra attaches only when `INQUIRY_TO_EMAIL` is set |
 
-## CI/CD & Agent Skills
+## CI/CD
 
 - **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, and `build` on Node 22 for PRs and pushes to `main`.
 - **Deploy (`.github/workflows/deploy.yml`):** Pushing to `main` automatically deploys `staging` after checks pass; `production` deployments are triggered manually via `workflow_dispatch` (default stage: `production`, also supports `staging`).
-- **Repo Skills:** `.agents/skills/orchestrator/SKILL.md` defines the repo's multi-agent orchestration workflow (uses `.worktrees/`, which is already ignored by git, `oxlint`, and `oxfmt`).
