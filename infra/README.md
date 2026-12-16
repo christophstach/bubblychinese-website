@@ -19,7 +19,7 @@ The stack deploys the Nitro v3 `cloudflare-module` build from `apps/web/.output/
 ### 2. Create Least-Privilege Cloudflare Account API Tokens
 
 1. In the Bubbly Chinese Academy Cloudflare account, go to **Manage Account → Account API Tokens → Create Token → Create Custom Token**.
-2. Create **separate** tokens for `staging` (`bubblychinese-website-staging`) and `production` (`bubblychinese-website-production`), granting only these permissions scoped to the `bubblychinese` account:
+2. Create **separate** tokens for `staging` (`bubblychinese-staging`) and `production` (`bubblychinese-production`), granting only these permissions scoped to the `bubblychinese` account:
    - **Account → Account Settings → Read**
    - **Account → Workers Scripts → Edit**
    - **Account → Secrets Store → Edit** (for remote Alchemy state via `Cloudflare.state()`)
