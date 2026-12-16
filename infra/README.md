@@ -16,30 +16,31 @@ The stack deploys the Nitro v3 `cloudflare-module` build from `apps/web/.output/
 3. Open **Workers & Pages** once in the dashboard so your `*.workers.dev` subdomain is initialized.
 4. Copy your **Account ID** from the right sidebar of the Cloudflare dashboard (or the URL `https://dash.cloudflare.com/<ACCOUNT_ID>`).
 
-### 2. Create a Least-Privilege Cloudflare API Token
+### 2. Create Least-Privilege Cloudflare Account API Tokens
 
-1. Go to **My Profile → API Tokens → Create Token → Create Custom Token**.
-2. Name the token (e.g. `bubblychinese-website-deploy`) and grant only these permissions:
-   - **Account → Workers Scripts → Edit**
+1. In the Bubbly Chinese Academy Cloudflare account, go to **Manage Account → Account API Tokens → Create Token → Create Custom Token**.
+2. Create **separate** tokens for `staging` (`bubblychinese-website-staging`) and `production` (`bubblychinese-website-production`), granting only these permissions scoped to the `bubblychinese` account:
    - **Account → Account Settings → Read**
-   - _(Optional, only if binding `CUSTOM_DOMAIN`)_ **Zone → Workers Routes → Edit** and **Zone → DNS → Edit** (scoped to the `bubblychinese.academy` zone)
-   - _(Optional, for remote Alchemy state via `Cloudflare.StateStore`)_ **Account → Workers Secrets Store → Edit** (or switch to `Cloudflare.state()` once bootstrapped)
+   - **Account → Workers Scripts → Edit**
+   - **Account → Secrets Store → Edit** (for remote Alchemy state via `Cloudflare.state()`)
+   - _(Optional, only if binding `CUSTOM_DOMAIN`)_ **Zone → Zone → Read** and **Zone → Workers Routes → Edit** (scoped to the `bubblychinese.academy` zone)
    - _(Optional, for future D1 database)_ **Account → D1 → Edit**
-3. Under **Account Resources**, scope the token strictly to the Bubbly Chinese Academy account.
-4. Create the token and copy it once (Cloudflare will not display it again).
+3. Create each token and copy it once (Cloudflare will not display it again).
 
-### 3. Configure GitHub Actions Secrets & Variables
+### 3. Configure GitHub Actions Environments, Secrets & Variables
 
-In the GitHub repository, open **Settings → Secrets and variables → Actions → Repository secrets** and add:
+In the GitHub repository, open **Settings → Environments** and create `staging` and `production` environments restricted to the `main` branch only. In **each** environment's secrets, add:
 
 | Secret                  | Required | Description                                                                                      |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`  | Yes      | Least-privilege API token created in step 2                                                      |
+| `CLOUDFLARE_API_TOKEN`  | Yes      | Separate least-privilege Account API Token created in step 2 (`staging` or `production`)         |
 | `CLOUDFLARE_ACCOUNT_ID` | Yes      | Cloudflare Account ID from step 1                                                                |
 | `CUSTOM_DOMAIN`         | No       | Custom hostname (e.g. `bubblychinese.academy`) once the zone is active on Cloudflare             |
 | `INQUIRY_TO_EMAIL`      | No       | Verified Cloudflare destination email address; attaches a `send_email` binding (`INQUIRY_EMAIL`) |
 | `INQUIRY_WEBHOOK_URL`   | No       | Optional webhook URL (e.g. Discord/Slack/n8n) notified on `/api/inquiry` submissions             |
 | `TURNSTILE_SECRET_KEY`  | No       | Optional Cloudflare Turnstile secret for server-side inquiry verification                        |
+
+Avoid repository-level copies of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` so GitHub Actions never falls back across environments.
 
 Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL`, `VITE_APP_URL`, `INQUIRY_FROM_EMAIL` (sender address on your Cloudflare Email Service domain, e.g. `Bubbly Chinese <hello@bubblychinese.academy>`; defaults to `noreply@bubblychinese.academy`), `VITE_CALENDLY_INTRO_URL`, or `VITE_CALENDLY_CLASS_URL` (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
 

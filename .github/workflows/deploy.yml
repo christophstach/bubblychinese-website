@@ -53,24 +53,29 @@ jobs:
         run: pnpm test
 
   deploy:
-    name: Deploy (${{ matrix.stage }})
+    name: Deploy (${{ inputs.stage || 'staging' }})
     needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        stage: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.stage) || '["staging"]') }}
+    environment: ${{ inputs.stage || 'staging' }}
+    env:
+      STAGE: ${{ inputs.stage || 'staging' }}
 
     steps:
       - name: Validate Cloudflare secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID repository secret. See infra/README.md for setup instructions."
+          set -euo pipefail
+          if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-f0-9]{32}$ ]] || [[ -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Missing or invalid CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID environment secret. See infra/README.md for setup instructions."
             exit 1
           fi
+          curl --silent --show-error --fail \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID" |
+            jq -e '.success and .result.name == "bubblychinese"' >/dev/null
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -89,7 +94,6 @@ jobs:
 
       - name: Compute stage URLs
         env:
-          STAGE: ${{ matrix.stage }}
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           RAW_SITE_URL: ${{ vars.VITE_SITE_URL || vars.SITE_URL }}
           RAW_STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL }}
@@ -146,7 +150,7 @@ jobs:
       - name: Deploy with Alchemy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
           VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
@@ -154,4 +158,4 @@ jobs:
           INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
           INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-        run: pnpm --filter @bubblychinese/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${{ matrix.stage }}" --yes
+        run: pnpm --filter @bubblychinese/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${STAGE}" --yes
