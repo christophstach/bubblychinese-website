@@ -9,7 +9,7 @@
     "./components.css": "./src/components.css"
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@solidjs/web": "^2.0.5",

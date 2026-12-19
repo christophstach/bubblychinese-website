@@ -1,6 +1,5 @@
 import solidPlugin from "@solidjs/vite-plugin";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
-import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 
 export default defineConfig({
@@ -17,11 +16,16 @@ export default defineConfig({
       },
       ssr: true,
     }),
-    nitro({
-      serverEntry: false,
-      preset: "cloudflare-module",
-    }),
   ],
+  environments: {
+    ssr: {
+      build: {
+        rolldownOptions: {
+          external: [/^cloudflare:/u],
+        },
+      },
+    },
+  },
   build: {
     assetsInlineLimit: 0,
   },

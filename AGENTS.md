@@ -4,17 +4,18 @@ Instructions for AI coding agents working in `bubblychinese-website` — a pnpm 
 
 ## Commands
 
-CI uses Node 22 and the repository pins `pnpm@12.29.0`. Run from repo root unless filtered.
+CI uses Node 24 (`>=22`) and the repository pins `pnpm@12.29.0`. Run from repo root unless filtered.
 
 ```bash
-pnpm install                  # Install workspace dependencies
-pnpm dev                      # Start @bubblychinese/web Vite dev server
-pnpm build                    # Build @bubblychinese/web (Nitro cloudflare-module -> apps/web/.output/)
+pnpm install                  # Install workspace dependencies & run effect-tsgo patch
+pnpm dev                      # Start Alchemy local dev (workerd + Vite HMR via @bubblychinese/infra)
+pnpm dev:web                  # Start standalone @bubblychinese/web Vite dev server
+pnpm build                    # Build @bubblychinese/web (Vite 8 Environment API -> apps/web/dist/)
 pnpm lint                     # oxlint --deny-warnings (zero warnings allowed)
 pnpm format                   # oxfmt --write .
 pnpm format:check             # oxfmt --check .
-pnpm typecheck                # Check all workspaces, then scripts/tsconfig.json
-pnpm test                     # pnpm -r --if-present test (vitest run in @bubblychinese/web)
+pnpm typecheck                # Check all workspaces, then scripts/tsconfig.json (patched tsc)
+pnpm test                     # pnpm -r --if-present test (vitest run: SSR/a11y + jsdom DOM tests)
 pnpm generate:social          # Regenerate assets/social/, OG JPEGs and favicon.ico with sharp and Chrome
 pnpm check                    # Full CI gate: format:check && lint && typecheck && test && build
 ```
@@ -28,7 +29,8 @@ pnpm --filter @bubblychinese/web preview      # Preview production build
 pnpm --filter @bubblychinese/web test         # Run apps/web/tests/*.test.{ts,tsx} (Vitest via vitest.config.ts)
 pnpm --filter @bubblychinese/ui typecheck     # Typecheck @bubblychinese/ui
 pnpm --filter @bubblychinese/infra typecheck  # Typecheck @bubblychinese/infra
-pnpm --filter @bubblychinese/infra plan       # Dry-run Cloudflare Workers diff (build @bubblychinese/web first)
+pnpm --filter @bubblychinese/infra dev        # Run local Cloudflare Workers dev via alchemy dev (workerd)
+pnpm --filter @bubblychinese/infra plan       # Dry-run Cloudflare Workers diff (builds apps/web via Website.Vite)
 pnpm --filter @bubblychinese/infra deploy     # Deploy to Cloudflare Workers (NEVER run without explicit user confirmation)
 pnpm --filter @bubblychinese/infra destroy    # Tear down Cloudflare Workers (NEVER run without explicit user confirmation)
 ```
@@ -39,21 +41,21 @@ Always run `pnpm check` before concluding code changes.
 
 Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`.
 
-| Path                                   | Responsibility                                                                                                                                                                                    |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/src/data/content.ts`         | Shared site content: `SITE_META`, `INES_PROFILE`, `HOME_PATHWAYS`, `CLASS_TOPICS`, `APP_MENTION`, `PRICING_TIERS`, `TESTIMONIALS`, `FAQS`                                                         |
-| `apps/web/src/routes/`                 | File-based TanStack Router routes: `__root.tsx`, `index.tsx`, `classes.tsx`, `pricing.tsx`, `about.tsx`, `imprint.tsx`, `privacy.tsx`                                                             |
-| `apps/web/src/routeTree.gen.ts`        | Auto-generated route tree — **never hand-edit**                                                                                                                                                   |
-| `apps/web/src/components/`             | App components: `SiteHeader`, `SiteFooter`, `BookingCta`, `PricingGrid`, `WaveDivider`, `YouTubeFacade`                                                                                           |
-| `apps/web/src/lib/`                    | `assets.ts`, `env.ts` (`VITE_*` getters, Calendly URLs), `seo.ts` (`usePageSeo`, `createBreadcrumbJsonLd`), `seo-meta.ts`, `site-origin.tsx`                                                      |
-| `apps/web/src/server/middleware.ts`    | `StartMiddleware`: 308 legacy route redirects (`/courses` -> `/classes`, `/book` -> `/pricing`) and trailing-slash redirects, `/robots.txt`, `/sitemap.xml`, security/cache headers               |
-| `apps/web/src/server/http.ts`          | `readRuntimeEnv`, CSP & security/cache headers (`applySecurityAndCacheHeaders`), `buildLegacyRouteRedirect`, hardcoded `SITEMAP_PATHS` / `SITEMAP_LASTMOD`, `robots.txt` / `sitemap.xml` builders |
-| `apps/web/src/server/render-setup.tsx` | Per-request SSR memory-history router + HTTP 404 detection                                                                                                                                        |
-| `apps/web/src/document.tsx`            | HTML shell, `?url` preloads for `@fontsource-variable/fraunces` & `plus-jakarta-sans` (`latin` subsets)                                                                                           |
-| `apps/web/src/styles/`                 | `app.css` (imported in `__root.tsx`), `fonts.css` (`latin` + `latin-ext` `@font-face` rules for Pinyin tone marks), `layout.css`, `sections.css`, `pages.css`                                     |
-| `apps/web/public/_headers`             | Cache and security headers for static assets                                                                                                                                                      |
-| `packages/ui` (`@bubblychinese/ui`)    | Source-only UI primitives (`buttonClasses`, `Card`, `Badge`, `SectionHeader`, `Accordion`, `BobaMascot`) + CSS exports (`./tokens.css`, `./components.css`)                                       |
-| `infra/src/alchemy.run.ts`             | Alchemy v2 Cloudflare Workers deployment of `apps/web/.output/` (`nodejs_compat`, `runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"]`)                                                    |
+| Path                                   | Responsibility                                                                                                                                                                                                                                                |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/data/content.ts`         | Shared site content: `SITE_META`, `INES_PROFILE`, `HOME_PATHWAYS`, `CLASS_TOPICS`, `APP_MENTION`, `PRICING_TIERS`, `TESTIMONIALS`, `FAQS`                                                                                                                     |
+| `apps/web/src/routes/`                 | File-based TanStack Router routes: `__root.tsx`, `index.tsx`, `classes.tsx`, `pricing.tsx`, `about.tsx`, `imprint.tsx`, `privacy.tsx`                                                                                                                         |
+| `apps/web/src/routeTree.gen.ts`        | Auto-generated route tree — **never hand-edit**                                                                                                                                                                                                               |
+| `apps/web/src/components/`             | App components: `SiteHeader`, `SiteFooter`, `BookingCta`, `PricingGrid`, `WaveDivider`, `YouTubeFacade`                                                                                                                                                       |
+| `apps/web/src/lib/`                    | `assets.ts`, `env.ts` (`VITE_*` getters, Calendly URLs), `seo.ts` (`usePageSeo`, `createBreadcrumbJsonLd`), `seo-meta.ts`, `site-origin.tsx`                                                                                                                  |
+| `apps/web/src/server/middleware.ts`    | `StartMiddleware`: 308 legacy route redirects (`/courses` -> `/classes`, `/book` -> `/pricing`) and trailing-slash redirects, `/robots.txt`, `/sitemap.xml`, per-request CSP nonce (`event.nonce`), security/cache headers                                    |
+| `apps/web/src/server/http.ts`          | `readRuntimeEnv` (`cloudflare:workers` `env`), `createCspNonce`, strict nonce CSP & security/cache headers (`applySecurityAndCacheHeaders`), `buildLegacyRouteRedirect`, hardcoded `SITEMAP_PATHS` / `SITEMAP_LASTMOD`, `robots.txt` / `sitemap.xml` builders |
+| `apps/web/src/server/render-setup.tsx` | Per-request SSR memory-history router + HTTP 404 detection                                                                                                                                                                                                    |
+| `apps/web/src/document.tsx`            | HTML shell, `?url` preloads for `@fontsource-variable/fraunces` & `plus-jakarta-sans` (`latin` subsets)                                                                                                                                                       |
+| `apps/web/src/styles/`                 | `app.css` (imported in `__root.tsx`), `fonts.css` (`latin` + `latin-ext` `@font-face` rules for Pinyin tone marks), `layout.css`, `sections.css`, `pages.css`                                                                                                 |
+| `apps/web/public/_headers`             | Cache and security headers for static assets                                                                                                                                                                                                                  |
+| `packages/ui` (`@bubblychinese/ui`)    | Source-only UI primitives (`buttonClasses`, `Card`, `Badge`, `SectionHeader`, `Accordion`, `BobaMascot`) + CSS exports (`./tokens.css`, `./components.css`)                                                                                                   |
+| `infra/src/alchemy.run.ts`             | Alchemy v2 Cloudflare Workers deployment via `Cloudflare.Website.Vite` (`rootDir: "../apps/web"`, `nodejs_compat`, `runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"]`) and `Cloudflare.state()` (`localState()` in `alchemy dev`)                    |
 
 ## Bleeding-Edge API Guardrails
 
@@ -65,9 +67,9 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
   - Use `omit()` from `solid-js` for prop splitting and `JSX` / `useHead` from `@solidjs/web` (not `@solidjs/meta`).
   - SSR runs via `@solidjs/vite-plugin@^3.0.1` `start` mode (`document`, `middleware`, `serverRenderSetup`), not SolidStart.
 - **Effect v4 (`effect@^4.2.1`) — NOT v3:**
-  - Used in `infra` (`Config`, `Effect`, `Option`).
-  - Typechecking runs via `effect-tsgo tsc --noEmit` (`@effect/language-service` plugin).
-- **Other core versions:** TanStack Solid Router v2 RC (`@tanstack/solid-router@2.0.0-rc.12`, `defaultPreload: "intent"`, `scrollRestoration: true`), Nitro v3 RC (`preset: "cloudflare-module"`, `serverEntry: false`), Alchemy v2 (`2.0.0-beta.88`), Vite 8, Vitest 5 (`^5.1.2`), TypeScript 7 (`typescript@^7.0.2`).
+  - Used in `infra` (`Config`, `Effect`, `Layer`, `Option`).
+  - Root `"prepare": "effect-tsgo patch --typescript --oxlint"` patches `tsc` and `oxlint` (`@effect/language-service` plugin).
+- **Other core versions:** TanStack Solid Router v2 RC (`@tanstack/solid-router@2.0.0-rc.12`, `defaultPreload: "intent"`, `scrollRestoration: true`), Alchemy v2 (`2.0.0-beta.88`, `@alchemy.run/cloudflare`, `@alchemy.run/frontend-frameworks`), Vite 8 Environment API (no Nitro adapter), Vitest 5 (`^5.1.2`), `@solidjs/testing-library` (`1.0.0-rc.2`), `@testing-library/jest-dom` (`^7.0.1`), TypeScript 7 (`typescript@^7.0.2`).
 
 ## Code & Styling Conventions
 
@@ -82,15 +84,15 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 
 1. **Never hand-edit `apps/web/src/routeTree.gen.ts`:** Auto-generated by `@tanstack/router-plugin` during `dev`/`build`.
 2. **Legacy route 308 redirects (`apps/web/src/server/http.ts`):** `/courses` -> `/classes` and `/book` -> `/pricing` redirect permanently (`308`) before trailing-slash normalization.
-3. **Strict CSP (`apps/web/src/server/http.ts`):** `default-src 'self'`, `script-src 'self' 'unsafe-inline'`, `connect-src 'self'`, `frame-src https://www.youtube-nocookie.com https://www.youtube.com`, `font-src 'self'`. Adding external scripts, APIs, or embeds requires updating the CSP header.
+3. **Strict CSP (`apps/web/src/server/http.ts`):** `default-src 'self'`, `script-src 'self' 'nonce-<per-request>'` (wired through `event.nonce` in `middleware.ts`), `connect-src 'self'`, `frame-src https://www.youtube-nocookie.com https://www.youtube.com`, `font-src 'self'`, `base-uri 'none'`, `object-src 'none'`. Adding external scripts, APIs, or embeds requires updating the CSP header.
 4. **Hardcoded sitemap (`apps/web/src/server/http.ts`):** `SITEMAP_PATHS` (`["/", "/classes", "/pricing", "/about"]`, excluding `/privacy` and `/imprint`) and `SITEMAP_LASTMOD` are maintained manually — update them if adding indexed public routes.
 5. **Split HTTP headers:** Static asset headers live in `apps/web/public/_headers`; SSR response headers live in `applySecurityAndCacheHeaders` (`apps/web/src/server/http.ts`). Update both when changing global security headers.
 6. **Non-production indexing block:** Setting `STAGE` to `staging`, `preview`, or `dev` forces `X-Robots-Tag: noindex, nofollow` and `Disallow: /` in `/robots.txt`. Hosts starting with `staging.` or ending in `.workers.dev` also trigger this block.
 7. **Source-only `@bubblychinese/ui`:** `packages/ui` has no build step and exports `./src/*` directly; `BobaMascot.tsx` relies on Vite `?url` SVG imports (`packages/ui/src/assets.d.ts`).
 8. **Infrastructure safety (`infra/`):**
-   - Always build `@bubblychinese/web` before running `plan` or `deploy`.
+   - `Cloudflare.Website.Vite` builds `apps/web` automatically during `dev`, `plan`, and `deploy` (with `memo` tracking `../../packages/ui/src/**` and the lockfile).
    - Never run `deploy` or `destroy` without explicit user confirmation.
-   - Uses `Alchemy.localState()` (ephemeral in CI) — migrate to `Cloudflare.StateStore.state()` before introducing stateful resources (D1, KV, managed DNS).
+   - Uses `Cloudflare.state()` for remote stages and `Alchemy.localState()` automatically during `alchemy dev`.
    - Non-production stages use single-level subdomains (`${stage}.${CUSTOM_DOMAIN}`, `${stage}-app.${CUSTOM_DOMAIN}`) to stay compatible with Cloudflare Free Tier Universal SSL.
 
 ## Environment Variables
@@ -103,5 +105,5 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 
 ## CI/CD
 
-- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, and `build` on Node 22 for PRs and pushes to `main`.
-- **Deploy (`.github/workflows/deploy.yml`):** Only `main` can deploy. The workflow runs its own checks, verifies the Cloudflare account, computes stage URLs (including the `STAGING_SITE_URL` override), rebuilds the web app and passes `--stage` to Alchemy. Pushes deploy `staging` automatically. Production deployments are triggered manually via `workflow_dispatch` (default stage: `production`, also supports `staging`).
+- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, and `build` on Node 24 for PRs and pushes to `main`.
+- **Deploy (`.github/workflows/deploy.yml`):** Only `main` can deploy. The workflow runs its own checks on Node 24, verifies the Cloudflare account, computes stage URLs (including the `STAGING_SITE_URL` override), and runs `alchemy deploy --stage` (which builds and deploys `apps/web` via `Cloudflare.Website.Vite`). Pushes deploy `staging` automatically. Production deployments are triggered manually via `workflow_dispatch` (default stage: `production`, also supports `staging`).

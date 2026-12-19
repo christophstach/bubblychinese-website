@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "alchemy dev --config src/alchemy.run.ts",
     "plan": "alchemy plan --config src/alchemy.run.ts",
     "deploy": "alchemy deploy --config src/alchemy.run.ts",
     "destroy": "alchemy destroy --config src/alchemy.run.ts",
-    "typecheck": "effect-tsgo tsc --noEmit"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
     "@effect/platform-node": "^4.2.1",
     "alchemy": "2.0.0-beta.88",
     "effect": "^4.2.1"

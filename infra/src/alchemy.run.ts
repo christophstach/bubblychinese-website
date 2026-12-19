@@ -2,6 +2,7 @@ import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Alchemy from "alchemy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
 export const INFRA_APP_NAME = "bubblychinese-website";
@@ -14,6 +15,9 @@ const siteUrlConfig = Config.NonEmptyString("SITE_URL").pipe(Config.option);
 const appUrlConfig = Config.NonEmptyString("VITE_APP_URL").pipe(
   Config.withDefault(DEFAULT_APP_URL),
 );
+const calendlyUrlConfig = Config.NonEmptyString("VITE_CALENDLY_URL").pipe(Config.option);
+const calendlyIntroUrlConfig = Config.NonEmptyString("VITE_CALENDLY_INTRO_URL").pipe(Config.option);
+const calendlyClassUrlConfig = Config.NonEmptyString("VITE_CALENDLY_CLASS_URL").pipe(Config.option);
 
 const inquiryToEmailConfig = Config.NonEmptyString("INQUIRY_TO_EMAIL").pipe(Config.option);
 const inquiryFromEmailConfig = Config.NonEmptyString("INQUIRY_FROM_EMAIL").pipe(Config.option);
@@ -24,6 +28,13 @@ function extractBareEmailAddress(value: string): string {
   const angleMatch = /<([^<>\s]+@[^<>\s]+)>/u.exec(value.trim());
   return angleMatch?.[1]?.trim() ?? value.trim();
 }
+
+const state = Layer.unwrap(
+  Effect.gen(function* () {
+    const context = yield* Alchemy.AlchemyContext;
+    return context.dev ? Alchemy.localState() : Cloudflare.state();
+  }),
+);
 
 /**
  * Alchemy v2 (Effect v4) infrastructure stack for Bubbly Chinese Academy.
@@ -37,13 +48,16 @@ export const stack = Alchemy.Stack(
   INFRA_APP_NAME,
   {
     providers: Cloudflare.providers(),
-    state: Alchemy.localState(),
+    state,
   },
   Effect.gen(function* () {
     const stage = yield* Alchemy.Stage;
     const baseDomain = Option.getOrUndefined(yield* customDomainConfig);
     const configuredSiteUrl = Option.getOrUndefined(yield* siteUrlConfig);
     const configuredAppUrl = yield* appUrlConfig;
+    const calendlyUrl = Option.getOrUndefined(yield* calendlyUrlConfig);
+    const calendlyIntroUrl = Option.getOrUndefined(yield* calendlyIntroUrlConfig);
+    const calendlyClassUrl = Option.getOrUndefined(yield* calendlyClassUrlConfig);
 
     const inquiryToEmail = Option.getOrUndefined(yield* inquiryToEmailConfig);
     const inquiryFromEmail = Option.getOrUndefined(yield* inquiryFromEmailConfig);
@@ -94,11 +108,14 @@ export const stack = Alchemy.Stack(
     //   name: stage === "production" ? "bubblychinese-db" : `bubblychinese-db-${stage}`,
     // });
 
-    const web = yield* Cloudflare.Worker("Web", {
+    const web = yield* Cloudflare.Website.Vite("Web", {
       name: workerName,
-      main: "../apps/web/.output/server/index.mjs",
+      rootDir: "../apps/web",
+      memo: {
+        include: ["**/*", "../../packages/ui/src/**"],
+        lockfile: true,
+      },
       assets: {
-        directory: "../apps/web/.output/public",
         runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"],
       },
       compatibility: {
@@ -108,7 +125,11 @@ export const stack = Alchemy.Stack(
       env: {
         STAGE: stage,
         SITE_URL: siteUrl,
+        VITE_SITE_URL: siteUrl,
         VITE_APP_URL: appUrl,
+        ...(calendlyUrl ? { VITE_CALENDLY_URL: calendlyUrl } : {}),
+        ...(calendlyIntroUrl ? { VITE_CALENDLY_INTRO_URL: calendlyIntroUrl } : {}),
+        ...(calendlyClassUrl ? { VITE_CALENDLY_CLASS_URL: calendlyClassUrl } : {}),
         ...(inquiryEmail ? { INQUIRY_EMAIL: inquiryEmail } : {}),
         ...(inquiryToEmail ? { INQUIRY_TO_EMAIL: inquiryToEmail } : {}),
         ...(inquiryFromEmail ? { INQUIRY_FROM_EMAIL: inquiryFromEmail } : {}),
@@ -122,10 +143,9 @@ export const stack = Alchemy.Stack(
     // Future: Add the separate learning portal Worker for `app.bubblychinese.academy`
     // (production) and `staging-app.bubblychinese.academy` (staging):
     //
-    // const app = yield* Cloudflare.Worker("App", {
+    // const app = yield* Cloudflare.Website.Vite("App", {
     //   name: stage === "production" ? "bubblychinese-app" : `bubblychinese-app-${stage}`,
-    //   main: "../apps/app/.output/server/index.mjs",
-    //   assets: { directory: "../apps/app/.output/public" },
+    //   rootDir: "../apps/app",
     //   compatibility: { flags: ["nodejs_compat"] },
     //   ...(stageAppDomain ? { domain: stageAppDomain } : {}),
     //   env: {

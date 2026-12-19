@@ -5,6 +5,7 @@ import {
   buildRobotsTxtResponse,
   buildSitemapXmlResponse,
   buildTrailingSlashRedirect,
+  createCspNonce,
   isNonProductionRequest,
   readRuntimeEnv,
 } from "../src/server/http";
@@ -54,19 +55,21 @@ describe("HTTP middleware helpers", () => {
     ).toBeUndefined();
   });
 
-  it("reads runtime STAGE and SITE_URL from Cloudflare runtime env", () => {
-    const cfEnv: Record<string, unknown> = {
+  it("reads runtime STAGE and SITE_URL with override support", async () => {
+    const runtimeEnv = await readRuntimeEnv({
       STAGE: "production",
       SITE_URL: "https://bubblychinese.academy",
-    };
-
-    const request = Object.assign(new Request("https://bubblychinese.academy/"), {
-      runtime: { cloudflare: { env: cfEnv } },
     });
-
-    const runtimeEnv = readRuntimeEnv(request);
     expect(runtimeEnv.STAGE).toBe("production");
     expect(runtimeEnv.SITE_URL).toBe("https://bubblychinese.academy");
+  });
+
+  it("generates unique non-empty base64 CSP nonces", () => {
+    const first = createCspNonce();
+    const second = createCspNonce();
+    expect(first).toMatch(/^[A-Za-z0-9+/]+=*$/u);
+    expect(second).toMatch(/^[A-Za-z0-9+/]+=*$/u);
+    expect(first).not.toBe(second);
   });
 
   it("blocks indexing on staging and workers.dev hosts in robots.txt", async () => {
@@ -79,6 +82,7 @@ describe("HTTP middleware helpers", () => {
     expect(isNonProductionRequest(stagingUrl, {})).toBe(true);
     expect(isNonProductionRequest(workersDevUrl, {})).toBe(true);
     expect(isNonProductionRequest(prodUrl, { STAGE: "staging" })).toBe(true);
+    expect(isNonProductionRequest(prodUrl, { STAGE: "dev_ubuntu" })).toBe(true);
     expect(isNonProductionRequest(prodUrl, { STAGE: "production" })).toBe(false);
 
     const stagingRobots = buildRobotsTxtResponse(stagingUrl, {
@@ -120,7 +124,8 @@ describe("HTTP middleware helpers", () => {
     expect(xml).not.toContain("<changefreq>");
   });
 
-  it("applies security, HSTS, CSP, noindex, and HTML caching headers appropriately", () => {
+  it("applies security, HSTS, strict nonce CSP, noindex, and HTML caching headers appropriately", () => {
+    const nonce = createCspNonce();
     const htmlOk = new Response("<html></html>", {
       status: 200,
       headers: { "content-type": "text/html; charset=utf-8" },
@@ -130,13 +135,20 @@ describe("HTTP middleware helpers", () => {
       "GET",
       new URL("https://bubblychinese.academy/"),
       { STAGE: "production" },
+      nonce,
     );
 
+    const csp = prodOk.headers.get("content-security-policy") ?? "";
     expect(prodOk.headers.get("x-content-type-options")).toBe("nosniff");
     expect(prodOk.headers.get("x-frame-options")).toBe("DENY");
     expect(prodOk.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
     expect(prodOk.headers.get("strict-transport-security")).toContain("max-age=31536000");
-    expect(prodOk.headers.get("content-security-policy")).toContain("youtube-nocookie.com");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain(`script-src 'self' 'nonce-${nonce}'`);
+    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("base-uri 'none'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toContain("youtube-nocookie.com");
     expect(prodOk.headers.get("cache-control")).toBe(
       "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
     );

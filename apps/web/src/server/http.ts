@@ -23,26 +23,39 @@ function isRecord(value: unknown): value is RuntimeEnv {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function readRuntimeEnv(request: Request): RuntimeEnv {
-  const cfEnv = (
-    request as Request & {
-      runtime?: { cloudflare?: { env?: RuntimeEnv } };
-    }
-  ).runtime?.cloudflare?.env;
-  const rawGlobalEnv: unknown = Reflect.get(globalThis, "__env__");
-  const globalEnv = isRecord(rawGlobalEnv) ? rawGlobalEnv : undefined;
+async function readCloudflareWorkersEnv(): Promise<RuntimeEnv> {
+  try {
+    const workersModule = await import("cloudflare:workers");
+    return isRecord(workersModule.env) ? workersModule.env : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function readRuntimeEnv(overrides?: RuntimeEnv): Promise<RuntimeEnv> {
   const nodeEnv = typeof process !== "undefined" ? process.env : undefined;
+  const cloudflareEnv = await readCloudflareWorkersEnv();
 
   return {
     ...nodeEnv,
-    ...globalEnv,
-    ...cfEnv,
+    ...cloudflareEnv,
+    ...overrides,
   };
+}
+
+export function createCspNonce(): string {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  let binary = "";
+  for (const byte of bytes) {
+    binary += String.fromCodePoint(byte);
+  }
+  return btoa(binary);
 }
 
 export function isNonProductionRequest(url: URL, env: RuntimeEnv): boolean {
   const stage = readEnvString(env, "STAGE")?.toLowerCase();
-  if (stage === "staging" || stage === "preview" || stage === "dev") {
+  if (stage !== undefined && stage !== "production" && stage !== "prod") {
     return true;
   }
   const hostname = url.hostname.toLowerCase();
@@ -155,6 +168,7 @@ export function applySecurityAndCacheHeaders(
   requestMethod: string,
   url: URL,
   env: RuntimeEnv,
+  cspNonce?: string,
 ): Response {
   const headers = new Headers(response.headers);
   const nonProduction = isNonProductionRequest(url, env);
@@ -174,16 +188,17 @@ export function applySecurityAndCacheHeaders(
   }
 
   if (isHtml) {
+    const scriptSrc = cspNonce ? `script-src 'self' 'nonce-${cspNonce}'` : "script-src 'self'";
     const cspDirectives = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
+      scriptSrc,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self'",
       "connect-src 'self'",
       "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
       "frame-ancestors 'none'",
-      "base-uri 'self'",
+      "base-uri 'none'",
       "form-action 'self'",
       "object-src 'none'",
     ];
