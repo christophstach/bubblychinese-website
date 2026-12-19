@@ -1,0 +1,62 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests"],
+  "timezone": "Europe/Berlin",
+  "schedule": ["before 7am on monday"],
+  "labels": ["dependencies"],
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "rangeStrategy": "bump",
+  "platformAutomerge": true,
+  "automergeStrategy": "squash",
+  "vulnerabilityAlerts": {
+    "labels": ["security"]
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true,
+    "schedule": ["before 7am on the first day of the month"]
+  },
+  "packageRules": [
+    {
+      "description": "Auto-merge non-major updates once CI passes",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "automerge": true
+    },
+    {
+      "description": "Require Dependency Dashboard approval before opening major update PRs",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "automerge": false
+    },
+    {
+      "groupName": "SolidJS",
+      "matchPackageNames": ["solid-js", "/^@solidjs\\//"]
+    },
+    {
+      "groupName": "TanStack Router",
+      "matchPackageNames": ["/^@tanstack\\//"]
+    },
+    {
+      "groupName": "Effect",
+      "matchPackageNames": ["effect", "@effect/platform-node"]
+    },
+    {
+      "description": "Keep TypeScript, Oxlint, and @effect/tsgo together since their versions are tightly coupled",
+      "groupName": "TypeScript, Oxlint & Effect TSGo",
+      "matchPackageNames": ["typescript", "@effect/tsgo", "oxlint", "oxlint-tsgolint", "oxfmt"]
+    },
+    {
+      "groupName": "Alchemy",
+      "matchPackageNames": ["alchemy", "/^@alchemy\\.run\\//"]
+    },
+    {
+      "groupName": "Fontsource",
+      "matchPackageNames": ["/^@fontsource(?:-variable)?\\//"]
+    },
+    {
+      "groupName": "GitHub Actions",
+      "matchManagers": ["github-actions"]
+    }
+  ]
+}
