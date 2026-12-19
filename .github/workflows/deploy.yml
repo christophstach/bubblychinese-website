@@ -34,7 +34,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
@@ -51,6 +51,9 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Build
+        run: pnpm build
 
   deploy:
     name: Deploy (${{ inputs.stage || 'staging' }})
@@ -86,7 +89,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
@@ -138,15 +141,6 @@ jobs:
             echo "EFFECTIVE_APP_URL=${EFFECTIVE_APP_URL}"
           } >> "$GITHUB_ENV"
 
-      - name: Build @bubblychinese/web
-        env:
-          VITE_SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
-          VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
-          VITE_CALENDLY_URL: ${{ vars.VITE_CALENDLY_URL }}
-          VITE_CALENDLY_INTRO_URL: ${{ vars.VITE_CALENDLY_INTRO_URL }}
-          VITE_CALENDLY_CLASS_URL: ${{ vars.VITE_CALENDLY_CLASS_URL }}
-        run: pnpm --filter @bubblychinese/web build
-
       - name: Deploy with Alchemy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -154,6 +148,9 @@ jobs:
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
           VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
+          VITE_CALENDLY_URL: ${{ vars.VITE_CALENDLY_URL }}
+          VITE_CALENDLY_INTRO_URL: ${{ vars.VITE_CALENDLY_INTRO_URL }}
+          VITE_CALENDLY_CLASS_URL: ${{ vars.VITE_CALENDLY_CLASS_URL }}
           INQUIRY_TO_EMAIL: ${{ vars.INQUIRY_TO_EMAIL || secrets.INQUIRY_TO_EMAIL }}
           INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
           INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}

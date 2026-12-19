@@ -2,7 +2,7 @@
 
 Cloudflare Workers Free Tier deployment stack managed with **Alchemy v2** (Effect v4).
 
-The stack deploys the Nitro v3 `cloudflare-module` build from `apps/web/.output/server/index.mjs` together with static assets from `apps/web/.output/public`.
+The stack uses `Cloudflare.Website.Vite` to build and deploy `apps/web` directly via the Vite 8 Environment API (client static assets + SSR Worker bundle, with no Nitro adapter). Remote stages persist state via `Cloudflare.state()`, while `alchemy dev` uses `Alchemy.localState()`.
 
 ## First-Time Deployment Checklist
 
@@ -68,8 +68,13 @@ Production deployments (`bubblychinese-website`) must be triggered manually:
 **Option B — Local CLI:**
 
 ```bash
-pnpm --filter @bubblychinese/web build
 CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... pnpm --filter @bubblychinese/infra deploy
+```
+
+To run locally inside `workerd` with Vite HMR:
+
+```bash
+pnpm dev
 ```
 
 To preview changes without deploying:
@@ -84,6 +89,6 @@ To tear down deployed resources:
 pnpm --filter @bubblychinese/infra destroy
 ```
 
-### 6. Optional: Remote Alchemy State Store
+### 6. Remote Alchemy State Store
 
-By default, `alchemy.run.ts` uses `Alchemy.localState()`, which is stateless across ephemeral CI runners. Before adding custom domains, D1 databases, or KV bindings that require cross-run resource diffing/cleanup, switch `state: Alchemy.localState()` to `Cloudflare.StateStore.state()` and grant the deploy API token permission for Cloudflare Secrets Store.
+Remote stages (`plan`, `deploy`, `destroy`) use `Cloudflare.state()` so resource diffs and custom domains persist across CI runs. Local development (`alchemy dev`) automatically uses `Alchemy.localState()` inside `.alchemy/`.

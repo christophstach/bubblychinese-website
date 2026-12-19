@@ -1,7 +1,5 @@
 node_modules/
 dist/
-.output/
-.nitro/
 .alchemy/
 .wrangler/
 .worktrees/
