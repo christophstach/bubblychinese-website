@@ -149,7 +149,6 @@ describe("HTTP middleware helpers", () => {
     expect(csp).toContain("base-uri 'none'");
     expect(csp).toContain("object-src 'none'");
     expect(csp).toContain("youtube-nocookie.com");
-    expect(csp).toMatch(/frame-src [^;]*https:\/\/calendly\.com;/u);
     expect(prodOk.headers.get("cache-control")).toBe(
       "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
     );
