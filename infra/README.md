@@ -29,7 +29,7 @@ The stack uses `Cloudflare.Website.Vite` to build and deploy `apps/web` directly
 
 ### 3. Configure GitHub Actions Environments, Secrets & Variables
 
-In the GitHub repository, open **Settings → Environments** and create `staging` and `production` environments restricted to the `main` branch only. In **each** environment's secrets, add:
+In the GitHub repository, open **Settings → Environments** and allow all repository branches for `staging` using branch rules `*` and `**/*`. Keep `production` limited to the `main` branch. Only deploy trusted branches because their code runs with staging credentials. In **each** environment's secrets, add:
 
 | Secret                  | Required | Description                                                                                      |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
@@ -55,7 +55,9 @@ Cloudflare Workers Free Tier supports sending inquiry emails for free when sendi
 
 ### 5. Continuous & Manual Deployments
 
-Pushes to `main` automatically run format, lint, typecheck, and Vitest checks before deploying `staging` (`bubblychinese-website-staging`).
+Pushes to `main` automatically deploy `staging` after checks, except changes confined to the deploy workflow, `AGENTS.md` and this README. Other branches deploy only on request.
+
+To deploy any repository branch, open **Actions → Deploy → Run workflow**, select that branch and choose `staging`. If the branch predates this workflow, select `main` as the workflow source and enter the branch name in `staging_branch`. Both jobs use the same tested commit. All branches share one staging Worker, so a later deployment replaces the previous one.
 
 Production deployments (`bubblychinese-website`) must be triggered manually:
 
@@ -63,7 +65,7 @@ Production deployments (`bubblychinese-website`) must be triggered manually:
 
 1. Open the **Actions** tab in GitHub.
 2. Select the **Deploy** workflow.
-3. Click **Run workflow**, choose the target `stage` (`production` by default, or `staging`), and confirm.
+3. Click **Run workflow**, select `main`, choose `production`, leave `staging_branch` empty and confirm.
 
 **Option B — Local CLI:**
 
