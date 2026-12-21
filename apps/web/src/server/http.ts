@@ -196,7 +196,7 @@ export function applySecurityAndCacheHeaders(
       "img-src 'self' data: https:",
       "font-src 'self'",
       "connect-src 'self'",
-      "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://calendly.com",
+      "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
       "frame-ancestors 'none'",
       "base-uri 'none'",
       "form-action 'self'",

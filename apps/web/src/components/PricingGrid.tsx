@@ -1,7 +1,7 @@
 import { Badge, type BadgeTone, buttonClasses, Card } from "@bubblychinese/ui";
 import { For, Show } from "solid-js";
-import { BookingLink } from "./Booking";
 import { PRICING_TIERS, type PricingTier } from "../data/content";
+import { getCalendlyUrl } from "../lib/env";
 
 interface PricingGridProps {
   idPrefix?: string;
@@ -65,9 +65,11 @@ export function PricingGrid(props: PricingGridProps) {
       </div>
 
       <div class="bc-pricing__cta">
-        <BookingLink
+        <a
           id={`${prefix()}-calendly-${tier.id}`}
-          session={tier.id}
+          href={getCalendlyUrl(tier.id)}
+          target="_blank"
+          rel="noopener noreferrer"
           class={buttonClasses({
             variant: tier.id === "consultation" ? "coral" : "secondary",
             size: "md",
@@ -75,7 +77,8 @@ export function PricingGrid(props: PricingGridProps) {
           })}
         >
           <span>{ctaLabel(tier)}</span>
-        </BookingLink>
+          <span aria-hidden="true">↗</span>
+        </a>
       </div>
     </Card>
   );
@@ -109,9 +112,11 @@ export function PricingGrid(props: PricingGridProps) {
       </div>
 
       <div class="bc-pricing__cta">
-        <BookingLink
+        <a
           id={`${prefix()}-calendly-${tier.id}`}
-          session={tier.id}
+          href={getCalendlyUrl(tier.id)}
+          target="_blank"
+          rel="noopener noreferrer"
           class={buttonClasses({
             variant: tier.highlighted ? "coral" : "secondary",
             size: "md",
@@ -119,7 +124,8 @@ export function PricingGrid(props: PricingGridProps) {
           })}
         >
           <span>{ctaLabel(tier)}</span>
-        </BookingLink>
+          <span aria-hidden="true">↗</span>
+        </a>
       </div>
     </Card>
   );
