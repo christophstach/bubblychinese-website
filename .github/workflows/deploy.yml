@@ -4,19 +4,30 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - .github/workflows/deploy.yml
+      - AGENTS.md
+      - infra/README.md
   workflow_dispatch:
     inputs:
       stage:
         description: Deployment stage
         type: choice
         required: true
-        default: production
+        default: staging
         options:
-          - production
           - staging
+          - production
+      staging_branch:
+        description: Optional branch to deploy to staging (defaults to the selected workflow branch)
+        type: string
+        required: false
+
+permissions:
+  contents: read
 
 concurrency:
-  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.stage || 'staging' }}-${{ github.ref }}
+  group: deploy-${{ inputs.stage || 'staging' }}
   cancel-in-progress: false
 
 jobs:
@@ -24,9 +35,41 @@ jobs:
     name: Format, Lint, Typecheck & Test
     runs-on: ubuntu-latest
 
+    outputs:
+      commit: ${{ steps.checkout.outputs.commit }}
+
     steps:
+      - name: Validate deployment target
+        env:
+          STAGE: ${{ inputs.stage || 'staging' }}
+          BRANCH: ${{ inputs.staging_branch }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_EVENT_NAME:$STAGE:$GITHUB_REF" in
+            push:staging:refs/heads/main) ;;
+            workflow_dispatch:staging:refs/heads/*)
+              if [[ -n "$BRANCH" ]]; then
+                git check-ref-format "refs/heads/$BRANCH"
+              fi
+              ;;
+            workflow_dispatch:production:refs/heads/main)
+              if [[ -n "$BRANCH" ]]; then
+                echo "::error::Leave staging_branch empty for production."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::Choose a branch for staging. Production requires a manual run from main."
+              exit 1
+              ;;
+          esac
+
       - name: Checkout repository
+        id: checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.staging_branch && format('refs/heads/{0}', inputs.staging_branch) || github.sha }}
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -58,7 +101,11 @@ jobs:
   deploy:
     name: Deploy (${{ inputs.stage || 'staging' }})
     needs: check
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: >-
+      needs.check.outputs.commit != '' &&
+      (inputs.stage == 'staging' ||
+       (github.ref == 'refs/heads/main' && !inputs.staging_branch &&
+        (github.event_name == 'push' || inputs.stage == 'production')))
     runs-on: ubuntu-latest
     environment: ${{ inputs.stage || 'staging' }}
     env:
@@ -80,8 +127,11 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID" |
             jq -e '.success and .result.name == "bubblychinese"' >/dev/null
 
-      - name: Checkout repository
+      - name: Checkout tested commit
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
