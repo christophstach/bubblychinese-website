@@ -1,8 +1,8 @@
 import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { Link, useLocation } from "@tanstack/solid-router";
 import { createEffect, createSignal, For, Show } from "solid-js";
+import { BookingLink } from "./Booking";
 import { SITE_META } from "../data/content";
-import { getCalendlyIntroUrl } from "../lib/env";
 
 interface NavItem {
   readonly id: string;
@@ -19,7 +19,6 @@ const NAV_ITEMS: readonly NavItem[] = [
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = createSignal(false);
   const location = useLocation();
-  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   let headerRef: HTMLElement | undefined;
   let menuButtonRef: HTMLButtonElement | undefined;
@@ -98,11 +97,8 @@ export function SiteHeader() {
 
         <div class="bc-header__actions">
           <span class="bc-header__desktop-cta">
-            <a
+            <BookingLink
               id="header-cta-book"
-              href={calendlyIntroUrl}
-              target="_blank"
-              rel="noopener noreferrer"
               class={buttonClasses({
                 variant: "coral",
                 size: "sm",
@@ -110,7 +106,7 @@ export function SiteHeader() {
               })}
             >
               Book Free Call
-            </a>
+            </BookingLink>
           </span>
 
           <button
@@ -177,12 +173,12 @@ export function SiteHeader() {
             </For>
 
             <div class="bc-header__drawer-cta">
-              <a
+              <BookingLink
                 id="mobile-nav-cta-book"
-                href={calendlyIntroUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={closeMobile}
+                onClick={() => {
+                  closeMobile();
+                  menuButtonRef?.focus();
+                }}
                 class={buttonClasses({
                   variant: "coral",
                   size: "md",
@@ -190,7 +186,7 @@ export function SiteHeader() {
                 })}
               >
                 Book Free 30-Min Call
-              </a>
+              </BookingLink>
             </div>
           </nav>
         </div>

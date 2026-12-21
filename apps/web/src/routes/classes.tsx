@@ -1,11 +1,12 @@
 import { Badge, type BadgeTone, BobaMascot, buttonClasses, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { For } from "solid-js";
+import { BookingLink } from "../components/Booking";
 import { BookingCta } from "../components/BookingCta";
 import { WaveDivider } from "../components/WaveDivider";
 import { APP_MENTION, CLASS_TOPICS } from "../data/content";
 import { ogClassesUrl, taipeiTeaStory480WebpUrl, taipeiTeaStoryJpgUrl } from "../lib/assets";
-import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
+import { getAppUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -22,7 +23,6 @@ function topicBadgeTone(index: number): BadgeTone {
 function ClassesPage() {
   const origin = useSiteOrigin();
   const appUrl = getAppUrl();
-  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
     title: "1-on-1 Mandarin Classes",
@@ -72,16 +72,12 @@ function ClassesPage() {
               mix any focus areas as your Mandarin grows.
             </p>
             <div class="bc-page-actions">
-              <a
+              <BookingLink
                 id="classes-header-book"
-                href={calendlyIntroUrl}
-                target="_blank"
-                rel="noopener noreferrer"
                 class={buttonClasses({ variant: "coral", size: "md" })}
               >
                 <span>Book Free 30-Min Call</span>
-                <span aria-hidden="true">↗</span>
-              </a>
+              </BookingLink>
               <Link
                 id="classes-header-pricing"
                 to="/pricing"

@@ -1,5 +1,4 @@
 import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
-import { getCalendlyClassUrl, getCalendlyIntroUrl } from "../lib/env";
 
 interface BookingCtaProps {
   idPrefix: string;
@@ -9,9 +8,6 @@ interface BookingCtaProps {
 }
 
 export function BookingCta(props: BookingCtaProps) {
-  const calendlyIntroUrl = getCalendlyIntroUrl();
-  const calendlyClassUrl = getCalendlyClassUrl();
-
   const eyebrow = () => props.eyebrow ?? "Get Started";
   const title = () => props.title ?? "Ready to start speaking Chinese with a smile?";
   const description = () =>
@@ -34,28 +30,23 @@ export function BookingCta(props: BookingCtaProps) {
           </div>
 
           <div class="bc-final-cta__action">
-            <a
+            <BookingLink
               id={`${props.idPrefix}-book`}
-              href={calendlyIntroUrl}
-              target="_blank"
-              rel="noopener noreferrer"
               class={buttonClasses({ variant: "coral", size: "lg" })}
             >
               <span>Book Free 30-Min Call</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-            <a
+            </BookingLink>
+            <BookingLink
               id={`${props.idPrefix}-class`}
-              href={calendlyClassUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              session="class"
               class="bc-final-cta__secondary"
             >
-              Already had an intro call? Book a 1-on-1 class ↗
-            </a>
+              Already had an intro call? Book a 1-on-1 class
+            </BookingLink>
           </div>
         </div>
       </div>
     </section>
   );
 }
+import { BookingLink } from "./Booking";
