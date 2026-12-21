@@ -59,10 +59,10 @@ function PrivacyPage() {
           <h2 class="bc-legal__heading">2. Hosting &amp; Technical Logs</h2>
           <p class="bc-legal__text">
             This website is hosted on Cloudflare Workers and designed to be lightweight and
-            privacy-friendly. We do not sell personal information, set advertising cookies, or run
-            cross-site tracking scripts. Cloudflare may process standard technical network logs
-            (such as IP address and request metadata) strictly to deliver pages and protect the
-            service from abuse.
+            privacy-friendly. We do not collect personal data through on-site forms, sell personal
+            information, set advertising cookies, or run cross-site tracking scripts. Cloudflare may
+            process standard technical network logs (such as IP address and request metadata)
+            strictly to deliver pages and protect the service from abuse.
           </p>
         </section>
 
@@ -72,10 +72,6 @@ function PrivacyPage() {
             Embedded introduction videos use YouTube’s privacy-enhanced mode (
             <code>youtube-nocookie.com</code>) behind a static preview card—no YouTube scripts or
             cookies load unless you explicitly click Play.
-          </p>
-          <p class="bc-legal__text">
-            Opening the booking window loads a calendar from Calendly. Calendly may set cookies and
-            receives the details you enter to book your session.
           </p>
           <p class="bc-legal__text">
             If you choose to{" "}
