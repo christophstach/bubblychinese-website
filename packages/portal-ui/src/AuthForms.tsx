@@ -1,0 +1,204 @@
+import type { FailureTag, Portal } from "@bubblychinese/contracts";
+import { createSignal, onSettled, Show } from "solid-js";
+import { portalClient } from "./client";
+import {
+  Notice,
+  PasswordField,
+  passwordProblem,
+  readForm,
+  SubmitButton,
+  TextField,
+} from "./fields";
+import { GoogleButton } from "./GoogleButton";
+import { arrivalMessage, failureMessage, portalName } from "./messages";
+import { go, takeArrival } from "./navigation";
+
+type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
+interface PortalProps {
+  portal: Portal;
+}
+
+// Runs one request at a time, however often the button is pressed.
+export function createTask() {
+  const [busy, setBusy] = createSignal(false);
+  let running = false;
+  const run = async (task: () => Promise<void>) => {
+    if (running) return;
+    running = true;
+    setBusy(true);
+    await task();
+    running = false;
+    setBusy(false);
+  };
+  return { busy, run };
+}
+
+export function SignInForm(props: PortalProps) {
+  const [problem, setProblem] = createSignal<string>();
+  const { busy, run } = createTask();
+  onSettled(() => {
+    const { error } = takeArrival();
+    if (error !== null) setProblem(arrivalMessage(error, props.portal));
+  });
+  const submit = (event: Submit) => {
+    const field = readForm(event);
+    void run(async () => {
+      setProblem(undefined);
+      const result = await portalClient.signIn(field("email"), field("password"));
+      if (result.ok) {
+        go("/");
+        return;
+      }
+      const mismatch = "That email and password don’t match. Try again or reset your password.";
+      setProblem(
+        failureMessage(result.failure, {
+          Unauthenticated: mismatch,
+          Validation: mismatch,
+          Forbidden: arrivalMessage("no_access", props.portal),
+        }),
+      );
+    });
+  };
+  return (
+    <div class="bc-portal-form">
+      <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+      <GoogleButton
+        start="sign-in"
+        onFailure={(failure) => {
+          setProblem(failureMessage(failure));
+        }}
+      >
+        Continue with Google
+      </GoogleButton>
+      <p class="bc-portal-form__or">or use your password</p>
+      <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields">
+        <TextField name="email" label="Email" type="email" autocomplete="username" />
+        <PasswordField label="Password" />
+        <SubmitButton busy={busy() && "Signing in…"}>Sign in</SubmitButton>
+      </form>
+      <p class="bc-portal-form__links">
+        <a id="login-recover-link" href="/recover">
+          Forgot your password?
+        </a>
+      </p>
+      <p class="bc-portal-form__note">
+        New here? The {portalName(props.portal)} is by invitation. Open the link in your invitation
+        email to set up your account.
+      </p>
+    </div>
+  );
+}
+
+export function RecoverForm(_props: PortalProps) {
+  const [sentTo, setSentTo] = createSignal<string>();
+  const [problem, setProblem] = createSignal<string>();
+  const { busy, run } = createTask();
+  const submit = (event: Submit) => {
+    const email = readForm(event)("email").trim();
+    void run(async () => {
+      setProblem(undefined);
+      const result = await portalClient.requestRecovery(email);
+      if (result.ok) setSentTo(email);
+      else setProblem(failureMessage(result.failure, { Validation: "Enter your email address." }));
+    });
+  };
+  return (
+    <Show
+      when={sentTo()}
+      fallback={
+        <form method="post" novalidate onSubmit={submit} class="bc-portal-form">
+          <p>Enter the email address you sign in with. We’ll send you a link.</p>
+          <TextField
+            name="email"
+            label="Email"
+            type="email"
+            autocomplete="username"
+            error={problem()}
+          />
+          <SubmitButton busy={busy() && "Sending…"}>Email me a link</SubmitButton>
+          <p class="bc-portal-form__links">
+            <a id="recover-login-link" href="/login">
+              Back to sign in
+            </a>
+          </p>
+        </form>
+      }
+    >
+      {(email) => (
+        <div class="bc-portal-form">
+          <Notice tone="success">
+            If <strong>{email()}</strong> has an account, an email is on its way. It can take a few
+            minutes.
+          </Notice>
+          <p>The link works for 30 minutes. If nothing arrives, check your spam folder.</p>
+          <p class="bc-portal-form__links">
+            <a id="recover-login-link" href="/login">
+              Back to sign in
+            </a>
+          </p>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+export function ResetForm(_props: PortalProps) {
+  const [token, setToken] = createSignal<string | null>();
+  const [problem, setProblem] = createSignal<string>();
+  const [outcome, setOutcome] = createSignal<"saved" | "unusable">();
+  const { busy, run } = createTask();
+  onSettled(() => {
+    setToken(takeArrival().token);
+  });
+  const submit = (event: Submit) => {
+    const password = readForm(event)("password");
+    void run(async () => {
+      setProblem(passwordProblem(password));
+      if (passwordProblem(password) !== undefined) return;
+      const secret = token();
+      const result = secret
+        ? await portalClient.completeRecovery(secret, password)
+        : { ok: false as const, failure: "NotFound" as FailureTag };
+      if (result.ok) setOutcome("saved");
+      else if (result.failure === "NotFound") setOutcome("unusable");
+      else setProblem(failureMessage(result.failure));
+    });
+  };
+  return (
+    <Show
+      when={outcome()}
+      fallback={
+        <form method="post" novalidate onSubmit={submit} class="bc-portal-form">
+          <p>Saving a new password signs you out on all your devices.</p>
+          <PasswordField label="New password" fresh error={problem()} />
+          <SubmitButton busy={busy() && "Saving…"}>Save new password</SubmitButton>
+        </form>
+      }
+    >
+      {(result) => (
+        <div class="bc-portal-form">
+          <Show
+            when={result() === "saved"}
+            fallback={
+              <>
+                <Notice tone="problem">This link has expired or was already used.</Notice>
+                <p class="bc-portal-form__links">
+                  <a id="reset-recover-link" href="/recover">
+                    Get a new link
+                  </a>
+                </p>
+              </>
+            }
+          >
+            <Notice tone="success">Your new password is saved.</Notice>
+            <p class="bc-portal-form__links">
+              <a id="reset-login-link" href="/login">
+                Sign in
+              </a>
+            </p>
+          </Show>
+        </div>
+      )}
+    </Show>
+  );
+}

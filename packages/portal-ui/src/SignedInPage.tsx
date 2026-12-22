@@ -1,0 +1,135 @@
+import type { Me, Portal } from "@bubblychinese/contracts";
+import { buttonClasses } from "@bubblychinese/ui";
+import type { JSX } from "@solidjs/web";
+import { createSignal, For, onSettled, Show, type Accessor } from "solid-js";
+import { createTask } from "./AuthForms";
+import { portalClient } from "./client";
+import { Notice } from "./fields";
+import { go } from "./navigation";
+import { createPrivate, type PrivateState } from "./private";
+import { usePageSeo } from "./seo";
+import { Brand, SkipLink } from "./SignedOutPage";
+
+export function Unavailable(props: {
+  status: PrivateState<unknown>["status"];
+  retry: () => Promise<void>;
+}) {
+  return (
+    <Show
+      when={props.status === "failed"}
+      fallback={
+        <div class="bc-skeleton" aria-busy="true">
+          <span class="bc-visually-hidden">Loading…</span>
+          <span />
+          <span />
+        </div>
+      }
+    >
+      <Notice tone="problem">
+        <p>We couldn’t load this. Check your connection and try again.</p>
+        <button
+          type="button"
+          class={buttonClasses({ variant: "secondary", size: "sm" })}
+          onClick={() => void props.retry()}
+        >
+          Try again
+        </button>
+      </Notice>
+    </Show>
+  );
+}
+
+const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
+  members: [
+    { href: "/", label: "Profile" },
+    { href: "/settings", label: "Settings" },
+  ],
+  admin: [
+    { href: "/", label: "Students" },
+    { href: "/settings", label: "Settings" },
+  ],
+};
+
+interface SignedInPageProps {
+  portal: Portal;
+  title: string;
+  path: string;
+  children: (me: Accessor<Me>) => JSX.Element;
+}
+
+// Shows its content only while the API confirms the session.
+export function SignedInPage(props: SignedInPageProps) {
+  usePageSeo(props.title);
+  const me = createPrivate(portalClient.me);
+  const [stillSignedIn, setStillSignedIn] = createSignal(false);
+  const { busy, run } = createTask();
+  // Covers a returning tab and pages restored by the back button.
+  const check = () => {
+    if (me.status() === "ready") void me.refresh();
+  };
+  onSettled(() => {
+    window.addEventListener("focus", check);
+    window.addEventListener("pageshow", check);
+    return () => {
+      window.removeEventListener("focus", check);
+      window.removeEventListener("pageshow", check);
+    };
+  });
+  const signOut = () =>
+    run(async () => {
+      me.clear();
+      setStillSignedIn(false);
+      const result = await portalClient.signOut();
+      if (result.ok || result.failure === "Unauthenticated") go("/login");
+      else setStillSignedIn(true);
+    });
+  return (
+    <div class="bc-shell">
+      <SkipLink />
+      <header class="bc-portal-header">
+        <div class="bc-container bc-portal-header__inner">
+          <Brand />
+          <nav aria-label="Main" class="bc-portal-nav">
+            <For each={NAVIGATION[props.portal]}>
+              {(item) => (
+                <a
+                  id={"nav-link-" + item.label.toLowerCase()}
+                  href={item.href}
+                  aria-current={item.href === props.path ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
+              )}
+            </For>
+            <button
+              id="sign-out"
+              type="button"
+              aria-disabled={busy() ? "true" : undefined}
+              onClick={() => void signOut()}
+            >
+              Sign out
+            </button>
+          </nav>
+        </div>
+      </header>
+      <main id="main-content" tabindex={-1} class="bc-main bc-container bc-portal-main">
+        <h1 class="bc-portal-title">{props.title}</h1>
+        <Show
+          when={!stillSignedIn()}
+          fallback={
+            <Notice tone="problem">
+              We couldn’t sign you out, so you may still be signed in. Press Sign out again.
+            </Notice>
+          }
+        >
+          <Show
+            when={me.value()}
+            fallback={<Unavailable status={me.status()} retry={me.refresh} />}
+          >
+            {(current) => props.children(current)}
+          </Show>
+        </Show>
+      </main>
+    </div>
+  );
+}

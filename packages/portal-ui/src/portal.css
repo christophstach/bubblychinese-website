@@ -1,0 +1,424 @@
+@layer layout {
+  .bc-shell {
+    display: flex;
+    min-height: 100dvh;
+    flex-direction: column;
+  }
+
+  .bc-main {
+    flex: 1 0 auto;
+  }
+
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  .bc-container {
+    width: 100%;
+    max-width: 60rem;
+    margin-inline: auto;
+    padding-inline: var(--space-5);
+  }
+
+  .bc-font-cjk {
+    font-family: var(--font-cjk);
+  }
+
+  .bc-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .bc-skip-link {
+    position: fixed;
+    z-index: 10;
+    top: var(--space-3);
+    left: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border-radius: 0.75rem;
+    background-color: var(--color-ink);
+    color: var(--color-cream);
+    font-weight: 600;
+    transform: translateY(-200%);
+  }
+
+  .bc-skip-link:focus {
+    transform: none;
+  }
+
+  .bc-portal-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 2.75rem;
+    font-weight: 700;
+  }
+
+  .bc-portal-title {
+    font-size: 1.875rem;
+    line-height: var(--leading-snug);
+    text-wrap: balance;
+  }
+
+  /* Entry pages: the form beside a phrase to learn */
+  .bc-portal-entry__form {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    padding: var(--space-5);
+  }
+
+  .bc-portal-entry__main {
+    display: grid;
+    gap: var(--space-6);
+    width: 100%;
+    max-width: 25rem;
+    margin: auto;
+    padding-block: var(--space-8) var(--space-10);
+  }
+
+  .bc-portal-entry__phrase {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--space-1);
+    padding: var(--space-8) var(--space-5);
+    background-color: var(--color-mango-soft);
+    color: var(--color-ink-secondary);
+    text-align: center;
+  }
+
+  .bc-portal-entry__phrase .bc-mascot {
+    display: none;
+  }
+
+  .bc-portal-entry__hanzi {
+    color: var(--color-ink);
+    font-size: 2.25rem;
+    font-weight: 700;
+    line-height: var(--leading-snug);
+    letter-spacing: 0.06em;
+  }
+
+  /* The brand fonts have no third-tone letters (ǎ, ǐ), so one system font sets the whole line. */
+  .bc-portal-entry__pinyin {
+    font-family: system-ui, sans-serif;
+    color: var(--color-caramel-ink);
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  @media (min-width: 56rem) {
+    .bc-portal-entry {
+      display: grid;
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    }
+
+    .bc-portal-entry__phrase .bc-mascot {
+      display: block;
+      margin-bottom: var(--space-5);
+    }
+
+    .bc-portal-entry__hanzi {
+      font-size: 3.25rem;
+    }
+  }
+
+  /* Forms */
+  .bc-portal-form,
+  .bc-portal-form__fields {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .bc-portal-form__or {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .bc-portal-form__or::before,
+  .bc-portal-form__or::after {
+    flex: 1;
+    height: 1px;
+    background-color: var(--color-border-strong);
+    content: "";
+  }
+
+  .bc-portal-form__links a,
+  .bc-portal-section p a,
+  .bc-text-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    color: var(--color-caramel-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-portal-form__links a:hover,
+  .bc-portal-section p a:hover,
+  .bc-text-button:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .bc-portal-form__links {
+    margin-block: calc(-1 * var(--space-2));
+  }
+
+  .bc-portal-form__note {
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-border);
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .bc-portal-form strong {
+    overflow-wrap: anywhere;
+  }
+
+  .bc-text-button {
+    justify-self: start;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+
+  .bc-field {
+    display: grid;
+    gap: var(--space-2);
+  }
+
+  .bc-field__label {
+    font-weight: 600;
+  }
+
+  .bc-field__input {
+    width: 100%;
+    min-height: 3rem;
+    padding-inline: var(--space-4);
+    border: 1px solid #a37f5c;
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+    caret-color: var(--color-coral-dark);
+    transition: border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-field__input:hover {
+    border-color: var(--color-ink-secondary);
+  }
+
+  .bc-field__input[aria-invalid="true"] {
+    border-color: var(--color-coral-ink);
+  }
+
+  .bc-field__password {
+    position: relative;
+  }
+
+  .bc-field__password .bc-field__input {
+    padding-right: 4.5rem;
+  }
+
+  .bc-field__toggle {
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 4rem;
+    border: 0;
+    border-radius: 0.75rem;
+    background: none;
+    color: var(--color-caramel-ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .bc-field__toggle:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-field__hint {
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .bc-field__error {
+    color: var(--color-coral-ink);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  .bc-google {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 3rem;
+    padding-inline: var(--space-5);
+    border: 1px solid #a37f5c;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-google:hover {
+    background-color: var(--color-cream-muted);
+  }
+
+  [aria-disabled="true"] {
+    cursor: progress;
+    opacity: 0.75;
+  }
+
+  .bc-notice {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    padding: var(--space-4);
+    border-radius: 0.75rem;
+  }
+
+  .bc-notice--problem {
+    background-color: var(--color-coral-soft);
+    color: #8c1c15;
+  }
+
+  .bc-notice--success {
+    display: block;
+    background-color: var(--color-matcha-soft);
+    color: var(--color-matcha-ink);
+  }
+
+  /* Signed-in pages */
+  .bc-portal-header {
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .bc-portal-header__inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--space-6);
+    padding-block: var(--space-2);
+  }
+
+  .bc-portal-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5);
+  }
+
+  .bc-portal-nav a,
+  .bc-portal-nav button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink-secondary);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .bc-portal-nav a:hover,
+  .bc-portal-nav button:hover {
+    color: var(--color-ink);
+  }
+
+  .bc-portal-nav a[aria-current="page"] {
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--color-coral-dark);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.4em;
+  }
+
+  .bc-portal-main {
+    display: grid;
+    align-content: start;
+    gap: var(--space-8);
+    padding-block: var(--space-10) var(--space-16);
+  }
+
+  .bc-portal-settings {
+    display: grid;
+    gap: var(--space-8);
+    max-width: 30rem;
+  }
+
+  .bc-portal-section {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 30rem;
+  }
+
+  .bc-portal-section + .bc-portal-section,
+  .bc-portal-facts + .bc-portal-section {
+    padding-top: var(--space-8);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-portal-section h2 {
+    font-size: 1.25rem;
+    line-height: var(--leading-snug);
+  }
+
+  .bc-portal-section > p {
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-portal-facts {
+    display: grid;
+    gap: var(--space-5);
+    max-width: 30rem;
+  }
+
+  .bc-portal-facts dt {
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .bc-portal-facts dd {
+    font-size: 1.125rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .bc-skeleton {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 22rem;
+  }
+
+  .bc-skeleton > span:not(.bc-visually-hidden) {
+    height: 1.5rem;
+    border-radius: 0.5rem;
+    background-color: var(--color-cream-muted);
+    animation: bc-skeleton 1.2s ease-in-out infinite alternate;
+  }
+
+  .bc-skeleton > span:last-child {
+    width: 70%;
+  }
+
+  @keyframes bc-skeleton {
+    to {
+      opacity: 0.45;
+    }
+  }
+}

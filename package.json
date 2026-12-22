@@ -6,7 +6,7 @@
     "prepare": "effect-tsgo patch --typescript --oxlint",
     "dev": "pnpm --filter @bubblychinese/infra dev",
     "dev:web": "pnpm --filter @bubblychinese/web dev",
-    "build": "pnpm --filter @bubblychinese/web build",
+    "build": "pnpm --filter @bubblychinese/web --filter @bubblychinese/members build",
     "lint": "oxlint --deny-warnings",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

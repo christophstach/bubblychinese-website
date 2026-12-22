@@ -282,7 +282,7 @@ Still open in Task 10: the operator recovery for a total staff lockout belongs t
 
 **Interfaces:** `createPortalClient(portal: Portal)` uses Task 1's client with same-origin fetch and a separate Better Auth client. Export `SessionGate(props: { portal: Portal; children: (me: Me) => JSX.Element }): JSX.Element`, `AuthForms`, `Activation` and `Settings` with `{ portal: Portal }` and `usePageSeo(title: string): void`. Use Task 3 headers and forwarding.
 
-- [ ] Write `private SSR reveals no student`, `activation waits for confirmation` and `logout clears profile`.
+- [x] Write `private SSR reveals no student`, `activation waits for confirmation` and `logout clears profile`.
 
 ```ts
 expect(html).toContain('content="noindex, nofollow"');
@@ -292,11 +292,11 @@ expect(location.hash).toBe("");
 expect(screen.queryByText(student.name)).toBeNull();
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/members test`. Expect missing portal modules.
-- [ ] Follow the web Vite, SSR memory history, nonce, route generation and Vitest patterns. Include portal packages in Solid test transforms. Share the login, password/Google enrollment, recovery and settings UI. Use the existing UI tokens, proper labels, focus management and live feedback. Strip the fragment synchronously into memory. Require a deliberate exchange and explicit acceptance. Handle an expired link without exposing identity details.
-- [ ] Render a neutral SSR shell. Load `/me` and the scoped profile only on the correct host. Clear sensitive state on logout, lost access or a failed fetch. Discard stale requests and revalidate on history restoration. No account switcher, storage fallback, sample appointments or balances.
-- [ ] Run `pnpm --filter @bubblychinese/members build` then repeat the tests. Expect green for keyboard navigation, axe, hydration, sign-out during a delayed response, Google mismatch and a successful activation. Include generated `src/routeTree.gen.ts`.
-- [ ] Commit `Add the private student portal and shared account screens`.
+- [x] Run `pnpm --filter @bubblychinese/members test`. Expect missing portal modules.
+- [x] Follow the web Vite, SSR memory history, nonce, route generation and Vitest patterns. Include portal packages in Solid test transforms. Share the login, password/Google enrollment, recovery and settings UI. Use the existing UI tokens, proper labels, focus management and live feedback. Strip the fragment synchronously into memory. Require a deliberate exchange and explicit acceptance. Handle an expired link without exposing identity details.
+- [x] Render a neutral SSR shell. Load `/me` and the scoped profile only on the correct host. Clear sensitive state on logout, lost access or a failed fetch. Discard stale requests and revalidate on history restoration. No account switcher, storage fallback, sample appointments or balances.
+- [x] Run `pnpm --filter @bubblychinese/members build` then repeat the tests. Expect green for keyboard navigation, axe, hydration, sign-out during a delayed response, Google mismatch and a successful activation. Include generated `src/routeTree.gen.ts`.
+- [x] Commit `Add the private student portal and shared account screens`.
 
 ### Task 12 — Give Ines the staff workflow
 

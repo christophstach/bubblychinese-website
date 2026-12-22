@@ -1,0 +1,279 @@
+import {
+  Activation,
+  ProfileView,
+  RecoverForm,
+  ResetForm,
+  Settings,
+  SignInForm,
+  SignedInPage,
+} from "@bubblychinese/portal-ui";
+import { go } from "@bubblychinese/portal-ui/navigation";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+  ...(await original<object>()),
+  go: vi.fn(),
+}));
+
+type Answer = Response | Promise<Response>;
+const routes = new Map<string, () => Answer>();
+const requests: { route: string; body: unknown }[] = [];
+const json =
+  (body: unknown, status = 200) =>
+  () =>
+    Response.json(body, { status });
+const status = (code: number) => () => new Response(null, { status: code });
+const bodiesOf = (route: string) =>
+  requests.filter((request) => request.route === route).map((request) => request.body);
+
+// An answer that arrives only when the test says so.
+function held() {
+  const resolvers: ((response: Response) => void)[] = [];
+  const promise = new Promise<Response>((settle) => {
+    resolvers.push(settle);
+  });
+  return {
+    promise,
+    resolve: (response: Response) => {
+      for (const settle of resolvers) settle(response);
+    },
+  };
+}
+
+const me = {
+  userId: "u",
+  portal: "members",
+  roles: ["member"],
+  studentId: "s",
+  teacherId: null,
+};
+const profile = { id: "s", name: "Mei Chen", email: "mei@example.test" };
+
+beforeEach(() => {
+  routes.clear();
+  requests.length = 0;
+  vi.mocked(go).mockClear();
+  history.replaceState(null, "", "/");
+  vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
+    const route = (init?.method ?? "GET") + " " + path;
+    requests.push({
+      route,
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    });
+    return Promise.resolve(routes.get(route)?.() ?? new Response(null, { status: 500 }));
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const type = (label: string, value: string) =>
+  fireEvent.input(screen.getByLabelText(label), { target: { value } });
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const Home = () => (
+  <SignedInPage portal="members" title="Profile" path="/">
+    {() => <ProfileView />}
+  </SignedInPage>
+);
+
+test("a wrong password keeps the address and explains what to do", async () => {
+  routes.set("POST /api/auth/sign-in/email", status(401));
+  render(() => <SignInForm portal="members" />);
+  type("Email", "mei@example.test");
+  type("Password", "wrong password");
+  press("Sign in");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/don’t match/u);
+  expect(screen.getByLabelText("Email")).toHaveValue("mei@example.test");
+  expect(go).not.toHaveBeenCalled();
+  routes.set("POST /api/auth/sign-in/email", status(204));
+  press("Sign in");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/");
+  });
+});
+
+test("one press sends one sign-in", async () => {
+  const { promise, resolve: finish } = held();
+  routes.set("POST /api/auth/sign-in/email", () => promise);
+  render(() => <SignInForm portal="members" />);
+  type("Email", "mei@example.test");
+  type("Password", "correct horse battery");
+  press("Sign in");
+  const busy = await screen.findByRole("button", { name: "Signing in…" });
+  fireEvent.click(busy);
+  finish(new Response(null, { status: 204 }));
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledOnce();
+  });
+  expect(bodiesOf("POST /api/auth/sign-in/email")).toHaveLength(1);
+});
+
+test("a failed trip to Google is explained once and leaves the address bar", async () => {
+  history.replaceState(null, "", "/login?error=no_access&error_description=x");
+  render(() => <SignInForm portal="members" />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/doesn’t have access/u);
+  expect(location.search).toBe("");
+});
+
+test("activation waits for confirmation and removes the token from the address", async () => {
+  history.replaceState(null, "", "/activate#secret-token");
+  routes.set(
+    "POST /api/v1/invitations/exchange",
+    json({ email: "tom@example.test", expiresAt: Date.now() + 600_000 }),
+  );
+  routes.set("POST /api/auth/enroll/password", status(204));
+  routes.set("POST /api/auth/sign-in/email", status(204));
+  render(() => <Activation portal="members" />);
+  await screen.findByRole("button", { name: "Open my invitation" });
+  expect(location.hash).toBe("");
+  expect(requests).toEqual([]);
+  press("Open my invitation");
+  expect(await screen.findByText("tom@example.test")).toBeVisible();
+  expect(bodiesOf("POST /api/v1/invitations/exchange")).toEqual([{ token: "secret-token" }]);
+  type("Password", "too short");
+  press("Create account");
+  expect(
+    await screen.findByText(/at least 12 characters/u, { selector: "[role=alert]" }),
+  ).toBeVisible();
+  expect(bodiesOf("POST /api/auth/enroll/password")).toEqual([]);
+  type("Password", "correct horse battery");
+  press("Create account");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/");
+  });
+  expect(bodiesOf("POST /api/auth/sign-in/email")).toEqual([
+    { email: "tom@example.test", password: "correct horse battery" },
+  ]);
+});
+
+test("an unusable link says how to get a new one", async () => {
+  history.replaceState(null, "", "/activate#old");
+  routes.set("POST /api/v1/invitations/exchange", status(404));
+  render(() => <Activation portal="members" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Open my invitation" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Ask Ines for a new one/u);
+});
+
+test("the wrong Google account can be corrected without a new link", async () => {
+  history.replaceState(null, "", "/activate?error=invitation_mismatch");
+  routes.set("POST /api/auth/enroll/google", json({ url: "https://accounts.google.com/x" }));
+  render(() => <Activation portal="members" />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/different email address/u);
+  press("Continue with Google");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("https://accounts.google.com/x");
+  });
+});
+
+test("a Google address from anywhere else is not followed", async () => {
+  routes.set("POST /api/auth/sign-in/google", json({ url: "https://evil.example/x" }));
+  render(() => <SignInForm portal="members" />);
+  press("Continue with Google");
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(go).not.toHaveBeenCalled();
+});
+
+test("recovery gives one answer and never confirms an account", async () => {
+  routes.set("POST /api/auth/recovery/request", status(204));
+  render(() => <RecoverForm portal="members" />);
+  type("Email", "someone@example.test");
+  press("Email me a link");
+  expect(await screen.findByRole("status")).toHaveTextContent(/If .* has an account/u);
+});
+
+test("a used reset link offers a new one", async () => {
+  history.replaceState(null, "", "/reset#token");
+  routes.set("POST /api/auth/recovery/complete", status(404));
+  render(() => <ResetForm portal="members" />);
+  type("New password", "correct horse battery");
+  await waitFor(() => {
+    expect(location.hash).toBe("");
+  });
+  press("Save new password");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/expired or was already used/u);
+  expect(screen.getByRole("link", { name: "Get a new link" })).toHaveAttribute("href", "/recover");
+});
+
+test("a signed-in student sees their profile", async () => {
+  routes.set("GET /api/v1/me", json(me));
+  routes.set("GET /api/v1/member/profile", json(profile));
+  render(() => <Home />);
+  expect(await screen.findByText("Mei Chen")).toBeVisible();
+  expect(screen.getByText("mei@example.test")).toBeVisible();
+});
+
+test("without a session nothing is shown and the login page opens", async () => {
+  routes.set("GET /api/v1/me", status(401));
+  render(() => <Home />);
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login");
+  });
+  expect(bodiesOf("GET /api/v1/member/profile")).toEqual([]);
+});
+
+test("signing out clears the profile at once, even while a request is running", async () => {
+  routes.set("GET /api/v1/me", json(me));
+  routes.set("GET /api/v1/member/profile", json(profile));
+  render(() => <Home />);
+  await screen.findByText("Mei Chen");
+  const { promise, resolve: late } = held();
+  routes.set("GET /api/v1/me", () => promise);
+  fireEvent(window, new Event("focus"));
+  routes.set("POST /api/auth/sign-out", status(204));
+  press("Sign out");
+  await waitFor(() => {
+    expect(screen.queryByText("Mei Chen")).toBeNull();
+  });
+  late(Response.json(me));
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login");
+  });
+  expect(screen.queryByText("Mei Chen")).toBeNull();
+});
+
+test("a returning tab checks access again and hides the profile when it is gone", async () => {
+  routes.set("GET /api/v1/me", json(me));
+  routes.set("GET /api/v1/member/profile", json(profile));
+  render(() => <Home />);
+  await screen.findByText("Mei Chen");
+  routes.set("GET /api/v1/me", status(401));
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => {
+    expect(screen.queryByText("Mei Chen")).toBeNull();
+  });
+});
+
+test("a failed request shows a retry instead of old data", async () => {
+  routes.set("GET /api/v1/me", status(503));
+  render(() => <Home />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/couldn’t load/u);
+  routes.set("GET /api/v1/me", json(me));
+  routes.set("GET /api/v1/member/profile", json(profile));
+  press("Try again");
+  expect(await screen.findByText("Mei Chen")).toBeVisible();
+});
+
+test("settings protect the last sign-in method and ask for a fresh sign-in", async () => {
+  routes.set("GET /api/auth/methods", json({ google: true, password: false }));
+  routes.set("POST /api/auth/methods/password", status(403));
+  render(() => <Settings portal="members" />);
+  expect(await screen.findByLabelText("New password")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /^Remove/u })).toBeNull();
+  type("New password", "correct horse battery");
+  press("Add password");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/sign in again/iu);
+  routes.set("POST /api/auth/methods/password", status(204));
+  routes.set("GET /api/auth/methods", json({ google: true, password: true }));
+  press("Add password");
+  expect(await screen.findByRole("status")).toHaveTextContent(/Password saved/u);
+  expect(await screen.findByRole("button", { name: "Remove Google" })).toBeVisible();
+});
+
+test.each([
+  ["email_does_not_match", /different email address from this account/u],
+  ["account_already_linked_to_different_user", /already connected to another account/u],
+])("settings explain why Google could not be connected: %s", async (code, message) => {
+  routes.set("GET /api/auth/methods", json({ google: false, password: true }));
+  history.replaceState(null, "", `/settings?error=${code}`);
+  render(() => <Settings portal="members" />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
+});

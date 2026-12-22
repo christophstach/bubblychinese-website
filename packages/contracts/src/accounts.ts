@@ -1,6 +1,6 @@
 import { Schema } from "effect";
+import { PASSWORD_LENGTH } from "./constants";
 
-export const PASSWORD_LENGTH = { min: 12, max: 128 } as const;
 const PasswordSchema = Schema.String.check(
   Schema.isMinLength(PASSWORD_LENGTH.min),
   Schema.isMaxLength(PASSWORD_LENGTH.max),
