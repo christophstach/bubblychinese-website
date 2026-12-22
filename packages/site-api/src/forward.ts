@@ -34,14 +34,7 @@ export function permitted(request: Request, site: Site, origin: string): boolean
 
 function allowedLocation(location: string, request: Request, origin: string): boolean {
   const url = URL.parse(location, request.url);
-  return (
-    url !== null &&
-    !url.username &&
-    !url.password &&
-    (url.origin === origin ||
-      (new URL(request.url).pathname === "/api/auth/sign-in/social" &&
-        url.origin === "https://accounts.google.com"))
-  );
+  return url !== null && !url.username && !url.password && url.origin === origin;
 }
 
 export async function forward(

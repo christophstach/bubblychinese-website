@@ -58,12 +58,57 @@ const revokeOpen = (env: ApiEnv, id: string): D1PreparedStatement =>
   env.DB.prepare(
     "UPDATE invitations SET revoked_at=? WHERE id=? AND revoked_at IS NULL AND accepted_at IS NULL",
   ).bind(env.now(), id);
-const dropProofs = (env: ApiEnv, id: string): D1PreparedStatement[] => [
+export const dropProofs = (env: ApiEnv, id: string): D1PreparedStatement[] => [
   env.DB.prepare(
     "UPDATE attempts SET consumed_at=? WHERE invitation_id=? AND consumed_at IS NULL",
   ).bind(env.now(), id),
   cancelInvitationMail(env, id),
 ];
+
+interface NewInvitation {
+  studentId: string | null;
+  email: string;
+  version: number;
+  contactIds: string[];
+  replaces: string | null;
+}
+
+// Prepares a new version with its own token and queued email. Staff have no student.
+export async function openInvitation(
+  env: ApiEnv,
+  invitation: NewInvitation,
+): Promise<{ id: string; writes: D1PreparedStatement[] }> {
+  const { studentId, email, version, contactIds, replaces } = invitation;
+  const now = env.now();
+  const id = crypto.randomUUID();
+  const token = randomToken();
+  const expiresAt = now + INVITATION_MS;
+  const values = [id, email, version, await digest(token), now, expiresAt];
+  const insert =
+    studentId === null
+      ? env.DB.prepare(
+          `INSERT INTO invitations (id,purpose,email,version,digest,created_at,expires_at)
+           VALUES (?1,'staff',?2,?3,?4,?5,?6)`,
+        ).bind(...values)
+      : env.DB.prepare(
+          `INSERT INTO invitations (id,student_id,purpose,email,version,digest,created_at,expires_at)
+           SELECT ?1,id,'member',?2,?3,?4,?5,?6 FROM students WHERE id=?7 AND status<>'suspended'`,
+        ).bind(...values, studentId);
+  return {
+    id,
+    writes: [
+      ...(replaces === null ? [] : [revokeOpen(env, replaces)]),
+      insert,
+      ...contactIds.map((contactId) =>
+        env.DB.prepare(
+          `INSERT INTO invitation_contacts (invitation_id,contact_id)
+           SELECT ?1,id FROM contacts WHERE id=?2 AND student_id IS NULL`,
+        ).bind(id, contactId),
+      ),
+      await queueInvitation(env, { invitationId: id, version, token, expiresAt }),
+    ],
+  };
+}
 
 export async function issue(
   env: ApiEnv,
@@ -91,11 +136,14 @@ export async function issue(
   // A new address needs an explicit revocation and a fresh choice of records.
   if (replayed === null && previous && previous.email !== email) throw new Failure("Conflict");
 
-  const newId = crypto.randomUUID();
-  const token = randomToken();
-  const version = (history[0]?.version ?? 0) + 1;
-  const expiresAt = now + INVITATION_MS;
   const contactIds = [...new Set([...(previous?.contactIds ?? []), ...input.contactIds])];
+  const { id: newId, writes } = await openInvitation(env, {
+    studentId,
+    email,
+    version: (history[0]?.version ?? 0) + 1,
+    contactIds,
+    replaces: previous?.id ?? null,
+  });
   const id = await commitChange(env.DB, {
     actor,
     action: "invitation.issue",
@@ -104,20 +152,7 @@ export async function issue(
     input: { ...input, contactIds: input.contactIds.toSorted() },
     reason: input.reason,
     now,
-    writes: [
-      ...(previous ? [revokeOpen(env, previous.id)] : []),
-      env.DB.prepare(
-        `INSERT INTO invitations (id,student_id,purpose,email,version,digest,created_at,expires_at)
-         SELECT ?1,id,'member',?3,?4,?5,?6,?7 FROM students WHERE id=?2 AND status<>'suspended'`,
-      ).bind(newId, studentId, email, version, await digest(token), now, expiresAt),
-      ...contactIds.map((contactId) =>
-        env.DB.prepare(
-          `INSERT INTO invitation_contacts (invitation_id,contact_id)
-           SELECT ?1,id FROM contacts WHERE id=?2 AND student_id IS NULL`,
-        ).bind(newId, contactId),
-      ),
-      await queueInvitation(env, { invitationId: newId, version, token, expiresAt }),
-    ],
+    writes,
     cleanup: previous ? dropProofs(env, previous.id) : [],
     result: newId,
   });

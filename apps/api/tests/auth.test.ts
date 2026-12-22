@@ -3,15 +3,14 @@ import { expect, onTestFinished, test } from "vitest";
 import { SESSION_SECONDS } from "../src/auth";
 import { revokeAll } from "../src/session";
 import { fixture, type Fixture } from "./fixture";
-
-const password = "correct horse battery";
+import { googleUrl, signInWithGoogle } from "./google";
 
 async function academy() {
   const f = await fixture();
   onTestFinished(f.dispose);
   const person = async (id: string, roles: Role[]) => {
     await f.seedUser(id);
-    await f.seedPassword(id, password);
+    await f.seedGoogle(id);
     if (roles.includes("member")) await f.seedStudent("student-" + id, id);
     await Promise.all(roles.map((role) => f.seedRole(id, role)));
   };
@@ -24,47 +23,50 @@ const post = (body: unknown, cookie = "", source = "192.0.2.1"): RequestInit => 
   headers: { "content-type": "application/json", cookie, "x-academy-source": source },
   body: JSON.stringify(body),
 });
-const login = (f: Fixture, id: string, portal: Portal, secret = password, source?: string) =>
-  f.request(
-    "/api/auth/sign-in/email",
-    post({ email: " " + id.toUpperCase() + "@example.test ", password: secret }, "", source),
-    portal,
-  );
+const login = (f: Fixture, id: string, portal: Portal) => signInWithGoogle(f, portal, { id });
 async function cookieFor(f: Fixture, id: string, portal: Portal) {
-  const response = await login(f, id, portal);
-  expect(response.status).toBe(204);
-  const [cookie = ""] = response.headers.getSetCookie();
+  const { location, cookie, setCookie } = await login(f, id, portal);
+  expect(location).toBe(f.env.ORIGINS[portal] + "/");
   expect(cookie).toMatch(new RegExp("^__Host-" + portal + "\\.session_token=", "u"));
   for (const attribute of ["Secure", "HttpOnly", "SameSite=Lax", "Path=/"])
-    expect(cookie.toLowerCase()).toContain(attribute.toLowerCase());
-  expect(cookie).not.toMatch(/domain=/iu);
-  return cookie.split(";", 1).join("");
+    expect(setCookie.toLowerCase()).toContain(attribute.toLowerCase());
+  expect(setCookie).not.toMatch(/domain=/iu);
+  return cookie;
+}
+async function expectRefused(f: Fixture, id: string, portal: Portal) {
+  const { location, cookie } = await login(f, id, portal);
+  expect(location).toContain(f.env.ORIGINS[portal] + "/login?error=no_access");
+  expect(cookie).toBe("");
 }
 const me = (f: Fixture, cookie: string, portal: Portal) =>
   f.request("/api/v1/me", { headers: { cookie } }, portal);
 
-test("no signup through native routes", async () => {
+test("only invited people get an account", async () => {
   const { f } = await academy();
-  const attempts = await Promise.all([
-    f.request("/api/auth/sign-up/email", post({ email: "x@example.test", password, name: "X" })),
+  const native = await Promise.all([
+    f.request("/api/auth/sign-up/email", post({ email: "x@example.test", name: "X" })),
+    f.request("/api/auth/sign-in/email", post({ email: "mei@example.test", password: "x" })),
     f.request("/api/auth/sign-in/social", post({ provider: "google", requestSignUp: true })),
-    f.request("/api/auth/sign-in/social", post({ provider: "google", idToken: { token: "x" } })),
     f.request("/api/auth/get-session"),
     f.request("/api/auth/update-user", post({ name: "X" })),
   ]);
-  expect(attempts.map((response) => response.status)).toEqual([403, 403, 403, 403, 403]);
+  expect(native.map((response) => response.status)).toEqual([403, 403, 403, 403, 403]);
+  expect((await f.request("/api/auth/enroll/google", post({}))).status).toBe(404);
+  const stranger = await login(f, "stranger", "members");
+  expect(stranger.location).toMatch(/\/login\?error=signup_disabled$/u);
+  // A known address with a different Google account is not enough.
+  const copy = await signInWithGoogle(f, "members", { id: "other", email: "mei@example.test" });
+  expect(copy.location).toMatch(/\/login\?error=/u);
+  expect([stranger.cookie, copy.cookie]).toEqual(["", ""]);
   expect(await f.db.prepare("SELECT count(*) AS n FROM user").first("n")).toBe(2);
 });
 
 test("google sign-in requests identity only and returns to its own portal", async () => {
   const { f } = await academy();
-  const response = await f.request(
-    "/api/auth/sign-in/social",
-    post({ provider: "google" }),
-    "admin",
-  );
+  const response = await f.request("/api/auth/sign-in/google", post({ scopes: ["x"] }), "admin");
   expect(response.status).toBe(200);
-  const url = new URL(response.headers.get("location") ?? "");
+  expect(response.headers.has("location")).toBe(false);
+  const url = new URL(await googleUrl(response));
   expect(url.origin).toBe("https://accounts.google.com");
   expect(url.searchParams.get("redirect_uri")).toBe(
     f.env.ORIGINS.admin + "/api/auth/callback/google",
@@ -91,8 +93,8 @@ test("each portal returns only its own capabilities", async () => {
     teacherId: null,
   });
   expect(await staffMe.json()).toMatchObject({ userId: "ines", roles: ["admin", "teacher"] });
-  expect((await login(f, "mei", "admin")).status).toBe(403);
-  expect((await login(f, "ines", "members")).status).toBe(403);
+  await expectRefused(f, "mei", "admin");
+  await expectRefused(f, "ines", "members");
 });
 
 test("sessions cannot cross hosts", async () => {
@@ -136,22 +138,22 @@ test("access ends on suspension, revocation and sign-out", async () => {
   const third = await cookieFor(f, "mei", "members");
   await f.db.prepare("UPDATE students SET status='suspended' WHERE user_id='mei'").run();
   expect((await me(f, third, "members")).status).toBe(401);
-  expect((await login(f, "mei", "members")).status).toBe(403);
+  await expectRefused(f, "mei", "members");
 });
 
-test("repeated guesses are throttled per address and reset", async () => {
+test("sign-in starts are throttled per source and reset", async () => {
   const { f } = await academy();
+  const start = async (source: string) =>
+    (await f.request("/api/auth/sign-in/google", post({}, "", source))).status;
   const statuses: number[] = [];
-  for (let guess = 0; guess < 11; guess += 1)
-    statuses.push(
-      // Attempts must be counted in order.
-      // oxlint-disable-next-line no-await-in-loop
-      (await login(f, "mei", "members", "wrong password " + guess, "192.0.2." + guess)).status,
-    );
-  expect(statuses).toEqual([...Array.from({ length: 10 }, () => 401), 429]);
-  expect((await login(f, "ines", "admin")).status).toBe(204);
+  for (let count = 0; count < 11; count += 1)
+    // Starts must be counted in order.
+    // oxlint-disable-next-line no-await-in-loop
+    statuses.push(await start("192.0.2.1"));
+  expect(statuses).toEqual([...Array.from({ length: 10 }, () => 200), 429]);
+  expect(await start("192.0.2.2")).toBe(200);
   f.advance(10 * 60_000);
-  expect((await login(f, "mei", "members")).status).toBe(204);
+  expect(await start("192.0.2.1")).toBe(200);
   const keys = await f.db.prepare("SELECT key FROM rate_limits").all();
-  expect(JSON.stringify(keys.results)).not.toContain("example.test");
+  expect(JSON.stringify(keys.results)).not.toContain("192.0.2");
 });

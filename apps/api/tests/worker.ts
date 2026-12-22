@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "vite";
+import { tokensFor } from "./google";
 
 export const ORIGINS = {
   members: "https://members.example.test",
@@ -40,6 +41,11 @@ export async function builtWorker() {
             name: "api",
             script,
             d1Databases: ["DB"],
+            // The only address the API may call here is the simulated Google.
+            outboundService: async (request: { url: string; text: () => Promise<string> }) =>
+              request.url === "https://oauth2.googleapis.com/token"
+                ? tokensFor(await request.text())
+                : new Response(null, { status: 502 }),
             bindings: {
               STAGE: "test",
               ORIGINS,

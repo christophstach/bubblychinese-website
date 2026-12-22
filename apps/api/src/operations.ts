@@ -1,4 +1,3 @@
-import type { Me } from "@bubblychinese/contracts";
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { Failure } from "./failure";
 import { digest } from "./limits";
@@ -51,7 +50,7 @@ export async function commitOnce(
 }
 
 export interface Change {
-  actor: Me;
+  actor: { userId: string };
   action: string;
   target: string;
   key: string;
@@ -63,7 +62,7 @@ export interface Change {
   result?: string;
 }
 
-// Commits one audited, replay-safe change made by a signed-in person.
+// Commits one audited, replay-safe change made by a known person or the schedule.
 export async function commitChange(db: D1Database, change: Change): Promise<string> {
   const { actor, action, target, key, reason, now } = change;
   const audit = db

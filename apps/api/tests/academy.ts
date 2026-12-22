@@ -1,14 +1,13 @@
 import type { Portal } from "@bubblychinese/contracts";
 import { onTestFinished } from "vitest";
 import { fixture } from "./fixture";
-
-const password = "correct horse battery";
+import { signInWithGoogle } from "./google";
 
 export async function academy() {
   const f = await fixture();
   onTestFinished(f.dispose);
   await Promise.all(["mei", "ines", "li"].map((id) => f.seedUser(id)));
-  await Promise.all(["mei", "ines", "li"].map((id) => f.seedPassword(id, password)));
+  await Promise.all(["mei", "ines", "li"].map((id) => f.seedGoogle(id)));
   await f.seedStudent("s-mei", "mei");
   await f.seedStudent("s-tom");
   await Promise.all([
@@ -20,16 +19,7 @@ export async function academy() {
     f.seedTeacher("t-li", "li"),
   ]);
   const signIn = async (id: string, portal: Portal) => {
-    const response = await f.request(
-      "/api/auth/sign-in/email",
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-academy-source": id },
-        body: JSON.stringify({ email: id + "@example.test", password }),
-      },
-      portal,
-    );
-    const cookie = response.headers.getSetCookie().join("").split(";", 1).join("");
+    const { cookie } = await signInWithGoogle(f, portal, { id });
     return (path: string, method = "GET", body?: unknown, key: string = crypto.randomUUID()) =>
       f.request(
         "/api/v1" + path,

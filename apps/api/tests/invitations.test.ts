@@ -40,9 +40,7 @@ async function invitations() {
   const attempt = (response: Response) =>
     requireAttempt(
       f.env,
-      new Request(f.env.ORIGINS.members, {
-        headers: { cookie: response.headers.getSetCookie().join("").split(";", 1).join("") },
-      }),
+      new Headers({ cookie: response.headers.getSetCookie().join("").split(";", 1).join("") }),
       "members",
     );
   const history = async () =>

@@ -1,0 +1,115 @@
+import { expect, onTestFinished, test } from "vitest";
+import { ensureBootstrap } from "../src/acceptance";
+import { runSchedule } from "../src/index";
+import { deliverDue, mailer, type SendMail } from "../src/mail";
+import { fixture } from "./fixture";
+import { signInWithGoogle } from "./google";
+import { begin, mailbox, tokenIn } from "./mailbox";
+
+const MINUTE = 60_000;
+
+async function empty() {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  f.env.STAGE = "production";
+  f.env.STAFF_EMAIL = "Ines@example.test";
+  const box = mailbox();
+  const outbox = () =>
+    f.db.prepare("SELECT state,retries,ciphertext FROM outbox ORDER BY created_at DESC").first();
+  return { f, outbox, ...box };
+}
+
+test("the first administrator is invited once and then the path closes", async () => {
+  const { f, messages, send } = await empty();
+  await runSchedule(f.env, send);
+  await runSchedule(f.env, send);
+  expect(messages).toHaveLength(1);
+  expect(messages[0]).toMatchObject({ to: "ines@example.test" });
+  expect(messages[0]?.text).toContain(f.env.ORIGINS.admin + "/activate#");
+  const trip = await begin(f, "admin", tokenIn(messages[0]));
+  const { cookie } = await trip.finish({ id: "ines" });
+  const me = await f.request("/api/v1/me", { headers: { cookie } }, "admin");
+  expect(await me.json()).toMatchObject({ roles: ["admin", "teacher"] });
+  f.env.STAFF_EMAIL = "someone@example.test";
+  expect(await ensureBootstrap(f.env)).toBe("closed");
+  expect((await signInWithGoogle(f, "admin", { id: "ines" })).cookie).not.toBe("");
+});
+
+test("bootstrap replaces a changed, expired or undelivered invitation", async () => {
+  const { f } = await empty();
+  expect(await ensureBootstrap(f.env)).toBe("issued");
+  expect(await ensureBootstrap(f.env)).toBe("already-issued");
+  f.env.STAFF_EMAIL = "new@example.test";
+  expect(await ensureBootstrap(f.env)).toBe("issued");
+  f.advance(7 * 86_400_000);
+  expect(await ensureBootstrap(f.env)).toBe("issued");
+  await f.db.prepare("UPDATE outbox SET state='failed' WHERE state='queued'").run();
+  expect(await ensureBootstrap(f.env)).toBe("issued");
+  const open = await f.db
+    .prepare("SELECT count(*) AS n FROM invitations WHERE revoked_at IS NULL")
+    .first("n");
+  expect(open).toBe(1);
+  delete f.env.STAFF_EMAIL;
+  expect(await ensureBootstrap(f.env)).toBe("not-configured");
+});
+
+test("overlapping runs send each message once and forget its secret", async () => {
+  const { f, messages, send, outbox } = await empty();
+  await ensureBootstrap(f.env);
+  await Promise.all([deliverDue(f.env, send), deliverDue(f.env, send)]);
+  expect(messages).toHaveLength(1);
+  expect(await outbox()).toEqual({ state: "sent", retries: 0, ciphertext: null });
+});
+
+test("a run that dies leaves the message for a later run", async () => {
+  const { f, messages, send } = await empty();
+  await ensureBootstrap(f.env);
+  await f.db
+    .prepare("UPDATE outbox SET lease_id='dead',lease_until=?")
+    .bind(f.env.now() + 2 * MINUTE)
+    .run();
+  expect(await deliverDue(f.env, send)).toBe(0);
+  f.advance(2 * MINUTE);
+  expect(await deliverDue(f.env, send)).toBe(1);
+  expect(messages).toHaveLength(1);
+});
+
+test("failures retry with growing delays and then stop", async () => {
+  const { f, outbox } = await empty();
+  await ensureBootstrap(f.env);
+  const ids: string[] = [];
+  const failing: SendMail = (_message, deliveryId) => {
+    ids.push(deliveryId);
+    return Promise.reject(new Error("down"));
+  };
+  await deliverDue(f.env, failing);
+  let calls = 1;
+  for (const minutes of [1, 5, 15, 60]) {
+    // The clock moves between runs, so they must stay in order.
+    f.advance(minutes * MINUTE - 1);
+    // oxlint-disable-next-line no-await-in-loop
+    await deliverDue(f.env, failing);
+    expect(ids).toHaveLength(calls);
+    f.advance(1);
+    // oxlint-disable-next-line no-await-in-loop
+    await deliverDue(f.env, failing);
+    calls += 1;
+    expect(ids).toHaveLength(calls);
+  }
+  expect(new Set(ids).size).toBe(1);
+  expect(await outbox()).toMatchObject({ state: "failed", ciphertext: null });
+});
+
+test("stages other than production write only to the test inbox", async () => {
+  const { f, messages, send, outbox } = await empty();
+  f.env.STAGE = "staging";
+  f.env.RESEND_API_KEY = "test";
+  f.env.MAIL_FROM = "academy@example.test";
+  expect(mailer(f.env)).toBeNull();
+  await runSchedule(f.env, mailer(f.env));
+  expect(await outbox()).toMatchObject({ state: "queued", retries: 0 });
+  f.env.MAIL_REDIRECT = "inbox@example.test";
+  expect(mailer(f.env)).not.toBeNull();
+  await deliverDue(f.env, send);
+  expect(messages.map((message) => message.to)).toEqual(["inbox@example.test"]);
+});

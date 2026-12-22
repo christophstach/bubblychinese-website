@@ -1,10 +1,12 @@
 import { FAILURE_STATUS, type Site } from "@bubblychinese/contracts";
 import { privateResponse } from "@bubblychinese/site-api";
 import type { D1Database } from "@cloudflare/workers-types";
+import { ensureBootstrap } from "./acceptance";
 import { authRoute } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
 import { Failure } from "./failure";
 import { handler } from "./http";
+import { cleanUp, deliverDue, mailer, type SendMail } from "./mail";
 
 export interface ApiBindings {
   STAGE: string;
@@ -13,6 +15,12 @@ export interface ApiBindings {
   MEMBERS_AUTH_SECRET: string;
   ADMIN_AUTH_SECRET: string;
   MAIL_SECRET: string;
+  // The administrator to invite while none exists.
+  STAFF_EMAIL?: string;
+  // Required outside production. All mail goes here instead of to students.
+  MAIL_REDIRECT?: string;
+  MAIL_FROM?: string;
+  RESEND_API_KEY?: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
 }
@@ -38,6 +46,17 @@ export async function handle(request: Request, env: ApiEnv): Promise<Response> {
     return privateResponse(new Response(null, { status: failureStatus(error) }));
   }
 }
+
+export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<void> {
+  await ensureBootstrap(env);
+  if (send) await deliverDue(env, send);
+  await cleanUp(env);
+}
+
 export default {
   fetch: (request: Request, env: ApiBindings) => handle(request, { ...env, now: Date.now }),
+  scheduled: (_event: unknown, bindings: ApiBindings) => {
+    const env = { ...bindings, now: Date.now };
+    return runSchedule(env, mailer(env));
+  },
 };

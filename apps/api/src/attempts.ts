@@ -11,6 +11,7 @@ export interface Attempt {
   invitationId: string;
   version: number;
   email: string;
+  oauthDigest: string | null;
   portal: Portal;
   expiresAt: number;
 }
@@ -61,11 +62,11 @@ export async function exchange(
 
 export async function requireAttempt(
   env: ApiEnv,
-  request: Request,
+  headers: Headers,
   portal: Portal,
 ): Promise<Attempt> {
   const prefix = cookieName(portal) + "=";
-  const secret = request.headers
+  const secret = headers
     .get("cookie")
     ?.split(";")
     .map((part) => part.trim())
@@ -73,7 +74,7 @@ export async function requireAttempt(
     ?.slice(prefix.length);
   if (!secret) throw new Failure("NotFound");
   const row = await env.DB.prepare(
-    `SELECT a.id,a.invitation_id AS invitationId,a.version,i.email,a.portal,a.expires_at AS expiresAt
+    `SELECT a.id,a.invitation_id AS invitationId,a.version,i.email,a.oauth_digest AS oauthDigest,a.portal,a.expires_at AS expiresAt
      FROM attempts a JOIN invitations i ON i.id=a.invitation_id AND i.version=a.version
      LEFT JOIN students s ON s.id=i.student_id
      WHERE a.browser_digest=?1 AND a.portal=?3 AND a.consumed_at IS NULL AND a.expires_at>?2 AND ${USABLE}`,
@@ -82,4 +83,11 @@ export async function requireAttempt(
     .first<Attempt>();
   if (!row) throw new Failure("NotFound");
   return row;
+}
+
+// Ties one trip to Google to this attempt. The callback must return the same state.
+export async function bindState(env: ApiEnv, attempt: Attempt, state: string): Promise<void> {
+  await env.DB.prepare("UPDATE attempts SET oauth_digest=? WHERE id=? AND consumed_at IS NULL")
+    .bind(await digest(state), attempt.id)
+    .run();
 }

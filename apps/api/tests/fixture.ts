@@ -1,12 +1,24 @@
 import type { Portal, Role } from "@bubblychinese/contracts";
-import { hashPassword } from "better-auth/crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { readFile, readdir } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { handle } from "../src/index";
+import { handle, type ApiEnv } from "../src/index";
 import { normalizeEmail, openDb } from "../src/db";
 import { contacts, roles, students, teachers } from "../src/schema/academy";
 import { account, user } from "../src/schema/auth";
+
+export async function migrate(db: D1Database) {
+  const folder = new URL("../migrations/", import.meta.url);
+  const files = (await readdir(folder)).filter((name) => name.endsWith(".sql")).toSorted();
+  const migrations = await Promise.all(
+    files.map((file) => readFile(new URL(file, folder), "utf8")),
+  );
+  await db.batch(
+    migrations.flatMap((migration) =>
+      migration.split("--> statement-breakpoint").map((statement) => db.prepare(statement.trim())),
+    ),
+  );
+}
 
 export type Fixture = Awaited<ReturnType<typeof fixture>>;
 export async function fixture(nowMs = Date.now()) {
@@ -23,21 +35,10 @@ export async function fixture(nowMs = Date.now()) {
     // Miniflare exposes a workerd proxy for the D1 binding.
     // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
     const db: D1Database = await mf.getD1Database("DB");
-    const folder = new URL("../migrations/", import.meta.url);
-    const files = (await readdir(folder)).filter((name) => name.endsWith(".sql")).toSorted();
-    const migrations = await Promise.all(
-      files.map((file) => readFile(new URL(file, folder), "utf8")),
-    );
-    await db.batch(
-      migrations.flatMap((migration) =>
-        migration
-          .split("--> statement-breakpoint")
-          .map((statement) => db.prepare(statement.trim())),
-      ),
-    );
+    await migrate(db);
     const orm = openDb(db);
     let time = nowMs;
-    const env = {
+    const env: ApiEnv = {
       STAGE: "test",
       ORIGINS: {
         members: "https://members.example.test",
@@ -66,19 +67,17 @@ export async function fixture(nowMs = Date.now()) {
         if (request.method !== "GET") request.headers.set("origin", origin);
         return handle(request, env);
       },
-      seedPassword: async (userId: string, password: string) => {
-        await orm
+      seedGoogle: (userId: string) =>
+        orm
           .insert(account)
           .values({
             id: "account-" + userId,
-            accountId: userId,
-            providerId: "credential",
+            accountId: "google-" + userId,
+            providerId: "google",
             userId,
-            password: await hashPassword(password),
             updatedAt: new Date(time),
           })
-          .run();
-      },
+          .run(),
       seedRole: (userId: string, role: Role) =>
         orm.insert(roles).values({ userId, role, createdAt: time }).run(),
       seedUser: (id: string, email = id + "@example.test") =>
