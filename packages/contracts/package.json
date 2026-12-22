@@ -1,0 +1,12 @@
+{
+  "name": "@bubblychinese/contracts",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "effect": "^4.2.1"
+  }
+}
