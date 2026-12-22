@@ -1,0 +1,152 @@
+import type { InvitationStatus, Invite, Me } from "@bubblychinese/contracts";
+import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { normalizeEmail } from "./db";
+import { requireAdmin } from "./directory";
+import { Failure } from "./failure";
+import type { ApiEnv } from "./index";
+import { digest } from "./limits";
+import { commitChange } from "./operations";
+import { cancelInvitationMail, queueInvitation } from "./outbox";
+import { randomToken } from "./secrets";
+
+const INVITATION_MS = 7 * 86_400_000;
+
+interface InvitationRow {
+  id: string;
+  version: number;
+  email: string;
+  expires_at: number;
+  revoked_at: number | null;
+  accepted_at: number | null;
+  delivery: InvitationStatus["delivery"] | null;
+  contact_ids: string | null;
+}
+
+function stateOf(row: InvitationRow, now: number): InvitationStatus["state"] {
+  if (row.accepted_at !== null) return "accepted";
+  if (row.revoked_at !== null) return "revoked";
+  return row.expires_at <= now ? "expired" : "open";
+}
+
+export async function invitationHistory(
+  env: ApiEnv,
+  actor: Me,
+  studentId: string,
+): Promise<InvitationStatus[]> {
+  requireAdmin(actor);
+  const { results } = await env.DB.prepare(
+    `SELECT i.id,i.version,i.email,i.expires_at,i.revoked_at,i.accepted_at,
+       (SELECT o.state FROM outbox o WHERE o.invitation_id=i.id ORDER BY o.created_at DESC LIMIT 1) AS delivery,
+       (SELECT group_concat(c.contact_id) FROM invitation_contacts c WHERE c.invitation_id=i.id) AS contact_ids
+     FROM invitations i WHERE i.student_id=? ORDER BY i.version DESC`,
+  )
+    .bind(studentId)
+    .all<InvitationRow>();
+  return results.map((row) => ({
+    id: row.id,
+    version: row.version,
+    email: row.email,
+    expiresAt: row.expires_at,
+    state: stateOf(row, env.now()),
+    delivery: row.delivery ?? "cancelled",
+    contactIds: row.contact_ids?.split(",") ?? [],
+  }));
+}
+
+// Ends an open invitation. Fails the batch if it was accepted or replaced meanwhile.
+const revokeOpen = (env: ApiEnv, id: string): D1PreparedStatement =>
+  env.DB.prepare(
+    "UPDATE invitations SET revoked_at=? WHERE id=? AND revoked_at IS NULL AND accepted_at IS NULL",
+  ).bind(env.now(), id);
+const dropProofs = (env: ApiEnv, id: string): D1PreparedStatement[] => [
+  env.DB.prepare(
+    "UPDATE attempts SET consumed_at=? WHERE invitation_id=? AND consumed_at IS NULL",
+  ).bind(env.now(), id),
+  cancelInvitationMail(env, id),
+];
+
+export async function issue(
+  env: ApiEnv,
+  actor: Me,
+  studentId: string,
+  input: Invite,
+  key: string,
+): Promise<InvitationStatus> {
+  requireAdmin(actor);
+  const now = env.now();
+  const email = normalizeEmail(input.email);
+  const status = await env.DB.prepare("SELECT status FROM students WHERE id=?")
+    .bind(studentId)
+    .first<string>("status");
+  if (status === null) throw new Failure("NotFound");
+  if (status === "suspended") throw new Failure("Conflict");
+
+  const history = await invitationHistory(env, actor, studentId);
+  const previous = history.find((entry) => entry.state === "open" || entry.state === "expired");
+  const replayed = await env.DB.prepare(
+    "SELECT 1 AS found FROM operations WHERE actor=? AND action='invitation.issue' AND target=? AND key=?",
+  )
+    .bind(actor.userId, studentId, key)
+    .first("found");
+  // A new address needs an explicit revocation and a fresh choice of records.
+  if (replayed === null && previous && previous.email !== email) throw new Failure("Conflict");
+
+  const newId = crypto.randomUUID();
+  const token = randomToken();
+  const version = (history[0]?.version ?? 0) + 1;
+  const expiresAt = now + INVITATION_MS;
+  const contactIds = [...new Set([...(previous?.contactIds ?? []), ...input.contactIds])];
+  const id = await commitChange(env.DB, {
+    actor,
+    action: "invitation.issue",
+    target: studentId,
+    key,
+    input: { ...input, contactIds: input.contactIds.toSorted() },
+    reason: input.reason,
+    now,
+    writes: [
+      ...(previous ? [revokeOpen(env, previous.id)] : []),
+      env.DB.prepare(
+        `INSERT INTO invitations (id,student_id,purpose,email,version,digest,created_at,expires_at)
+         SELECT ?1,id,'member',?3,?4,?5,?6,?7 FROM students WHERE id=?2 AND status<>'suspended'`,
+      ).bind(newId, studentId, email, version, await digest(token), now, expiresAt),
+      ...contactIds.map((contactId) =>
+        env.DB.prepare(
+          `INSERT INTO invitation_contacts (invitation_id,contact_id)
+           SELECT ?1,id FROM contacts WHERE id=?2 AND student_id IS NULL`,
+        ).bind(newId, contactId),
+      ),
+      await queueInvitation(env, { invitationId: newId, version, token, expiresAt }),
+    ],
+    cleanup: previous ? dropProofs(env, previous.id) : [],
+    result: newId,
+  });
+  const issued = (await invitationHistory(env, actor, studentId)).find((entry) => entry.id === id);
+  if (!issued) throw new Failure("NotFound");
+  return issued;
+}
+
+export async function revoke(
+  env: ApiEnv,
+  actor: Me,
+  id: string,
+  reason: string,
+  key: string,
+): Promise<void> {
+  requireAdmin(actor);
+  const found = await env.DB.prepare("SELECT 1 AS found FROM invitations WHERE id=?")
+    .bind(id)
+    .first("found");
+  if (found === null) throw new Failure("NotFound");
+  await commitChange(env.DB, {
+    actor,
+    action: "invitation.revoke",
+    target: id,
+    key,
+    input: { reason },
+    reason,
+    now: env.now(),
+    writes: [revokeOpen(env, id)],
+    cleanup: dropProofs(env, id),
+  });
+}

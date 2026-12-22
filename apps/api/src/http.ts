@@ -13,27 +13,39 @@ import {
   readStudent,
   searchContacts,
 } from "./directory";
+import { exchange } from "./attempts";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
+import { invitationHistory, issue, revoke } from "./invitations";
 import { principal } from "./session";
 
-// Supplied per request, so no layer ever holds a signed-in person.
-class Caller extends Context.Service<Caller, { request: Request; env: ApiEnv; portal: Portal }>()(
-  "academy/Caller",
-) {}
+interface CallerInfo {
+  request: Request;
+  env: ApiEnv;
+  portal: Portal;
+  cookies: string[];
+}
 
-// Runs an operation as the current person. Unexpected errors stay private.
-const signedIn = <A>(operation: (env: ApiEnv, me: Me) => Promise<A>) =>
+// Supplied per request, so no layer ever holds a signed-in person.
+class Caller extends Context.Service<Caller, CallerInfo>()("academy/Caller") {}
+
+// Runs an operation for this request. Unexpected errors stay private.
+const attempt = <A>(operation: (caller: CallerInfo) => Promise<A>) =>
   Caller.pipe(
-    Effect.flatMap(({ request, env, portal }) =>
+    Effect.flatMap((caller) =>
       Effect.tryPromise({
-        try: async () => operation(env, await principal(request, env, portal)),
+        try: () => operation(caller),
         catch: (error) => ({
           _tag: error instanceof Failure ? error.tag : ("TemporaryFailure" as const),
           requestId: crypto.randomUUID(),
         }),
       }),
     ),
+  );
+
+const signedIn = <A>(operation: (env: ApiEnv, me: Me) => Promise<A>) =>
+  attempt(async ({ request, env, portal }) =>
+    operation(env, await principal(request, env, portal)),
   );
 
 const identity = HttpApiBuilder.group(AcademyApi, "identity", (handlers) =>
@@ -71,12 +83,38 @@ const directory = HttpApiBuilder.group(AcademyApi, "directory", (handlers) =>
     ),
 );
 
+const invitations = HttpApiBuilder.group(AcademyApi, "invitations", (handlers) =>
+  handlers
+    .handle("invitationHistory", ({ params }) =>
+      signedIn((env, me) => invitationHistory(env, me, params.id)),
+    )
+    .handle("invite", ({ params, payload, headers }) =>
+      signedIn((env, me) => issue(env, me, params.id, payload, headers["idempotency-key"])),
+    )
+    .handle("revokeInvitation", ({ params, payload, headers }) =>
+      signedIn((env, me) => revoke(env, me, params.id, payload.reason, headers["idempotency-key"])),
+    )
+    .handle("exchange", ({ payload }) =>
+      attempt(async ({ request, env, portal, cookies }) => {
+        const result = await exchange(env, request, portal, payload.token);
+        cookies.push(result.cookie);
+        return result.exchange;
+      }),
+    ),
+);
+
 const routes = HttpApiBuilder.layer(AcademyApi).pipe(
-  Layer.provide([identity, directory]),
+  Layer.provide([identity, directory, invitations]),
   Layer.provide(HttpServer.layerServices),
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
 
-export function handler(request: Request, env: ApiEnv, portal: Portal): Promise<Response> {
-  return effectHandler(request, Context.make(Caller, { request, env, portal }));
+export async function handler(request: Request, env: ApiEnv, portal: Portal): Promise<Response> {
+  const cookies: string[] = [];
+  const response = await effectHandler(
+    request,
+    Context.make(Caller, { request, env, portal, cookies }),
+  );
+  for (const cookie of cookies) response.headers.append("set-cookie", cookie);
+  return response;
 }

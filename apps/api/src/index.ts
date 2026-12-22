@@ -12,6 +12,7 @@ export interface ApiBindings {
   DB: D1Database;
   MEMBERS_AUTH_SECRET: string;
   ADMIN_AUTH_SECRET: string;
+  MAIL_SECRET: string;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
 }

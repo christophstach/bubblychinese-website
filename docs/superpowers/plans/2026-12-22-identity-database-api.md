@@ -138,7 +138,9 @@ expect(await memberStatusAt(7 * 86400 - 1)).toBe(200);
 - [ ] Repeat the command. Assert fresh sessions work, simultaneous principals stay separate, forged audience fields fail, and throttling resets after the window. Run a real password hash and verification in workerd. Record CPU and bundle cost for comparison with staging. Resolve adapter failures before building on them. Never weaken the password policy to fit a runtime limit.
 - [x] Commit `Enforce portal-specific Better Auth sessions in the API Worker`.
 
-Still open in Task 4: run the built Worker under Miniflare and record password CPU and bundle cost. The current tests run the handler in Node against a real local D1. Treat an exceeded CPU limit as a blocker here, before the portals depend on it. The native session route stays closed because `/api/v1/me` replaces it.
+**The platform must stay on the Workers Free plan**, which allows 10 ms of CPU per request. One password hash took about 56 ms on local workerd on 22 December 2026, so password sign-in cannot ship there. Do not weaken the hash to fit. The sign-in method that replaces it needs approval before Task 7.
+
+Signed-in reads used about 6 ms of process CPU per request on the built Worker, including the simulated database, so they fit with little headroom. Measure again on staging and keep each request small. `apps/api/tests/worker.test.ts` starts the built Worker behind a private binding. Still open in Task 4: run the session tests against it too. The native session route stays closed because `/api/v1/me` replaces it.
 
 ### Task 5 — Scope contacts, student profiles and teacher assignments
 
@@ -168,7 +170,7 @@ expect(await oldSessionAfterSuspension()).toBe(401);
 
 **Interfaces:** `Invite = { studentId: string; email: string; contactIds: string[]; reason: string }`. `InvitationStatus = { id: string; version: number; expiresAt: number; state: "open" | "accepted" | "expired" | "revoked"; delivery: "queued" | "sent" | "failed" | "cancelled"; contactIds: string[] }`. `issue(env: ApiEnv, admin: Me, input: Invite, key: string): Promise<InvitationStatus>`. `requireAttempt(env: ApiEnv, request: Request, portal: Portal): Promise<Attempt>` returns server-only `Attempt = { id: string; invitationId: string; version: number; email: string; portal: Portal; expiresAt: number }`.
 
-- [ ] Write `opening a mail link has no effect` and `replacement cancels pending proof`.
+- [x] Write `opening a mail link has no effect` and `replacement cancels pending proof`.
 
 ```ts
 expect(invite.expiresAt - now).toBe(604800000);
@@ -179,11 +181,11 @@ expect(await validateOldAttempt()).toEqual(invalidLink);
 expect(JSON.stringify(staffHistory)).not.toContain(rawToken);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/invitations.test.ts`. Expect missing invitation handlers.
-- [ ] Add admin `GET/POST /api/v1/staff/students/:id/invitations` and `POST /api/v1/staff/invitations/:id/revoke`. Validate explicit unclaimed contact IDs. Use a distinct random token per version. Store its digest, seven-day expiry, version, audit and encrypted outbox payload together. Store only digests of attempt cookies. Scope exchange and acceptance to the intended portal. Use a Worker secret and authenticated encryption for retry material. Return only reviewed metadata. Keep resends to the same student and recipient, carrying forward approved items. A different address requires revocation and explicit reselection.
-- [ ] Accept the fragment token only via `POST /api/v1/invitations/exchange`. Create a ten-minute server-side attempt capped at invitation expiry. Set an opaque browser-bound HttpOnly cookie. Return only the intended email and expiry. Reject wrong portal, invalid, expired or superseded proof uniformly. Invalidate previous attempts and pending deliveries on replacement or revocation. Keep link exchange independent of final acceptance.
-- [ ] Repeat the command. Expect green, one open version and one delivery for a retried issuance. Verify token absence in plaintext storage, URLs sent to the server and logs.
-- [ ] Commit `Bind single-use invitations to selected contacts and a browser attempt`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/invitations.test.ts`. Expect missing invitation handlers.
+- [x] Add admin `GET/POST /api/v1/staff/students/:id/invitations` and `POST /api/v1/staff/invitations/:id/revoke`. Validate explicit unclaimed contact IDs. Use a distinct random token per version. Store its digest, seven-day expiry, version, audit and encrypted outbox payload together. Store only digests of attempt cookies. Scope exchange and acceptance to the intended portal. Use a Worker secret and authenticated encryption for retry material. Return only reviewed metadata. Keep resends to the same student and recipient, carrying forward approved items. A different address requires revocation and explicit reselection.
+- [x] Accept the fragment token only via `POST /api/v1/invitations/exchange`. Create a ten-minute server-side attempt capped at invitation expiry. Set an opaque browser-bound HttpOnly cookie. Return only the intended email and expiry. Reject wrong portal, invalid, expired or superseded proof uniformly. Invalidate previous attempts and pending deliveries on replacement or revocation. Keep link exchange independent of final acceptance.
+- [x] Repeat the command. Expect green, one open version and one delivery for a retried issuance. Verify token absence in plaintext storage, URLs sent to the server and logs.
+- [x] Commit `Bind single-use invitations to selected contacts and a browser attempt`.
 
 ### Task 7 — Authenticate an invitation holder without granting membership
 

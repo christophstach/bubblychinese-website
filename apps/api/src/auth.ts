@@ -1,4 +1,5 @@
 import type { Portal } from "@bubblychinese/contracts";
+import type { D1Database } from "@cloudflare/workers-types";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
@@ -9,7 +10,7 @@ import { rolesFor } from "./session";
 
 export const SESSION_SECONDS: Record<Portal, number> = { members: 7 * 86_400, admin: 8 * 3600 };
 
-export function authFor(env: ApiEnv, portal: Portal) {
+function createAuth(env: ApiEnv, portal: Portal) {
   const origin = env.ORIGINS[portal];
   return betterAuth({
     appName: "Bubbly Chinese Academy",
@@ -57,4 +58,18 @@ export function authFor(env: ApiEnv, portal: Portal) {
     telemetry: { enabled: false },
     logger: { disabled: true },
   });
+}
+
+// Setup is too costly to repeat within the free plan's CPU limit. An instance holds
+// configuration only, never a signed-in person, so requests can share it.
+const instances = new WeakMap<D1Database, Map<string, ReturnType<typeof createAuth>>>();
+
+export function authFor(env: ApiEnv, portal: Portal) {
+  const cached = instances.get(env.DB) ?? new Map<string, ReturnType<typeof createAuth>>();
+  instances.set(env.DB, cached);
+  const key =
+    portal + ":" + (portal === "members" ? env.MEMBERS_AUTH_SECRET : env.ADMIN_AUTH_SECRET);
+  const auth = cached.get(key) ?? createAuth(env, portal);
+  cached.set(key, auth);
+  return auth;
 }

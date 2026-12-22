@@ -35,7 +35,7 @@ The earlier browser-only milestone was dropped on 22 December 2026. Its checkout
 
 ### Identity and storage
 
-Follow the [identity plan](2026-12-22-identity-database-api.md). Tasks 1–5 are complete.
+Follow the [identity plan](2026-12-22-identity-database-api.md). Tasks 1–6 are complete.
 
 - [ ] Add `apps/api/src/{index,auth,db}.ts`, committed migrations and tests for verified invitations, expired tokens, teacher assignments and cross-student denial. Bind one D1 per environment and private API access in `infra/src/alchemy.run.ts`.
 - [ ] Move member and admin screens to `apps/members` and `apps/admin` with shared UI. Serve separate subdomains and host-specific sessions. Use typed same-origin requests. Extend root build and CI. Verify staging isolation and no indexing.

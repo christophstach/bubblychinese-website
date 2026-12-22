@@ -47,6 +47,7 @@ export async function fixture(nowMs = Date.now()) {
       DB: db,
       MEMBERS_AUTH_SECRET: "members-test-secret-members-test-secret",
       ADMIN_AUTH_SECRET: "admin-test-secret-admin-test-secret-xx",
+      MAIL_SECRET: "mail-test-secret-mail-test-secret-xxxx",
       GOOGLE_CLIENT_ID: "google-test-client",
       GOOGLE_CLIENT_SECRET: "google-test-secret",
       now: () => time,

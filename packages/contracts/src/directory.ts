@@ -4,14 +4,14 @@ import { ApiErrors } from "./errors";
 
 const text = (max: number) =>
   Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(max));
-const email = text(254).check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u));
+export const EmailSchema = text(254).check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u));
 export const Reason = text(500);
 // Every write that creates or changes a record can be retried safely with the same key.
 export const IdempotencyHeaders = Schema.Struct({
   "idempotency-key": Schema.String.check(Schema.isMinLength(8), Schema.isMaxLength(100)),
 });
 
-export const NewPersonSchema = Schema.Struct({ name: text(120), email });
+export const NewPersonSchema = Schema.Struct({ name: text(120), email: EmailSchema });
 export type NewPerson = typeof NewPersonSchema.Type;
 
 export const ContactSchema = Schema.Struct({
