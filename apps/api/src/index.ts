@@ -6,6 +6,7 @@ import { authRoute } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
 import { Failure } from "./failure";
 import { handler } from "./http";
+import { prepareRecoveries } from "./recovery";
 import { cleanUp, deliverDue, mailer, type SendMail } from "./mail";
 
 export interface ApiBindings {
@@ -15,6 +16,10 @@ export interface ApiBindings {
   MEMBERS_AUTH_SECRET: string;
   ADMIN_AUTH_SECRET: string;
   MAIL_SECRET: string;
+  // Mixed into every password hash. Losing it makes all passwords unusable.
+  PASSWORD_PEPPER: string;
+  // Keep the old value here after a change until everyone has signed in again.
+  PASSWORD_PEPPER_PREVIOUS?: string;
   // The administrator to invite while none exists.
   STAFF_EMAIL?: string;
   // Required outside production. All mail goes here instead of to students.
@@ -49,6 +54,7 @@ export async function handle(request: Request, env: ApiEnv): Promise<Response> {
 
 export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<void> {
   await ensureBootstrap(env);
+  await prepareRecoveries(env);
   if (send) await deliverDue(env, send);
   await cleanUp(env);
 }

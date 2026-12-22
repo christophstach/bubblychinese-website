@@ -1,0 +1,34 @@
+import { Schema } from "effect";
+
+export const PASSWORD_LENGTH = { min: 12, max: 128 } as const;
+const PasswordSchema = Schema.String.check(
+  Schema.isMinLength(PASSWORD_LENGTH.min),
+  Schema.isMaxLength(PASSWORD_LENGTH.max),
+);
+
+// Phones often add a space after a suggested address.
+const TypedEmailSchema = Schema.Trim.check(
+  Schema.isMaxLength(254),
+  Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u),
+);
+
+export const SignInSchema = Schema.Struct({
+  email: TypedEmailSchema,
+  password: Schema.String.check(Schema.isMaxLength(PASSWORD_LENGTH.max)),
+});
+export const NewPasswordSchema = Schema.Struct({ password: PasswordSchema });
+export const EnrollPasswordSchema = Schema.Struct({
+  password: PasswordSchema,
+  // Staff only. A student's name comes from the record Ines created.
+  name: Schema.optionalKey(Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(100))),
+});
+export const RecoveryRequestSchema = Schema.Struct({ email: TypedEmailSchema });
+export const RecoverySchema = Schema.Struct({
+  token: Schema.String.check(Schema.isMaxLength(100)),
+  password: PasswordSchema,
+});
+export const MethodSchema = Schema.Struct({ method: Schema.Literals(["google", "password"]) });
+export interface Methods {
+  google: boolean;
+  password: boolean;
+}

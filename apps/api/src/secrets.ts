@@ -1,9 +1,9 @@
-const encode = (bytes: Uint8Array) =>
+export const encode = (bytes: Uint8Array) =>
   btoa(String.fromCodePoint(...bytes))
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replaceAll("=", "");
-const decode = (value: string) =>
+export const decode = (value: string) =>
   Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), (char) =>
     Number(char.codePointAt(0)),
   );

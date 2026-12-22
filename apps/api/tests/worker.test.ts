@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { expect, onTestFinished, test } from "vitest";
 import { digest } from "../src/limits";
+import { PASSWORD } from "./accounts";
 import { migrate } from "./fixture";
 import { callbackPath, cookiesOf, googleUrl } from "./google";
 import { builtWorker, ORIGINS } from "./worker";
@@ -15,7 +16,7 @@ test("the built Worker starts on workerd and denies anonymous reads", async () =
   expect(await response.json()).toMatchObject({ _tag: "Unauthenticated" });
 });
 
-test("a student activates with Google on the built Worker", async () => {
+test("a student activates with Google and adds a password on the built Worker", async () => {
   const worker = await builtWorker();
   onTestFinished(() => worker.dispose());
   // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
@@ -54,4 +55,11 @@ test("a student activates with Google on the built Worker", async () => {
   expect(done.headers.get("location")).toBe(ORIGINS.members + "/");
   const me = await call("/api/v1/me", cookiesOf(done));
   expect(await me.json()).toMatchObject({ roles: ["member"], studentId: "s" });
+  const session = cookiesOf(done);
+  const added = await call("/api/auth/methods/password", session, { password: PASSWORD });
+  expect(added.status).toBe(204);
+  const credentials = { email: "tom@example.test", password: PASSWORD };
+  const signedIn = await call("/api/auth/sign-in/email", [], credentials);
+  expect(signedIn.status).toBe(204);
+  expect((await call("/api/v1/me", cookiesOf(signedIn))).status).toBe(200);
 });

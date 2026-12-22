@@ -62,7 +62,31 @@ function invitationMessage(env: ApiEnv, to: string, staff: boolean, token: strin
   };
 }
 
+function recoveryMessage(env: ApiEnv, to: string, purpose: string, token: string): Message {
+  const portal = purpose.endsWith(":admin") ? env.ORIGINS.admin : env.ORIGINS.members;
+  const reset = purpose.startsWith("reset:");
+  return {
+    to,
+    subject: reset ? "Reset your Bubbly Chinese Academy password" : "Signing in with Google",
+    text: [
+      ...(reset
+        ? [
+            "Choose a new password for Bubbly Chinese Academy:",
+            portal + "/reset#" + token,
+            "The link works once and expires after 30 minutes. Using it signs you out everywhere.",
+          ]
+        : [
+            "Your Bubbly Chinese Academy account has no password. Sign in with Google instead:",
+            portal + "/login",
+            "After signing in, you can add a password in your settings. If you cannot get into your Google account, use Google's account recovery.",
+          ]),
+      "If you did not ask for this, you can ignore it.",
+    ].join("\n\n"),
+  };
+}
+
 interface DueRow {
+  purpose: string;
   id: string;
   ciphertext: string;
   retries: number;
@@ -86,7 +110,12 @@ async function deliver(env: ApiEnv, send: SendMail, row: DueRow, lease: string):
   try {
     if (to === null) throw new Error("No test inbox configured");
     const token = await unseal(env.MAIL_SECRET, row.id, row.ciphertext);
-    await send(invitationMessage(env, to, row.staff === 1, token), row.id);
+    await send(
+      row.purpose === "invitation"
+        ? invitationMessage(env, to, row.staff === 1, token)
+        : recoveryMessage(env, to, row.purpose, token),
+      row.id,
+    );
   } catch {
     const minutes = RETRY_MINUTES[row.retries];
     if (minutes === undefined) await finish("failed");
@@ -113,9 +142,11 @@ export async function deliverDue(env: ApiEnv, send: SendMail): Promise<number> {
     .bind(lease, now + LEASE_MS, now, BATCH)
     .run();
   const { results } = await env.DB.prepare(
-    `SELECT o.id,o.ciphertext,o.retries,i.email,i.student_id IS NULL AS staff,
-       (i.revoked_at IS NULL AND i.accepted_at IS NULL AND i.expires_at>?2) AS usable
-     FROM outbox o JOIN invitations i ON i.id=o.invitation_id AND i.version=o.version
+    `SELECT o.id,o.purpose,o.ciphertext,o.retries,coalesce(i.email,u.email) AS email,
+       i.student_id IS NULL AS staff,
+       (o.expires_at>?2 AND i.revoked_at IS NULL AND i.accepted_at IS NULL) AS usable
+     FROM outbox o LEFT JOIN invitations i ON i.id=o.invitation_id AND i.version=o.version
+     LEFT JOIN user u ON u.id=o.user_id
      WHERE o.lease_id=?1`,
   )
     .bind(lease, now)
@@ -128,6 +159,10 @@ export async function deliverDue(env: ApiEnv, send: SendMail): Promise<number> {
 export async function cleanUp(env: ApiEnv): Promise<void> {
   const now = env.now();
   await env.DB.batch([
+    env.DB.prepare(
+      `UPDATE outbox SET state='cancelled',ciphertext=NULL,lease_id=NULL,lease_until=NULL
+       WHERE state='queued' AND expires_at<=?`,
+    ).bind(now),
     env.DB.prepare("DELETE FROM rate_limits WHERE expires_at<=?").bind(now),
     env.DB.prepare("DELETE FROM session WHERE expires_at<=?").bind(now),
     env.DB.prepare("DELETE FROM verification WHERE expires_at<=?").bind(now),

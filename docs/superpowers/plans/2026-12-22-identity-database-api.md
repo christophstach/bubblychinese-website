@@ -138,7 +138,7 @@ expect(await memberStatusAt(7 * 86400 - 1)).toBe(200);
 - [ ] Repeat the command. Assert fresh sessions work, simultaneous principals stay separate, forged audience fields fail, and throttling resets after the window. Run a real password hash and verification in workerd. Record CPU and bundle cost for comparison with staging. Resolve adapter failures before building on them. Never weaken the password policy to fit a runtime limit.
 - [x] Commit `Enforce portal-specific Better Auth sessions in the API Worker`.
 
-**The platform must stay on the Workers Free plan**, which allows 10 ms of CPU per request. One password hash took about 56 ms on local workerd on 22 December 2026, so password sign-in cannot ship there. Do not weaken the hash to fit. The sign-in method that replaces it needs approval before Task 7.
+**The platform must stay on the Workers Free plan**, which allows 10 ms of CPU per request. The library's default scrypt hash took about 58 ms on local workerd on 22 December 2026 and cannot ship there. Approved on the same day: store PBKDF2-SHA-256 with 20,000 rounds and a random salt per password, then apply HMAC-SHA-256 with a secret pepper kept only in the API Worker's secrets. A stolen database alone allows no guessing. A stolen database together with the pepper leaves weak passwords exposed, because 20,000 rounds is below the 600,000 that OWASP recommends. Require at least 12 characters and throttle sign-in per source and address. Never run more than one hash in a request.
 
 Signed-in reads used about 6 ms of process CPU per request on the built Worker, including the simulated database, so they fit with little headroom. Measure again on staging and keep each request small. `apps/api/tests/worker.test.ts` starts the built Worker behind a private binding. Still open in Task 4: run the session tests against it too. The native session route stays closed because `/api/v1/me` replaces it.
 
@@ -193,7 +193,7 @@ expect(JSON.stringify(staffHistory)).not.toContain(rawToken);
 
 **Interfaces:** Consume `requireAttempt` and `authFor`. `verifiedCandidate(env: ApiEnv, request: Request, attempt: Attempt): Promise<{ userId: string; email: string }>` verifies recent authentication tied to the same attempt. An enrollment session authorizes only the enrollment flow until activation.
 
-- [ ] Write `wrong Google account leaves the invitation usable` and `identity creation alone grants no role`.
+- [x] Write `wrong Google account leaves the invitation usable` and `identity creation alone grants no role`.
 
 ```ts
 expect([wrongEmail.status, unverified.status, changedSubject.status]).toEqual([403, 403, 403]);
@@ -202,11 +202,11 @@ expect(await pendingProfileStatus()).toBe(403);
 expect(await roleCount(pendingUserId)).toBe(0);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/enrollment.test.ts`. Expect missing enrollment context.
-- [ ] Add portal-only POST handlers `/api/auth/enroll/password` and `/api/auth/enroll/google`. Resolve the email from the verified attempt. Only the server invokes registration in that context. Password verification of mailbox ownership derives from the invitation proof. Bind Google state, callback, portal and attempt together. Check verified matching email and stable provider subject before any creation or link. Reject mismatches without consuming the invitation.
-- [ ] For an existing account require sign-in to that account and a matching attempt. Never silently link by email. Store pending creation provenance before issuing a restricted session. Allow a fresh verified attempt for the same recipient to resume safely after interruption. Never adopt another person's credentials. Test the pinned Better Auth hooks with real database writes and a simulated OAuth provider.
-- [ ] Repeat the command with both methods, invalid callback state, a duplicate subject and interruption after library writes. Expect green, no orphan access, no second account and no calendar scopes.
-- [ ] Commit `Verify invited identities through password or matching Google sign-in`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/enrollment.test.ts`. Expect missing enrollment context.
+- [x] Add portal-only POST handlers `/api/auth/enroll/password` and `/api/auth/enroll/google`. Choosing a method on the activation page is the explicit acceptance, so there is no separate accept endpoint. Password enrollment writes the user, credential and membership in one batch, then the portal signs in with a second request. Resolve the email from the verified attempt. Only the server invokes registration in that context. Password verification of mailbox ownership derives from the invitation proof. Bind Google state, callback, portal and attempt together. Check verified matching email and stable provider subject before any creation or link. Reject mismatches without consuming the invitation.
+- [x] For an existing account require sign-in to that account and a matching attempt. Never silently link by email. Store pending creation provenance before issuing a restricted session. Allow a fresh verified attempt for the same recipient to resume safely after interruption. Never adopt another person's credentials. Test the pinned Better Auth hooks with real database writes and a simulated OAuth provider.
+- [x] Repeat the command with both methods, invalid callback state, a duplicate subject and interruption after library writes. Expect green, no orphan access, no second account and no calendar scopes.
+- [x] Commit `Verify invited identities through password or matching Google sign-in`.
 
 ### Task 8 — Claim all selected contacts together and bootstrap Ines
 
@@ -214,7 +214,7 @@ expect(await roleCount(pendingUserId)).toBe(0);
 
 **Interfaces:** `accept(env: ApiEnv, request: Request, key: string): Promise<{ userId: string; studentId: string | null }>` consumes Task 7's candidate. `ensureBootstrap(env: ApiEnv): Promise<"issued" | "already-issued" | "closed">` uses only the configured staff identity and Task 6's versioned delivery path.
 
-- [ ] Write `two tabs and a resend`, `one conflicting contact aborts every claim` and `bootstrap runs once`.
+- [x] Write `two tabs and a resend`, `one conflicting contact aborts every claim` and `bootstrap runs once`.
 
 ```ts
 expect(racingClaims.filter((r) => r.status === 200)).toHaveLength(1);
@@ -225,11 +225,11 @@ expect(await bootstrapAgain()).toBe("closed");
 expect(await staffRoles()).toEqual(["admin", "teacher"]);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/acceptance.test.ts`. Expect missing acceptance.
-- [ ] Serve `POST /api/v1/invitations/accept`. For a fresh claim, validate the attempt and candidate. Inside Task 2's batch assert current version, deadline, recipient, student status, account uniqueness and ownership of every selected item. Bind user and student, grant member access, claim those contacts only, consume proof, invalidate competing attempts and audit together. Preserve unrelated same-email contacts. Rotate the session after success. Authenticate any replay and return the original result only to the same winner and key, even after the response was lost.
-- [ ] Implement a distinct staff invitation with no student target. The configured one-time operator action creates it. Acceptance creates Ines's teacher profile and both roles once and permanently closes bootstrap. No HTTP bootstrap endpoint. Make post-commit sign-in recoverable if cookie delivery fails. Clean up expired pending identities only after checking no active role, link or attempt references them.
-- [ ] Repeat the command. Exercise different keys, identical retries, interrupted activation, a member claiming additional contacts, cross-student conflict and simultaneous bootstrap. Expect one owner, one success audit and no partial writes.
-- [ ] Commit `Activate membership and the initial staff identity atomically`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/acceptance.test.ts`. Expect missing acceptance.
+- [x] Serve `POST /api/v1/invitations/accept`. For a fresh claim, validate the attempt and candidate. Inside Task 2's batch assert current version, deadline, recipient, student status, account uniqueness and ownership of every selected item. Bind user and student, grant member access, claim those contacts only, consume proof, invalidate competing attempts and audit together. Preserve unrelated same-email contacts. Rotate the session after success. Authenticate any replay and return the original result only to the same winner and key, even after the response was lost.
+- [x] Implement a distinct staff invitation with no student target. The configured one-time operator action creates it. Acceptance creates Ines's teacher profile and both roles once and permanently closes bootstrap. No HTTP bootstrap endpoint. Make post-commit sign-in recoverable if cookie delivery fails. Clean up expired pending identities only after checking no active role, link or attempt references them.
+- [x] Repeat the command. Exercise different keys, identical retries, interrupted activation, a member claiming additional contacts, cross-student conflict and simultaneous bootstrap. Expect one owner, one success audit and no partial writes.
+- [x] Commit `Activate membership and the initial staff identity atomically`.
 
 ### Task 9 — Deliver identity mail reliably
 
@@ -237,7 +237,7 @@ expect(await staffRoles()).toEqual(["admin", "teacher"]);
 
 **Interfaces:** `deliverDue(env: ApiEnv, nowMs: number): Promise<number>` returns accepted deliveries. `sendMail(message: { to: string; subject: string; text: string }, deliveryId: string): Promise<void>` is supplied by an environment-specific transport. Consume Task 6's encrypted payload and Task 8's pending cleanup.
 
-- [ ] Write `an expired lease cannot finalize another send` and `staging never addresses the student`.
+- [x] Write `an expired lease cannot finalize another send` and `staging never addresses the student`.
 
 ```ts
 expect(staleWorkerUpdatedRows).toBe(0);
@@ -247,19 +247,19 @@ expect(sentWithoutTestInbox).toBe(0);
 expect(exhausted.delivery).toBe("failed");
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/mail.test.ts`. Expect missing scheduled handler.
-- [ ] Use a local fake and a server-only [Resend adapter](https://resend.com/docs/api-reference/emails/send-email) with the logical delivery ID as idempotency key. Redirect staging envelopes to a required test inbox before dispatch. Fail closed without it. Keep the existing inquiry binding separate. Resend is a proposed implementation choice. No provider account or domain changes are required to run local tests. Send invitation URLs with token fragments on the intended portal.
-- [ ] Every minute lease due rows for two minutes, recheck lease ownership, version and expiry before sending and conditionally complete only the current lease. Retry after 1, 5, 15 and 60 minutes, then expose failure to Ines. Purge payload secrets on delivery, terminal failure, revocation or expiry. Run cleanup in the same scheduled handler. Never reissue access on delivery retry.
-- [ ] Repeat the command. Expect green with a simulated timeout after provider acceptance, stale leases, revoked links in transit, redacted logs and explicit admin resend.
-- [ ] Commit `Deliver invitation and recovery mail through a leased outbox`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/mail.test.ts`. Expect missing scheduled handler.
+- [x] Use a local fake and a server-only [Resend adapter](https://resend.com/docs/api-reference/emails/send-email) with the logical delivery ID as idempotency key. Redirect staging envelopes to a required test inbox before dispatch. Fail closed without it. Keep the existing inquiry binding separate. Resend is a proposed implementation choice. No provider account or domain changes are required to run local tests. Send invitation URLs with token fragments on the intended portal.
+- [x] Every minute lease due rows for two minutes, recheck lease ownership, version and expiry before sending and conditionally complete only the current lease. Retry after 1, 5, 15 and 60 minutes, then expose failure to Ines. Purge payload secrets on delivery, terminal failure, revocation or expiry. Run cleanup in the same scheduled handler. Never reissue access on delivery retry.
+- [x] Repeat the command. Expect green with a simulated timeout after provider acceptance, stale leases, revoked links in transit, redacted logs and explicit admin resend.
+- [x] Commit `Deliver invitation and recovery mail through a leased outbox`.
 
 ### Task 10 — Link methods and recover credentials
 
-**Files:** Create `apps/api/src/{methods,recovery}.ts` and `apps/api/tests/recovery.test.ts`. Extend `apps/api/src/{auth,index,outbox}.ts`.
+**Files:** Create `apps/api/src/{passwords,methods,recovery}.ts` and `apps/api/tests/{passwords,enrollment,recovery}.test.ts`. Extend `apps/api/src/{auth,index,outbox}.ts`.
 
 **Interfaces:** `requireRecent(request: Request, env: ApiEnv, portal: Portal): Promise<Me>` requires a sign-in within five minutes. `requestRecovery(env: ApiEnv, portal: Portal, email: string): Promise<void>` uses Task 9's outbox. Use Better Auth's supported server APIs for password changes and linking.
 
-- [ ] Write `reset cannot add a first password`, `link requires recent authentication` and `reset invalidates both audiences`.
+- [x] Write `reset cannot add a first password`, `link requires recent authentication` and `reset invalidates both audiences`.
 
 ```ts
 expect(unknownResponse).toEqual(googleOnlyResponse);
@@ -268,11 +268,13 @@ expect([staleLink.status, wrongGoogle.status, removeLast.status]).toEqual([403, 
 expect([oldMember.status, oldStaff.status]).toEqual([401, 401]);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/recovery.test.ts`. Expect missing recovery policy.
-- [ ] Expose portal POST actions `/api/auth/methods/password`, `/api/auth/methods/google` and `/api/auth/methods/unlink` with recent authentication. Use `GET /api/auth/methods` to expose only enabled method names. Validate same verified address and unused subject on return. Serialize removal so concurrent changes preserve a working method. Disable self-service email changes. Prevent native endpoints bypassing these rules.
-- [ ] Use `POST /api/auth/recovery/request` and `POST /api/auth/recovery/complete` around the [password recovery API](https://better-auth.com/docs/authentication/email-password). Give identical public recovery responses. Send Google recovery guidance to verified Google-only users and a 30-minute single-use reset to password holders. Bind it to the originating portal. Invalidate an undispatched token if enqueue fails. Revoke every session on success, including across hosts. Keep staff lockout recovery operator-only, audited, limited to the configured existing identity and separate from bootstrap.
-- [ ] Repeat the command. Test expired and reused tokens, fresh sign-in to add either method, failed enqueue and successful recovery without changing student ID. Expect green.
-- [ ] Commit `Protect sign-in method changes and cross-portal account recovery`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/recovery.test.ts`. Expect missing recovery policy.
+- [x] Expose portal POST actions `/api/auth/methods/password`, `/api/auth/methods/google` and `/api/auth/methods/unlink` with recent authentication. Use `GET /api/auth/methods` to expose only enabled method names. Validate same verified address and unused subject on return. Serialize removal so concurrent changes preserve a working method. Disable self-service email changes. Prevent native endpoints bypassing these rules.
+- [x] Use `POST /api/auth/recovery/request` and `POST /api/auth/recovery/complete`. The request only records the address, and the schedule decides what to send, so timing reveals nothing about accounts. Give identical public recovery responses. Send Google recovery guidance to verified Google-only users and a 30-minute single-use reset to password holders. Bind it to the originating portal. Invalidate an undispatched token if enqueue fails. Revoke every session on success, including across hosts. Keep staff lockout recovery operator-only, audited, limited to the configured existing identity and separate from bootstrap.
+- [x] Repeat the command. Test expired and reused tokens, fresh sign-in to add either method, failed enqueue and successful recovery without changing student ID. Expect green.
+- [x] Commit `Protect sign-in method changes and cross-portal account recovery`.
+
+Still open in Task 10: the operator recovery for a total staff lockout belongs to Task 13. On 22 December 2026 a password sign-in on the built Worker used 11.3 ms of process CPU locally. About 6 ms of that is the simulated database and the stand-in site Worker, which do not count towards the API Worker's limit. Measure it on staging before inviting anyone.
 
 ### Task 11 — Give members a private, accessible profile
 

@@ -13,7 +13,7 @@ For this milestone, Ines can create a guest contact, search unclaimed contacts, 
 ### Decisions made in brainstorming
 
 - Each student has at most one academy account. Each member account represents one student. A guest or an existing student can have a record before activation. Family accounts and delegated access are out of scope.
-- Offer email and password plus Google. Google must return a verified address matching the invitation at activation and the account email when linking. No second factor at launch, including for staff.
+- Offer email and password plus Google. Google must return a verified address matching the invitation at activation and the account email when linking. No second factor at launch, including for staff. Hash passwords with a random salt, 20,000 rounds of PBKDF2 and a secret pepper held outside the database, because the platform stays on the Workers Free plan. This accepts weaker protection if both the database and the Worker secrets are stolen.
 - Use Effect v4 HttpApi for application operations. Keep the approved private API Worker, one D1 per environment, Drizzle, Better Auth, SolidJS portals and Alchemy v2 infrastructure.
 
 The remaining choices in this document are design proposals. The platform specification governs business rules.

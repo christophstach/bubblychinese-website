@@ -51,6 +51,7 @@ export async function builtWorker() {
               ORIGINS,
               MEMBERS_AUTH_SECRET: "members-test-secret-members-test-secret",
               ADMIN_AUTH_SECRET: "admin-test-secret-admin-test-secret-xx",
+              PASSWORD_PEPPER: "test-pepper-test-pepper-test-xxxx",
               MAIL_SECRET: "mail-test-secret-mail-test-secret-xxxx",
               GOOGLE_CLIENT_ID: "google-test-client",
               GOOGLE_CLIENT_SECRET: "google-test-secret",

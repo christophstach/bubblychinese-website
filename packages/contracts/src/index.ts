@@ -4,3 +4,4 @@ export * from "./client";
 export * from "./api";
 export * from "./directory";
 export * from "./invitations";
+export * from "./accounts";

@@ -32,15 +32,32 @@ export async function rolesFor(db: D1Database, userId: string, portal: Portal): 
   };
 }
 
-export async function principal(request: Request, env: ApiEnv, portal: Portal): Promise<Me> {
+export interface Current {
+  me: Me;
+  sessionId: string;
+  createdAt: number;
+}
+
+export async function currentSession(
+  request: Request,
+  env: ApiEnv,
+  portal: Portal,
+): Promise<Current> {
   const current = await authFor(env, portal).api.getSession({ headers: request.headers });
   if (!current || current.session.audience !== portal) throw new Failure("Unauthenticated");
-  const age = env.now() - current.session.createdAt.getTime();
-  if (age >= SESSION_SECONDS[portal] * 1000) throw new Failure("Unauthenticated");
+  const createdAt = current.session.createdAt.getTime();
+  if (env.now() - createdAt >= SESSION_SECONDS[portal] * 1000) throw new Failure("Unauthenticated");
   const access = await rolesFor(env.DB, current.user.id, portal);
   if (access.roles.length === 0) throw new Failure("Unauthenticated");
-  return { userId: current.user.id, portal, ...access };
+  return {
+    me: { userId: current.user.id, portal, ...access },
+    sessionId: current.session.id,
+    createdAt,
+  };
 }
+
+export const principal = async (request: Request, env: ApiEnv, portal: Portal): Promise<Me> =>
+  (await currentSession(request, env, portal)).me;
 
 export async function revokeAll(db: D1Database, userId: string): Promise<void> {
   await db.prepare("DELETE FROM session WHERE user_id=?").bind(userId).run();

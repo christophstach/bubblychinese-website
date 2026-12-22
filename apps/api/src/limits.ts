@@ -1,5 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { normalizeEmail } from "./db";
 import { Failure } from "./failure";
+import type { ApiEnv } from "./index";
 
 const WINDOW_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 10;
@@ -27,4 +29,13 @@ export async function limit(
     .bind(scope + ":" + (await digest(key)), nowMs + WINDOW_MS, nowMs)
     .first<number>("count");
   if (count === null || count > MAX_ATTEMPTS) throw new Failure("Throttled");
+}
+
+export const limitSource = (request: Request, env: ApiEnv, scope: string): Promise<void> =>
+  limit(env.DB, scope + ":source", request.headers.get("x-academy-source") ?? "unknown", env.now());
+
+// Counts every password check, wherever it happens, by caller and by address.
+export async function limitSignIn(request: Request, env: ApiEnv, email: string): Promise<void> {
+  await limitSource(request, env, "sign-in");
+  await limit(env.DB, "sign-in:target", normalizeEmail(email), env.now());
 }

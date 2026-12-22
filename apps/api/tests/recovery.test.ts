@@ -1,0 +1,159 @@
+import { expect, test } from "vitest";
+import { runSchedule } from "../src/index";
+import { academy } from "./academy";
+import { meStatus, PASSWORD, postAuth, signIn } from "./accounts";
+import { finishGoogle, googleUrl, cookiesOf, signInWithGoogle } from "./google";
+import { mailbox } from "./mailbox";
+
+const EMAIL = "mei@example.test";
+const NEXT = "a completely new password";
+
+async function recovery() {
+  const base = await academy();
+  const { f } = base;
+  f.env.STAGE = "production";
+  const { messages, send } = mailbox();
+  const google = async () => (await signInWithGoogle(f, "members", { id: "mei" })).cookie;
+  const setPassword = async (password: string, cookie: string) =>
+    (await postAuth(f, "/methods/password", { password }, { cookie })).status;
+  const methods = async (cookie: string): Promise<unknown> =>
+    (await f.request("/api/auth/methods", { headers: { cookie } })).json();
+  const unlink = async (method: string, cookie: string) =>
+    (await postAuth(f, "/methods/unlink", { method }, { cookie })).status;
+  const request = async (email: string) => {
+    const response = await postAuth(f, "/recovery/request", { email });
+    return [response.status, await response.text()];
+  };
+  const run = () => runSchedule(f.env, send);
+  const resetToken = () => /\/reset#(\S+)/u.exec(messages.at(-1)?.text ?? "")?.[1] ?? "";
+  const complete = async (token: string, password = NEXT) =>
+    (await postAuth(f, "/recovery/complete", { token, password })).status;
+  return {
+    ...base,
+    messages,
+    google,
+    setPassword,
+    methods,
+    unlink,
+    request,
+    run,
+    resetToken,
+    complete,
+  };
+}
+
+test("a Google student adds a password after a recent sign-in", async () => {
+  const { f, google, setPassword, methods } = await recovery();
+  const cookie = await google();
+  expect(await methods(cookie)).toEqual({ google: true, password: false });
+  expect(await setPassword("short", cookie)).toBe(400);
+  expect(await setPassword(PASSWORD, "")).toBe(401);
+  expect(await setPassword(PASSWORD, cookie)).toBe(204);
+  expect(await methods(cookie)).toEqual({ google: true, password: true });
+  expect((await signIn(f, EMAIL)).status).toBe(204);
+  f.advance(6 * 60_000);
+  expect(await setPassword(NEXT, cookie)).toBe(403);
+});
+
+test("changing the password ends every other session", async () => {
+  const { f, google, setPassword } = await recovery();
+  const [current, other] = [await google(), await google()];
+  await setPassword(PASSWORD, current);
+  expect(await setPassword(NEXT, current)).toBe(204);
+  expect(await meStatus(f, current)).toBe(200);
+  expect(await meStatus(f, other)).toBe(401);
+  expect((await signIn(f, EMAIL)).status).toBe(401);
+  expect((await signIn(f, EMAIL, NEXT)).status).toBe(204);
+});
+
+test("Google is linked only to the matching address and one method always stays", async () => {
+  const { f, google, setPassword, methods, unlink } = await recovery();
+  const first = await google();
+  expect(await unlink("google", first)).toBe(409);
+  await setPassword(PASSWORD, first);
+  expect(await unlink("google", first)).toBe(204);
+  expect(await methods(first)).toEqual({ google: false, password: true });
+  const link = async (person: { id: string; email?: string }) => {
+    const start = await postAuth(f, "/methods/google", {}, { cookie: first });
+    expect(start.status).toBe(200);
+    const trip = { url: await googleUrl(start), cookies: [first, ...cookiesOf(start)] };
+    return (await finishGoogle(f, "members", person, trip)).location;
+  };
+  expect(await link({ id: "eve" })).toContain("/settings?error=");
+  expect(await link({ id: "li", email: EMAIL })).toContain("/settings?error=");
+  expect(await methods(first)).toEqual({ google: false, password: true });
+  expect(await link({ id: "mei-new", email: EMAIL })).toBe(f.env.ORIGINS.members + "/settings");
+  expect(await methods(first)).toEqual({ google: true, password: true });
+  const removals = await Promise.all([unlink("google", first), unlink("password", first)]);
+  expect(removals.toSorted((a, b) => a - b)).toEqual([204, 409]);
+});
+
+test("a reset link works once, only in time, and ends all sessions", async () => {
+  const { f, google, setPassword, request, run, resetToken, complete, messages } = await recovery();
+  const session = await google();
+  await setPassword(PASSWORD, session);
+  await request(EMAIL);
+  await run();
+  expect(messages.at(-1)?.to).toBe(EMAIL);
+  expect(messages.at(-1)?.text).toContain(f.env.ORIGINS.members + "/reset#");
+  const token = resetToken();
+  expect(await complete(token, "short")).toBe(400);
+  expect(await complete(token)).toBe(204);
+  expect(await complete(token)).toBe(404);
+  expect(await meStatus(f, session)).toBe(401);
+  expect((await signIn(f, EMAIL)).status).toBe(401);
+  expect((await signIn(f, EMAIL, NEXT)).status).toBe(204);
+  await request(EMAIL);
+  await run();
+  const late = resetToken();
+  f.advance(31 * 60_000);
+  expect(await complete(late)).toBe(404);
+});
+
+test("a newer reset link replaces the older one", async () => {
+  const { google, setPassword, request, run, resetToken, complete } = await recovery();
+  await setPassword(PASSWORD, await google());
+  await request(EMAIL);
+  await run();
+  const older = resetToken();
+  await request(EMAIL);
+  await run();
+  expect(await complete(older)).toBe(404);
+  expect(await complete(resetToken())).toBe(204);
+});
+
+test("answers never reveal accounts, and Google students get guidance", async () => {
+  const { f, request, run, messages } = await recovery();
+  const answers = await Promise.all([
+    request("nobody@example.test"),
+    request(EMAIL),
+    request("ines@example.test"),
+  ]);
+  expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
+  await run();
+  // Staff have no access here, so only the student hears back.
+  expect(messages.map((message) => message.to)).toEqual([EMAIL]);
+  expect(messages[0]?.text).toContain("Google");
+  expect(messages[0]?.text).not.toContain("/reset#");
+  const links = await f.db
+    .prepare("SELECT count(*) AS n FROM verification WHERE identifier LIKE 'recover%'")
+    .first("n");
+  expect(links).toBe(0);
+});
+
+test("a staff reset link does not work on the student portal", async () => {
+  const { f, run, resetToken, complete } = await recovery();
+  const { cookie } = await signInWithGoogle(f, "admin", { id: "ines" });
+  await postAuth(f, "/methods/password", { password: PASSWORD }, { portal: "admin", cookie });
+  await postAuth(f, "/recovery/request", { email: "ines@example.test" }, { portal: "admin" });
+  await run();
+  const token = resetToken();
+  expect(await complete(token)).toBe(404);
+  const staff = await postAuth(
+    f,
+    "/recovery/complete",
+    { token, password: NEXT },
+    { portal: "admin" },
+  );
+  expect(staff.status).toBe(204);
+});

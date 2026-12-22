@@ -9,6 +9,7 @@ import { normalizeEmail, openDb } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { digest } from "./limits";
+import { hashPassword, verifyPassword } from "./passwords";
 import * as schema from "./schema/auth";
 import { rolesFor } from "./session";
 
@@ -49,6 +50,18 @@ async function activate(env: ApiEnv, attempt: Attempt, userId: string) {
   }
 }
 
+async function checkPassword(env: ApiEnv, hash: string, password: string) {
+  const result = await verifyPassword(env, password, hash);
+  // Moves this person to the current pepper. Each hash is unique, so it names one account.
+  if (result === "outdated")
+    await env.DB.prepare(
+      "UPDATE account SET password=? WHERE provider_id='credential' AND password=?",
+    )
+      .bind(await hashPassword(env, password), hash)
+      .run();
+  return result !== "invalid";
+}
+
 function createAuth(env: ApiEnv, portal: Portal) {
   const origin = env.ORIGINS[portal];
   return betterAuth({
@@ -69,7 +82,20 @@ function createAuth(env: ApiEnv, portal: Portal) {
         mapProfileToUser: () => ({ image: undefined }),
       },
     },
-    account: { accountLinking: { enabled: false }, updateAccountOnSignIn: false },
+    // People can link Google themselves from settings. A matching address never links on its own.
+    account: {
+      accountLinking: { enabled: true, disableImplicitLinking: true },
+      updateAccountOnSignIn: false,
+    },
+    // Accounts are only created from an invitation, never by the library's own route.
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      password: {
+        hash: (password) => hashPassword(env, password),
+        verify: ({ hash, password }) => checkPassword(env, hash, password),
+      },
+    },
     user: {
       additionalFields: { pendingAttemptId: { type: "string", required: false, input: false } },
     },

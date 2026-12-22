@@ -47,7 +47,13 @@ function staffWrites(env: ApiEnv, userId: string) {
 }
 
 // Grants access and claims every selected record, or changes nothing.
-export async function accept(env: ApiEnv, attempt: Attempt, userId: string): Promise<void> {
+// Writes in account create the user first, in the same batch.
+export async function accept(
+  env: ApiEnv,
+  attempt: Attempt,
+  userId: string,
+  account: D1PreparedStatement[] = [],
+): Promise<void> {
   const now = env.now();
   const [invitation, contacts] = await env.DB.batch<{
     student_id?: string | null;
@@ -75,9 +81,10 @@ export async function accept(env: ApiEnv, attempt: Attempt, userId: string): Pro
     target: attempt.invitationId,
     key: attempt.id,
     input: claim,
-    reason: "Accepted with Google",
+    reason: account.length > 0 ? "Accepted with a new password" : "Accepted with an account",
     now,
     writes: [
+      ...account,
       consume,
       ...(claim.studentId === null
         ? staffWrites(env, userId)

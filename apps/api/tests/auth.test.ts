@@ -45,12 +45,11 @@ test("only invited people get an account", async () => {
   const { f } = await academy();
   const native = await Promise.all([
     f.request("/api/auth/sign-up/email", post({ email: "x@example.test", name: "X" })),
-    f.request("/api/auth/sign-in/email", post({ email: "mei@example.test", password: "x" })),
     f.request("/api/auth/sign-in/social", post({ provider: "google", requestSignUp: true })),
     f.request("/api/auth/get-session"),
     f.request("/api/auth/update-user", post({ name: "X" })),
   ]);
-  expect(native.map((response) => response.status)).toEqual([403, 403, 403, 403, 403]);
+  expect(native.map((response) => response.status)).toEqual([403, 403, 403, 403]);
   expect((await f.request("/api/auth/enroll/google", post({}))).status).toBe(404);
   const stranger = await login(f, "stranger", "members");
   expect(stranger.location).toMatch(/\/login\?error=signup_disabled$/u);
