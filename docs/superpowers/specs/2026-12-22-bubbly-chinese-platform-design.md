@@ -1,6 +1,6 @@
 # Bubbly Chinese platform design
 
-Draft for approval · 22 December 2026
+Approved for implementation · 22 December 2026
 
 ## What success looks like
 

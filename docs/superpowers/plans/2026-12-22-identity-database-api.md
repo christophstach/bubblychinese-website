@@ -8,14 +8,14 @@
 
 **Tech Stack:** Node 24, pnpm 12.29.0, TypeScript 7, Effect 4.2.1, SolidJS 2, TanStack Solid Router 2 RC, Vite 8, Vitest 5, Better Auth, Drizzle, Cloudflare D1 and Alchemy 2.0.0-beta.88.
 
-**Spec:** [Approved identity design at 6e15826](../specs/2026-12-22-identity-database-api-design.md) and [platform rules](../specs/2026-12-22-bubbly-chinese-platform-design.md). This implements **Identity and storage** in the [milestone plan](2026-12-22-learning-platform.md).
+**Spec:** [Approved identity design](../specs/2026-12-22-identity-database-api-design.md) and [platform rules](../specs/2026-12-22-bubbly-chinese-platform-design.md). This implements **Identity and storage** in the [milestone plan](2026-12-22-learning-platform.md).
 
 ## Global Constraints
 
-- Work on `feat/learning-platform`. Read `AGENTS.md`. Keep strict TS, Effect v4, Solid 2 two-function effects, local signals, shared UI tokens, accessible English copy and stable control IDs. Generate route trees with Vite.
+- Work on `feat/academy-platform`. Read `AGENTS.md`. Keep strict TS, Effect v4, Solid 2 two-function effects, local signals, shared UI tokens, accessible English copy and stable control IDs. Generate route trees with Vite.
 - One student per member and at most one member per student. Guest contacts need no login. Enroll by invitation only. Require a matching verified Google address or email and password. No second factor at launch.
 - One role directory per environment. Separate portal sessions. Authorize every resource in the API. Only that Worker receives database and identity provider credentials. Keep secrets and personal data out of logs, fixtures, bundles and test reports.
-- Keep the tab-local demo separate. Never import sessionStorage or show sample balances in either portal. Preserve production Calendly, public SEO, CSP, static headers, legacy redirects and the independent learning app.
+- No demo or sample data on any stage. Neither portal shows balances until the orders milestone provides real ones. Preserve production Calendly, public SEO, CSP, static headers, legacy redirects and the independent learning app.
 - Stop this milestone at contact claims. Defer orders, payments, credits, lesson history, guest management links, calendar consent and scheduling to their owning milestones. No live student data, production migration, deployment or teardown is authorized here.
 - Run `pnpm check` before concluding code changes. Keep each commit scoped to its task. Include lockfile updates with dependency changes and generated route trees with their routes.
 
@@ -52,7 +52,7 @@ For each task, add the named test and minimal test setup first. Assertions below
 
 **Interfaces:** Export `Site = "public" | "members" | "admin"`, `Portal = Exclude<Site, "public">`, `Role = "member" | "teacher" | "admin"` and `Me = { userId: string; portal: Portal; roles: Role[]; studentId: string | null; teacherId: string | null }`. Export `AcademyApi`, `makeClient(baseUrl: string)` returning the effect from `HttpApiClient.make(AcademyApi, { baseUrl })` and `handle(request: Request, env: ApiEnv): Promise<Response>`. Define `ApiEnv` in `apps/api/src/index.ts` with `STAGE: string`. Extend it as bindings arrive. Use type-only imports for Worker types.
 
-- [ ] Write `me requires a portal session` and `errors are safe to display`.
+- [x] Write `me requires a portal session` and `errors are safe to display`.
 
 ```ts
 expect(response.status).toBe(401);
@@ -63,11 +63,11 @@ expect(await response.json()).toMatchObject({
 expect(clientModuleNames.some((name) => /drizzle|better-auth|apps\/api/u.test(name))).toBe(false);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/contract.test.ts`. Expect missing `AcademyApi`.
-- [ ] Define `GET /api/v1/me` and shared tagged errors in `effect/http-api`. Map validation, unauthenticated, forbidden, hidden/missing, conflict, throttled and temporary failures to 400, 401, 403, 404, 409, 429 and 503. Include a request ID. Reject extra ownership fields. Keep provider exceptions private.
-- [ ] Compose `HttpApiBuilder.group` and `HttpApiBuilder.layer` with `HttpRouter.toWebHandler` from `effect/http`. Default to denied access until Task 4 supplies sessions. Update the test request with valid internal site context when Task 3 adds the boundary. Export a Worker fetch handler. Configure a Vite SSR build for `src/index.ts`, externalize runtime built-ins and inspect the client-only module graph in the test.
-- [ ] Repeat the focused command. Expect both tests green and `pnpm --filter @bubblychinese/api build` to emit the Worker module.
-- [ ] Commit `Define the typed academy API and deny anonymous profile reads`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/contract.test.ts`. Expect missing `AcademyApi`.
+- [x] Define `GET /api/v1/me` and shared tagged errors in `effect/http-api`. Map validation, unauthenticated, forbidden, hidden/missing, conflict, throttled and temporary failures to 400, 401, 403, 404, 409, 429 and 503. Include a request ID. Reject extra ownership fields. Keep provider exceptions private.
+- [x] Compose `HttpApiBuilder.group` and `HttpApiBuilder.layer` with `HttpRouter.toWebHandler` from `effect/http`. Default to denied access until Task 4 supplies sessions. Update the test request with valid internal site context when Task 3 adds the boundary. Export a Worker fetch handler. Configure a Vite SSR build for `src/index.ts`, externalize runtime built-ins and inspect the client-only module graph in the test.
+- [x] Repeat the focused command. Expect both tests green and `pnpm --filter @bubblychinese/api build` to emit the Worker module.
+- [x] Commit `Define the typed academy API and deny anonymous profile reads`.
 
 ### Task 2 — Establish D1 identity constraints and atomic operations
 
@@ -75,7 +75,7 @@ expect(clientModuleNames.some((name) => /drizzle|better-auth|apps\/api/u.test(na
 
 **Interfaces:** `openDb(binding: D1Database)` returns the Drizzle D1 client with both schema modules. `Operation = { actor: string; action: string; target: string; key: string; fingerprint: string }`. `commitOnce(db: D1Database, op: Operation, writes: D1PreparedStatement[], result: string): Promise<string>` stores a nonsecret result reference. `fixture(nowMs?: number): Promise<Fixture>` supplies isolated migrated D1, a controllable clock, test environment, seeds, a request helper and disposal.
 
-- [ ] Write `one user cannot own two students`, `a failed precondition rolls back the batch` and `repeat operations return the first result`.
+- [x] Write `one user cannot own two students`, `a failed precondition rolls back the batch` and `repeat operations return the first result`.
 
 ```ts
 await expect(linkSecondStudent()).rejects.toThrow();
@@ -85,12 +85,12 @@ expect(await countAuditEvents()).toBe(1);
 await expect(submit(changedPayload)).rejects.toMatchObject({ _tag: "Conflict" });
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/database.test.ts`. Expect missing migration or constraints.
-- [ ] Pin compatible Better Auth, its Drizzle adapter, Drizzle ORM, Drizzle Kit, Workers types and Miniflare. Generate the pinned auth schema including a server-supplied session audience, immutable creation time and pending enrollment reference. Review normalized login email uniqueness and provider/subject uniqueness. Regenerate and diff against the real configuration in Task 4.
-- [ ] Define roles, teachers, dated assignments, students with unique nullable user ID, status and credit enforcement, nonunique contact emails, typed invitation contacts, invitation versions, attempts, operations, audit, rate limits and mail outbox. Use opaque IDs, foreign keys, UTC milliseconds for domain times, indexed ownership and expiry, one open invitation per student/purpose or staff identity and one live assignment per pair. Keep original contact address and a trimmed lowercase search key. Match `apps/web/src/platform/orders.ts` without importing the web application.
-- [ ] Generate and inspect SQL, including write guards. In [one D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/) insert a unique scoped operation and run dependent writes, SQL assertions and audit. Fail the batch on a missing precondition even if an update matched zero rows. On duplicate, reread the committed result and compare a canonical payload fingerprint. Return conflict for a changed request. Keep credentials and raw tokens outside operation records.
-- [ ] Repeat the command with a fresh database and a populated fixture. Expect green, no duplicate rows and no schema drift.
-- [ ] Commit `Enforce identity ownership and replay safety in D1`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/database.test.ts`. Expect missing migration or constraints.
+- [x] Pin compatible Better Auth, its Drizzle adapter, Drizzle ORM, Drizzle Kit, Workers types and Miniflare. Generate the pinned auth schema including a server-supplied session audience, immutable creation time and pending enrollment reference. Review normalized login email uniqueness and provider/subject uniqueness. Regenerate and diff against the real configuration in Task 4.
+- [x] Define roles, teachers, dated assignments, students with unique nullable user ID, status and credit enforcement, nonunique contact emails, typed invitation contacts, invitation versions, attempts, operations, audit, rate limits and mail outbox. Use opaque IDs, foreign keys, UTC milliseconds for domain times, indexed ownership and expiry, one open invitation per student/purpose or staff identity and one live assignment per pair. Keep original contact address and a trimmed lowercase search key.
+- [x] Generate and inspect SQL, including write guards. In [one D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/) insert a unique scoped operation and run dependent writes, SQL assertions and audit. Fail the batch on a missing precondition even if an update matched zero rows. On duplicate, reread the committed result and compare a canonical payload fingerprint. Return conflict for a changed request. Keep credentials and raw tokens outside operation records.
+- [x] Repeat the command with a fresh database and a populated fixture. Expect green, no duplicate rows and no schema drift.
+- [x] Commit `Enforce identity ownership and replay safety in D1`.
 
 ### Task 3 — Forward same-origin requests and isolate the portals
 
@@ -98,7 +98,7 @@ await expect(submit(changedPayload)).rejects.toMatchObject({ _tag: "Conflict" })
 
 **Interfaces:** `forward(request: Request, site: Site, origin: string, api: Fetcher): Promise<Response>`, `privateResponse(response: Response): Response` and `caller(request: Request, origins: Record<Site, string>): Site`. `Fetcher` requires `fetch(request: Request): Promise<Response>`. Consume Task 1's `handle`. Add the configured origins to `ApiEnv`.
 
-- [ ] Write `rejects forged callers and sibling origins` and `preserves an OAuth redirect and both cookies`.
+- [x] Write `rejects forged callers and sibling origins` and `preserves an OAuth redirect and both cookies`.
 
 ```ts
 expect([unknownHost.status, crossOriginPost.status, publicStaffRead.status]).toEqual([
@@ -110,11 +110,11 @@ expect(redirect.headers.get("location")).toBe(callback);
 expect(redirect.headers.get("cache-control")).toBe("private, no-store");
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/site-api test`. Expect missing forwarder. Run `pnpm --filter @bubblychinese/api exec vitest run tests/boundary.test.ts` for API-side caller checks.
-- [ ] Validate the configured host, replace spoofable forwarding and identity headers, set the site marker and forward via the private binding with manual redirects. Preserve body, method, query, Origin and only relevant cookies. Check site, route group and exact mutation origin again in the API. Only provider callbacks use OAuth state validation instead. Restrict redirects to configured destinations.
-- [ ] Intercept `/api/*` before redirects and SSR. Keep public routes limited to guest operations, with no identity access. Preserve existing non-API behavior. Missing bindings must fail closed with 503. Set no-store on every API response and private HTML, including redirects and errors. Keep independent cookie fields and security headers.
-- [ ] Repeat the command and run `pnpm --filter @bubblychinese/api test` and `pnpm --filter @bubblychinese/web test`. Expect green, including the 308 to `/pricing`.
-- [ ] Commit `Route site API requests over private bindings with strict origin checks`.
+- [x] Run `pnpm --filter @bubblychinese/site-api test`. Expect missing forwarder. Run `pnpm --filter @bubblychinese/api exec vitest run tests/boundary.test.ts` for API-side caller checks.
+- [x] Validate the configured host, replace spoofable forwarding and identity headers, set the site marker and forward via the private binding with manual redirects. Preserve body, method, query, Origin and only relevant cookies. Check site, route group and exact mutation origin again in the API. Only provider callbacks use OAuth state validation instead. Restrict redirects to configured destinations.
+- [x] Intercept `/api/*` before redirects and SSR. Keep public routes limited to guest operations, with no identity access. Preserve existing non-API behavior. Missing bindings must fail closed with 503. Set no-store on every API response and private HTML, including redirects and errors. Keep independent cookie fields and security headers.
+- [x] Repeat the command and run `pnpm --filter @bubblychinese/api test` and `pnpm --filter @bubblychinese/web test`. Expect green, including the 308 to `/pricing`.
+- [x] Commit `Route site API requests over private bindings with strict origin checks`.
 
 ### Task 4 — Verify Better Auth on workerd and enforce session audiences
 
@@ -122,7 +122,7 @@ expect(redirect.headers.get("cache-control")).toBe("private, no-store");
 
 **Interfaces:** `authFor(env: ApiEnv, portal: Portal)` returns the configured Better Auth instance. `principal(request: Request, env: ApiEnv, portal: Portal): Promise<Me>` feeds the request-scoped HttpApi middleware. `revokeAll(db: D1Database, userId: string): Promise<void>` and `limit(db: D1Database, scope: string, key: string, nowMs: number): Promise<void>`. The Worker harness runs the built fetch module under Miniflare with real D1 and simulated provider responses.
 
-- [ ] Write `no signup through native routes`, `sessions cannot cross hosts` and `absolute expiry survives activity`. Seed valid test users through the fixture only.
+- [x] Write `no signup through native routes`, `sessions cannot cross hosts` and `absolute expiry survives activity`. Seed valid test users through the fixture only.
 
 ```ts
 expect([passwordSignup.status, explicitSocialSignup.status]).toEqual([403, 403]);
@@ -132,11 +132,13 @@ expect(await staffStatusAt(8 * 3600)).toBe(401);
 expect(await memberStatusAt(7 * 86400 - 1)).toBe(200);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/auth.test.ts`. Expect missing auth integration. The harness must rebuild before loading the Worker.
-- [ ] Mount an allowlist under `/api/auth/*` for email sign-in, Google sign-in and callback, session and sign-out. Use per-portal base URLs, secrets, cookie names and exact origins. Disable [public signup](https://better-auth.com/docs/reference/options), [implicit linking](https://better-auth.com/docs/concepts/users-accounts), social account creation outside enrollment, cookie caching and sliding refresh. Reject caller-supplied signup overrides. Use the [Better Auth Google callback](https://better-auth.com/docs/authentication/google) on the initiating portal. Keep the enrollment entrypoint internal until Task 7.
-- [ ] Store the audience server-side. Require Secure, HttpOnly, SameSite=Lax, host-only cookies at `/`. Check stored audience, absolute age, active roles and status on every protected request, including auth management. Resolve `Me` per request. Never retain principals in shared Layers. Rate-limit sign-in, exchange, recovery and future guest writes per source and separately per normalized target, initially ten attempts per ten minutes per scope. Return 429 on the eleventh. Redact credentials and contact data.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/auth.test.ts`. Expect missing auth integration. The harness must rebuild before loading the Worker.
+- [x] Mount an allowlist under `/api/auth/*` for email sign-in, Google sign-in and callback, session and sign-out. Use per-portal base URLs, secrets, cookie names and exact origins. Disable [public signup](https://better-auth.com/docs/reference/options), [implicit linking](https://better-auth.com/docs/concepts/users-accounts), social account creation outside enrollment, cookie caching and sliding refresh. Reject caller-supplied signup overrides. Use the [Better Auth Google callback](https://better-auth.com/docs/authentication/google) on the initiating portal. Keep the enrollment entrypoint internal until Task 7.
+- [x] Store the audience server-side. Require Secure, HttpOnly, SameSite=Lax, host-only cookies at `/`. Check stored audience, absolute age, active roles and status on every protected request, including auth management. Resolve `Me` per request. Never retain principals in shared Layers. Rate-limit sign-in, exchange, recovery and future guest writes per source and separately per normalized target, initially ten attempts per ten minutes per scope. Return 429 on the eleventh. Redact credentials and contact data.
 - [ ] Repeat the command. Assert fresh sessions work, simultaneous principals stay separate, forged audience fields fail, and throttling resets after the window. Run a real password hash and verification in workerd. Record CPU and bundle cost for comparison with staging. Resolve adapter failures before building on them. Never weaken the password policy to fit a runtime limit.
-- [ ] Commit `Enforce portal-specific Better Auth sessions in the API Worker`.
+- [x] Commit `Enforce portal-specific Better Auth sessions in the API Worker`.
+
+Still open in Task 4: run the built Worker under Miniflare and record password CPU and bundle cost. The current tests run the handler in Node against a real local D1. Treat an exceeded CPU limit as a blocker here, before the portals depend on it. The native session route stays closed because `/api/v1/me` replaces it.
 
 ### Task 5 — Scope contacts, student profiles and teacher assignments
 
@@ -144,7 +146,7 @@ expect(await memberStatusAt(7 * 86400 - 1)).toBe(200);
 
 **Interfaces:** `Contact = { id: string; name: string; email: string }`, `Student = Contact & { status: "pending" | "active" | "suspended"; enforceCredits: boolean }` and `Page<T> = { items: T[]; total: number; next: string | null }`. Use separate schemas for teaching fields (`id` and `name`) and staff administration. `listStudents(db: D1Database, actor: Me, cursor: string | null): Promise<Page<Pick<Student, "id" | "name">>>`. Use `principal`, `commitOnce` and `revokeAll` from Tasks 2 and 4.
 
-- [ ] Write `assignment removed between pages` and `member cannot select another student`.
+- [x] Write `assignment removed between pages` and `member cannot select another student`.
 
 ```ts
 expect(afterRemoval.items.map((s) => s.id)).not.toContain(removedId);
@@ -154,11 +156,11 @@ expect((await myProfile()).id).toBe(myStudentId);
 expect(await oldSessionAfterSuspension()).toBe(401);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/api exec vitest run tests/directory.test.ts`. Expect unregistered directory routes.
-- [ ] Under `/api/v1` implement `GET /member/profile` from session ownership. Implement staff `GET/POST /staff/contacts` for unclaimed search and creation, `GET/POST /staff/students`, `GET/PATCH /staff/students/:id` and `PUT/DELETE /staff/students/:id/teachers/:teacherId`. A staff detail includes active teacher IDs for admins. Reject client role and user ID changes. Allow admins to update name, enforcement and suspension. Restore a suspended profile to its prior state only through an audited admin action. A suspension blocks fresh sign-in to that profile and cancels open enrollment attempts. Only invitation acceptance activates a pending student.
-- [ ] Scope before paging, counting or returning detail. Require current roles and assignments at the write, end dated assignments without deleting history, and invalidate sessions on suspension or role changes. Audit admin writes with actor, target and reason. Require `Idempotency-Key` on domain writes that create or change durable records. Check authorization before returning a replay.
-- [ ] Repeat the command with two teachers, two students and duplicate contact emails. Expect green, no profile inference by email and no teacher access to contacts or invitations.
-- [ ] Commit `Scope student records and assignments to the current principal`.
+- [x] Run `pnpm --filter @bubblychinese/api exec vitest run tests/directory.test.ts`. Expect unregistered directory routes.
+- [x] Under `/api/v1` implement `GET /member/profile` from session ownership. Implement staff `GET/POST /staff/contacts` for unclaimed search and creation, `GET/POST /staff/students`, `GET/PATCH /staff/students/:id` and `PUT/DELETE /staff/students/:id/teachers/:teacherId`. A staff detail includes active teacher IDs for admins. Reject client role and user ID changes. Allow admins to update name, enforcement and suspension. Restore a suspended profile to its prior state only through an audited admin action. A suspension blocks fresh sign-in to that profile and cancels open enrollment attempts. Only invitation acceptance activates a pending student.
+- [x] Scope before paging, counting or returning detail. Require current roles and assignments at the write, end dated assignments without deleting history, and invalidate sessions on suspension or role changes. Audit admin writes with actor, target and reason. Require `Idempotency-Key` on domain writes that create or change durable records. Check authorization before returning a replay.
+- [x] Repeat the command with two teachers, two students and duplicate contact emails. Expect green, no profile inference by email and no teacher access to contacts or invitations.
+- [x] Commit `Scope student records and assignments to the current principal`.
 
 ### Task 6 — Issue, replace and exchange invitations
 
@@ -288,13 +290,13 @@ expect(screen.queryByText(student.name)).toBeNull();
 
 - [ ] Run `pnpm --filter @bubblychinese/members test`. Expect missing portal modules.
 - [ ] Follow the web Vite, SSR memory history, nonce, route generation and Vitest patterns. Include portal packages in Solid test transforms. Share the login, password/Google enrollment, recovery and settings UI. Use the existing UI tokens, proper labels, focus management and live feedback. Strip the fragment synchronously into memory. Require a deliberate exchange and explicit acceptance. Handle an expired link without exposing identity details.
-- [ ] Render a neutral SSR shell. Load `/me` and the scoped profile only on the correct host. Clear sensitive state on logout, lost access or a failed fetch. Discard stale requests and revalidate on history restoration. No account switcher, storage fallback, demo appointments or balances.
+- [ ] Render a neutral SSR shell. Load `/me` and the scoped profile only on the correct host. Clear sensitive state on logout, lost access or a failed fetch. Discard stale requests and revalidate on history restoration. No account switcher, storage fallback, sample appointments or balances.
 - [ ] Run `pnpm --filter @bubblychinese/members build` then repeat the tests. Expect green for keyboard navigation, axe, hydration, sign-out during a delayed response, Google mismatch and a successful activation. Include generated `src/routeTree.gen.ts`.
 - [ ] Commit `Add the private student portal and shared account screens`.
 
 ### Task 12 — Give Ines the staff workflow
 
-**Files:** Create the corresponding Task 11 site files under `apps/admin` including its workspace metadata, routes, generated tree and test setup. Add `apps/admin/src/routes/{contacts,students.index,students.$id}.tsx`, `apps/admin/src/components/{InvitationPanel,Assignments}.tsx` and `apps/admin/tests/directory.dom.test.tsx`. Keep `apps/web/src/components/Accounts.tsx` confined to the existing demo.
+**Files:** Create the corresponding Task 11 site files under `apps/admin` including its workspace metadata, routes, generated tree and test setup. Add `apps/admin/src/routes/{contacts,students.index,students.$id}.tsx`, `apps/admin/src/components/{InvitationPanel,Assignments}.tsx` and `apps/admin/tests/directory.dom.test.tsx`.
 
 **Interfaces:** Use Task 11's shared components with `portal="admin"` and Task 5–6 clients. `InvitationPanel(props: { studentId: string }): JSX.Element` and `Assignments(props: { studentId: string; teacherIds: string[] }): JSX.Element`. Use the authenticated teacher ID to assign Ines. Other teachers are test fixtures only.
 

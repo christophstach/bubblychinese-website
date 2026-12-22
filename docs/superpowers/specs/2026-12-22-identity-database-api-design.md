@@ -1,6 +1,6 @@
 # Identity, database and API design
 
-Proposed for approval · 22 December 2026 · [Platform specification](2026-12-22-bubbly-chinese-platform-design.md) · [Milestones](../plans/2026-12-22-learning-platform.md)
+Approved for implementation · 22 December 2026 · [Platform specification](2026-12-22-bubbly-chinese-platform-design.md) · [Milestones](../plans/2026-12-22-learning-platform.md)
 
 ## Outcome and scope
 
@@ -123,7 +123,7 @@ Use schema-checked input and output and a request ID. Return validation errors a
 
 Provision through `infra/src/alchemy.run.ts`. Use separate staging and production bindings, data, secrets, OAuth clients, email configuration and staff bootstrap identities. Register each portal's exact callback URL. The current staging site uses workers.dev. Use configured staging Worker URLs until single-level custom hosts such as `staging-members` and `staging-admin` are available. Never infer a trusted caller from a hostname suffix. Use local bindings and test credentials for development.
 
-Keep the temporary tab-local preview isolated until a complete journey can switch. Use synthetic fixtures for identity tests. Never import sessionStorage, mix sample and real balances, or fall back to a sample timetable on an API failure. Keep the existing public production links on Calendly. No production migration or deployment is authorized by this design.
+Staging runs the complete working implementation with its own data and credentials, and the same revision is later promoted to production. Use synthetic fixtures only in automated tests. Never fall back to sample data on an API failure. Keep the existing public production links on Calendly. No production migration or deployment is authorized by this design.
 
 Extend root build and CI to cover all deployables and contracts. Apply additive migrations first, then the compatible API, then portals. Rehearse on empty and populated staging D1 databases. Verify rollback to the prior compatible Workers without dropping data. Measure password hashing, bundle size and request CPU against the deployed Worker limits before launch. Preserve approved authentication strength if the current plan proves insufficient.
 
