@@ -692,6 +692,10 @@ function templateOgAbout(ctx: AssetContext): string {
 
 function templateOgPricing(ctx: AssetContext): string {
   const extraCss = `
+.poster-copy {
+  margin-block: auto;
+}
+
 .pricing-poster-stack {
   width: 100%;
   display: flex;
@@ -786,9 +790,6 @@ function templateOgPricing(ctx: AssetContext): string {
 <div class="poster-copy">
   <h1 class="poster-headline">Simple, Flexible Pricing.</h1>
 </div>
-<div class="poster-pills">
-  <span class="poster-pill-coral">No Subscriptions</span>
-</div>
 `;
   const rightHtml = `
 <div class="pricing-poster-stack">
@@ -807,7 +808,7 @@ function templateOgPricing(ctx: AssetContext): string {
     <div>
       <div class="price-highlight__tag">Lesson Packs</div>
       <div class="price-highlight__main">
-        <span class="price-highlight__num">From $30</span>
+        <span class="price-highlight__num">From $35</span>
         <span class="price-highlight__per">/ class</span>
       </div>
     </div>

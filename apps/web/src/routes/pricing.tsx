@@ -23,7 +23,7 @@ function PricingPage() {
     path: "/pricing",
     ogImage: ogPricingUrl,
     ogImageAlt:
-      "Bubbly Chinese transparent pricing — Free 30-minute intro call, $20 trial class, and flexible lesson packages from $30 per class",
+      "Bubbly Chinese transparent pricing — Free 30-minute intro call, $20 trial class, and flexible lesson packages from $35 per class",
     jsonLdKey: "jsonld:pricing",
     jsonLd: [
       createBreadcrumbJsonLd(origin, [
@@ -76,8 +76,8 @@ function PricingPage() {
               Start free, then learn <span class="bc-highlight">at your own pace!</span>
             </h1>
             <p class="bc-page-lead">
-              All lessons are 50-minute 1-on-1 sessions on Zoom with shared notes. No subscriptions
-              or hidden fees.
+              All lessons are 50-minute 1-on-1 sessions on Zoom with shared notes. Prices are in USD
+              with no hidden fees.
             </p>
           </div>
         </div>

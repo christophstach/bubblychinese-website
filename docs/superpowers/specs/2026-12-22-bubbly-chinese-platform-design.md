@@ -61,7 +61,13 @@ Store instants in UTC with the original IANA timezone. Show students their detec
 
 ## Credits and manual payments
 
-Use the current offers in apps/web/src/data/content.ts. The packages are 6 lessons over 6 weeks, 10 over 10 weeks and 24 over 16 weeks. Keep the existing prices. Snapshot terms on assignment so later pricing changes leave existing packages intact. Ines records payment status, amount, date and method such as PayPal, Wise or bank transfer. A trial can be confirmed before payment. Recording payment and granting credits are separate actions.
+Use the offers in `apps/web/src/data/content.ts`. Each package lesson lasts 50 minutes. Current rates are in USD.
+
+- 6 lessons over 6 weeks at $45 each ($270 total).
+- 10 lessons over 10 weeks at $40 each ($400 total).
+- 24 lessons over 16 weeks at $35 each ($840 total).
+
+Snapshot terms on assignment so later pricing changes leave existing packages intact. Ines records payment status, amount, date and method such as PayPal, Wise or bank transfer. A trial can be confirmed before payment. Recording payment and granting credits are separate actions.
 
 - Ines sets the package start date, defaulting to assignment day in her teaching timezone. Expire at local midnight after the last valid day. Check each lesson start against validity and reserve from the earliest expiring eligible package.
 - Default to requiring one available credit per regular lesson. With enforcement disabled, allow uncovered occurrences and show each as outstanding until settled by Ines. Never silently extend expired packages.

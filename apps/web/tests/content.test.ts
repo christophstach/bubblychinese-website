@@ -67,14 +67,22 @@ describe("site content data", () => {
     }
   });
 
-  it("keeps pricing tier totals and highlighted tier consistent", () => {
+  it("offers a free 30-minute consultation and a $20 trial class", () => {
+    expect(PRICING_TIERS.find((tier) => tier.id === "consultation")).toMatchObject({
+      priceUsd: 0,
+      duration: "30 mins",
+    });
+    expect(PRICING_TIERS.find((tier) => tier.id === "trial")).toMatchObject({ priceUsd: 20 });
+  });
+
+  it("keeps package rates, totals and highlighted tier consistent", () => {
     expect(PRICING_TIERS.filter((tier) => tier.highlighted).map((tier) => tier.id)).toEqual([
       "pack-10",
     ]);
     for (const [count, price] of [
-      [6, 38],
-      [10, 35],
-      [24, 30],
+      [6, 45],
+      [10, 40],
+      [24, 35],
     ] as const) {
       expect(PRICING_TIERS.find((tier) => tier.id === `pack-${count}`)).toMatchObject({
         priceUsd: price,
