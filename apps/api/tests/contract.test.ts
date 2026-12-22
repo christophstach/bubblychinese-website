@@ -3,23 +3,14 @@ import { AcademyApi, makeClient, MeSchema } from "@bubblychinese/contracts";
 import { Effect, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { build } from "vite";
-import { expect, test } from "vitest";
-import { handle } from "../src/index";
-
-function portal(request: Request) {
-  request.headers.set("x-academy-site", "members");
-  return handle(request, {
-    STAGE: "test",
-    ORIGINS: {
-      members: "https://api.invalid",
-      admin: "https://admin.invalid",
-      public: "https://public.invalid",
-    },
-  });
-}
+import { expect, onTestFinished, test } from "vitest";
+import { fixture } from "./fixture";
 
 test("me requires a portal session", async () => {
-  const baseUrl = "https://api.invalid";
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  const baseUrl = f.env.ORIGINS.members;
+  const portal = (request: Request) => f.request(request.url);
   expect(AcademyApi.groups.identity.endpoints.me.path).toBe("/api/v1/me");
   const response = await portal(new Request(baseUrl + "/api/v1/me"));
   expect(response.status).toBe(401);
@@ -41,7 +32,11 @@ test("me requires a portal session", async () => {
 });
 
 test("errors are safe to display", async () => {
-  const response = await portal(new Request("https://api.invalid/api/v1/me"));
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  const baseUrl = f.env.ORIGINS.members;
+  const portal = (request: Request) => f.request(request.url);
+  const response = await portal(new Request(baseUrl + "/api/v1/me"));
   expect(await response.json()).toEqual({
     _tag: "Unauthenticated",
     requestId: expect.any(String) as unknown,

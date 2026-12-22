@@ -64,6 +64,8 @@ export async function forward(
     const value = request.headers.get(name);
     if (value !== null) headers.set(name, value);
   }
+  const source = request.headers.get("cf-connecting-ip");
+  if (source !== null) headers.set("x-academy-source", source);
   if (site !== "public") {
     const cookies = request.headers
       .get("cookie")

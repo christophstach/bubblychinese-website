@@ -1,10 +1,12 @@
+import type { Portal, Role } from "@bubblychinese/contracts";
+import { hashPassword } from "better-auth/crypto";
 import type { D1Database } from "@cloudflare/workers-types";
 import { readFile, readdir } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { handle } from "../src/index";
 import { normalizeEmail, openDb } from "../src/db";
-import { contacts, students } from "../src/schema/academy";
-import { user } from "../src/schema/auth";
+import { contacts, roles, students } from "../src/schema/academy";
+import { account, user } from "../src/schema/auth";
 
 export type Fixture = Awaited<ReturnType<typeof fixture>>;
 export async function fixture(nowMs = Date.now()) {
@@ -43,6 +45,10 @@ export async function fixture(nowMs = Date.now()) {
         public: "https://public.example.test",
       },
       DB: db,
+      MEMBERS_AUTH_SECRET: "members-test-secret-members-test-secret",
+      ADMIN_AUTH_SECRET: "admin-test-secret-admin-test-secret-xx",
+      GOOGLE_CLIENT_ID: "google-test-client",
+      GOOGLE_CLIENT_SECRET: "google-test-secret",
       now: () => time,
     };
     return {
@@ -52,11 +58,28 @@ export async function fixture(nowMs = Date.now()) {
       advance: (ms: number) => {
         time += ms;
       },
-      request: (path: string, init?: RequestInit) => {
-        const request = new Request(new URL(path, env.ORIGINS.members), init);
-        request.headers.set("x-academy-site", "members");
+      request: (path: string, init?: RequestInit, portal: Portal = "members") => {
+        const origin = env.ORIGINS[portal];
+        const request = new Request(new URL(path, origin), init);
+        request.headers.set("x-academy-site", portal);
+        if (request.method !== "GET") request.headers.set("origin", origin);
         return handle(request, env);
       },
+      seedPassword: async (userId: string, password: string) => {
+        await orm
+          .insert(account)
+          .values({
+            id: "account-" + userId,
+            accountId: userId,
+            providerId: "credential",
+            userId,
+            password: await hashPassword(password),
+            updatedAt: new Date(time),
+          })
+          .run();
+      },
+      seedRole: (userId: string, role: Role) =>
+        orm.insert(roles).values({ userId, role, createdAt: time }).run(),
       seedUser: (id: string, email = id + "@example.test") =>
         orm
           .insert(user)
