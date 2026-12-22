@@ -14,6 +14,7 @@ Agreed requirements
 
 - Replace Calendly with direct booking, automatic confirmation, Google Calendar availability and a 15-minute buffer.
 - Guests can book an intro or trial without registering. Regular lessons are for members. Make credit enforcement configurable per student.
+- Anyone can buy a package without signing in or taking an introductory call. **Buy** opens a second page for choosing the payment method. New students receive a membership invitation.
 - Keep Wise, PayPal and Taiwanese bank transfer as the three payment options at launch. Ines verifies receipt manually. She would prefer Stripe for future automation and does not have a Stripe account yet.
 - Default to a configurable 24-hour cancellation and rescheduling window. Members and Ines can book recurring lessons. Students choose how to resolve conflicts.
 - Give members and admins separate subdomains. Ines teaches initially. Keep teacher ownership explicit so others can join later.
@@ -24,7 +25,12 @@ The remaining details below are proposed defaults for review. In particular, Ine
 
 ## What students see at payment
 
-Free introductions have no payment step. A trial confirmation shows the booking as confirmed and payment as pending. For a trial or package, Ines can send private payment instructions with the amount, currency and a reference to the lesson or package. Keep bank details off public pages. Students can pay through the agreed method outside the platform. Only Ines marking the payment received changes its status.
+Free introductions have no payment step. A trial confirmation shows the booking as confirmed and payment as pending. Trial bookings alone do not trigger a membership invitation.
+
+1. Choose a package on the pricing page and select **Buy**. The second page shows the chosen package, price, validity and three choices — Wise, PayPal and Taiwanese bank transfer.
+2. Enter name and email, select a method and submit. The API checks the current offer and creates a pending order with a unique reference. Email private instructions with the amount, currency and reference. Keep bank details off public pages. An order reserves no appointment.
+3. Ines checks receipt outside the platform and marks the order paid in admin. This assigns the purchased credits once. Pending orders grant no credits or account access.
+4. Send new students a single-use invitation to the purchase email. Accepting it verifies the address and gives access to the purchased package. Existing members receive a receipt and can sign in to use their credits. Never reveal account status at public checkout. Resending an invitation must preserve the original order and balance.
 
 Do not show Stripe at launch. Revisit [Stripe availability](https://stripe.com/global) when Ines can open an eligible account. A future integration should record verified payments against the same lessons and packages without changing booking or credit rules.
 
@@ -36,10 +42,10 @@ Do not show Stripe at launch. Revisit [Stripe availability](https://stripe.com/g
 
 ## Who can do what
 
-- **Public site** at bubblychinese.academy. Show the correct booking form for a free 30-minute intro or a USD 20, 50-minute trial. Show local dates, timezone, price and cancellation terms before submission. Collect name, email and timezone, with optional learning goals. Package links explain manual payment and direct existing students to sign in or new students to contact Ines.
+- **Public site** at bubblychinese.academy. Show the correct booking form for a free 30-minute intro or a USD 20, 50-minute trial. Show local dates, timezone, price and cancellation terms before submission. Collect name, email and timezone, with optional learning goals. Package links open the public payment selection page.
 - **Guest**. Offer one intro and one trial per normalized email with an admin exception. A timely cancellation releases that allowance. Send a private link limited to that booking for cancellation or rescheduling. Booking creates a contact and appointment, never a login.
 - **Member** at members.bubblychinese.academy. Ines can invite a guest or an existing student. After email verification, associate only records explicitly included in that invitation. Show upcoming lessons, Zoom access, history, available and reserved credits, expiry and booking actions. Apply the same intro and trial limits across guest and member history.
-- **Ines** at admin.bubblychinese.academy. Show today's schedule, unpaid lessons and sync problems first. Provide calendar, availability, student profiles, invitations, packages, payments and policy settings. Allow manual bookings, attendance updates, cancellation, rescheduling and audited overrides. Ines holds admin and teacher roles. Administrators manage all records. Teachers can manage their own schedule and assigned students. No teacher chooser or teacher onboarding in the first release.
+- **Ines** at admin.bubblychinese.academy. Show today's schedule, unpaid lessons and sync problems first. Provide calendar, availability, student profiles, invitations, packages, pending orders, payments and policy settings. Allow manual bookings, attendance updates, cancellation, rescheduling and audited overrides. Ines holds admin and teacher roles. Administrators manage all records. Teachers can manage their own schedule and assigned students. No teacher chooser or teacher onboarding in the first release.
 
 ## Availability and the 15-minute break
 
@@ -67,7 +73,7 @@ Use the offers in `apps/web/src/data/content.ts`. Each package lesson lasts 50 m
 - 10 lessons over 10 weeks at $40 each ($400 total).
 - 24 lessons over 16 weeks at $35 each ($840 total).
 
-Snapshot terms on assignment so later pricing changes leave existing packages intact. Ines records payment status, amount, date and method such as PayPal, Wise or bank transfer. A trial can be confirmed before payment. Recording payment and granting credits are separate actions.
+Snapshot the package terms when an order is submitted or Ines assigns a package directly. Honor those terms if prices change before payment. Ines records payment status, amount, date and method such as PayPal, Wise or bank transfer. A trial can be confirmed before payment. Record payments and credit grants separately. For a package order, confirming receipt performs both in one operation.
 
 - Ines sets the package start date, defaulting to assignment day in her teaching timezone. Expire at local midnight after the last valid day. Check each lesson start against validity and reserve from the earliest expiring eligible package.
 - Default to requiring one available credit per regular lesson. With enforcement disabled, allow uncovered occurrences and show each as outstanding until settled by Ines. Never silently extend expired packages.
@@ -85,7 +91,7 @@ Use Effect v4 services, Schema validation and tagged errors inside the API Worke
 
 - Users, sessions and roles are separate from student contacts, teacher profiles, assignments and invitations. A contact can exist before registration.
 - Each teacher owns working hours, overrides and a calendar connection. Each booking references a teacher, student, session type, time interval, state, policy snapshot and optional series. Persist the Google event ID and synchronization state per occurrence.
-- Packages belong to students. Payments and credit entries can reference packages or individual lessons. Record unique operation IDs and actors so retries cannot apply a change twice.
+- Packages belong to students. Orders link a buyer contact, offer snapshot and payment method to a payment and, once paid, a single package. Payments and credit entries can also reference individual lessons. Record unique operation IDs and actors so retries cannot apply a change twice.
 - Keep pending calendar and email work in D1 with retry status. Use the same Worker's scheduled handler for recovery and reminders. No additional application services initially.
 
 Use invitation-only accounts with verified email sign-in, host-specific sessions and a single role directory. Bootstrap Ines through an explicitly configured admin identity. Authorize every action and resource in the API, including teacher and student ownership. Check request origins on mutations. Limit guest requests, store only digests of expiring management tokens, require deliberate confirmation for changes and revoke links on cancellation. Keep private responses out of caches, secrets out of logs and Google credentials encrypted with a Worker secret. Use separate staging credentials, test calendars and redirected test mail.
@@ -118,6 +124,7 @@ Proposed handover for a manual business
 ## Release criteria
 
 - Provision through Alchemy v2 with isolated staging and production resources, single-level staging subdomains and no indexing of private areas. Keep the public site's SEO, accessibility, stable control IDs and strict headers. Extend the root build to cover all new deployables.
+- Test guest and member purchases with all three payment methods. Verify paid orders unlock regular booking after sign-in, duplicate confirmations never double credits, and expired invitations can be reissued without a second purchase.
 - Exercise public booking through confirmation, calendar creation, email delivery, rescheduling and cancellation against a staging Google calendar. Check a 14-minute gap fails and a 15-minute gap succeeds. Verify holidays, busy personal events, all-day blocks and timezone changes.
 - Test simultaneous bookings, duplicate submissions, a failed Google write halfway through a series, lost calendar consent, notification retries, expiry, exact cutoff, admin overrides and denied cross-student access. Run SSR, hydration, keyboard and accessibility checks plus pnpm check.
 - Before retiring Calendly, reconcile existing future appointments with Ines. Keep their Google events blocking time and handle changes to legacy appointments manually. Avoid creating duplicate events. Replace public links, structured offers, privacy and imprint copy, configuration and tests together. Preserve legacy site redirects. Cut over only after native booking works end to end.
