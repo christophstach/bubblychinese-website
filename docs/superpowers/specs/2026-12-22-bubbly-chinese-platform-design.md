@@ -6,20 +6,27 @@ Draft for approval · 22 December 2026
 
 Students can see when Ines is available on the academy website, choose a time and receive a confirmed booking on her Google Calendar without leaving for Calendly. Ines can keep taking payments manually. She and her students can see upcoming lessons, credits and lesson history in one place. The existing learning app can continue operating independently.
 
-This is a platform project. The first release covers scheduling and the member and admin areas needed to operate it. Integrating or rewriting the learning app and accepting online payments are separate later projects.
+The first release covers scheduling and the member and admin areas needed to operate it. Integrating or rewriting the learning app and automating payment collection are separate later projects.
 
 ## Decisions and assumptions
 
 Agreed requirements
 
 - Replace Calendly with direct booking, automatic confirmation, Google Calendar availability and a 15-minute buffer.
-- Guests can book an intro or trial without registering. Regular lessons are for members. Keep payments manual and make credit enforcement configurable per student.
+- Guests can book an intro or trial without registering. Regular lessons are for members. Make credit enforcement configurable per student.
+- Keep Wise, PayPal and Taiwanese bank transfer as the three payment options at launch. Ines verifies receipt manually. She would prefer Stripe for future automation and does not have a Stripe account yet.
 - Default to a configurable 24-hour cancellation and rescheduling window. Members and Ines can book recurring lessons. Students choose how to resolve conflicts.
 - Give members and admins separate subdomains. Ines teaches initially. Keep teacher ownership explicit so others can join later.
 - Track lesson history now, then learning material completion and vocabulary learned when the existing app is integrated.
 - Use the default stack and one central API Worker. Simplicity is the deciding criterion.
 
 The remaining details below are proposed defaults for review. In particular, Ines specified the buffer length. The exact placement of that buffer is a proposal.
+
+## What students see at payment
+
+Free introductions have no payment step. A trial confirmation shows the booking as confirmed and payment as pending. For a trial or package, Ines can send private payment instructions with the amount, currency and a reference to the lesson or package. Keep bank details off public pages. Students can pay through the agreed method outside the platform. Only Ines marking the payment received changes its status.
+
+Do not show Stripe at launch. Revisit [Stripe availability](https://stripe.com/global) when Ines can open an eligible account. A future integration should record verified payments against the same lessons and packages without changing booking or credit rules.
 
 ## Approaches
 
