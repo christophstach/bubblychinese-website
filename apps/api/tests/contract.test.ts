@@ -6,10 +6,22 @@ import { build } from "vite";
 import { expect, test } from "vitest";
 import { handle } from "../src/index";
 
+function portal(request: Request) {
+  request.headers.set("x-academy-site", "members");
+  return handle(request, {
+    STAGE: "test",
+    ORIGINS: {
+      members: "https://api.invalid",
+      admin: "https://admin.invalid",
+      public: "https://public.invalid",
+    },
+  });
+}
+
 test("me requires a portal session", async () => {
   const baseUrl = "https://api.invalid";
   expect(AcademyApi.groups.identity.endpoints.me.path).toBe("/api/v1/me");
-  const response = await handle(new Request(baseUrl + "/api/v1/me"), { STAGE: "test" });
+  const response = await portal(new Request(baseUrl + "/api/v1/me"));
   expect(response.status).toBe(401);
   expect(await response.json()).toMatchObject({
     _tag: "Unauthenticated",
@@ -19,9 +31,7 @@ test("me requires a portal session", async () => {
     Effect.flatMap((client) => client.identity.me()),
     Effect.flip,
     Effect.provide(FetchHttpClient.layer),
-    Effect.provideService(FetchHttpClient.Fetch, (input, init) =>
-      handle(new Request(input, init), { STAGE: "test" }),
-    ),
+    Effect.provideService(FetchHttpClient.Fetch, (input, init) => portal(new Request(input, init))),
     Effect.runPromise,
   );
   expect(denial).toMatchObject({
@@ -31,7 +41,7 @@ test("me requires a portal session", async () => {
 });
 
 test("errors are safe to display", async () => {
-  const response = await handle(new Request("https://api.invalid/api/v1/me"), { STAGE: "test" });
+  const response = await portal(new Request("https://api.invalid/api/v1/me"));
   expect(await response.json()).toEqual({
     _tag: "Unauthenticated",
     requestId: expect.any(String) as unknown,

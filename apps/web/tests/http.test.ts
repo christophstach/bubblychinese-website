@@ -176,3 +176,18 @@ describe("HTTP middleware helpers", () => {
     expect(stagingOk.headers.get("x-robots-tag")).toBe("noindex, nofollow");
   });
 });
+
+it("fails closed before SSR or slash redirects without a binding", async () => {
+  const { default: middleware } = await import("../src/server/middleware");
+  const response = await middleware(
+    {
+      request: new Request("https://public.invalid/api/v1/me/"),
+      locals: {},
+      response: { headers: new Headers() },
+    },
+    () => Promise.reject(new Error("unexpected SSR")),
+  );
+  expect(response.status).toBe(503);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+  expect(response.headers.get("x-frame-options")).toBe("DENY");
+});

@@ -10,6 +10,7 @@
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.30",
     "@bubblychinese/contracts": "workspace:*",
+    "@bubblychinese/site-api": "workspace:*",
     "better-auth": "1.7.30",
     "drizzle-orm": "0.45.4",
     "effect": "^4.2.1"

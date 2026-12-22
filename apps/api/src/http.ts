@@ -1,3 +1,5 @@
+import type { ApiEnv } from "./index";
+import { caller } from "./boundary";
 import { AcademyApi } from "@bubblychinese/contracts";
 import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
@@ -12,4 +14,9 @@ const routes = HttpApiBuilder.layer(AcademyApi).pipe(
   Layer.provide(identity),
   Layer.provide(HttpServer.layerServices),
 );
-export const { handler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
+const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
+
+export function handler(request: Request, env: ApiEnv): Promise<Response> {
+  caller(request, env.ORIGINS);
+  return effectHandler(request);
+}

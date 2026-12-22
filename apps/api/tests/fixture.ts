@@ -35,7 +35,16 @@ export async function fixture(nowMs = Date.now()) {
     );
     const orm = openDb(db);
     let time = nowMs;
-    const env = { STAGE: "test", DB: db, now: () => time };
+    const env = {
+      STAGE: "test",
+      ORIGINS: {
+        members: "https://members.example.test",
+        admin: "https://admin.example.test",
+        public: "https://public.example.test",
+      },
+      DB: db,
+      now: () => time,
+    };
     return {
       db,
       env,
@@ -43,8 +52,11 @@ export async function fixture(nowMs = Date.now()) {
       advance: (ms: number) => {
         time += ms;
       },
-      request: (path: string, init?: RequestInit) =>
-        handle(new Request(new URL(path, "https://members.example.test"), init), env),
+      request: (path: string, init?: RequestInit) => {
+        const request = new Request(new URL(path, env.ORIGINS.members), init);
+        request.headers.set("x-academy-site", "members");
+        return handle(request, env);
+      },
       seedUser: (id: string, email = id + "@example.test") =>
         orm
           .insert(user)

@@ -1,3 +1,4 @@
+import { forward, isFetcher, privateResponse } from "@bubblychinese/site-api";
 import type { StartMiddleware } from "@solidjs/vite-plugin";
 import {
   applySecurityAndCacheHeaders,
@@ -14,6 +15,13 @@ const middleware: StartMiddleware = async (event, next) => {
   const method = event.request.method.toUpperCase();
   const env = await readRuntimeEnv();
 
+  if (url.pathname.startsWith("/api/")) {
+    const response =
+      isFetcher(env.API) && typeof env.SITE_URL === "string"
+        ? await forward(event.request, "public", env.SITE_URL, env.API)
+        : new Response(null, { status: 503 });
+    return privateResponse(applySecurityAndCacheHeaders(response, method, url, env));
+  }
   if (method === "GET" || method === "HEAD") {
     const legacyRedirect = buildLegacyRouteRedirect(url);
     if (legacyRedirect) {
