@@ -5,7 +5,8 @@ import { createAppRouter } from "../router";
 const serverRenderSetup: StartServerRenderSetup = async (event) => {
   const requestUrl = new URL(event.request.url);
   const url = `${requestUrl.pathname}${requestUrl.search}${requestUrl.hash}`;
-  const router = createAppRouter({ url });
+  const nonce = typeof event.nonce === "string" ? event.nonce : undefined;
+  const router = createAppRouter({ url, nonce });
   await router.load();
 
   const hasNotFound = router.state.matches.some((match) => {

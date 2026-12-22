@@ -27,7 +27,7 @@
     "eslint/max-lines": "off",
     "eslint/max-lines-per-function": "off",
     "eslint/no-negated-condition": "off",
-    "eslint/no-underscore-dangle": ["error", { "allow": ["_notFound"] }],
+    "eslint/no-underscore-dangle": ["error", { "allow": ["_notFound", "_$HY", "_assets"] }],
     "jsx-a11y/anchor-ambiguous-text": "error",
     "jsx-a11y/anchor-has-content": ["error", { "components": ["Link"] }],
     "jsx-a11y/anchor-is-valid": [

@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRouter } from "@tanstack/solid-router";
 import { routeTree } from "./routeTree.gen";
 
-export function createAppRouter(options?: { url?: string }) {
+export function createAppRouter(options?: { url?: string; nonce?: string | undefined }) {
   const history = options?.url
     ? createMemoryHistory({
         initialEntries: [options.url],
@@ -11,6 +11,8 @@ export function createAppRouter(options?: { url?: string }) {
   return createRouter({
     routeTree,
     ...(history ? { history } : {}),
+    // The scroll script the router adds to the page is blocked without this.
+    ...(options?.nonce ? { ssr: { nonce: options.nonce } } : {}),
     defaultPreload: "intent",
     scrollRestoration: true,
   });

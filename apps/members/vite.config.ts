@@ -19,6 +19,8 @@ export default defineConfig({
   ],
   environments: {
     ssr: {
+      // Shared packages are TypeScript source, which Node cannot load by itself.
+      resolve: { noExternal: [/^@bubblychinese\//u] },
       build: {
         rolldownOptions: {
           external: [/^cloudflare:/u],
