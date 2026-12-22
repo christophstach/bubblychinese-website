@@ -4,6 +4,7 @@ import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import { localPort, platform } from "./identity";
 
 export const INFRA_APP_NAME = "bubblychinese-website";
 
@@ -101,18 +102,14 @@ export const stack = Alchemy.Stack(
         })
       : undefined;
 
-    // Future: Add Cloudflare D1 database + Drizzle ORM bindings here when
-    // dynamic data / student accounts are introduced:
-    //
-    // const db = yield* Cloudflare.D1.Database("Database", {
-    //   name: stage === "production" ? "bubblychinese-db" : `bubblychinese-db-${stage}`,
-    // });
+    const academy = yield* platform(stage, siteUrl, baseDomain);
 
     const web = yield* Cloudflare.Website.Vite("Web", {
       name: workerName,
+      ...(academy ? localPort(academy.origins.public) : {}),
       rootDir: "../apps/web",
       memo: {
-        include: ["**/*", "../../packages/ui/src/**"],
+        include: ["**/*", "../../packages/*/src/**"],
         lockfile: true,
       },
       assets: {
@@ -135,29 +132,15 @@ export const stack = Alchemy.Stack(
         ...(inquiryFromEmail ? { INQUIRY_FROM_EMAIL: inquiryFromEmail } : {}),
         ...(inquiryWebhookUrl ? { INQUIRY_WEBHOOK_URL: inquiryWebhookUrl } : {}),
         ...(turnstileSecretKey ? { TURNSTILE_SECRET_KEY: turnstileSecretKey } : {}),
-        // Future D1 binding:
-        // DB: db,
+        ...(academy ? { API: academy.api } : {}),
       },
     });
-
-    // Future: Add the separate learning portal Worker for `app.bubblychinese.academy`
-    // (production) and `staging-app.bubblychinese.academy` (staging):
-    //
-    // const app = yield* Cloudflare.Website.Vite("App", {
-    //   name: stage === "production" ? "bubblychinese-app" : `bubblychinese-app-${stage}`,
-    //   rootDir: "../apps/app",
-    //   compatibility: { flags: ["nodejs_compat"] },
-    //   ...(stageAppDomain ? { domain: stageAppDomain } : {}),
-    //   env: {
-    //     DB: db,
-    //     SITE_URL: siteUrl,
-    //   },
-    // });
 
     return {
       url: web.url,
       urls: web.urls,
       workerName: web.workerName,
+      ...(academy ? { membersUrl: academy.origins.members } : {}),
     };
   }),
 );

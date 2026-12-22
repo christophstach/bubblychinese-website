@@ -342,6 +342,8 @@ expect(await siteCanBootstrap()).toBe(false);
 - [ ] Repeat tests and run `pnpm --filter @bubblychinese/infra typecheck`. Expect green. Exercise local bindings, unknown hosts, ordinary-site access denial and a second bootstrap using synthetic data. Do not run remote deployment commands.
 - [ ] Commit `Bind isolated D1 and private identity Workers to the three sites`.
 
+Started early on 22 December 2026: D1, the private API, the student portal and stage address checks exist behind `ACADEMY_PLATFORM` and ran together in `alchemy dev`. Still open: the staff portal binding, the operator instruction for bootstrap and staff recovery, and the checks that depend on them.
+
 ### Task 14 — Prove the complete journey and release gates
 
 **Files:** Modify `package.json`, `packages/contracts/package.json`, `.github/workflows/{ci,deploy}.yml` and `infra/README.md`. Create `packages/contracts/vite.config.ts`, `tests/identity/tsconfig.json`, `tests/identity/{playwright.config,fixtures,activation.spec,access.spec}.ts` and `docs/superpowers/identity-staging-checklist.md`. Update lockfile for Playwright and local test dependencies.

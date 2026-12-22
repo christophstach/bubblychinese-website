@@ -66,16 +66,16 @@ jobs:
 
       - name: Checkout repository
         id: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.staging_branch && format('refs/heads/{0}', inputs.staging_branch) || github.sha }}
           persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: pnpm
@@ -128,16 +128,16 @@ jobs:
             jq -e '.success and .result.name == "bubblychinese"' >/dev/null
 
       - name: Checkout tested commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.check.outputs.commit }}
           persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
           cache: pnpm
@@ -205,4 +205,18 @@ jobs:
           INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
           INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          ACADEMY_PLATFORM: ${{ vars.ACADEMY_PLATFORM }}
+          MEMBERS_URL: ${{ vars.MEMBERS_URL }}
+          ADMIN_URL: ${{ vars.ADMIN_URL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          MAIL_FROM: ${{ vars.MAIL_FROM }}
+          STAFF_EMAIL: ${{ secrets.STAFF_EMAIL }}
+          MAIL_REDIRECT: ${{ secrets.MAIL_REDIRECT }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          MEMBERS_AUTH_SECRET: ${{ secrets.MEMBERS_AUTH_SECRET }}
+          ADMIN_AUTH_SECRET: ${{ secrets.ADMIN_AUTH_SECRET }}
+          MAIL_SECRET: ${{ secrets.MAIL_SECRET }}
+          PASSWORD_PEPPER: ${{ secrets.PASSWORD_PEPPER }}
+          PASSWORD_PEPPER_PREVIOUS: ${{ secrets.PASSWORD_PEPPER_PREVIOUS }}
         run: pnpm --filter @bubblychinese/infra exec alchemy deploy --config src/alchemy.run.ts --stage "${STAGE}" --yes

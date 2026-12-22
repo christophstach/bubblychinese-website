@@ -8,7 +8,8 @@
     "plan": "alchemy plan --config src/alchemy.run.ts",
     "deploy": "alchemy deploy --config src/alchemy.run.ts",
     "destroy": "alchemy destroy --config src/alchemy.run.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
@@ -16,5 +17,8 @@
     "@effect/platform-node": "^4.2.1",
     "alchemy": "2.0.0-beta.88",
     "effect": "^4.2.1"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }
