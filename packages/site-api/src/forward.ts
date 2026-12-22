@@ -56,6 +56,7 @@ export async function forward(
   for (const name of [
     "accept",
     "content-type",
+    "idempotency-key",
     "origin",
     "sec-fetch-site",
     "sec-fetch-mode",

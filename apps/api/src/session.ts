@@ -1,9 +1,8 @@
 import type { Me, Portal, Role } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
 import { authFor, SESSION_SECONDS } from "./auth";
+import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-
-export class Unauthenticated extends Error {}
 
 type Access = Pick<Me, "roles" | "studentId" | "teacherId">;
 interface AccessRow {
@@ -35,11 +34,11 @@ export async function rolesFor(db: D1Database, userId: string, portal: Portal): 
 
 export async function principal(request: Request, env: ApiEnv, portal: Portal): Promise<Me> {
   const current = await authFor(env, portal).api.getSession({ headers: request.headers });
-  if (!current || current.session.audience !== portal) throw new Unauthenticated();
+  if (!current || current.session.audience !== portal) throw new Failure("Unauthenticated");
   const age = env.now() - current.session.createdAt.getTime();
-  if (age >= SESSION_SECONDS[portal] * 1000) throw new Unauthenticated();
+  if (age >= SESSION_SECONDS[portal] * 1000) throw new Failure("Unauthenticated");
   const access = await rolesFor(env.DB, current.user.id, portal);
-  if (access.roles.length === 0) throw new Unauthenticated();
+  if (access.roles.length === 0) throw new Failure("Unauthenticated");
   return { userId: current.user.id, portal, ...access };
 }
 

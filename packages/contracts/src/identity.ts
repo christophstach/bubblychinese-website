@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { HttpApi, HttpApiGroup, HttpApiEndpoint } from "effect/http-api";
+import { HttpApiGroup, HttpApiEndpoint } from "effect/http-api";
 import { ApiErrors } from "./errors";
 
 const portal = Schema.Literals(["members", "admin"]);
@@ -23,8 +23,6 @@ export const MeSchema = Schema.Record(Schema.String, Schema.Unknown)
   .pipe(Schema.decodeTo(profile));
 export type Me = typeof profile.Type;
 
-export const AcademyApi = HttpApi.make("academy").add(
-  HttpApiGroup.make("identity").add(
-    HttpApiEndpoint.get("me", "/api/v1/me", { success: MeSchema, error: ApiErrors }),
-  ),
+export const IdentityGroup = HttpApiGroup.make("identity").add(
+  HttpApiEndpoint.get("me", "/api/v1/me", { success: MeSchema, error: ApiErrors }),
 );

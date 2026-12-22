@@ -1,9 +1,8 @@
 import type { D1Database } from "@cloudflare/workers-types";
+import { Failure } from "./failure";
 
 const WINDOW_MS = 10 * 60_000;
 const MAX_ATTEMPTS = 10;
-
-export class Throttled extends Error {}
 
 export async function digest(value: string): Promise<string> {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -27,5 +26,5 @@ export async function limit(
     )
     .bind(scope + ":" + (await digest(key)), nowMs + WINDOW_MS, nowMs)
     .first<number>("count");
-  if (count === null || count > MAX_ATTEMPTS) throw new Throttled();
+  if (count === null || count > MAX_ATTEMPTS) throw new Failure("Throttled");
 }

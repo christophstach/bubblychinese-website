@@ -1,11 +1,10 @@
-import type { Site } from "@bubblychinese/contracts";
+import { FAILURE_STATUS, type Site } from "@bubblychinese/contracts";
 import { privateResponse } from "@bubblychinese/site-api";
 import type { D1Database } from "@cloudflare/workers-types";
 import { authRoute } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
+import { Failure } from "./failure";
 import { handler } from "./http";
-import { Throttled } from "./limits";
-import { Unauthenticated } from "./session";
 
 export interface ApiBindings {
   STAGE: string;
@@ -22,9 +21,7 @@ export interface ApiEnv extends ApiBindings {
 
 function failureStatus(error: unknown) {
   if (error instanceof InvalidCaller) return 403;
-  if (error instanceof Unauthenticated) return 401;
-  if (error instanceof Throttled) return 429;
-  return 500;
+  return error instanceof Failure ? FAILURE_STATUS[error.tag] : 500;
 }
 
 export async function handle(request: Request, env: ApiEnv): Promise<Response> {

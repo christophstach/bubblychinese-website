@@ -47,7 +47,7 @@ test("repeat operations return the first result", async ({ onTestFinished }) => 
   const results = await Promise.all([submit("a"), submit("b")]);
   expect(results[1]).toBe(results[0]);
   expect(await f.db.prepare("SELECT count(*) FROM audit").first("count(*)")).toBe(1);
-  await expect(submit("c", "different")).rejects.toMatchObject({ _tag: "Conflict" });
+  await expect(submit("c", "different")).rejects.toMatchObject({ tag: "Conflict" });
 });
 test("contacts can share a search key and retain their original address", async ({
   onTestFinished,
