@@ -15,7 +15,8 @@ export {
 } from "@bubblychinese/ui";
 export { PackageList, usable } from "./PackageList";
 export { LessonList } from "./LessonList";
-export { createLessons, isSettling, isUpcoming } from "./lessons";
+export { LessonsPaused } from "./LessonsPaused";
+export { createLessons, isSettling, isUpcoming, type Lessons } from "./lessons";
 export { failureMessage } from "./messages";
 export { createPrivate } from "./private";
 export { usePageSeo } from "./seo";

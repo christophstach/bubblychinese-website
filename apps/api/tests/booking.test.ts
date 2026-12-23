@@ -1,6 +1,6 @@
 import type { Me } from "@bubblychinese/contracts";
 import { expect, test } from "vitest";
-import { bookLessons } from "../src/lessons";
+import { bookLessons, myTerms } from "../src/lessons";
 import { classroom, DAY, DOWN, HOUR, MINUTE, NO, readList, statuses, ZOOM } from "./classroom";
 
 const LENGTH = 50 * MINUTE;
@@ -406,4 +406,41 @@ test("a package can't end before its reserved lessons, and Ines sees which", asy
   expect((await change(4)).status).toBe(200);
   expect((await c.mei("/admin/packages/p/lessons-beyond?lastDay=" + c.day(1))).status).toBe(403);
   expect((await c.ines("/admin/packages/x/lessons-beyond?lastDay=" + c.day(1))).status).toBe(404);
+});
+
+test("the terms tell a member what applies to their own bookings", async () => {
+  const c = await classroom();
+  await c.f.db.prepare("UPDATE settings SET value='Asia/Taipei' WHERE key='timezone'").run();
+  await c.rules({ weeksAhead: 3 });
+  const terms = async (): Promise<unknown> => {
+    const response = await c.mei("/member/terms");
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const common = { timezone: "Asia/Taipei", lastStart: c.f.env.now() + 21 * DAY };
+  expect(await terms()).toEqual({ ...common, needsPackage: true });
+  // Another student's freedom is not Mei's.
+  await c.f.db.prepare("UPDATE students SET enforce_credits=0 WHERE id='s-tom'").run();
+  expect(await terms()).toEqual({ ...common, needsPackage: true });
+  await c.f.db.prepare("UPDATE students SET enforce_credits=0 WHERE id='s-mei'").run();
+  expect(await terms()).toEqual({ ...common, needsPackage: false });
+});
+
+test("the terms are only for active members in their own portal", async () => {
+  const c = await classroom();
+  expect((await c.f.request("/api/v1/member/terms", {}, "members")).status).toBe(401);
+  expect((await c.ines("/member/terms")).status).toBe(403);
+  await c.f.db.prepare("UPDATE students SET status='suspended' WHERE id='s-mei'").run();
+  expect((await c.mei("/member/terms")).status).toBe(401);
+  // For someone suspended right after the session check.
+  const me: Me = { userId: "mei", portal: "members", roles: ["member"], studentId: "s-mei" };
+  await expect(myTerms(c.f.env, me)).rejects.toMatchObject({ tag: "Forbidden" });
+});
+
+test("without a calendar or hours there are no terms", async () => {
+  const unconnected = await classroom({ connected: false });
+  expect((await unconnected.mei("/member/terms")).status).toBe(503);
+  const c = await classroom();
+  await c.rules({ weekly: Array.from({ length: 7 }, () => []) });
+  expect((await c.mei("/member/terms")).status).toBe(503);
 });

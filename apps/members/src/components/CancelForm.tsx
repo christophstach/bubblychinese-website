@@ -1,4 +1,4 @@
-import { createTask, failureMessage, Notice } from "@bubblychinese/portal-ui";
+import { failureMessage, Notice } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import { buttonClasses, momentText, timezoneText } from "@bubblychinese/ui";
 import { createSignal, onSettled, Show, untrack } from "solid-js";
@@ -13,7 +13,7 @@ export function CancelForm(props: CancelFormProps) {
   );
   const late = () => state() !== "free";
   const [problem, setProblem] = createSignal<string>();
-  const { busy, run } = createTask();
+  const { busy, run } = untrack(() => props.task);
   let heading: HTMLHeadingElement | undefined;
   const focus = () => {
     heading?.focus();
@@ -67,6 +67,7 @@ export function CancelForm(props: CancelFormProps) {
       id="cancel-close"
       type="button"
       class={buttonClasses({ variant: "secondary" })}
+      aria-disabled={busy() ? "true" : undefined}
       onClick={() => {
         props.onClose();
       }}

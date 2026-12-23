@@ -117,12 +117,27 @@ export const LessonSchema = Schema.Struct({
 });
 export type Lesson = typeof LessonSchema.Type;
 
+// What a booking page has to know about one student before they choose a time.
+export const BookingTermsSchema = Schema.Struct({
+  // Otherwise lessons without a package are booked too and stay outstanding.
+  needsPackage: Schema.Boolean,
+  // The days of a package are days in this timezone.
+  timezone: Schema.String,
+  // Nothing after this moment can be booked yet.
+  lastStart: Schema.Finite,
+});
+export type BookingTerms = typeof BookingTermsSchema.Type;
+
 const lessonId = Schema.Struct({ id: Schema.String });
 
 export const LessonGroup = HttpApiGroup.make("lessons").add(
   // Upcoming ones in the order of their time, then the others with the newest first.
   HttpApiEndpoint.get("myLessons", "/api/v1/member/lessons", {
     success: Schema.Array(LessonSchema),
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.get("myTerms", "/api/v1/member/terms", {
+    success: BookingTermsSchema,
     error: ApiErrors,
   }),
   // Possible starts between two moments. Both ends of each range are one, and so is every

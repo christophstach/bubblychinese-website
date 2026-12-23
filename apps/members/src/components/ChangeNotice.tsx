@@ -26,9 +26,16 @@ function outcomeOf(change: Change, lesson: Lesson): Outcome {
   }
 }
 
-const UPDATES = "This page updates by itself.";
+interface Told {
+  change: Change;
+  lesson: Lesson;
+  timezone: string;
+  // The page no longer looks for news by itself.
+  paused: boolean;
+}
 
-function textOf(change: Change, lesson: Lesson, outcome: Outcome, timezone: string): string {
+function textOf({ change, lesson, timezone, paused }: Told, outcome: Outcome): string {
+  const updates = paused ? "" : " This page updates by itself.";
   const spanFrom = (start: number) =>
     whenText(start, start + LESSON_MINUTES[lesson.kind] * 60_000, timezone) +
     ", " +
@@ -41,7 +48,7 @@ function textOf(change: Change, lesson: Lesson, outcome: Outcome, timezone: stri
           "Your lesson on " + when + " couldn’t be confirmed. It isn’t booked and used no lesson."
         );
       return outcome === "waiting"
-        ? "Being confirmed: " + when + ". This time is held for you. " + UPDATES
+        ? "Being confirmed: " + when + ". This time is held for you." + updates
         : "Booked: " +
             when +
             ". You get an invitation by email. Moving or cancelling is free until " +
@@ -61,8 +68,8 @@ function textOf(change: Change, lesson: Lesson, outcome: Outcome, timezone: stri
       return outcome === "waiting"
         ? "Your new time is being confirmed: " +
             when +
-            ". Until then, the list shows the old one. " +
-            UPDATES
+            ". Until then, the list shows the old one." +
+            updates
         : "Moved to " + when + ". You get an updated invitation by email.";
     }
     case "cancel": {
@@ -79,7 +86,7 @@ function textOf(change: Change, lesson: Lesson, outcome: Outcome, timezone: stri
 const TONES = { done: "success", waiting: "waiting", refused: "problem" } as const;
 
 // Says what became of a change and takes the focus once, because the form it came from is gone.
-export function ChangeNotice(props: { change: Change; lesson: Lesson; timezone: string }) {
+export function ChangeNotice(props: Told) {
   let box: HTMLDivElement | undefined;
   onSettled(() => {
     box?.focus();
@@ -88,7 +95,7 @@ export function ChangeNotice(props: { change: Change; lesson: Lesson; timezone: 
   const result = createMemo<{ outcome: Outcome; text: string }>((before) => {
     if (before && before.outcome !== "waiting") return before;
     const outcome = outcomeOf(props.change, props.lesson);
-    return { outcome, text: textOf(props.change, props.lesson, outcome, props.timezone) };
+    return { outcome, text: textOf(props, outcome) };
   });
   return (
     <div

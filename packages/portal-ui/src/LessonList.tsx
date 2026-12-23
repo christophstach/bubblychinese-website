@@ -94,8 +94,8 @@ export function LessonList(props: LessonListProps) {
       </section>
       <Show when={past().length > 0}>
         <section class="bc-lessons" aria-labelledby="lessons-past">
-          <h2 id="lessons-past">Past lessons</h2>
-          <ul class="bc-lesson-list" aria-label="Past lessons">
+          <h2 id="lessons-past">Past and cancelled lessons</h2>
+          <ul class="bc-lesson-list" aria-label="Past and cancelled lessons">
             <For each={past()} keyed={(lesson) => lesson.id}>
               {(lesson) => <Row lesson={lesson()} upcoming={false} />}
             </For>

@@ -2,7 +2,6 @@ import type { Range } from "@bubblychinese/contracts/booking";
 import {
   createMemo,
   createSignal,
-  createUniqueId,
   flush,
   For,
   Match,
@@ -31,8 +30,6 @@ import {
 import { buttonClasses } from "./buttonClasses";
 import { Notice } from "./fields";
 
-// The furthest Ines can let people book is 52 weeks.
-const MONTHS_AHEAD = 12;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export type TimesAnswer = { ok: true; value: readonly Range[] } | { ok: false };
@@ -44,7 +41,10 @@ interface TimeChoiceOptions {
   near?: number;
   // A start that isn't offered, such as the present one of a lesson that moves.
   hidden?: number;
+  // The device's own if missing.
   timezone?: string;
+  // The last moment that can be chosen, where the picker ends. Missing means no end.
+  last?: () => number | undefined;
 }
 
 interface State {
@@ -64,7 +64,8 @@ interface State {
 // What someone chooses with a TimePicker. Create it in the browser only, because it starts with the
 // timezone of the device.
 export function createTimeChoice(options: TimeChoiceOptions) {
-  const timezone = options.timezone ?? detectTimezone();
+  const detected = detectTimezone();
+  const timezone = options.timezone ?? detected;
   // Signals change a moment after they are set, so the logic reads this copy.
   let state: State = {
     timezone,
@@ -123,6 +124,12 @@ export function createTimeChoice(options: TimeChoiceOptions) {
     starts: () => shown().starts,
     status: () => shown().status,
     gone: () => shown().gone,
+    // The timezones to offer in any case.
+    timezones: [detected, timezone],
+    lastMonth: () => {
+      const last = options.last?.();
+      return last === undefined ? undefined : monthOf(dayAt(last, shown().timezone));
+    },
     reload,
     showMonth: (month: string) => {
       change({ ...fresh, month, day: undefined, starts: undefined });
@@ -196,13 +203,13 @@ function Option(props: OptionProps) {
 
 // A timezone, a day, an hour and a start. The id begins the IDs of all its controls.
 export function TimePicker(props: { id: string; choice: TimeChoice }) {
-  const titleId = createUniqueId();
   const choice = () => props.choice;
-  const regions = createMemo(() => timezoneChoices(detectTimezone()));
+  const regions = createMemo(() => timezoneChoices(...choice().timezones));
   const firstMonth = () => monthOf(dayAt(Date.now(), choice().timezone()));
   const canGo = (months: number) => {
     const month = addMonths(choice().month(), months);
-    return month >= firstMonth() && month <= addMonths(firstMonth(), MONTHS_AHEAD);
+    const last = choice().lastMonth();
+    return month >= firstMonth() && (last === undefined || month <= last);
   };
   // For buttons that disappear when they are pressed.
   const keepFocus = () => {
@@ -284,9 +291,7 @@ export function TimePicker(props: { id: string; choice: TimeChoice }) {
         <legend class="bc-field__label">Day</legend>
         <div class="bc-picker__month">
           <MonthButton id="-previous" months={-1} label="Previous month" arrow="←" />
-          <p id={titleId} aria-live="polite">
-            {monthText(choice().month())}
-          </p>
+          <p aria-live="polite">{monthText(choice().month())}</p>
           <MonthButton id="-next" months={1} label="Next month" arrow="→" />
         </div>
         <Switch>

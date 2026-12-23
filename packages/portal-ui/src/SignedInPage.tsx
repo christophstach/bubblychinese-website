@@ -64,9 +64,10 @@ export function SignedInPage(props: SignedInPageProps) {
   const me = createPrivate(portalClient.me);
   const [stillSignedIn, setStillSignedIn] = createSignal(false);
   const { busy, run } = createTask();
-  // Covers a returning tab and pages restored by the back button.
+  // Covers a returning tab and pages restored by the back button. Without an answer the page stays,
+  // because it can hold an open form. Every request it makes is checked by itself.
   const check = () => {
-    if (me.status() === "ready") void me.refresh();
+    if (me.status() === "ready") void me.reload();
   };
   onSettled(() => {
     window.addEventListener("focus", check);

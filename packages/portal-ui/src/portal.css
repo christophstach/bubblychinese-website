@@ -447,6 +447,13 @@
     color: var(--color-ink-secondary);
   }
 
+  .bc-lessons__paused {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    max-width: 30rem;
+  }
+
   .bc-lesson-list > li {
     display: grid;
     gap: var(--space-3);

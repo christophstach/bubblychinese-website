@@ -1,14 +1,15 @@
 import type { Lesson } from "@bubblychinese/contracts";
 import {
-  createTask,
   failureMessage,
   Notice,
   SubmitButton,
   type createRetryKey,
+  type createTask,
 } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import { createTimeChoice, goneText, TimePicker, timezoneText, whenText } from "@bubblychinese/ui";
-import { createSignal, onSettled, Show, untrack } from "solid-js";
+import { onSettled, Show, untrack } from "solid-js";
+import { createProblem } from "./createProblem";
 import { leaveIfEnded, loadTimes } from "./session";
 
 interface ChangeFormProps {
@@ -16,12 +17,16 @@ interface ChangeFormProps {
   timezone: string;
   // Lives as long as the page, so a request can be repeated after closing the form.
   retry: ReturnType<typeof createRetryKey>;
-  // Reads the lesson again after a refusal. If it can't be changed any more, the page closes the
-  // form and explains, and this answers false.
+  // One for the page: while a request runs, no form closes and no other one opens.
+  task: ReturnType<typeof createTask>;
+  // Reads the lesson again after a refusal. If it can't be changed in this way any more, the page
+  // closes the form and explains, and this answers false.
   recheck: () => Promise<boolean>;
   onClose: () => void;
 }
 export interface MoveFormProps extends ChangeFormProps {
+  // The last bookable moment, if known.
+  last: () => number | undefined;
   onMoved: (lesson: Lesson, to: number, timezone: string) => void;
 }
 export interface CancelFormProps extends ChangeFormProps {
@@ -36,9 +41,10 @@ export function MoveForm(props: MoveFormProps) {
     near: startsAt,
     hidden: startsAt,
     timezone: untrack(() => props.timezone),
+    last: () => props.last(),
   });
-  const [problem, setProblem] = createSignal<string>();
-  const { busy, run } = createTask();
+  const [problem, setProblem] = createProblem(choice);
+  const { busy, run } = untrack(() => props.task);
   let heading: HTMLHeadingElement | undefined;
   onSettled(() => {
     heading?.focus();
@@ -73,7 +79,7 @@ export function MoveForm(props: MoveFormProps) {
       if (!(await props.recheck())) return;
       if ((await choice.reload()) !== "gone")
         setProblem(
-          "We couldn’t move the lesson to that time. It may be outside the dates of your package. Try again, or choose another time.",
+          "We couldn’t move the lesson to that time. The lesson may be too close to move by now, or the new day outside the dates of your package. Try again, or choose another time.",
         );
     });
   };
@@ -115,6 +121,7 @@ export function MoveForm(props: MoveFormProps) {
         id="move-close"
         type="button"
         class="bc-text-button"
+        aria-disabled={busy() ? "true" : undefined}
         onClick={() => {
           props.onClose();
         }}

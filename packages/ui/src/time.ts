@@ -204,10 +204,10 @@ export interface Region {
   zones: { id: string; name: string }[];
 }
 const OTHER = "Other";
-// Every timezone the browser knows by region, and in any case the given one.
-export function timezoneChoices(detected: string): Region[] {
+// Every timezone the browser knows by region, and in any case the given ones.
+export function timezoneChoices(...own: string[]): Region[] {
   const regions = new Map<string, Region["zones"]>();
-  for (const id of new Set([detected, ...knownTimezones()])) {
+  for (const id of new Set([...own, ...knownTimezones()])) {
     const region = id.includes("/") ? id.slice(0, id.indexOf("/")) : OTHER;
     const zones = regions.get(region) ?? [];
     zones.push({ id, name: placeOf(id) });

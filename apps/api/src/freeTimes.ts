@@ -39,11 +39,14 @@ export async function openAcademy(env: ApiEnv): Promise<Academy> {
   return { rules, timezone, calendar };
 }
 
+export const lastStart = (env: ApiEnv, { weeksAhead }: BookingRules): number =>
+  env.now() + weeksAhead * 7 * DAY_MS;
+
 // The hours in which a lesson that starts within the range can lie, not too soon and not too far.
 function openFor(env: ApiEnv, academy: Academy, kind: LessonKind, range: Range): Range[] {
   const { rules, timezone } = academy;
   const from = Math.max(range.from, env.now() + rules.noticeHours * HOUR_MS);
-  const to = Math.min(range.to, env.now() + rules.weeksAhead * 7 * DAY_MS);
+  const to = Math.min(range.to, lastStart(env, rules));
   return from > to ? [] : openHours(rules, timezone, { from, to: to + lengthOf(kind) });
 }
 

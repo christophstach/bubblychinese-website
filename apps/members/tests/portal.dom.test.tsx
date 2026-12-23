@@ -242,6 +242,49 @@ test("a returning tab checks access again and hides the profile when it is gone"
   });
 });
 
+test("a returning tab without a connection keeps the page as it is", async () => {
+  routes.set("GET /api/v1/me", json(me));
+  render(() => (
+    <SignedInPage portal="members" title="Form" path="/">
+      {() => <input aria-label="Draft" />}
+    </SignedInPage>
+  ));
+  const draft = await screen.findByLabelText("Draft");
+  fireEvent.input(draft, { target: { value: "typed" } });
+  routes.set("GET /api/v1/me", status(503));
+  fireEvent(window, new Event("focus"));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 30);
+  });
+  expect(screen.getByLabelText("Draft")).toBe(draft);
+  // It is still guarded: an ended session closes it, and signing out does too.
+  routes.set("GET /api/v1/me", status(401));
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => {
+    expect(screen.queryByLabelText("Draft")).toBeNull();
+  });
+  expect(go).toHaveBeenCalledWith("/login");
+});
+
+test("after signing out, a returning tab without a connection shows nothing private", async () => {
+  routes.set("GET /api/v1/me", json(me));
+  routes.set("GET /api/v1/member/profile", json(profile));
+  render(() => <Home />);
+  await screen.findByText("Mei Chen");
+  routes.set("POST /api/auth/sign-out", status(204));
+  press("Sign out");
+  routes.set("GET /api/v1/me", status(503));
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login");
+  });
+  fireEvent(window, new Event("pageshow"));
+  fireEvent(window, new Event("focus"));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 30);
+  });
+  expect(screen.queryByText("Mei Chen")).toBeNull();
+});
+
 test("a failed request shows a retry instead of old data", async () => {
   routes.set("GET /api/v1/me", status(503));
   render(() => <Home />);

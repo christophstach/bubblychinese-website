@@ -1,18 +1,27 @@
 import type { Lesson } from "@bubblychinese/contracts";
 import {
   createLessons,
+  createPrivate,
   createRetryKey,
+  createTask,
+  isUpcoming,
   LessonList,
+  LessonsPaused,
   Notice,
   Unavailable,
 } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import { buttonClasses, dayAt, dayText, detectTimezone, momentText } from "@bubblychinese/ui";
-import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
 import { CancelForm } from "./CancelForm";
 import { ChangeNotice, type Change } from "./ChangeNotice";
 import { MoveForm } from "./MoveForm";
 
+const ACTIONS = /^lesson-(?:move|cancel)-/u;
+const focusLate = (id: string) => {
+  flush();
+  document.getElementById("lesson-late-" + id)?.focus();
+};
 const canChange = ({ state, changing, startsAt }: Lesson) =>
   state === "booked" && changing === null && startsAt > Date.now();
 
@@ -29,7 +38,7 @@ function Changed() {
       }}
     >
       <Notice tone="problem">
-        This lesson changed in the meantime, so nothing was done. The list shows how it stands now.
+        This lesson changed in the meantime. The list shows how it stands now.
       </Notice>
     </div>
   );
@@ -40,10 +49,13 @@ type Shown = { change: Change; timezone: string } | "changed";
 export function MyLessons() {
   const timezone = detectTimezone();
   const lessons = createLessons(portalClient.lessons);
+  // Only limits how far ahead a lesson can be moved. Without it, the picker has no end.
+  const terms = createPrivate(portalClient.terms);
   const retry = createRetryKey();
+  const task = createTask();
   const [open, setOpen] = createSignal<{ id: string; form: "move" | "cancel" }>();
   const [shown, setShown] = createSignal<Shown>();
-  // Changes only with an answer or a press, so a button doesn't disappear while someone reads.
+  // Changes only with an answer or a press.
   const [now, setNow] = createSignal(() => {
     lessons.value();
     return Date.now();
@@ -51,16 +63,45 @@ export function MyLessons() {
 
   const isOpen = (lesson: Lesson, form: "move" | "cancel") =>
     open()?.id === lesson.id && open()?.form === form;
+  // An answer can take away an open form or the button that has the focus. Its own request
+  // explains itself, so this waits until that is over.
+  createEffect(
+    () => {
+      const form = open();
+      const lesson = form && lessons.byId(form.id);
+      const ready = lessons.status() === "ready" && !task.busy();
+      return ready && form !== undefined && !(lesson && isUpcoming(lesson, now()));
+    },
+    (lost) => {
+      if (!lost) return;
+      setOpen(undefined);
+      setShown("changed");
+    },
+  );
+  createEffect(
+    () => {
+      lessons.value();
+      now();
+      // Runs before the page changes.
+      return document.activeElement?.id ?? "";
+    },
+    (focused) => {
+      if (!ACTIONS.test(focused) || open() || document.getElementById(focused)) return;
+      const late = document.getElementById(focused.replace(ACTIONS, "lesson-late-"));
+      if (late) late.focus();
+      else setShown("changed");
+    },
+  );
   const start = (lesson: Lesson, form: "move" | "cancel") => {
+    if (task.busy()) return;
     const time = Date.now();
     setNow(time);
     setShown(undefined);
-    if (form === "move" && time > lesson.freeUntil) {
-      flush();
-      document.getElementById("lesson-late-" + lesson.id)?.focus();
-    } else setOpen({ id: lesson.id, form });
+    if (form === "move" && time > lesson.freeUntil) focusLate(lesson.id);
+    else setOpen({ id: lesson.id, form });
   };
   const close = ({ id }: Lesson, form: "move" | "cancel") => {
+    if (task.busy()) return;
     setOpen(undefined);
     flush();
     document.getElementById("lesson-" + form + "-" + id)?.focus();
@@ -71,13 +112,17 @@ export function MyLessons() {
     setShown({ change, timezone: zone });
     void lessons.reload();
   };
-  const recheck = async (id: string) => {
+  const recheck = async (id: string, form: "move" | "cancel") => {
     await lessons.reload();
     flush();
     const lesson = lessons.byId(id);
-    if (lesson && canChange(lesson)) return true;
+    const late = lesson !== undefined && Date.now() > lesson.freeUntil;
+    if (lesson && canChange(lesson) && !(form === "move" && late)) return true;
     setOpen(undefined);
-    setShown("changed");
+    if (lesson && canChange(lesson)) {
+      setNow(Date.now());
+      focusLate(id);
+    } else setShown("changed");
     return false;
   };
 
@@ -91,7 +136,9 @@ export function MyLessons() {
             lesson={row.lesson}
             timezone={timezone}
             retry={retry}
-            recheck={() => recheck(row.lesson.id)}
+            task={task}
+            last={() => terms.value()?.lastStart}
+            recheck={() => recheck(row.lesson.id, "move")}
             onClose={() => {
               close(row.lesson, "move");
             }}
@@ -105,7 +152,8 @@ export function MyLessons() {
             lesson={row.lesson}
             timezone={timezone}
             retry={retry}
-            recheck={() => recheck(row.lesson.id)}
+            task={task}
+            recheck={() => recheck(row.lesson.id, "cancel")}
             onClose={() => {
               close(row.lesson, "cancel");
             }}
@@ -128,6 +176,7 @@ export function MyLessons() {
                 id={"lesson-move-" + row.lesson.id}
                 type="button"
                 class="bc-text-button"
+                aria-disabled={task.busy() ? "true" : undefined}
                 onClick={() => {
                   start(row.lesson, "move");
                 }}
@@ -139,6 +188,7 @@ export function MyLessons() {
               id={"lesson-cancel-" + row.lesson.id}
               type="button"
               class="bc-text-button"
+              aria-disabled={task.busy() ? "true" : undefined}
               onClick={() => {
                 start(row.lesson, "cancel");
               }}
@@ -167,10 +217,12 @@ export function MyLessons() {
                   change={entry.change}
                   lesson={lessons.byId(entry.change.lesson.id) ?? entry.change.lesson}
                   timezone={entry.timezone}
+                  paused={lessons.paused()}
                 />
               )
             }
           </Show>
+          <LessonsPaused lessons={lessons} />
           <div class="bc-portal-actions">
             <a id="lessons-book-link" href="/book" class={buttonClasses()}>
               Book a lesson

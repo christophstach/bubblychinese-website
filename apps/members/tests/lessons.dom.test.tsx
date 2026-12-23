@@ -1,4 +1,4 @@
-import type { Lesson, LessonPackage, Range } from "@bubblychinese/contracts";
+import type { BookingTerms, Lesson, LessonPackage, Range } from "@bubblychinese/contracts";
 import { MAX_TIMES_MS, STEP_MS } from "@bubblychinese/contracts/booking";
 import { go } from "@bubblychinese/portal-ui/navigation";
 import { createTimeChoice, TimePicker } from "@bubblychinese/ui";
@@ -48,6 +48,12 @@ const pack: LessonPackage = {
   expired: false,
 };
 
+const terms: BookingTerms = {
+  needsPackage: true,
+  timezone: "Asia/Taipei",
+  lastStart: NOW + 112 * 24 * HOUR,
+};
+
 interface Sent {
   route: string;
   query: URLSearchParams;
@@ -68,6 +74,7 @@ function sent(route: string, index = 0): Sent {
 
 const LESSONS = "GET /api/v1/member/lessons";
 const PACKAGES = "GET /api/v1/member/packages";
+const TERMS = "GET /api/v1/member/terms";
 const TIMES = "GET /api/v1/member/times";
 const BOOK = "POST /api/v1/member/lessons";
 const MOVE = "POST /api/v1/member/lessons/l-1/move";
@@ -97,6 +104,7 @@ beforeEach(() => {
   ];
   routes.set(TIMES, freeIn);
   routes.set(PACKAGES, json([pack]));
+  routes.set(TERMS, json(terms));
   routes.set(LESSONS, json([]));
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     const url = new URL(path, "https://members.example.test");
@@ -262,6 +270,7 @@ test("an older answer never replaces a newer one", async () => {
 test("the 25-hour day at the end of October is complete", async () => {
   vi.setSystemTime(at("2027-10-04T08:00Z"));
   free = [{ from: at("2027-10-31T22:55Z"), to: at("2027-10-31T22:55Z") }];
+  routes.set(TERMS, json({ ...terms, lastStart: at("2027-12-01T00:00Z") }));
   routes.set(TIMES, freeIn);
   render(() => <BookLesson />);
   await chooseTime("23:55", "Sunday 31 October 2027");
@@ -324,6 +333,58 @@ test("a retry after a lost connection repeats the key, and a changed request doe
   const [first, second, third] = sentTo(BOOK).map(({ key }) => key);
   expect(second).toBe(first);
   expect(third).not.toBe(first);
+});
+
+test("a booking whose answer got lost is found", async () => {
+  routes.set(BOOK, () => {
+    routes.set(LESSONS, json([lesson()]));
+    return new Response(null, { status: 503 });
+  });
+  render(() => <BookLesson />);
+  await chooseTime();
+  await press("Book lesson");
+  expect(await screen.findByText(/^Booked: Tuesday 12 January 2027, 10:00/u)).toBeVisible();
+});
+
+test("if a lost booking can't be looked up, the page says so and never books a second lesson", async () => {
+  routes.set(BOOK, () => {
+    routes.set(LESSONS, status(503));
+    return new Response(null, { status: 503 });
+  });
+  render(() => <BookLesson />);
+  await chooseTime();
+  await press("Book lesson");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/can’t tell whether/u);
+  await screen.findByRole("button", { name: "Book lesson" });
+  // The warning outlives a new choice, and another booking has to wait for the answer.
+  chooseTimezone("Europe/London");
+  await pick("Thursday 14 January 2027");
+  await pick("09 o’clock");
+  await pick("09:00");
+  expect(screen.getByRole("alert")).toHaveTextContent(/can’t tell whether/u);
+  await press("Book lesson");
+  await waitFor(() => {
+    expect(sentTo(LESSONS)).toHaveLength(3);
+  });
+  await screen.findByRole("button", { name: "Book lesson" });
+  expect(sentTo(BOOK)).toHaveLength(1);
+  routes.set(LESSONS, json([lesson()]));
+  await press("Check again");
+  expect(await screen.findByText(/^Booked: Tuesday 12 January 2027, 09:00/u)).toBeVisible();
+  expect(sentTo(BOOK)).toHaveLength(1);
+});
+
+test("a lost booking that shows up later is found before another one is sent", async () => {
+  routes.set(BOOK, status(503));
+  render(() => <BookLesson />);
+  await chooseTime();
+  await press("Book lesson");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/can’t be booked twice/u);
+  await pick("10:30");
+  routes.set(LESSONS, json([lesson()]));
+  await press("Book lesson");
+  expect(await screen.findByText(/^Booked: Tuesday 12 January 2027, 10:00/u)).toBeVisible();
+  expect(sentTo(BOOK)).toHaveLength(1);
 });
 
 test("a booking that Google hasn't confirmed updates by itself", async () => {
@@ -389,41 +450,131 @@ test("a refusal without a visible cause doesn't name one", async () => {
   expect(alert).not.toHaveTextContent(/taken|no longer|package/u);
 });
 
-test("without lessons, the page says why and how to get some, and still lets Ines's word count", async () => {
+test("without lessons, a student who needs a package gets the way to one and no picker", async () => {
   routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
-  routes.set(BOOK, status(409));
   render(() => <BookLesson />);
-  expect(await screen.findByText(/You have no lessons left/u)).toBeVisible();
+  const text = await screen.findByText(/You have no lessons left/u);
+  expect(text).not.toHaveTextContent(/pay later/u);
   expect(screen.getByRole("link", { name: /See lesson packages/u })).toHaveAttribute(
     "href",
     "https://bubblychinese.academy/pricing",
   );
-  await chooseTime();
-  await press("Book lesson");
-  expect(await screen.findByRole("alert")).toHaveTextContent(/no lesson left for that day/u);
-  // Students who may pay later are let through by the API.
+  expect(screen.queryByLabelText("Timezone")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Book lesson" })).toBeNull();
+  await later(50);
+  expect(sentTo(TIMES)).toEqual([]);
+});
+
+test("without lessons, a student who may pay later books, and is told about the payment", async () => {
+  routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
+  routes.set(TERMS, json({ ...terms, needsPackage: false }));
   routes.set(BOOK, json([lesson({ outstanding: true })]));
+  render(() => <BookLesson />);
+  expect(await screen.findByText(/You have no lessons left/u)).toHaveTextContent(/pay later/u);
+  await chooseTime();
+  expect(screen.queryByText(/no lesson left for that day/u)).toBeNull();
   await press("Book lesson");
   expect(await screen.findByText(/^Booked/u)).toBeVisible();
   expect(screen.getByText(/arrange the payment with you/u)).toBeVisible();
 });
 
-test("a day after the package ends is explained before anything is sent", async () => {
-  routes.set(PACKAGES, json([{ ...pack, lastDay: "2027-01-10" }]));
+test("the last lesson can be booked, and only then the page asks for a package", async () => {
+  routes.set(PACKAGES, json([{ ...pack, available: 1 }]));
+  routes.set(BOOK, () => {
+    routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
+    return Response.json([lesson()]);
+  });
+  routes.set(LESSONS, json([lesson()]));
   render(() => <BookLesson />);
   await chooseTime();
+  await press("Book lesson");
+  expect(await screen.findByText(/^Booked/u)).toBeVisible();
+  await waitFor(() => {
+    expect(sentTo(PACKAGES)).toHaveLength(2);
+  });
+  await later(20);
+  expect(screen.getByText(/^Booked/u)).toBeVisible();
+  await press("Book another lesson");
+  const text = await screen.findByText(/You have no lessons left/u);
+  await waitFor(() => {
+    expect(document.activeElement?.contains(text)).toBe(true);
+  });
+  expect(document.body).not.toHaveFocus();
+});
+
+test("package days are days in the teaching timezone", async () => {
+  // 17:00 in Berlin on the last day is already the next one in Taipei.
+  routes.set(PACKAGES, json([{ ...pack, lastDay: "2027-01-12" }]));
+  free = [{ from: at("2027-01-12T15:55Z"), to: at("2027-01-12T16:00Z") }];
+  render(() => <BookLesson />);
+  await chooseTime("16:55");
+  expect(screen.queryByText(/no lesson left for that day/u)).toBeNull();
+  await pick("17 o’clock");
+  await pick("17:00");
   expect(await screen.findByText(/no lesson left for that day/u)).toBeVisible();
   expect(sentTo(BOOK)).toEqual([]);
 });
 
-test("while booking isn't possible, the page stays calm and can try again", async () => {
-  routes.set(TIMES, status(503));
+test("the picker ends at the last bookable month", async () => {
+  routes.set(TERMS, json({ ...terms, lastStart: at("2027-02-20T00:00Z") }));
   render(() => <BookLesson />);
-  const text = await screen.findByText(/can’t show free times right now/u);
-  expect(text).not.toHaveTextContent(/calendar|Google|server|error/iu);
-  routes.set(TIMES, freeIn);
-  await press("Try again");
-  expect(await screen.findByRole("radio", { name: "Tuesday 12 January 2027" })).toBeVisible();
+  await press("Next month");
+  expect(await screen.findByText("February 2027")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Next month" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await press("Next month");
+  expect(screen.getByText("February 2027")).toBeVisible();
+});
+
+test("without a limit the picker goes on", async () => {
+  const { choice } = showPicker({ near: at("2030-01-10T00:00Z") });
+  await press("Next month");
+  expect(choice.month()).toBe("2030-02");
+});
+
+test("the picker offers the timezone it was given", () => {
+  vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/Berlin"]);
+  showPicker({ timezone: "Asia/Kathmandu" });
+  expect(screen.getByLabelText("Timezone")).toHaveValue("Asia/Kathmandu");
+  vi.mocked(Intl.supportedValuesOf).mockRestore();
+});
+
+test.each([TERMS, TIMES])(
+  "while booking isn't possible, the page stays calm: %s",
+  async (route) => {
+    const works = routes.get(route) ?? status(500);
+    routes.set(route, status(503));
+    render(() => (
+      <main id="main-content" tabindex={-1}>
+        <BookLesson />
+      </main>
+    ));
+    const text = await screen.findByText(/can’t show free times right now/u);
+    expect(text).not.toHaveTextContent(/calendar|Google|server|error/iu);
+    routes.set(route, works);
+    await press("Try again");
+    expect(document.body).not.toHaveFocus();
+    expect(await screen.findByRole("radio", { name: "Tuesday 12 January 2027" })).toBeVisible();
+  },
+);
+
+test("an old message goes when the choice changes, and doesn't hide a newer one", async () => {
+  routes.set(BOOK, status(409));
+  render(() => <BookLesson />);
+  await press("Book lesson");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Choose a day/u);
+  await chooseTime();
+  expect(screen.queryByRole("alert")).toBeNull();
+  await press("Book lesson");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/couldn’t book that time/u);
+  await screen.findByRole("button", { name: "Book lesson" });
+  free = [{ from: TUESDAY + 30 * MINUTE, to: TUESDAY + HOUR }];
+  chooseTimezone("Europe/Paris");
+  await waitFor(() => {
+    expect(screen.getByRole("alert")).toHaveTextContent(/no longer available/u);
+  });
 });
 
 test("a session that ended leads to the sign-in page", async () => {
@@ -473,7 +624,7 @@ test("lessons show what is coming, then what was", async () => {
   expect(leaving).toHaveTextContent(/Cancellation being confirmed/u);
   for (const item of [wait, moving, leaving])
     if (item) expect(within(item).queryAllByRole("button")).toEqual([]);
-  const past = within(screen.getByRole("list", { name: "Past lessons" }))
+  const past = within(screen.getByRole("list", { name: "Past and cancelled lessons" }))
     .getAllByRole("listitem")
     .map((item) => item.querySelector(".bc-badge")?.textContent);
   expect(past).toEqual([
@@ -706,3 +857,141 @@ test("the list keeps a lesson's row while it reloads", async () => {
   await later(20);
   expect(button).toBeInTheDocument();
 });
+
+test("a move that is sent just after the deadline closes the form and says who can still move", async () => {
+  routes.set(LESSONS, json([lesson()]));
+  routes.set(MOVE, status(409));
+  render(() => <MyLessons />);
+  await press(/^Move/u);
+  await chooseTime("10:30");
+  vi.setSystemTime(TUESDAY - 24 * HOUR + 1);
+  await press("Move lesson");
+  const text = await screen.findByText(/Ines can still move it/u);
+  await waitFor(() => {
+    expect(text).toHaveFocus();
+  });
+  expect(screen.queryByRole("heading", { name: "Choose a new time" })).toBeNull();
+  expect(sentTo(MOVE)).toHaveLength(1);
+});
+
+test("if this device's clock is behind, a refused move also names the deadline", async () => {
+  routes.set(LESSONS, json([lesson()]));
+  routes.set(MOVE, status(409));
+  render(() => <MyLessons />);
+  await press(/^Move/u);
+  await chooseTime("10:30");
+  await press("Move lesson");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/may be too close to move/u);
+});
+
+test.each([/^Move/u, /^Cancel/u])(
+  "a lesson that is cancelled elsewhere closes its open form with a word: %s",
+  async (name) => {
+    routes.set(LESSONS, json([lesson()]));
+    render(() => <MyLessons />);
+    await press(name);
+    await waitFor(() => {
+      expect(document.activeElement?.tagName).toBe("H4");
+    });
+    routes.set(LESSONS, json([lesson({ state: "cancelled", zoomUrl: null })]));
+    fireEvent.focus(window);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/changed in the meantime/u);
+    await waitFor(() => {
+      expect(alert.parentElement).toHaveFocus();
+    });
+    expect(document.querySelector("h4")).toBeNull();
+  },
+);
+
+test("a focused button that a reload takes away hands the focus on", async () => {
+  routes.set(LESSONS, json([lesson()]));
+  render(() => <MyLessons />);
+  (await screen.findByRole("button", { name: /^Move/u })).focus();
+  vi.setSystemTime(TUESDAY - 24 * HOUR + 1);
+  fireEvent.focus(window);
+  const text = await screen.findByText(/Ines can still move it/u);
+  await waitFor(() => {
+    expect(text).toHaveFocus();
+  });
+  screen.getByRole("button", { name: /^Cancel/u }).focus();
+  routes.set(LESSONS, json([lesson({ state: "cancelled", zoomUrl: null })]));
+  fireEvent.focus(window);
+  const alert = await screen.findByRole("alert");
+  await waitFor(() => {
+    expect(alert.parentElement).toHaveFocus();
+  });
+});
+
+test("a form stays while its request runs, and no other one opens", async () => {
+  const other = lesson({ id: "l-2", startsAt: TUESDAY + 48 * HOUR });
+  routes.set(LESSONS, json([lesson(), other]));
+  render(() => <MyLessons />);
+  const [, second] = await screen.findAllByRole("button", { name: /^Cancel/u });
+  await press(/^Cancel the lesson on Tuesday/u);
+  const answer = held();
+  routes.set(CANCEL, () => answer.promise);
+  await press("Cancel lesson");
+  await screen.findByRole("button", { name: "Cancelling…" });
+  await press("Keep lesson");
+  if (second) fireEvent.click(second);
+  flush();
+  expect(screen.getAllByRole("heading", { level: 4 })).toHaveLength(1);
+  // A reload during the request doesn't comment on it either.
+  routes.set(LESSONS, json([lesson({ changing: "cancel" }), other]));
+  fireEvent.focus(window);
+  await later(20);
+  expect(screen.queryByText(/changed in the meantime/u)).toBeNull();
+  answer.resolve(new Response(null, { status: 503 }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/can’t tell whether/u);
+});
+
+test("a cancelled lesson with a date ahead isn't called past", async () => {
+  routes.set(LESSONS, json([lesson({ state: "cancelled", zoomUrl: null })]));
+  render(() => <MyLessons />);
+  expect(await screen.findByRole("heading", { name: "Past and cancelled lessons" })).toBeVisible();
+});
+
+test("reloading eases off, stops, and starts over when asked or when something changes", async () => {
+  const waiting = lesson({ state: "holding", zoomUrl: null });
+  routes.set(LESSONS, json([waiting, lesson({ id: "l-2", startsAt: TUESDAY + 48 * HOUR })]));
+  render(() => (
+    <main id="main-content" tabindex={-1}>
+      <MyLessons />
+    </main>
+  ));
+  await screen.findByText("Being confirmed");
+  const count = () => sentTo(LESSONS).length - 1;
+  await later(2 * MINUTE);
+  const quick = count();
+  expect(quick).toBeGreaterThanOrEqual(11);
+  expect(quick).toBeLessThanOrEqual(12);
+  await later(10 * MINUTE);
+  expect(count() - quick).toBeGreaterThanOrEqual(9);
+  expect(count() - quick).toBeLessThanOrEqual(11);
+  expect(screen.queryByRole("button", { name: "Check again" })).toBeNull();
+  await later(10 * MINUTE);
+  expect(await screen.findByText(/stopped checking/u)).toBeVisible();
+  const stopped = count();
+  await later(30 * MINUTE);
+  expect(count()).toBe(stopped);
+  await press("Check again");
+  expect(screen.getByRole("main")).toHaveFocus();
+  await later(10_000);
+  expect(count()).toBe(stopped + 2);
+  expect(screen.queryByText(/stopped checking/u)).toBeNull();
+  // A new change after another pause.
+  await later(25 * MINUTE);
+  await screen.findByText(/stopped checking/u);
+  routes.set(
+    LESSONS,
+    json([waiting, lesson({ id: "l-2", startsAt: TUESDAY + 48 * HOUR, changing: "cancel" })]),
+  );
+  fireEvent.focus(window);
+  await waitFor(() => {
+    expect(screen.queryByText(/stopped checking/u)).toBeNull();
+  });
+  const again = count();
+  await later(10_000);
+  expect(count()).toBe(again + 1);
+}, 20_000);

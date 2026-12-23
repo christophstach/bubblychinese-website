@@ -20,7 +20,7 @@ import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { invitationHistory, issue, revoke } from "./invitations";
 import { cancelLesson, moveLesson } from "./lessonChanges";
-import { bookLessons, myLessons, myTimes } from "./lessons";
+import { bookLessons, myLessons, myTerms, myTimes } from "./lessons";
 import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
 import { addPackage, changePackage, lessonsBeyond, myPackages, studentPackages } from "./packages";
 import { createResetLink } from "./recovery";
@@ -180,6 +180,7 @@ const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
 const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
   handlers
     .handle("myLessons", () => signedIn((env, me) => myLessons(env, me)))
+    .handle("myTerms", () => signedIn((env, me) => myTerms(env, me)))
     .handle("times", ({ query }) => signedIn((env, me) => myTimes(env, me, query)))
     .handle("bookLessons", ({ payload, headers }) =>
       signedIn((env, me) =>

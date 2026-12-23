@@ -84,6 +84,28 @@ test("the list shows every student and loads the next page", async () => {
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
+test("a returning tab without a connection keeps Ines's page as it is", async () => {
+  render(() => (
+    <SignedInPage portal="admin" title="Add a student" path="/students/new">
+      {() => <NewStudent />}
+    </SignedInPage>
+  ));
+  const name = await screen.findByLabelText("Name");
+  type("Name", "Tom Li");
+  routes.set("GET /api/v1/me", status(503));
+  fireEvent(window, new Event("focus"));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 30);
+  });
+  expect(screen.getByLabelText("Name")).toBe(name);
+  routes.set("GET /api/v1/me", status(401));
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => {
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+  expect(go).toHaveBeenCalledWith("/login");
+});
+
 test("an empty academy says what to do first", async () => {
   routes.set("GET /api/v1/admin/students", json({ items: [], total: 0, next: null }));
   render(() => <StudentList />);

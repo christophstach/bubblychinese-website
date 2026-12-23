@@ -2,6 +2,7 @@ import {
   LESSON_MINUTES,
   MAX_TIMES_MS,
   type Booking,
+  type BookingTerms,
   type Lesson,
   type LessonKind,
   type Me,
@@ -13,7 +14,7 @@ import { lessonEvent, newEventId } from "./calendar/events";
 import { queueJob, runJob } from "./calendar/jobs";
 import { memberId } from "./directory";
 import { Failure } from "./failure";
-import { freeTimes, openAcademy, requireFree } from "./freeTimes";
+import { freeTimes, lastStart, openAcademy, requireFree } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { limit } from "./limits";
 import { commitChange, replaySafe } from "./operations";
@@ -136,6 +137,13 @@ export async function activeStudent(env: ApiEnv, studentId: string): Promise<Stu
     .first<Student>();
   if (!student) throw new Failure("Forbidden");
   return student;
+}
+
+// Fails like a booking would, for example while the calendar isn't connected.
+export async function myTerms(env: ApiEnv, actor: Me): Promise<BookingTerms> {
+  const { enforceCredits } = await activeStudent(env, memberId(actor));
+  const { rules, timezone } = await openAcademy(env);
+  return { needsPackage: enforceCredits !== 0, timezone, lastStart: lastStart(env, rules) };
 }
 
 interface Hold {

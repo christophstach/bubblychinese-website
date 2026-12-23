@@ -11,24 +11,28 @@ export function createPrivate<T>(load: (signal: AbortSignal) => Promise<Result<T
   const [state, setState] = createSignal<PrivateState<T>>({ status: "loading" });
   let running: AbortController | undefined;
 
-  const read = async (keeps: boolean) => {
+  // Whether an answer arrived.
+  const read = async (keeps: boolean): Promise<boolean> => {
     running?.abort();
     const request = new AbortController();
     running = request;
     const result = await load(request.signal);
     // A newer request or a sign-out has replaced this one.
-    if (request.signal.aborted) return;
+    if (request.signal.aborted) return false;
     if (result.ok) {
       setState({ status: "ready", value: result.value });
-      return;
+      return true;
     }
-    // Reads what is shown now, so a first answer that is still missing counts as failed.
-    if (keeps && result.failure === "TemporaryFailure" && state().status === "ready") return;
     const ended = result.failure === "Unauthenticated" || result.failure === "Forbidden";
+    // Reads what is shown now, so a first answer that is still missing counts as failed.
+    if (keeps && !ended && state().status === "ready") return false;
     setState({ status: ended ? "signed-out" : "failed" });
     if (ended) go("/login");
+    return false;
   };
-  const refresh = () => read(false);
+  const refresh = async () => {
+    await read(false);
+  };
   // Keeps what is shown if the answer doesn't arrive, for repeated looks at the same thing.
   const reload = () => read(true);
   // Shows what another answer has told. An older answer on its way no longer counts.

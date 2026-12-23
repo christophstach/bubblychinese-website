@@ -1,5 +1,6 @@
 import type {
   Booking,
+  BookingTerms,
   Contact,
   Exchange,
   FailureTag,
@@ -146,6 +147,13 @@ export function readGoogleUrl(body: Fields): string | null {
   return url !== null && URL.parse(url)?.origin === "https://accounts.google.com" ? url : null;
 }
 
+function readTerms({ needsPackage, timezone, lastStart }: Fields): BookingTerms | null {
+  const zone = text(timezone);
+  return zone !== null && typeof needsPackage === "boolean" && typeof lastStart === "number"
+    ? { needsPackage, timezone: zone, lastStart }
+    : null;
+}
+
 const lessons = "/api/v1/member/lessons";
 const oneLesson = (id: string) => lessons + "/" + encodeURIComponent(id);
 
@@ -156,6 +164,7 @@ export const portalClient = {
   profile: (signal: AbortSignal) => call("/api/v1/member/profile", readContact, { signal }),
   packages: (signal: AbortSignal) => call("/api/v1/member/packages", readPackages, { signal }),
   lessons: (signal: AbortSignal) => call(lessons, readLessons, { signal }),
+  terms: (signal: AbortSignal) => call("/api/v1/member/terms", readTerms, { signal }),
   // Possible starts within the range. A lesson that moves doesn't count as taken.
   times: (
     { kind, moving }: { kind: LessonKind; moving?: string },
