@@ -361,7 +361,8 @@ Checked on 23 December 2026 against a real Google calendar.
 - Free/busy works for 60 and 90 days. 112 days answer 400, "The requested time range is too long". Queries stay split into 60-day parts.
 - `updatedMin` works together with `singleEvents`, `showDeleted`, `timeMin` and `timeMax`, and also returns cancelled dates.
 - While the Google project is in **Testing**, the connection ends after seven days.
-- Still open: how invitations arrive at an address outside Google. The staging checklist covers it.
+- Google sends no mail when the guest is the account that made the change. The event only appears in the calendar. On staging, `MAIL_REDIRECT` must therefore belong to someone other than the connected Google account.
+- Still open: how many mails a guest gets, and whether they arrive outside Google. The first test used the teacher's own address as guest.
 
 ## Needed before the end
 
