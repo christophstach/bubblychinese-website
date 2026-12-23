@@ -1,4 +1,5 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
+import { AlchemyContext } from "alchemy/AlchemyContext";
 import * as RemovalPolicy from "alchemy/RemovalPolicy";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -7,22 +8,34 @@ import * as Redacted from "effect/Redacted";
 import { copyMigrations } from "./migrations";
 import { platformLayout, stageOrigins } from "./stage";
 
+const LOCAL = {
+  public: "http://localhost:1337",
+  members: "http://localhost:1338",
+  admin: "http://localhost:1339",
+};
+const LOCAL_API_PORT = 1340;
+const MIN_SECRET = 32;
+
 const optional = (name: string) =>
   Config.NonEmptyString(name).pipe(
     Config.option,
     Config.map((value) => Option.getOrUndefined(value)),
   );
-const secret = (name: string) => Config.Redacted(name);
-
-const MIN_SECRET = 32;
-const strongSecret = (name: string) =>
-  secret(name).pipe(
-    Effect.tap((value) =>
-      Redacted.value(value).length < MIN_SECRET
-        ? Effect.die(new Error(`${name} needs at least ${MIN_SECRET} characters`))
-        : Effect.void,
-    ),
-  );
+// Every value is required on a real stage. Local development works without any setup.
+const required = (dev: boolean, name: string) =>
+  dev ? Effect.succeed(`local-${name}`) : Config.NonEmptyString(name);
+const secret = (dev: boolean, name: string) =>
+  dev ? Effect.succeed(Redacted.make(`local-${name}`)) : Config.Redacted(name);
+const strongSecret = (dev: boolean, name: string) =>
+  dev
+    ? Effect.succeed(Redacted.make(`local-${name}`.padEnd(MIN_SECRET, "-")))
+    : Config.Redacted(name).pipe(
+        Effect.tap((value) =>
+          Redacted.value(value).length < MIN_SECRET
+            ? Effect.die(new Error(`${name} needs at least ${MIN_SECRET} characters`))
+            : Effect.void,
+        ),
+      );
 
 // Local sites must listen where the API expects them.
 export const localPort = (origin: string) => {
@@ -30,23 +43,58 @@ export const localPort = (origin: string) => {
   return hostname === "localhost" ? { dev: { port: Number(port), strictPort: true } } : {};
 };
 
-// The student portal, its private API and their database. Off until ACADEMY_PLATFORM
-// is "on", so deploying the public website alone never creates them.
+// Reads everything the platform needs before any resource is declared.
+export const platformSettings = (
+  dev: boolean,
+  stage: string,
+  publicUrl: string,
+  domain: string | undefined,
+) =>
+  Effect.gen(function* () {
+    const origins = dev
+      ? LOCAL
+      : stageOrigins(stage, {
+          domain,
+          public: publicUrl,
+          members: yield* optional("MEMBERS_URL"),
+          admin: yield* optional("ADMIN_URL"),
+        });
+    const previousPepper = Option.getOrUndefined(
+      yield* Config.Redacted("PASSWORD_PEPPER_PREVIOUS").pipe(Config.option),
+    );
+    const env = {
+      STAGE: stage,
+      ORIGINS: origins,
+      MEMBERS_AUTH_SECRET: yield* strongSecret(dev, "MEMBERS_AUTH_SECRET"),
+      ADMIN_AUTH_SECRET: yield* strongSecret(dev, "ADMIN_AUTH_SECRET"),
+      MAIL_SECRET: yield* strongSecret(dev, "MAIL_SECRET"),
+      PASSWORD_PEPPER: yield* strongSecret(dev, "PASSWORD_PEPPER"),
+      ...(previousPepper ? { PASSWORD_PEPPER_PREVIOUS: previousPepper } : {}),
+      GOOGLE_CLIENT_ID: yield* required(dev, "GOOGLE_CLIENT_ID"),
+      GOOGLE_CLIENT_SECRET: yield* secret(dev, "GOOGLE_CLIENT_SECRET"),
+      // Without a mail key the API queues messages and sends nothing.
+      ...(dev
+        ? {}
+        : {
+            RESEND_API_KEY: yield* Config.Redacted("RESEND_API_KEY"),
+            MAIL_FROM: yield* Config.NonEmptyString("MAIL_FROM"),
+            ADMIN_EMAIL: yield* Config.NonEmptyString("ADMIN_EMAIL"),
+          }),
+      // Outside production every message goes to this inbox instead of to students.
+      ...(dev || stage === "production"
+        ? {}
+        : { MAIL_REDIRECT: yield* Config.NonEmptyString("MAIL_REDIRECT") }),
+    };
+    return { origins, env };
+  });
+
+// The student portal, its private API and their database.
 export const platform = (stage: string, publicUrl: string, domain: string | undefined) =>
   Effect.gen(function* () {
-    if ((yield* optional("ACADEMY_PLATFORM")) !== "on") return null;
-
-    const origins = stageOrigins(stage, {
-      domain,
-      public: publicUrl,
-      members: yield* optional("MEMBERS_URL"),
-      admin: yield* optional("ADMIN_URL"),
-    });
+    const { dev } = yield* AlchemyContext;
+    const { origins, env } = yield* platformSettings(dev, stage, publicUrl, domain);
     const layout = platformLayout(stage, origins);
     const live = stage === "production";
-    const previousPepper = Option.getOrUndefined(
-      yield* secret("PASSWORD_PEPPER_PREVIOUS").pipe(Config.option),
-    );
 
     const database = yield* Cloudflare.D1.Database("Database", {
       name: layout.database,
@@ -55,26 +103,11 @@ export const platform = (stage: string, publicUrl: string, domain: string | unde
 
     const api = yield* Cloudflare.Worker("Api", {
       ...layout.api,
+      dev: { port: LOCAL_API_PORT },
       main: "../apps/api/src/index.ts",
       compatibility: { flags: ["nodejs_compat"] },
       crons: ["* * * * *"],
-      env: {
-        STAGE: stage,
-        ORIGINS: origins,
-        DB: database,
-        MEMBERS_AUTH_SECRET: yield* strongSecret("MEMBERS_AUTH_SECRET"),
-        ADMIN_AUTH_SECRET: yield* strongSecret("ADMIN_AUTH_SECRET"),
-        MAIL_SECRET: yield* strongSecret("MAIL_SECRET"),
-        PASSWORD_PEPPER: yield* strongSecret("PASSWORD_PEPPER"),
-        ...(previousPepper ? { PASSWORD_PEPPER_PREVIOUS: previousPepper } : {}),
-        GOOGLE_CLIENT_ID: yield* Config.NonEmptyString("GOOGLE_CLIENT_ID"),
-        GOOGLE_CLIENT_SECRET: yield* secret("GOOGLE_CLIENT_SECRET"),
-        RESEND_API_KEY: yield* secret("RESEND_API_KEY"),
-        MAIL_FROM: yield* Config.NonEmptyString("MAIL_FROM"),
-        STAFF_EMAIL: yield* Config.NonEmptyString("STAFF_EMAIL"),
-        // Outside production every message goes to this inbox instead of to students.
-        ...(live ? {} : { MAIL_REDIRECT: yield* Config.NonEmptyString("MAIL_REDIRECT") }),
-      },
+      env: { ...env, DB: database },
     });
 
     yield* Cloudflare.Website.Vite("Members", {

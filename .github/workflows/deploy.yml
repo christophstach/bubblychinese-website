@@ -205,12 +205,11 @@ jobs:
           INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
           INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
-          ACADEMY_PLATFORM: ${{ vars.ACADEMY_PLATFORM }}
           MEMBERS_URL: ${{ vars.MEMBERS_URL }}
           ADMIN_URL: ${{ vars.ADMIN_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
-          STAFF_EMAIL: ${{ secrets.STAFF_EMAIL }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           MAIL_REDIRECT: ${{ secrets.MAIL_REDIRECT }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

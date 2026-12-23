@@ -1,7 +1,10 @@
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
 import { expect, test } from "vitest";
+import { platformSettings } from "../src/identity";
 import { copyMigrations } from "../src/migrations";
 import { platformLayout, stageOrigins } from "../src/stage";
 
@@ -84,4 +87,39 @@ test("Alchemy gets every migration without the Drizzle journal it rejects", asyn
   } finally {
     await rm(target, { recursive: true });
   }
+});
+
+const COMPLETE = {
+  MEMBERS_AUTH_SECRET: "m".repeat(32),
+  ADMIN_AUTH_SECRET: "a".repeat(32),
+  MAIL_SECRET: "s".repeat(32),
+  PASSWORD_PEPPER: "p".repeat(32),
+  GOOGLE_CLIENT_ID: "client",
+  GOOGLE_CLIENT_SECRET: "secret",
+  RESEND_API_KEY: "key",
+  MAIL_FROM: "hello@example.test",
+  ADMIN_EMAIL: "ines@example.test",
+  MAIL_REDIRECT: "inbox@example.test",
+};
+const settings = (stage: string, values: Record<string, string>) =>
+  Effect.runPromise(
+    platformSettings(false, stage, staging.public, "bubblychinese.academy").pipe(
+      Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(values)),
+    ),
+  );
+
+test("staging needs every value and stops without one", async () => {
+  expect((await settings("staging", COMPLETE)).env).toMatchObject({
+    ADMIN_EMAIL: "ines@example.test",
+    MAIL_REDIRECT: "inbox@example.test",
+  });
+  await Promise.all(
+    Object.keys(COMPLETE).map(async (name) => {
+      const { [name]: _missing, ...rest } = COMPLETE as Record<string, string>;
+      await expect(settings("staging", rest)).rejects.toThrow(name);
+    }),
+  );
+  await expect(settings("staging", { ...COMPLETE, PASSWORD_PEPPER: "short" })).rejects.toThrow(
+    /at least 32/u,
+  );
 });

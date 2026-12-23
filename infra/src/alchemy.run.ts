@@ -106,7 +106,7 @@ export const stack = Alchemy.Stack(
 
     const web = yield* Cloudflare.Website.Vite("Web", {
       name: workerName,
-      ...(academy ? localPort(academy.origins.public) : {}),
+      ...localPort(academy.origins.public),
       rootDir: "../apps/web",
       memo: {
         include: ["**/*", "../../packages/*/src/**"],
@@ -121,8 +121,8 @@ export const stack = Alchemy.Stack(
       ...(stageDomain ? { domain: stageDomain } : {}),
       env: {
         STAGE: stage,
-        SITE_URL: siteUrl,
-        VITE_SITE_URL: siteUrl,
+        SITE_URL: academy.origins.public,
+        VITE_SITE_URL: academy.origins.public,
         VITE_APP_URL: appUrl,
         ...(calendlyUrl ? { VITE_CALENDLY_URL: calendlyUrl } : {}),
         ...(calendlyIntroUrl ? { VITE_CALENDLY_INTRO_URL: calendlyIntroUrl } : {}),
@@ -132,7 +132,7 @@ export const stack = Alchemy.Stack(
         ...(inquiryFromEmail ? { INQUIRY_FROM_EMAIL: inquiryFromEmail } : {}),
         ...(inquiryWebhookUrl ? { INQUIRY_WEBHOOK_URL: inquiryWebhookUrl } : {}),
         ...(turnstileSecretKey ? { TURNSTILE_SECRET_KEY: turnstileSecretKey } : {}),
-        ...(academy ? { API: academy.api } : {}),
+        API: academy.api,
       },
     });
 
@@ -140,7 +140,7 @@ export const stack = Alchemy.Stack(
       url: web.url,
       urls: web.urls,
       workerName: web.workerName,
-      ...(academy ? { membersUrl: academy.origins.members } : {}),
+      membersUrl: academy.origins.members,
     };
   }),
 );

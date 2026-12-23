@@ -95,25 +95,24 @@ pnpm --filter @bubblychinese/infra destroy
 
 Remote stages (`plan`, `deploy`, `destroy`) use `Cloudflare.state()` so resource diffs and custom domains persist across CI runs. Local development (`alchemy dev`) automatically uses `Alchemy.localState()` inside `.alchemy/`.
 
-### 7. Student Platform (off by default)
+### 7. Student Platform
 
-The student portal, its private API Worker and the D1 database are created only when the variable `ACADEMY_PLATFORM` is `on` in a GitHub environment. Without it, deployments contain the public website alone. The staff portal is not built yet, so leave this off until it is.
+Every deployment creates the public website, the student portal, its private API Worker and the D1 database. All values below are required unless noted. If one is missing, the deployment stops before it changes anything.
 
 | Name                                                                         | Kind     | Description                                                                                                     |
 | ---------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `ACADEMY_PLATFORM`                                                           | Variable | `on` creates the platform                                                                                       |
 | `MEMBERS_URL`, `ADMIN_URL`                                                   | Variable | Exact portal addresses. Needed only without `CUSTOM_DOMAIN`, which gives `members.` or `staging-members.` hosts |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                   | Both     | One OAuth client per stage. Register `/api/auth/callback/google` on both portal addresses                       |
 | `MAIL_FROM`, `RESEND_API_KEY`                                                | Both     | Verified sender and its Resend key                                                                              |
-| `STAFF_EMAIL`                                                                | Secret   | The administrator to invite while none exists                                                                   |
+| `ADMIN_EMAIL`                                                                | Secret   | Ines's address. The API invites it until the account exists                                                     |
 | `MAIL_REDIRECT`                                                              | Secret   | Staging only and required there. Receives all mail instead of students                                          |
 | `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `PASSWORD_PEPPER` | Secret   | At least 32 characters each, different per stage. Create each with `openssl rand -base64 32`                    |
-| `PASSWORD_PEPPER_PREVIOUS`                                                   | Secret   | The old pepper after a change, until everyone has signed in again                                               |
+| `PASSWORD_PEPPER_PREVIOUS`                                                   | Optional | The old pepper after a change, until everyone has signed in again                                               |
 
 - Back up each `PASSWORD_PEPPER` in a password manager. If it is lost, no password works any more.
 - The API has no public address. Only the sites reach it, through a private binding.
 - Addresses are checked before anything is created. A staging address in production, or the reverse, stops the deployment.
-- Alchemy refuses to delete the production database, so `destroy` fails for production while the platform is on.
+- Alchemy refuses to delete the production database, so `destroy` fails for production.
 - Alchemy applies new files from `apps/api/migrations` before it updates the API. Never edit an applied file.
 
-To run the platform locally, export the same names with test values, set `SITE_URL`, `MEMBERS_URL` and `ADMIN_URL` to three `http://localhost:<port>` addresses, then run `pnpm dev`.
+`pnpm dev` needs none of these values. It runs the public site on port 1337, the student portal on 1338 and a local database, with throwaway secrets. Google sign-in and email do not work locally.
