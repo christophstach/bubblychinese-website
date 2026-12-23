@@ -87,6 +87,19 @@ test("a taken slot answers a repeat-safe write with a conflict", async () => {
   });
 });
 
+test("a held slot can't be changed, only removed and held again", async () => {
+  const db = await database();
+  await db.batch([lesson(db, "a"), slot(db, "a", NOON, 50)]);
+  await expect(
+    db.prepare("UPDATE slots SET starts_at=starts_at+1,ends_at=ends_at+1").run(),
+  ).rejects.toThrow(/immutable slot/u);
+  expect(await db.prepare("SELECT starts_at,ends_at FROM slots").first()).toEqual({
+    starts_at: NOON,
+    ends_at: NOON + 50 * MINUTE,
+  });
+  await db.batch([db.prepare("DELETE FROM slots"), slot(db, "a", NOON + STEP_MS, 50)]);
+});
+
 test("a lesson belongs to exactly one student or contact", async () => {
   const db = await database();
   await expect(lesson(db, "both", { contact_id: "c" }).run()).rejects.toThrow(/lesson_person/u);

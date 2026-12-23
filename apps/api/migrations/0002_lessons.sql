@@ -126,3 +126,8 @@ WHEN EXISTS (SELECT 1 FROM slots s WHERE s.lesson_id<>NEW.lesson_id
   AND (s.series_id IS NULL OR NEW.series_id IS NULL OR s.series_id<>NEW.series_id)
   AND s.starts_at<NEW.ends_at+900000 AND s.ends_at+900000>NEW.starts_at)
 BEGIN SELECT RAISE(ABORT, 'constraint failed: slot taken'); END;
+--> statement-breakpoint
+CREATE TRIGGER slots_fixed BEFORE UPDATE ON slots
+BEGIN
+ SELECT RAISE(ABORT, 'immutable slot');
+END;
