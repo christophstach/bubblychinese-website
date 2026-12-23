@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcademyRouteImport } from './routes/academy'
 import { Route as ActivateRouteImport } from './routes/activate'
+import { Route as HoursRouteImport } from './routes/hours'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as ResetRouteImport } from './routes/reset'
@@ -34,6 +35,11 @@ const AcademyRoute = AcademyRouteImport.update({
 const ActivateRoute = ActivateRouteImport.update({
   id: '/activate',
   path: '/activate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HoursRoute = HoursRouteImport.update({
+  id: '/hours',
+  path: '/hours',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/academy': typeof AcademyRoute
   '/activate': typeof ActivateRoute
+  '/hours': typeof HoursRoute
   '/login': typeof LoginRoute
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
@@ -94,6 +101,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/academy': typeof AcademyRoute
   '/activate': typeof ActivateRoute
+  '/hours': typeof HoursRoute
   '/login': typeof LoginRoute
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
@@ -108,6 +116,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/academy': typeof AcademyRoute
   '/activate': typeof ActivateRoute
+  '/hours': typeof HoursRoute
   '/login': typeof LoginRoute
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
@@ -123,6 +132,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academy'
     | '/activate'
+    | '/hours'
     | '/login'
     | '/recover'
     | '/reset'
@@ -136,6 +146,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academy'
     | '/activate'
+    | '/hours'
     | '/login'
     | '/recover'
     | '/reset'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academy'
     | '/activate'
+    | '/hours'
     | '/login'
     | '/recover'
     | '/reset'
@@ -163,6 +175,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcademyRoute: typeof AcademyRoute
   ActivateRoute: typeof ActivateRoute
+  HoursRoute: typeof HoursRoute
   LoginRoute: typeof LoginRoute
   RecoverRoute: typeof RecoverRoute
   ResetRoute: typeof ResetRoute
@@ -194,6 +207,13 @@ declare module '@tanstack/solid-router' {
       path: '/activate'
       fullPath: '/activate'
       preLoaderRoute: typeof ActivateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hours': {
+      id: '/hours'
+      path: '/hours'
+      fullPath: '/hours'
+      preLoaderRoute: typeof HoursRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -259,6 +279,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcademyRoute: AcademyRoute,
   ActivateRoute: ActivateRoute,
+  HoursRoute: HoursRoute,
   LoginRoute: LoginRoute,
   RecoverRoute: RecoverRoute,
   ResetRoute: ResetRoute,

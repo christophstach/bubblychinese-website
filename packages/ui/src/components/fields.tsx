@@ -92,9 +92,12 @@ export function ChoiceField(props: ChoiceFieldProps) {
   );
 }
 
-export function SubmitButton(props: ParentProps<{ busy: string | false; disabled?: boolean }>) {
+export function SubmitButton(
+  props: ParentProps<{ id?: string; busy: string | false; disabled?: boolean }>,
+) {
   return (
     <button
+      id={props.id}
       type="submit"
       aria-disabled={props.busy === false ? undefined : "true"}
       class={buttonClasses({ size: "md", class: "bc-btn--full" })}

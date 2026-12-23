@@ -1,5 +1,7 @@
 import type {
   AcademySettings,
+  BookingRules,
+  Hours,
   NewPackage,
   Order,
   OrderSummary,
@@ -109,6 +111,30 @@ function readSettings(body: Fields): AcademySettings | null {
     : { timezone, wise, paypal, bank };
 }
 
+function readHours(body: Fields): Hours | null {
+  const [from, to] = [text(body.from), text(body.to)];
+  return from === null || to === null ? null : { from, to };
+}
+function readException(body: Fields): BookingRules["exceptions"][number] | null {
+  const [day, hours] = [text(body.day), readAll(body.hours, readHours)];
+  return day === null || hours === null ? null : { day, hours };
+}
+function readWeek(value: unknown): Hours[][] | null {
+  if (!Array.isArray(value)) return null;
+  const days = value.map((day: unknown) => readAll(day, readHours));
+  return days.every((day) => day !== null) ? days : null;
+}
+function readRules(body: Fields): BookingRules | null {
+  const weekly = readWeek(body.weekly);
+  const exceptions = readAll(body.exceptions, readException);
+  const [zoomUrl, { noticeHours, weeksAhead, cutoffHours }] = [text(body.zoomUrl), body];
+  if (weekly === null || exceptions === null || zoomUrl === null) return null;
+  if (typeof noticeHours !== "number" || typeof weeksAhead !== "number") return null;
+  return typeof cutoffHours === "number"
+    ? { weekly, exceptions, noticeHours, weeksAhead, cutoffHours, zoomUrl }
+    : null;
+}
+
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
 const students = "/api/v1/admin/students";
@@ -164,4 +190,7 @@ export const adminClient = {
   settings: (signal: AbortSignal) => call("/api/v1/admin/academy", readSettings, { signal }),
   saveSettings: (settings: AcademySettings) =>
     send("/api/v1/admin/academy", settings, readSettings, { method: "PATCH" }),
+  hours: (signal: AbortSignal) => call("/api/v1/admin/hours", readRules, { signal }),
+  saveHours: (rules: BookingRules) =>
+    send("/api/v1/admin/hours", rules, readRules, { method: "PATCH" }),
 };

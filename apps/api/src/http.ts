@@ -21,6 +21,7 @@ import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./
 import { addPackage, changePackage, myPackages, studentPackages } from "./packages";
 import { createResetLink } from "./recovery";
 import { report } from "./report";
+import { readRules, saveRules } from "./rules";
 import { principal } from "./session";
 import { readSettings, saveSettings } from "./settings";
 
@@ -143,8 +144,19 @@ const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
     .handle("saveSettings", ({ payload }) => signedIn((env, me) => saveSettings(env, me, payload))),
 );
 
+const rules = HttpApiBuilder.group(AcademyApi, "rules", (handlers) =>
+  handlers
+    .handle("hours", () =>
+      signedIn((env, me) => {
+        requireAdmin(me);
+        return readRules(env);
+      }),
+    )
+    .handle("saveHours", ({ payload }) => signedIn((env, me) => saveRules(env, me, payload))),
+);
+
 const routes = HttpApiBuilder.layer(AcademyApi).pipe(
-  Layer.provide([identity, directory, invitations, guest, orders]),
+  Layer.provide([identity, directory, invitations, guest, orders, rules]),
   Layer.provide(HttpServer.layerServices),
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });

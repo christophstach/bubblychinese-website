@@ -9,3 +9,4 @@ export * from "./constants";
 export * from "./booking";
 export * from "./offers";
 export * from "./orders";
+export * from "./lessons";

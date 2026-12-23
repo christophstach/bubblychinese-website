@@ -13,6 +13,7 @@ const PAGES = [
   "/activate",
   "/recover",
   "/reset",
+  "/hours",
   "/settings",
   "/missing",
 ];

@@ -45,6 +45,7 @@ const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
   admin: [
     { href: "/", label: "Students" },
     { href: "/orders", label: "Orders" },
+    { href: "/hours", label: "Hours" },
     { href: "/settings", label: "Settings" },
   ],
 };

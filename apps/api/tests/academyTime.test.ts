@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isTimezone, lastDayOf, startOfNextDay } from "../src/academyTime";
+import { instantsOf, isTimezone, lastDayOf, startOfNextDay } from "../src/academyTime";
 
 test.each([
   ["Asia/Taipei", "2027-03-15", "2027-03-15T16:00:00Z"],
@@ -28,4 +28,13 @@ test("only real timezones are accepted", () => {
     false,
     false,
   ]);
+});
+
+test.each([
+  ["2027-03-28", "02:30", []],
+  ["2027-10-31", "02:30", ["2027-10-31T00:30:00Z", "2027-10-31T01:30:00Z"]],
+  ["2027-06-01", "10:00", ["2027-06-01T08:00:00Z"]],
+  ["2027-06-01", "24:00", ["2027-06-01T22:00:00Z"]],
+])("in Berlin, %s at %s is %j", (day, time, instants) => {
+  expect(instantsOf(day, time, "Europe/Berlin")).toEqual(instants.map((one) => Date.parse(one)));
 });
