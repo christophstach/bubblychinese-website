@@ -7,6 +7,7 @@ on:
     paths-ignore:
       - .github/workflows/deploy.yml
       - AGENTS.md
+      - DESIGN.md
       - infra/README.md
   workflow_dispatch:
     inputs:
@@ -88,6 +89,9 @@ jobs:
 
       - name: Lint
         run: pnpm lint
+
+      - name: Lint DESIGN.md
+        run: pnpm lint:design
 
       - name: Typecheck
         run: pnpm typecheck
