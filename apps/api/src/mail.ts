@@ -1,4 +1,5 @@
 import type { ApiEnv } from "./index";
+import { report } from "./report";
 import { unseal } from "./secrets";
 
 export interface Message {
@@ -54,7 +55,7 @@ function invitationMessage(env: ApiEnv, to: string, admin: boolean, token: strin
         ? "Set up your admin account for Bubbly Chinese Academy:"
         : "Ines has invited you to the Bubbly Chinese Academy student portal:",
       portal + "/activate#" + token,
-      "Continue with the Google account that uses this email address. The link works once and expires after seven days.",
+      "Choose a password, or continue with the Google account that uses this email address. The link works once and expires after seven days.",
       "If you were not expecting this, you can ignore it.",
     ].join("\n\n"),
   };
@@ -114,7 +115,8 @@ async function deliver(env: ApiEnv, send: SendMail, row: DueRow, lease: string):
         : recoveryMessage(env, to, row.purpose, token),
       row.id,
     );
-  } catch {
+  } catch (error) {
+    report("mail delivery " + row.id, error);
     const minutes = RETRY_MINUTES[row.retries];
     if (minutes === undefined) await finish("failed");
     else

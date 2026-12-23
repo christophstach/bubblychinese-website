@@ -18,6 +18,7 @@ import type { ApiEnv } from "./index";
 import { limit, limitSignIn, limitSource } from "./limits";
 import { methodsOf, requireRecent, setPassword, unlink } from "./methods";
 import { completeRecovery, requestRecovery } from "./recovery";
+import { report } from "./report";
 import { principal } from "./session";
 
 const decodeSignIn = Schema.decodeUnknownSync(SignInSchema);
@@ -119,11 +120,17 @@ async function signInWithPassword(request: Request, env: ApiEnv, portal: Portal)
     password,
   });
   if (response.ok) return noContent(response);
+  if (response.status >= 500) throw new Failure("TemporaryFailure");
   throw new Failure(response.status === 403 ? "Forbidden" : "Unauthenticated");
 }
 
 async function finishGoogle(request: Request, env: ApiEnv, portal: Portal) {
-  const response = await authFor(env, portal).handler(request);
+  const response = await authFor(env, portal)
+    .handler(request)
+    .catch((error: unknown) => {
+      report("return from Google", error);
+      return new Response(null, { status: 500 });
+    });
   if (response.status < 400) return response;
   const body: unknown = await response.json().catch(() => null);
   const code =

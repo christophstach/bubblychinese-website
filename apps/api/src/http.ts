@@ -17,6 +17,7 @@ import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { invitationHistory, issue, revoke } from "./invitations";
 import { createResetLink } from "./recovery";
+import { report } from "./report";
 import { principal } from "./session";
 
 interface CallerInfo {
@@ -35,10 +36,12 @@ const attempt = <A>(operation: (caller: CallerInfo) => Promise<A>) =>
     Effect.flatMap((caller) =>
       Effect.tryPromise({
         try: () => operation(caller),
-        catch: (error) => ({
-          _tag: error instanceof Failure ? error.tag : ("TemporaryFailure" as const),
-          requestId: crypto.randomUUID(),
-        }),
+        catch: (error) => {
+          const requestId = crypto.randomUUID();
+          if (error instanceof Failure) return { _tag: error.tag, requestId };
+          report(new URL(caller.request.url).pathname, error, requestId);
+          return { _tag: "TemporaryFailure" as const, requestId };
+        },
       }),
     ),
   );

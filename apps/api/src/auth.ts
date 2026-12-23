@@ -149,7 +149,8 @@ function createAuth(env: ApiEnv, portal: Portal) {
       cookiePrefix: "__Host-" + portal,
       defaultCookieAttributes: { secure: true, httpOnly: true, sameSite: "lax", path: "/" },
     },
-    onAPIError: { errorURL: origin + "/login" },
+    // Faults are thrown to our own handler. The library would log them with query values.
+    onAPIError: { errorURL: origin + "/login", throw: true },
     rateLimit: { enabled: false },
     telemetry: { enabled: false },
     logger: { disabled: true },

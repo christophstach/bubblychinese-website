@@ -47,18 +47,21 @@ export function stageOrigins(stage: string, config: Configured): Origins {
 // Names and addresses of the private platform. The API is reachable only through bindings.
 export function platformLayout(stage: string, origins: Origins) {
   const suffix = stage === "production" ? "" : `-${stage}`;
+  // Request logs would hold addresses with one-time sign-in codes. Reported errors are still kept.
+  const observability = { enabled: true, logs: { enabled: true, invocationLogs: false } };
   const portal = (site: "members" | "admin") => {
     const host = new URL(origins[site]).hostname;
     const workersDev = host === "localhost" || host.endsWith(".workers.dev");
     return {
       name: `bubblychinese-${site}${suffix}`,
       workersDev,
+      observability,
       ...(workersDev ? {} : { domain: host }),
     };
   };
   return {
     database: `bubblychinese-db${suffix}`,
-    api: { name: `bubblychinese-api${suffix}`, workersDev: false },
+    api: { name: `bubblychinese-api${suffix}`, workersDev: false, observability },
     members: portal("members"),
     admin: portal("admin"),
   };

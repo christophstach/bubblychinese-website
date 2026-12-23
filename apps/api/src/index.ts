@@ -7,6 +7,7 @@ import { caller, InvalidCaller } from "./boundary";
 import { Failure } from "./failure";
 import { handler } from "./http";
 import { prepareRecoveries } from "./recovery";
+import { report } from "./report";
 import { cleanUp, deliverDue, mailer, type MailBinding, type SendMail } from "./mail";
 
 export interface ApiBindings {
@@ -34,9 +35,11 @@ export interface ApiEnv extends ApiBindings {
   now: () => number;
 }
 
-function failureStatus(error: unknown) {
+function failureStatus(request: Request, error: unknown) {
   if (error instanceof InvalidCaller) return 403;
-  return error instanceof Failure ? FAILURE_STATUS[error.tag] : 500;
+  if (error instanceof Failure) return FAILURE_STATUS[error.tag];
+  report(new URL(request.url).pathname, error);
+  return 500;
 }
 
 export async function handle(request: Request, env: ApiEnv): Promise<Response> {
@@ -49,7 +52,7 @@ export async function handle(request: Request, env: ApiEnv): Promise<Response> {
         : await handler(request, env, site),
     );
   } catch (error) {
-    return privateResponse(new Response(null, { status: failureStatus(error) }));
+    return privateResponse(new Response(null, { status: failureStatus(request, error) }));
   }
 }
 

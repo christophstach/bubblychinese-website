@@ -133,3 +133,9 @@ test("staging needs every value and stops without one", async () => {
     /at least 32/u,
   );
 });
+
+test("request addresses stay out of the logs of the private Workers", () => {
+  const { api, members, admin } = platformLayout("production", production);
+  for (const worker of [api, members, admin])
+    expect(worker.observability.logs).toEqual({ enabled: true, invocationLogs: false });
+});
