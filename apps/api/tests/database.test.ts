@@ -1,5 +1,8 @@
 import { expect, test } from "vitest";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
+import type { D1Database } from "@cloudflare/workers-types";
 import { fixture } from "./fixture";
+import { migrate } from "./migrate";
 import { commitOnce } from "../src/operations";
 
 const op = { actor: "actor", action: "claim", target: "s", key: "key", fingerprint: "digest" };
@@ -78,4 +81,25 @@ test("sessions cannot switch audience or reset their creation time", async ({ on
     /immutable/u,
   );
   await expect(f.db.prepare("UPDATE session SET created_at=1").run()).rejects.toThrow(/immutable/u);
+});
+test("the orders migration keeps accounts that already exist", async ({ onTestFinished }) => {
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: "export default {}",
+      d1Databases: ["DB"],
+      compatibilityDate: "2026-12-01",
+    }),
+  );
+  onTestFinished(() => mf.dispose());
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
+  const db: D1Database = await mf.getD1Database("DB");
+  await migrate(db, 0, 1);
+  await db
+    .prepare("INSERT INTO students (id,name,email,created_at) VALUES ('s','Mei','mei@a.test',1)")
+    .run();
+  const before = await db.prepare("SELECT * FROM students").all();
+  await migrate(db, 1);
+  expect((await db.prepare("SELECT * FROM students").all()).results).toEqual(before.results);
+  expect(await db.prepare("SELECT count(*) AS n FROM orders").first("n")).toBe(0);
 });

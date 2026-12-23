@@ -356,6 +356,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@bubblychinese/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@bubblychinese/site-api':
         specifier: workspace:*
         version: link:../../packages/site-api

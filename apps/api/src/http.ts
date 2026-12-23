@@ -1,4 +1,4 @@
-import type { Me, Portal } from "@bubblychinese/contracts";
+import type { Me, Portal, Site } from "@bubblychinese/contracts";
 import { AcademyApi } from "@bubblychinese/contracts";
 import { Context, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
@@ -10,20 +10,24 @@ import {
   listStudents,
   memberProfile,
   readStudent,
+  requireAdmin,
   searchContacts,
 } from "./directory";
 import { exchange } from "./attempts";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { invitationHistory, issue, revoke } from "./invitations";
+import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
+import { addPackage, changePackage, myPackages, studentPackages } from "./packages";
 import { createResetLink } from "./recovery";
 import { report } from "./report";
 import { principal } from "./session";
+import { readSettings, saveSettings } from "./settings";
 
 interface CallerInfo {
   request: Request;
   env: ApiEnv;
-  portal: Portal;
+  site: Site;
   cookies: string[];
 }
 
@@ -46,9 +50,15 @@ const attempt = <A>(operation: (caller: CallerInfo) => Promise<A>) =>
     ),
   );
 
+// The website has no accounts. Its requests end here even if a route is opened by mistake.
+function portalOf({ site }: CallerInfo): Portal {
+  if (site === "public") throw new Failure("Forbidden");
+  return site;
+}
+
 const signedIn = <A>(operation: (env: ApiEnv, me: Me) => Promise<A>) =>
-  attempt(async ({ request, env, portal }) =>
-    operation(env, await principal(request, env, portal)),
+  attempt(async (caller) =>
+    operation(caller.env, await principal(caller.request, caller.env, portalOf(caller))),
   );
 
 const identity = HttpApiBuilder.group(AcademyApi, "identity", (handlers) =>
@@ -89,25 +99,61 @@ const invitations = HttpApiBuilder.group(AcademyApi, "invitations", (handlers) =
       signedIn((env, me) => revoke(env, me, params.id, payload.reason, headers["idempotency-key"])),
     )
     .handle("exchange", ({ payload }) =>
-      attempt(async ({ request, env, portal, cookies }) => {
-        const result = await exchange(env, request, portal, payload.token);
+      attempt(async (caller) => {
+        const { request, env, cookies } = caller;
+        const result = await exchange(env, request, portalOf(caller), payload.token);
         cookies.push(result.cookie);
         return result.exchange;
       }),
     ),
 );
 
+const guest = HttpApiBuilder.group(AcademyApi, "guest", (handlers) =>
+  handlers.handle("placeOrder", ({ payload, headers }) =>
+    attempt(({ request, env }) => placeOrder(request, env, payload, headers["idempotency-key"])),
+  ),
+);
+
+const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
+  handlers
+    .handle("orders", () => signedIn((env, me) => listOrders(env, me)))
+    .handle("order", ({ params }) => signedIn((env, me) => readOrder(env, me, params.id)))
+    .handle("confirmOrder", ({ params, payload, headers }) =>
+      signedIn((env, me) => confirmOrder(env, me, params.id, payload, headers["idempotency-key"])),
+    )
+    .handle("cancelOrder", ({ params, payload, headers }) =>
+      signedIn((env, me) =>
+        cancelOrder(env, me, params.id, payload.reason, headers["idempotency-key"]),
+      ),
+    )
+    .handle("myPackages", () => signedIn((env, me) => myPackages(env, me)))
+    .handle("packages", ({ params }) => signedIn((env, me) => studentPackages(env, me, params.id)))
+    .handle("addPackage", ({ params, payload, headers }) =>
+      signedIn((env, me) => addPackage(env, me, params.id, payload, headers["idempotency-key"])),
+    )
+    .handle("changePackage", ({ params, payload, headers }) =>
+      signedIn((env, me) => changePackage(env, me, params.id, payload, headers["idempotency-key"])),
+    )
+    .handle("settings", () =>
+      signedIn((env, me) => {
+        requireAdmin(me);
+        return readSettings(env);
+      }),
+    )
+    .handle("saveSettings", ({ payload }) => signedIn((env, me) => saveSettings(env, me, payload))),
+);
+
 const routes = HttpApiBuilder.layer(AcademyApi).pipe(
-  Layer.provide([identity, directory, invitations]),
+  Layer.provide([identity, directory, invitations, guest, orders]),
   Layer.provide(HttpServer.layerServices),
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
 
-export async function handler(request: Request, env: ApiEnv, portal: Portal): Promise<Response> {
+export async function handler(request: Request, env: ApiEnv, site: Site): Promise<Response> {
   const cookies: string[] = [];
   const response = await effectHandler(
     request,
-    Context.make(Caller, { request, env, portal, cookies }),
+    Context.make(Caller, { request, env, site, cookies }),
   );
   for (const cookie of cookies) response.headers.append("set-cookie", cookie);
   return response;

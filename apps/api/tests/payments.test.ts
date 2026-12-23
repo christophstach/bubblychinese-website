@@ -1,0 +1,163 @@
+import { LessonPackageSchema } from "@bubblychinese/contracts";
+import { Schema } from "effect";
+import { expect, test } from "vitest";
+import { packagesOf } from "../src/packages";
+import { BUYER, RECEIPT, shop } from "./shop";
+
+const confirmed = Schema.decodeUnknownSync(Schema.Struct({ studentId: Schema.String }));
+const lessonPackages = Schema.decodeUnknownSync(Schema.Array(LessonPackageSchema));
+
+test("confirming a payment adds the student, the payment and the lessons", async () => {
+  const { f, ines, place, list } = await shop();
+  const order = await place();
+  const answer = await ines("/admin/orders/" + order.id + "/confirm", "POST", RECEIPT);
+  expect(answer.status).toBe(200);
+  const { studentId } = confirmed(await answer.json());
+  expect(await (await ines("/admin/students/" + studentId)).json()).toMatchObject({
+    name: "Lena Koch",
+    email: "Lena@Example.test",
+    status: "pending",
+  });
+  expect(await (await ines("/admin/students/" + studentId + "/packages")).json()).toEqual([
+    {
+      id: expect.any(String) as unknown,
+      reference: order.reference,
+      granted: 10,
+      available: 10,
+      startsOn: "2027-01-05",
+      lastDay: "2027-03-15",
+      expired: false,
+    },
+  ]);
+  expect((await list())[0]?.state).toBe("paid");
+  const payment = await f.db.prepare("SELECT * FROM payments").first();
+  expect(payment).toMatchObject({ amount_cents: 40_000, currency: "USD", method: "wise" });
+  const expiry = await f.db.prepare("SELECT expires_at FROM packages").first("expires_at");
+  // Midnight in Taipei after 15 March.
+  expect(expiry).toBe(Date.parse("2027-03-15T16:00:00Z"));
+});
+
+test("two confirmations at once grant the lessons once", async () => {
+  const { ines, place, count } = await shop();
+  const order = await place();
+  const confirm = (key?: string) =>
+    ines("/admin/orders/" + order.id + "/confirm", "POST", RECEIPT, key);
+  const answers = await Promise.all([confirm("same-key-1"), confirm("same-key-1"), confirm()]);
+  const good = answers.filter((answer) => answer.status === 200);
+  const bodies = new Set(await Promise.all(good.map((answer) => answer.text())));
+  expect(bodies.size).toBe(1);
+  expect(answers.every((answer) => [200, 409].includes(answer.status))).toBe(true);
+  expect((await confirm()).status).toBe(409);
+  const counts = await Promise.all(
+    ["payments", "packages", "credit_entries"].map((table) => count(table)),
+  );
+  expect(counts).toEqual([1, 1, 1]);
+  expect(await count("students")).toBe(3);
+});
+
+test("Ines can choose an existing student, who then sees the lessons", async () => {
+  const { f, ines, mei, place } = await shop();
+  const order = await place({ ...BUYER, email: "S-Mei@example.test" });
+  expect(await (await ines("/admin/orders/" + order.id)).json()).toMatchObject({
+    matches: [{ id: "s-mei", name: "Test", status: "active" }],
+  });
+  expect(await (await mei("/member/packages")).json()).toEqual([]);
+  const receipt = { ...RECEIPT, studentId: "s-mei" };
+  expect((await ines("/admin/orders/" + order.id + "/confirm", "POST", receipt)).status).toBe(200);
+  expect(await (await mei("/member/packages")).json()).toMatchObject([{ available: 10 }]);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM students").first("n")).toBe(2);
+});
+
+test("a refused confirmation leaves nothing behind", async () => {
+  const { f, ines, place, count } = await shop();
+  await f.db.prepare("UPDATE students SET status='suspended' WHERE id='s-tom'").run();
+  const order = await place();
+  const confirm = (change: object) =>
+    ines("/admin/orders/" + order.id + "/confirm", "POST", { ...RECEIPT, ...change });
+  const answers = await Promise.all([
+    confirm({ studentId: "s-tom" }),
+    confirm({ studentId: "nobody" }),
+    confirm({ amountCents: 0 }),
+    confirm({ amountCents: 1.5 }),
+    confirm({ startsOn: "2027-02-30" }),
+    confirm({ currency: "usd" }),
+  ]);
+  expect(answers.map((answer) => answer.status)).toEqual([409, 409, 400, 400, 400, 400]);
+  await f.db.prepare("ALTER TABLE credit_entries RENAME TO away").run();
+  expect((await confirm({})).status).toBe(503);
+  await f.db.prepare("ALTER TABLE away RENAME TO credit_entries").run();
+  expect(
+    await Promise.all(["payments", "packages", "students"].map((table) => count(table))),
+  ).toEqual([0, 0, 2]);
+  expect((await confirm({})).status).toBe(200);
+});
+
+test("a cancelled order can't be paid and a paid one can't be cancelled", async () => {
+  const { ines, place, count } = await shop();
+  const [first, second] = [await place(), await place()];
+  const cancel = (id: string) =>
+    ines("/admin/orders/" + id + "/cancel", "POST", { reason: "Changed their mind" });
+  const confirm = (id: string) => ines("/admin/orders/" + id + "/confirm", "POST", RECEIPT);
+  expect(await (await cancel(first.id)).json()).toMatchObject({ state: "cancelled" });
+  expect((await confirm(first.id)).status).toBe(409);
+  expect((await confirm(second.id)).status).toBe(200);
+  expect((await cancel(second.id)).status).toBe(409);
+  expect((await confirm("missing")).status).toBe(404);
+  expect(await count("packages")).toBe(1);
+});
+
+test("Ines enters an existing student's lessons and corrects them with a reason", async () => {
+  const { f, ines, mei } = await shop();
+  const opening = {
+    lessons: 5,
+    startsOn: "2026-12-01",
+    lastDay: "2027-06-30",
+    reason: "Bought before",
+  };
+  const path = "/admin/students/s-mei/packages";
+  const [added] = lessonPackages(await (await ines(path, "POST", opening)).json());
+  const change = (body: object) =>
+    ines("/admin/packages/" + added?.id + "/change", "POST", {
+      lessons: 0,
+      lastDay: "2027-06-30",
+      reason: "Agreed",
+      ...body,
+    });
+  // Both would fit alone. Together they would take more than there is.
+  const race = await Promise.all([change({ lessons: -3 }), change({ lessons: -3 })]);
+  expect(race.map((answer) => answer.status).toSorted((a, b) => a - b)).toEqual([200, 409]);
+  expect((await change({ lessons: 1, lastDay: "2027-07-31" })).status).toBe(200);
+  expect(await (await mei("/member/packages")).json()).toMatchObject([
+    { reference: null, granted: 5, available: 3, lastDay: "2027-07-31" },
+  ]);
+  const refused = await Promise.all([
+    change({ lessons: 1, reason: "" }),
+    change({ lessons: 0, lastDay: "2027-07-31" }),
+    change({ lastDay: "2026-11-30" }),
+    ines(path, "POST", { ...opening, lastDay: "2026-11-30" }),
+    ines("/admin/students/nobody/packages", "POST", opening),
+    mei(path, "POST", opening),
+  ]);
+  expect(refused.map((answer) => answer.status)).toEqual([400, 400, 400, 400, 404, 403]);
+  await expect(f.db.prepare("DELETE FROM credit_entries").run()).rejects.toThrow(/immutable/u);
+  await expect(f.db.prepare("UPDATE credit_entries SET lessons=9").run()).rejects.toThrow(
+    /immutable/u,
+  );
+});
+
+test("lessons stop counting right after midnight in Ines's timezone", async () => {
+  const { f, ines } = await shop();
+  const today = new Date(f.env.now()).toISOString().slice(0, 10);
+  await ines("/admin/students/s-tom/packages", "POST", {
+    lessons: 2,
+    startsOn: "2026-01-01",
+    lastDay: today,
+    reason: "Bought before",
+  });
+  const end = Number(await f.db.prepare("SELECT expires_at FROM packages").first("expires_at"));
+  const expired = async () => (await packagesOf(f.env, "s-tom")).map((entry) => entry.expired);
+  f.advance(end - f.env.now() - 1);
+  expect(await expired()).toEqual([false]);
+  f.advance(1);
+  expect(await expired()).toEqual([true]);
+});

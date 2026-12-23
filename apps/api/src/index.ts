@@ -45,9 +45,8 @@ function failureStatus(request: Request, error: unknown) {
 export async function handle(request: Request, env: ApiEnv): Promise<Response> {
   try {
     const site = caller(request, env.ORIGINS);
-    if (site === "public") return privateResponse(new Response(null, { status: 404 }));
     return privateResponse(
-      new URL(request.url).pathname.startsWith("/api/auth/")
+      site !== "public" && new URL(request.url).pathname.startsWith("/api/auth/")
         ? await authRoute(request, env, site)
         : await handler(request, env, site),
     );

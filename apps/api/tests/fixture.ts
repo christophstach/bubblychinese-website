@@ -1,4 +1,4 @@
-import type { Portal, Role } from "@bubblychinese/contracts";
+import type { Role, Site } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { migrate } from "./migrate";
@@ -48,7 +48,7 @@ export async function fixture(nowMs = Date.now()) {
       advance: (ms: number) => {
         time += ms;
       },
-      request: (path: string, init?: RequestInit, portal: Portal = "members") => {
+      request: (path: string, init?: RequestInit, portal: Site = "members") => {
         const origin = env.ORIGINS[portal];
         const request = new Request(new URL(path, origin), init);
         request.headers.set("x-academy-site", portal);
