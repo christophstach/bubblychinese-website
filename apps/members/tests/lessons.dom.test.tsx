@@ -32,6 +32,7 @@ const lesson = (change: Partial<Lesson> = {}): Lesson => {
     outcome: null,
     changing: null,
     seriesId: null,
+    covered: "package",
     outstanding: false,
     freeUntil: startsAt - 24 * HOUR,
     zoomUrl: "https://zoom.example.test/j/1",
@@ -468,7 +469,7 @@ test("without lessons, a student who needs a package gets the way to one and no 
 test("without lessons, a student who may pay later books, and is told about the payment", async () => {
   routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
   routes.set(TERMS, json({ ...terms, needsPackage: false }));
-  routes.set(BOOK, json([lesson({ outstanding: true })]));
+  routes.set(BOOK, json([lesson({ covered: null, outstanding: true })]));
   render(() => <BookLesson />);
   expect(await screen.findByText(/You have no lessons left/u)).toHaveTextContent(/pay later/u);
   await chooseTime();
@@ -591,7 +592,13 @@ test("lessons show what is coming, then what was", async () => {
     json([
       lesson({ id: "next" }),
       lesson({ id: "wait", startsAt: TUESDAY + 24 * HOUR, state: "holding", zoomUrl: null }),
-      lesson({ id: "moving", startsAt: TUESDAY + 48 * HOUR, changing: "move", outstanding: true }),
+      lesson({
+        id: "moving",
+        startsAt: TUESDAY + 48 * HOUR,
+        changing: "move",
+        covered: null,
+        outstanding: true,
+      }),
       lesson({ id: "leaving", startsAt: TUESDAY + 72 * HOUR, changing: "cancel" }),
       lesson({ id: "off", startsAt: TUESDAY + 96 * HOUR, state: "cancelled", zoomUrl: null }),
       ...(["attended", "missed", null] as const).map((outcome, index) =>
@@ -755,6 +762,34 @@ test("at the last free moment the lesson comes back", async () => {
   expect(sent(CANCEL).body).toEqual({ acceptLate: false });
   vi.mocked(Date.now).mockRestore();
 });
+
+test.each([
+  [
+    "payment",
+    "You paid for this lesson separately. Ines sees that you cancelled and arranges the rest with you.",
+  ],
+  ["waiver", null],
+  [null, null],
+] as const)(
+  "a lesson covered by %s doesn't claim to go back into a package",
+  async (covered, text) => {
+    const single = lesson({ covered, outstanding: covered === null });
+    routes.set(LESSONS, json([single]));
+    render(() => <MyLessons />);
+    await press(/^Cancel/u);
+    const offer = await screen.findByText(/^Cancelling is free until/u);
+    expect(offer).not.toHaveTextContent(/package/u);
+    if (text === null) expect(offer).not.toHaveTextContent(/paid/u);
+    else expect(offer).toHaveTextContent(text);
+    const gone = { ...single, state: "cancelled" as const, outstanding: false, zoomUrl: null };
+    routes.set(CANCEL, json(gone));
+    routes.set(LESSONS, json([gone]));
+    await press("Cancel lesson");
+    const done = await screen.findByRole("status");
+    expect(done).toHaveTextContent(/^Lesson cancelled/u);
+    expect(done).not.toHaveTextContent(/package/u);
+  },
+);
 
 test("a late cancellation asks first and then uses the lesson", async () => {
   vi.setSystemTime(TUESDAY - 24 * HOUR + 1);

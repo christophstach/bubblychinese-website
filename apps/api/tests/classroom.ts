@@ -1,4 +1,11 @@
-import { LessonSchema, type BookingRules, type Lesson } from "@bubblychinese/contracts";
+import {
+  AdminLessonSchema,
+  LessonSchema,
+  TodaySchema,
+  type AdminLesson,
+  type BookingRules,
+  type Lesson,
+} from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Schema } from "effect";
 import { onTestFinished, vi } from "vitest";
@@ -18,6 +25,10 @@ export const ZOOM = "https://zoom.example.test/ines";
 
 export const readLesson = Schema.decodeUnknownSync(LessonSchema);
 export const readList = Schema.decodeUnknownSync(Schema.Array(LessonSchema));
+
+export const readAdminLesson = Schema.decodeUnknownSync(AdminLessonSchema);
+const readAdminList = Schema.decodeUnknownSync(Schema.Array(AdminLessonSchema));
+const readToday = Schema.decodeUnknownSync(TodaySchema);
 
 // Waits for something before each commit. Returns how to stop that.
 export function holdCommits(f: Fixture, wait: () => Promise<void>): () => void {
@@ -145,3 +156,131 @@ export async function classroom({ connected = true } = {}) {
 }
 export const statuses = (answers: Response[]) =>
   answers.map(({ status }) => status).toSorted((a, b) => a - b);
+
+// Status and warnings of an answer.
+export async function verdict(answer: Response): Promise<unknown[]> {
+  const body: unknown = answer.ok ? {} : await answer.json();
+  const warned = typeof body === "object" && body !== null && "warnings" in body;
+  return warned ? [answer.status, body.warnings] : [answer.status];
+}
+
+// The classroom from Ines's side.
+export async function office() {
+  const c = await classroom();
+  const { ines } = c;
+  const post = (path: string, body: object, key?: string) =>
+    ines("/admin" + path, "POST", body, key);
+  const run = (sql: string, ...values: (string | number | null)[]) =>
+    c.f.db
+      .prepare(sql)
+      .bind(...values)
+      .run();
+  // A lesson as Task 8 or an earlier day would have left it, without its event.
+  const put = async (
+    id: string,
+    startsAt: number,
+    {
+      kind = "lesson",
+      who = "s-mei",
+      state = "booked",
+      outcome = null,
+    }: { kind?: string; who?: string; state?: string; outcome?: string | null } = {},
+  ) => {
+    const length = (kind === "call" ? 30 : 50) * MINUTE;
+    const student = who.startsWith("s-");
+    await run(
+      `INSERT INTO lessons (id,kind,student_id,contact_id,starts_at,ends_at,timezone,cutoff_hours,
+         payment_method,goals,event_id,state,outcome,created_at)
+       VALUES (?,?,?,?,?,?,'Europe/Berlin',24,?,?,?,?,?,0)`,
+      id,
+      kind,
+      student ? who : null,
+      student ? null : who,
+      startsAt,
+      startsAt + length,
+      kind === "trial" ? "wise" : null,
+      student ? null : "Order food",
+      "event" + id,
+      state,
+      outcome,
+    );
+    if (state === "booked" || state === "holding")
+      await run(
+        "INSERT INTO slots (lesson_id,starts_at,ends_at) VALUES (?,?,?)",
+        id,
+        startsAt,
+        startsAt + length,
+      );
+  };
+  return {
+    ...c,
+    post,
+    run,
+    put,
+    get: (path: string) => ines("/admin" + path),
+    // Lets time pass, but not for the sessions. Ines's wouldn't last a day.
+    until: async (moment: number) => {
+      c.f.advance(moment - c.f.env.now());
+      // Sessions can't be changed, so each is replaced by a younger one with the same token.
+      const sessions = await c.rows("SELECT * FROM session");
+      await c.f.db.batch([
+        c.f.db.prepare("DELETE FROM session"),
+        ...sessions.map((session) =>
+          c.f.db
+            .prepare(
+              `INSERT INTO session (id,expires_at,token,created_at,updated_at,user_id,audience)
+               VALUES (?,?,?,?,?,?,?)`,
+            )
+            .bind(
+              ...["id", "expires_at", "token"].map((column) => session[column]),
+              moment,
+              ...["updated_at", "user_id", "audience"].map((column) => session[column]),
+            ),
+        ),
+      ]);
+    },
+    bookFor: (startsAt: number, acceptedWarnings: string[] = [], student = "s-mei", key?: string) =>
+      post(
+        "/students/" + student + "/lessons",
+        { timezone: "Europe/Berlin", weekly: null, starts: [startsAt], acceptedWarnings },
+        key,
+      ),
+    moveFor: (
+      id: string,
+      startsAt: number,
+      acceptedWarnings: string[] = [],
+      reason: string | null = null,
+      key?: string,
+    ) => post("/lessons/" + id + "/move", { startsAt, acceptedWarnings, reason }, key),
+    cancelFor: (id: string, useLesson = false, key?: string) =>
+      post("/lessons/" + id + "/cancel", { reason: "Agreed by phone", useLesson }, key),
+    mark: (id: string, outcome: string, key?: string) =>
+      post("/lessons/" + id + "/mark", { outcome }, key),
+    settle: (id: string, settlement: object, key?: string) =>
+      post("/lessons/" + id + "/settle", settlement, key),
+    resolve: (id: string, doubt: { job: string; answer: string } | null = null, key?: string) =>
+      post("/attention/" + id + "/resolve", { doubt }, key),
+    lessonOf: async (id: string): Promise<AdminLesson> =>
+      readAdminLesson(await (await ines("/admin/lessons/" + id)).json()),
+    today: async () => readToday(await (await ines("/admin/today")).json()),
+    entries: () =>
+      c.rows(
+        "SELECT package_id,kind,lessons FROM credit_entries WHERE kind<>'grant' ORDER BY rowid",
+      ),
+    concerns: () => c.rows("SELECT kind,lesson_id FROM attention WHERE resolved_at IS NULL"),
+  };
+}
+export const firstLesson = async (answer: Response): Promise<AdminLesson> => {
+  if (answer.status !== 200) throw new Error("Booking answered " + answer.status);
+  const [lesson] = readAdminList(await answer.json());
+  if (!lesson) throw new Error("The lesson is missing");
+  return lesson;
+};
+export const PAYMENT = {
+  kind: "payment",
+  amountCents: 4500,
+  currency: "USD",
+  method: "wise",
+  receivedOn: "2027-01-04",
+};
+export const WAIVER = { kind: "waiver", reason: "Ines was ill last time" };

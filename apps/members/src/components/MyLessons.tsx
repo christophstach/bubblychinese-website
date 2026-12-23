@@ -158,8 +158,8 @@ export function MyLessons() {
               close(row.lesson, "cancel");
             }}
             onCancelled={(lesson) => {
-              const { kind, outstanding } = row.lesson;
-              finish({ kind: "cancel", lesson, fromPackage: kind === "lesson" && !outstanding });
+              const fromPackage = row.lesson.covered === "package";
+              finish({ kind: "cancel", lesson, fromPackage });
             }}
           />
         </Match>

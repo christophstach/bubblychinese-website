@@ -1,16 +1,18 @@
 import {
   GAP_MS,
   LESSON_MINUTES,
+  STEP_MS,
   type BookingRules,
   type LessonKind,
   type Range,
+  type Warning,
 } from "@bubblychinese/contracts";
 import { spanOf } from "./academyTime";
 import { openHours, possibleStarts } from "./availability";
 import { openCalendar } from "./calendar/connection";
 import { CalendarError, type Calendar, type GoogleEvent } from "./calendar/google";
 import { eventOf, placeOf } from "./calendar/writes";
-import { Failure } from "./failure";
+import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
 import { readRules } from "./rules";
 import { readSettings } from "./settings";
@@ -86,7 +88,7 @@ async function takenNear(
   academy: Academy,
   open: Range,
   moving?: string,
-): Promise<Range[]> {
+): Promise<{ lessons: Range[]; busy: Range[] }> {
   const range = { from: open.from - GAP_MS, to: open.to + GAP_MS };
   const [slots, busy] = await Promise.all([
     // No slot is a day long, so the index narrows the search from both sides.
@@ -100,7 +102,7 @@ async function takenNear(
       ? academy.calendar.busy(range)
       : busyExcept(env, academy.calendar, range, moving),
   ]);
-  return [...slots.results, ...busy];
+  return { lessons: slots.results, busy };
 }
 
 // Ranges of possible starts within a range. The time of a lesson that moves doesn't count as taken.
@@ -114,8 +116,13 @@ export async function freeTimes(
   const open = openFor(env, academy, kind, range);
   const [first, last] = [open[0], open.at(-1)];
   if (!first || !last) return [];
-  const taken = await takenNear(env, academy, { from: first.from, to: last.to }, moving);
-  return possibleStarts(open, taken, LESSON_MINUTES[kind]);
+  const { lessons, busy } = await takenNear(
+    env,
+    academy,
+    { from: first.from, to: last.to },
+    moving,
+  );
+  return possibleStarts(open, [...lessons, ...busy], LESSON_MINUTES[kind]);
 }
 
 // Validation: this start is never offered. Conflict: something else is there by now.
@@ -130,6 +137,38 @@ export async function requireFree(
   const open = openFor(env, academy, kind, start);
   if (possibleStarts(open, [], LESSON_MINUTES[kind]).length === 0) throw new Failure("Validation");
   const lesson = { from: startsAt, to: startsAt + lengthOf(kind) };
-  const taken = await takenNear(env, academy, lesson, moving);
-  if (possibleStarts(open, taken, LESSON_MINUTES[kind]).length === 0) throw new Failure("Conflict");
+  const { lessons, busy } = await takenNear(env, academy, lesson, moving);
+  if (possibleStarts(open, [...lessons, ...busy], LESSON_MINUTES[kind]).length === 0)
+    throw new Failure("Conflict");
 }
+
+// Like requireFree, but for Ines. What she may overrule is returned instead of refused. She can't
+// overrule another lesson, and nothing starts in the past or off the five-minute steps.
+export async function warningsAt(
+  env: ApiEnv,
+  academy: Academy,
+  kind: LessonKind,
+  startsAt: number,
+  moving?: string,
+): Promise<Warning[]> {
+  if (startsAt <= env.now() || startsAt % STEP_MS !== 0) throw new Failure("Validation");
+  const { rules, timezone } = academy;
+  const lesson = { from: startsAt, to: startsAt + lengthOf(kind) };
+  const fits = (open: readonly Range[], taken: readonly Range[]) =>
+    possibleStarts(open, taken, LESSON_MINUTES[kind]).length > 0;
+  const { lessons, busy } = await takenNear(env, academy, lesson, moving);
+  if (!fits([lesson], lessons)) throw new Failure("Conflict");
+  const checks: [Warning, boolean][] = [
+    ["outside-hours", !fits(openHours(rules, timezone, lesson), [])],
+    ["notice", startsAt < env.now() + rules.noticeHours * HOUR_MS],
+    ["horizon", startsAt > lastStart(env, rules)],
+    ["appointment", !fits([lesson], busy)],
+  ];
+  return checks.filter(([, applies]) => applies).map(([warning]) => warning);
+}
+
+// All warnings or none, so that Ines confirms once and never something she hasn't seen.
+export function requireAccepted(warnings: Warning[], accepted: readonly Warning[]): void {
+  if (warnings.some((warning) => !accepted.includes(warning))) throw new Unconfirmed(warnings);
+}
+export const despite = (warnings: readonly Warning[]): string => "despite: " + warnings.join(", ");

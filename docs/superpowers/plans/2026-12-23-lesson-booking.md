@@ -266,9 +266,9 @@ type Settlement =
 today(env: ApiEnv, actor: Me): Promise<{ lessons; toMark; unpaidTrials; outstanding; suspended; attention }> // lists
 ```
 
-Endpoints under `/api/v1/admin/`: `GET today`, `GET lessons?from&to`, `GET lessons/:id`, `POST students/:id/lessons` with `Booking & { acceptWarnings: boolean }`, `POST lessons/:id/{move,cancel,mark,settle}`, `POST attention/:id/resolve`.
+Endpoints under `/api/v1/admin/`: `GET today`, `GET lessons?from&to`, `GET lessons/:id`, `POST students/:id/lessons` with `Booking & { acceptedWarnings: Warning[] }`, `POST lessons/:id/{move,cancel,mark,settle}`, `POST attention/:id/resolve`.
 
-- [ ] **Step 1:** Write failing tests for booking for a student: outside hours, notice or horizon, over a personal appointment, or without a lesson left answers 409 until `acceptWarnings` is true; within 15 minutes of another lesson is refused even then; suspended students are refused.
+- [ ] **Step 1:** Write failing tests for booking for a student: outside hours, notice or horizon, over a personal appointment, or without a lesson left answers 409 with every warning that applies until `acceptedWarnings` names them all; within 15 minutes of another lesson is refused even then; suspended students are refused.
 - [ ] **Step 2:** Write failing tests for attendance: a future lesson can't be marked; attended and missed both use the reserved lesson once; changing one into the other changes no balance; unmarked lessons stay reserved after the package expires.
 - [ ] **Step 3:** Write failing tests for cancelling and settling: Ines's cancellation gives the lesson back unless she chooses to use it, always with a reason; each outstanding lesson and trial can be settled once; a package must be valid on the lesson's date; a paid lesson that is cancelled raises `paid-cancellation`.
 - [ ] **Step 4:** Implement the API and the pages. **Today** lists today's lessons, lessons to mark, unpaid trials, outstanding lessons, upcoming lessons of suspended students, items needing attention and waiting orders. Empty groups are hidden.
@@ -302,7 +302,7 @@ export interface PlannedDate { day: string; startsAt: number | null; choices: nu
 expandWeekly(weekly: Weekly, timezone: string): { day: string; instants: number[] }[]
 planSeries(env: ApiEnv, studentId: string, timezone: string, weekly: Weekly): Promise<PlannedDate[]>
 seriesEvents(lessons: readonly Lesson[], weekly: Weekly): GoogleEvent[] // the repeating event first
-changeRest(env: ApiEnv, actor: Me, lessonId: string, input: Booking & { acceptWarnings: boolean; reason: string }, key: string): Promise<Lesson[]>
+changeRest(env: ApiEnv, actor: Me, lessonId: string, input: Booking & { acceptedWarnings: Warning[]; reason: string }, key: string): Promise<Lesson[]>
 ```
 
 Endpoints: `POST member/lessons/plan`, `POST admin/students/:id/lessons/plan`, `POST admin/lessons/:id/rest`.

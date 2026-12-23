@@ -1,16 +1,8 @@
+import type { Attention } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type { ApiEnv } from "./index";
 
-export type AttentionKind =
-  | "failed-booking"
-  | "failed-move"
-  | "unclear-event"
-  | "paid-cancellation"
-  | "overlap"
-  | "moved-in-google"
-  | "deleted-in-google"
-  | "declined"
-  | "calendar-unreachable";
+export type AttentionKind = Attention["kind"];
 
 // Puts something on Ines's list. What is listed and still open stays as it is.
 export const raise = (
@@ -23,6 +15,26 @@ export const raise = (
     `INSERT INTO attention (id,kind,lesson_id,details,seen_at) VALUES (?,?,?,?,?)
      ON CONFLICT DO NOTHING`,
   ).bind(crypto.randomUUID(), kind, lessonId, details, env.now());
+
+// Belongs into the commit of a cancellation. Raises nothing unless the lesson was paid by itself.
+export const raisePaidCancellation = (
+  env: ApiEnv,
+  lessonId: string,
+  used: boolean,
+): D1PreparedStatement =>
+  env.DB.prepare(
+    `INSERT INTO attention (id,kind,lesson_id,details,seen_at)
+     SELECT ?1,'paid-cancellation',?2,?3,?4
+     WHERE EXISTS (SELECT 1 FROM settlements WHERE lesson_id=?2 AND kind='payment')
+     ON CONFLICT DO NOTHING`,
+  ).bind(
+    crypto.randomUUID(),
+    lessonId,
+    used
+      ? "This lesson was paid separately, then cancelled and used up. Usually the payment stays."
+      : "This lesson was paid separately and is cancelled. Agree on what happens to the payment.",
+    env.now(),
+  );
 
 // Closes the entry about an unclear event of this lesson, or of all lessons in the event whose Zoom
 // link was just written. It stays open while another job of the lesson is unclear, or its link was

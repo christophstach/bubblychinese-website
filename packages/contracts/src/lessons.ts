@@ -1,9 +1,10 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { MAX_SERIES } from "./booking";
-import { IdempotencyHeaders } from "./directory";
+import { MAX_SERIES, WARNINGS } from "./booking";
+import { IdempotencyHeaders, Reason } from "./directory";
 import { ApiErrors } from "./errors";
-import { DaySchema } from "./orders";
+import { PAYMENT_METHODS } from "./offers";
+import { DaySchema, ReceiptSchema } from "./orders";
 
 // A time on Ines's clock. "24:00" is the midnight that ends the day.
 const clock = Schema.String.check(Schema.isPattern(/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/u));
@@ -108,7 +109,10 @@ export const LessonSchema = Schema.Struct({
   // Set while Google hasn't confirmed this change yet.
   changing: Schema.NullOr(Schema.Literals(["move", "cancel"])),
   seriesId: Schema.NullOr(Schema.String),
-  // Without a package, and not settled in another way.
+  // What pays for it, or did before it was cancelled. Only a lesson from a package goes back into
+  // one. Null: nothing yet, or a free call.
+  covered: Schema.NullOr(Schema.Literals(["package", "payment", "waiver"])),
+  // A lesson or trial that nothing covers yet although it has to be paid.
   outstanding: Schema.Boolean,
   // The last moment at which a move or cancellation is free.
   freeUntil: Schema.Finite,
@@ -173,5 +177,169 @@ export const LessonGroup = HttpApiGroup.make("lessons").add(
     payload: Schema.Struct({ acceptLate: Schema.Boolean }),
     success: LessonSchema,
     error: ApiErrors,
+  }),
+);
+
+const method = Schema.Literals(PAYMENT_METHODS);
+const { amountCents, currency, receivedOn } = ReceiptSchema.fields;
+// How a lesson or trial that is outstanding gets covered.
+export const SettlementSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("payment"), amountCents, currency, method, receivedOn }),
+  // Valid on the lesson's day and with a lesson left. Not for trials.
+  Schema.Struct({ kind: Schema.Literal("package"), packageId: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("waiver"), reason: Reason }),
+]);
+export type Settlement = typeof SettlementSchema.Type;
+
+// A lesson as Ines sees it, with whoever takes it.
+export const AdminLessonSchema = Schema.Struct({
+  ...LessonSchema.fields,
+  // One of the two is set.
+  studentId: Schema.NullOr(Schema.String),
+  contactId: Schema.NullOr(Schema.String),
+  name: Schema.String,
+  email: Schema.String,
+  suspended: Schema.Boolean,
+  goals: Schema.NullOr(Schema.String),
+  packageId: Schema.NullOr(Schema.String),
+  // How the visitor wants to pay for a trial.
+  paymentMethod: Schema.NullOr(method),
+  // While a trial is outstanding, what Ines entered for that method. Otherwise empty.
+  instructions: Schema.String,
+});
+export type AdminLesson = typeof AdminLessonSchema.Type;
+
+const lessonsShown = Schema.Struct({
+  items: Schema.Array(AdminLessonSchema),
+  // There are more than these.
+  more: Schema.Boolean,
+});
+export type LessonsShown = typeof lessonsShown.Type;
+
+// What nobody but Ines can find out: whether her calendar has what a change was meant to write.
+export const DoubtSchema = Schema.Struct({
+  job: Schema.String,
+  kind: Schema.Literals(["create", "move", "cancel", "rest", "zoom"]),
+  // The new start of a move.
+  movingTo: Schema.NullOr(Schema.Finite),
+  // The answers that are possible now. done: the calendar looks as if the change had worked.
+  // undone: it looks as if the change had never been made.
+  answers: Schema.Array(Schema.Literals(["done", "undone"])),
+});
+export type Doubt = typeof DoubtSchema.Type;
+
+export const AttentionSchema = Schema.Struct({
+  id: Schema.String,
+  kind: Schema.Literals([
+    "failed-booking",
+    "failed-move",
+    "unclear-event",
+    "paid-cancellation",
+    "overlap",
+    "moved-in-google",
+    "deleted-in-google",
+    "declined",
+    "calendar-unreachable",
+  ]),
+  details: Schema.String,
+  seenAt: Schema.Finite,
+  lesson: Schema.NullOr(AdminLessonSchema),
+  // Each has to be answered before the entry can be closed.
+  doubts: Schema.Array(DoubtSchema),
+});
+export type Attention = typeof AttentionSchema.Type;
+
+export const TodaySchema = Schema.Struct({
+  // The one that today's lessons are about.
+  timezone: Schema.String,
+  // These start today and aren't cancelled.
+  lessons: lessonsShown,
+  // Begun or over, the oldest first.
+  toMark: lessonsShown,
+  unpaidTrials: lessonsShown,
+  outstanding: lessonsShown,
+  // Upcoming lessons of suspended students.
+  suspended: lessonsShown,
+  // The oldest first.
+  attention: Schema.Struct({ items: Schema.Array(AttentionSchema), more: Schema.Boolean }),
+});
+export type Today = typeof TodaySchema.Type;
+
+// Every warning Ines has seen and accepted. If another one applies by now, nothing happens and
+// the 409 names them all.
+const acceptedWarnings = Schema.Array(Schema.Literals(WARNINGS)).check(
+  Schema.isMaxLength(WARNINGS.length),
+);
+export const AdminBookingSchema = Schema.Struct({ ...BookingSchema.fields, acceptedWarnings });
+export type AdminBooking = typeof AdminBookingSchema.Type;
+export const AdminMoveSchema = Schema.Struct({
+  startsAt: moment,
+  acceptedWarnings,
+  // Needed only together with the warning "late".
+  reason: Schema.NullOr(Reason),
+});
+export type AdminMove = typeof AdminMoveSchema.Type;
+// Gives the lesson back, however late it is, unless useLesson is true.
+export const AdminCancellationSchema = Schema.Struct({ reason: Reason, useLesson: Schema.Boolean });
+export type AdminCancellation = typeof AdminCancellationSchema.Type;
+const attended = Schema.Literals(["attended", "missed"]);
+export type Attendance = typeof attended.Type;
+
+// The answer to one doubt, or null to close an entry without any.
+export const ResolutionSchema = Schema.Struct({
+  doubt: Schema.NullOr(
+    Schema.Struct({ job: Schema.String, answer: Schema.Literals(["done", "undone"]) }),
+  ),
+});
+export type Resolution = typeof ResolutionSchema.Type;
+
+const change = { params: lessonId, headers: IdempotencyHeaders, error: ApiErrors };
+
+export const AdminLessonGroup = HttpApiGroup.make("adminLessons").add(
+  HttpApiEndpoint.get("today", "/api/v1/admin/today", { success: TodaySchema, error: ApiErrors }),
+  // Every lesson that starts between two moments, in the order of time.
+  HttpApiEndpoint.get("lessons", "/api/v1/admin/lessons", {
+    query: Schema.Struct({
+      from: Schema.FiniteFromString.check(Schema.isInt()),
+      to: Schema.FiniteFromString.check(Schema.isInt()),
+    }),
+    success: lessonsShown,
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.get("lesson", "/api/v1/admin/lessons/:id", {
+    params: lessonId,
+    success: AdminLessonSchema,
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("bookForStudent", "/api/v1/admin/students/:id/lessons", {
+    ...change,
+    payload: AdminBookingSchema,
+    success: Schema.Array(AdminLessonSchema),
+  }),
+  HttpApiEndpoint.post("moveForStudent", "/api/v1/admin/lessons/:id/move", {
+    ...change,
+    payload: AdminMoveSchema,
+    success: AdminLessonSchema,
+  }),
+  HttpApiEndpoint.post("cancelForStudent", "/api/v1/admin/lessons/:id/cancel", {
+    ...change,
+    payload: AdminCancellationSchema,
+    success: AdminLessonSchema,
+  }),
+  HttpApiEndpoint.post("markLesson", "/api/v1/admin/lessons/:id/mark", {
+    ...change,
+    payload: Schema.Struct({ outcome: attended }),
+    success: AdminLessonSchema,
+  }),
+  HttpApiEndpoint.post("settleLesson", "/api/v1/admin/lessons/:id/settle", {
+    ...change,
+    payload: SettlementSchema,
+    success: AdminLessonSchema,
+  }),
+  // resolved is false while the entry still needs something from Ines.
+  HttpApiEndpoint.post("resolveAttention", "/api/v1/admin/attention/:id/resolve", {
+    ...change,
+    payload: ResolutionSchema,
+    success: Schema.Struct({ resolved: Schema.Boolean }),
   }),
 );

@@ -130,7 +130,8 @@ export const calendarConnection = sqliteTable(
     check("connection_state", sql`${t.state} in ('connected','disconnected')`),
   ],
 );
-// How a lesson without a package credit, or a trial, was settled.
+// How a lesson without a package credit, or a trial, was paid or waived. Settling it with a package
+// makes it a lesson like any other, so that writes no row.
 export const settlements = sqliteTable(
   "settlements",
   {

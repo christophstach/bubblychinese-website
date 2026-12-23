@@ -112,6 +112,7 @@ export const readPackages = (body: Fields) => readAll(body, readPackage);
 const KINDS: LessonKind[] = ["call", "trial", "lesson"];
 const LESSON_STATES: Lesson["state"][] = ["holding", "booked", "cancelled", "failed"];
 const OUTCOMES = ["attended", "missed", "late"] as const;
+const COVERS = ["package", "payment", "waiver"] as const;
 const CHANGES = ["move", "cancel"] as const;
 export function readLesson(body: Fields): Lesson | null {
   const [id, timezone, zoom] = [text(body.id), text(body.timezone), text(body.zoomUrl)];
@@ -130,6 +131,7 @@ export function readLesson(body: Fields): Lesson | null {
     outcome: oneOf(OUTCOMES, body.outcome) ?? null,
     changing: oneOf(CHANGES, body.changing) ?? null,
     seriesId: text(body.seriesId),
+    covered: oneOf(COVERS, body.covered) ?? null,
     outstanding,
     freeUntil,
     // It becomes a link, so nothing but a web address may pass.

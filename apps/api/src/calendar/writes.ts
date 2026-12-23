@@ -117,14 +117,14 @@ async function create(work: Work, job: JobOf<"create">): Promise<Outcome> {
     await finishRemoving(work);
     return null;
   }
-  if (!(await createAll(work, job.events))) return null;
-  return [
-    work.env.DB.prepare(
-      `UPDATE lessons SET state='booked'
-       WHERE state='holding' AND id IN (SELECT value FROM json_each(?))`,
-    ).bind(JSON.stringify(job.lessonIds)),
-  ];
+  return (await createAll(work, job.events)) ? created(work.env, job) : null;
 }
+const created = (env: ApiEnv, { lessonIds }: JobOf<"create">): D1PreparedStatement[] => [
+  env.DB.prepare(
+    `UPDATE lessons SET state='booked'
+     WHERE state='holding' AND id IN (SELECT value FROM json_each(?))`,
+  ).bind(JSON.stringify(lessonIds)),
+];
 
 interface Placed {
   eventId: string;
@@ -146,7 +146,8 @@ export async function placeOf(
   return lesson;
 }
 
-async function move(work: Work, { lessonId, from, to, packages }: JobOf<"move">): Promise<Outcome> {
+async function move(work: Work, job: JobOf<"move">): Promise<Outcome> {
+  const { lessonId, to } = job;
   const { env, calendar } = work;
   const lesson = await placeOf(env, lessonId);
   const eventId = eventOf(lesson);
@@ -163,6 +164,12 @@ async function move(work: Work, { lessonId, from, to, packages }: JobOf<"move">)
       return null;
     }
   }
+  return moved(env, job);
+}
+function moved(
+  env: ApiEnv,
+  { lessonId, from, to, packages }: JobOf<"move">,
+): D1PreparedStatement[] {
   return [
     env.DB.prepare("DELETE FROM slots WHERE lesson_id=? AND starts_at=?").bind(lessonId, from.from),
     env.DB.prepare(
@@ -174,14 +181,14 @@ async function move(work: Work, { lessonId, from, to, packages }: JobOf<"move">)
   ];
 }
 
-async function cancel(work: Work, { lessonId }: JobOf<"cancel">): Promise<Outcome> {
-  const { env, calendar } = work;
-  await calendar.cancel(eventOf(await placeOf(env, lessonId)));
-  return [
-    env.DB.prepare("UPDATE lessons SET state='cancelled' WHERE id=?").bind(lessonId),
-    env.DB.prepare("DELETE FROM slots WHERE lesson_id=?").bind(lessonId),
-  ];
+async function cancel({ env, calendar }: Work, job: JobOf<"cancel">): Promise<Outcome> {
+  await calendar.cancel(eventOf(await placeOf(env, job.lessonId)));
+  return cancelled(env, job);
 }
+const cancelled = (env: ApiEnv, { lessonId }: JobOf<"cancel">): D1PreparedStatement[] => [
+  env.DB.prepare("UPDATE lessons SET state='cancelled' WHERE id=?").bind(lessonId),
+  env.DB.prepare("DELETE FROM slots WHERE lesson_id=?").bind(lessonId),
+];
 
 interface Change extends Placed {
   id: string;
@@ -192,7 +199,11 @@ interface Change extends Placed {
 
 // The lessons a change to the rest of a series is about, with their old events and new times.
 // queueJob chose them. Whatever joins the series later is none of its business.
-async function changesOf({ env, jobId }: Work, lessonIds: readonly string[]): Promise<Change[]> {
+async function changesOf(
+  env: ApiEnv,
+  jobId: string,
+  lessonIds: readonly string[],
+): Promise<Change[]> {
   const { results } = await env.DB.prepare(
     `SELECT l.id,l.event_id AS eventId,l.occurrence_at AS occurrenceAt,
        s.starts_at AS startsAt,s.ends_at AS endsAt
@@ -249,17 +260,21 @@ async function endOld(work: Work, changes: readonly Change[], from: number): Pro
   }
 }
 
+type Rearranged = Change & Placed;
+const rearrange = (changes: readonly Change[], events: readonly GoogleEvent[]): Rearranged[] =>
+  changes.flatMap((change) => {
+    const place = newPlace(events, change.startsAt);
+    return place ? [{ ...change, ...place }] : [];
+  });
+
 async function rest(work: Work, job: JobOf<"rest">): Promise<Outcome> {
   const { env, jobId, progress } = work;
   if (progress.undo) {
     await finishRemoving(work);
     return null;
   }
-  const changes = await changesOf(work, job.lessonIds ?? []);
-  const placed = changes.flatMap((change) => {
-    const place = newPlace(job.events, change.startsAt);
-    return place ? [{ ...change, ...place }] : [];
-  });
+  const changes = await changesOf(env, jobId, job.lessonIds ?? []);
+  const placed = rearrange(changes, job.events);
   if (progress.step !== "ending") {
     // Ending the old event would leave a lesson without one.
     if (placed.length < changes.length) {
@@ -275,6 +290,13 @@ async function rest(work: Work, job: JobOf<"rest">): Promise<Outcome> {
     await work.remember({ step: "ending" });
   }
   await endOld(work, changes, job.from);
+  return rearranged(env, jobId, placed);
+}
+function rearranged(
+  env: ApiEnv,
+  jobId: string,
+  placed: readonly Rearranged[],
+): D1PreparedStatement[] {
   const lessons = JSON.stringify(placed);
   return [
     env.DB.prepare(
@@ -396,5 +418,46 @@ export function failureOf(
       ];
     case "cancel":
       throw new Error("A cancellation is never undone");
+  }
+}
+
+// How Ines can answer when nobody else knows what became of a job. Null means that the answer isn't
+// possible: a booking whose events are being removed can't be booked any more, a change whose old
+// events may have ended can't go back, and a cancellation always stays one.
+export type Answer = "done" | "undone";
+export const answersTo = (
+  kind: Job["kind"],
+  { removing, ending }: { removing: boolean; ending: boolean },
+): Answer[] => {
+  if (kind === "cancel" || ending) return ["done"];
+  return removing ? ["undone"] : ["done", "undone"];
+};
+
+export async function answered(
+  env: ApiEnv,
+  jobId: string,
+  job: Job & { progress?: Progress },
+  lessonId: string | null,
+  answer: Answer,
+): Promise<D1PreparedStatement[] | null> {
+  const { progress } = job;
+  const removing = (progress?.undo ?? null) !== null;
+  if (!answersTo(job.kind, { removing, ending: progress?.step === "ending" }).includes(answer))
+    return null;
+  if (answer === "undone") return failureOf(env, jobId, job, lessonId);
+  switch (job.kind) {
+    case "create":
+      return created(env, job);
+    case "move":
+      return moved(env, job);
+    case "cancel":
+      return cancelled(env, job);
+    case "rest": {
+      const changes = await changesOf(env, jobId, job.lessonIds ?? []);
+      const placed = rearrange(changes, job.events);
+      return placed.length < changes.length ? null : rearranged(env, jobId, placed);
+    }
+    case "zoom":
+      return [];
   }
 }

@@ -23,6 +23,7 @@ test("a member books a lesson, which is in the calendar and off the balance", as
     outcome: null,
     changing: null,
     seriesId: null,
+    covered: "package",
     outstanding: false,
     freeUntil: startsAt - DAY,
     zoomUrl: ZOOM,

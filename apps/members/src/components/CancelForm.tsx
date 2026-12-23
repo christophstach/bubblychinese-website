@@ -1,3 +1,4 @@
+import type { Lesson } from "@bubblychinese/contracts";
 import { failureMessage, Notice } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import { buttonClasses, momentText, timezoneText } from "@bubblychinese/ui";
@@ -5,8 +6,16 @@ import { createSignal, onSettled, Show, untrack } from "solid-js";
 import type { CancelFormProps } from "./MoveForm";
 import { leaveIfEnded } from "./session";
 
+// What a free cancellation does, depending on what pays for the lesson.
+const BACK: Record<NonNullable<Lesson["covered"]>, string> = {
+  package: " The lesson goes back into your package.",
+  payment:
+    " You paid for this lesson separately. Ines sees that you cancelled and arranges the rest with you.",
+  waiver: "",
+};
+
 export function CancelForm(props: CancelFormProps) {
-  const { id, kind, freeUntil, outstanding } = untrack(() => props.lesson);
+  const { id, covered, freeUntil, outstanding } = untrack(() => props.lesson);
   // Changes only through an answer, never while someone is about to press the button.
   const [state, setState] = createSignal<"free" | "late" | "refused">(
     Date.now() > freeUntil ? "late" : "free",
@@ -90,8 +99,7 @@ export function CancelForm(props: CancelFormProps) {
         when={late()}
         fallback={
           <p>
-            Cancelling is free until {deadline()}.
-            {kind === "lesson" && !outstanding ? " The lesson goes back into your package." : ""}
+            Cancelling is free until {deadline()}.{covered === null ? "" : BACK[covered]}
           </p>
         }
       >
