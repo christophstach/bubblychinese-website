@@ -110,7 +110,7 @@ Every deployment creates the public website, the student and admin portals, thei
 | `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `CALENDAR_SECRET`, `PASSWORD_PEPPER` | Secret   | At least 32 characters each, different per stage. Create each with `openssl rand -base64 32`                    |
 | `PASSWORD_PEPPER_PREVIOUS`                                                                      | Optional | The old pepper after a change, until everyone has signed in again                                               |
 
-- `CALENDAR_SECRET` protects the access to Ines's calendar. After a change she has to reconnect it on the **Hours** page.
+- `CALENDAR_SECRET` protects the access to Ines's calendar. It also signs the private links of visitors. After a change she has to reconnect it on the **Hours** page, and links sent before stop working.
 - Back up each `PASSWORD_PEPPER` in a password manager. If it is lost, no password works any more.
 - Mail goes through Cloudflare Email Service. The sender's domain must use Cloudflare DNS and be added under **Email Sending**. On Workers Free it only reaches verified destination addresses of the account, so `MAIL_REDIRECT` must be one. Writing to students needs Workers Paid.
 - The API has no public address. Only the sites reach it, through a private binding.

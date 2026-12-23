@@ -17,8 +17,9 @@ export interface GoogleRequest {
   authorization: string | null;
   body: string;
 }
-// A status answers without doing anything. The other two never answer, before or after doing it.
-export type Mishap = { status: number; reason?: string } | "lost-before" | "lost-after";
+// A status answers without doing anything. The lost ones never answer, before or after doing it.
+// With "none" that call works, so that a later one can go wrong.
+export type Mishap = { status: number; reason?: string } | "lost-before" | "lost-after" | "none";
 
 interface Stored {
   event: GoogleEvent;

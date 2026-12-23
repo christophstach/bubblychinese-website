@@ -83,6 +83,7 @@ export const calendarJobs = sqliteTable(
   {
     id: id(),
     kind: text("kind", { enum: ["create", "move", "cancel", "rest", "zoom"] }).notNull(),
+    // The lesson that stands for the job in Ines's list. A job can concern more than this one.
     lessonId: lessonId(),
     seriesId: text("series_id"),
     payload: text("payload").notNull(),

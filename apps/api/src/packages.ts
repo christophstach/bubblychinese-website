@@ -81,6 +81,20 @@ export const creditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
     entry.lessonId ?? null,
   );
 
+// Gives back what these lessons still hold. A lesson that was given back or used stays as it is.
+export const releaseLessons = (
+  env: ApiEnv,
+  lessonIds: readonly string[],
+  reason: string,
+  actor: string,
+): D1PreparedStatement =>
+  env.DB.prepare(
+    `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at,lesson_id)
+     SELECT lower(hex(randomblob(16))),package_id,'release',1,?2,?3,?4,lesson_id
+     FROM credit_entries WHERE lesson_id IN (SELECT value FROM json_each(?1))
+     GROUP BY package_id,lesson_id HAVING sum(lessons)<0 AND sum(kind='consume')=0`,
+  ).bind(JSON.stringify(lessonIds), reason, actor, env.now());
+
 // For lessons bought before the platform, or given without an order.
 export async function addPackage(
   env: ApiEnv,

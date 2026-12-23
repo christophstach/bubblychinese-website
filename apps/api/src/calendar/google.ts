@@ -21,7 +21,8 @@ export interface GoogleEvent {
   guestsCanInviteOthers?: boolean;
 }
 
-// refused: Google said no, so nothing was written and asking again won't help.
+// refused: Google said no, so this request wrote nothing and asking again won't help. An earlier
+// request whose end was unclear may still have written something.
 // unclear: nobody knows whether it happened, or Google wants us to try again later.
 // disconnected: Ines has to connect again.
 type CalendarProblem = "refused" | "unclear" | "disconnected";
@@ -39,12 +40,14 @@ export class CalendarError extends Error {
 
 // Reads never return a partial answer. If anything is missing, they throw a CalendarError.
 export interface Calendar {
+  // Asks for access if there is none yet. If this fails, nothing was sent to the calendar.
+  authorize(): Promise<void>;
   busy(range: Range): Promise<Range[]>;
   // Single events and dates of repeating ones that overlap the range, without deleted ones.
   events(range: Range): Promise<GoogleEvent[]>;
   get(eventId: string): Promise<GoogleEvent | null>;
-  // Counts as done if an event with this ID exists already.
-  create(event: GoogleEvent): Promise<void>;
+  // False if the ID is in use already. That event may have been deleted, so read it.
+  create(event: GoogleEvent): Promise<boolean>;
   change(eventId: string, patch: Partial<GoogleEvent>): Promise<void>;
   // Counts as done if there is no such event any more.
   cancel(eventId: string): Promise<void>;
@@ -59,7 +62,7 @@ export const SCOPES = [
 ];
 const API = "https://www.googleapis.com/calendar/v3";
 const REQUEST_MS = 8000;
-// It is not known whether Google answers for longer ranges at once.
+// Google answers for 60 days at once and refuses 112 days with 400.
 const BUSY_MS = 60 * 86_400_000;
 const PAGE_EVENTS = 250;
 // A run may send 50 requests. Reaching this many events means something is wrong.
@@ -225,6 +228,7 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
   const write = async (path: string, method: string, body: object | undefined, done: number[]) => {
     const answer = await call(path + "?sendUpdates=all", method, body);
     if (!succeeded(answer) && !done.includes(answer.status)) throw problem(answer);
+    return succeeded(answer);
   };
 
   const busyPart = async ({ from, to }: Range): Promise<Range[]> => {
@@ -269,6 +273,9 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
   };
 
   return {
+    authorize: async () => {
+      await authorized();
+    },
     busy: async (range) => (await Promise.all(parts(range).map((part) => busyPart(part)))).flat(),
     events: (range) => search(range, {}),
     get: async (eventId) => {
@@ -279,8 +286,12 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
       return answer.body;
     },
     create: (event) => write(all, "POST", event, [409]),
-    change: (eventId, patch) => write(one(eventId), "PATCH", patch, []),
-    cancel: (eventId) => write(one(eventId), "DELETE", undefined, [404, 410]),
+    change: async (eventId, patch) => {
+      await write(one(eventId), "PATCH", patch, []);
+    },
+    cancel: async (eventId) => {
+      await write(one(eventId), "DELETE", undefined, [404, 410]);
+    },
     changedSince: (since, range) => search(range, { updatedMin: iso(since), showDeleted: "true" }),
   };
 }

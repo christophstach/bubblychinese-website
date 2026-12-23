@@ -235,6 +235,32 @@ test.each(["holding", "booked"])(
   },
 );
 
+test.each(["queued", "unclear"])(
+  "with %s calendar jobs, calendar and account stay",
+  async (jobState) => {
+    const { f, google, ines, page, connect } = await connected();
+    const job = (its: string) =>
+      f.db
+        .prepare(
+          `INSERT INTO calendar_jobs (id,kind,payload,state,next_attempt,deadline,created_at)
+           VALUES (?1,'cancel','{}',?1,0,0,0)`,
+        )
+        .bind(its)
+        .run();
+    await job("done");
+    await job("failed");
+    await job(jobState);
+    expect((await choose(ines, ACCOUNT)).status).toBe(409);
+    google.calendars = [
+      { id: "other@example.test", summary: "Other", primary: true, accessRole: "owner" },
+      { id: ACCOUNT, summary: ACCOUNT, primary: false, accessRole: "owner" },
+    ];
+    expect(await connect()).toEqual(page("calendar_in_use"));
+    await f.db.prepare("UPDATE calendar_jobs SET state='done'").run();
+    expect((await choose(ines, ACCOUNT)).status).toBe(200);
+  },
+);
+
 test("without lessons ahead, calendar and account can change and checks start afresh", async () => {
   const { f, google, ines, page, row, connect, book } = await connected();
   await book("booked", f.env.now());
@@ -270,8 +296,8 @@ test("the state is still shown while Google is unreachable", async () => {
 
 test("every write notifies the guests, and repeating one is harmless", async () => {
   const { google, calendar } = await connected();
-  await calendar.create(event("one"));
-  await calendar.create(event("one", NOON + DAY));
+  expect(await calendar.create(event("one"))).toBe(true);
+  expect(await calendar.create(event("one", NOON + DAY))).toBe(false);
   expect(await calendar.get("one")).toMatchObject(event("one"));
   await calendar.change("one", { location: "Zoom" });
   expect(google.read("one")).toMatchObject({ ...event("one"), location: "Zoom" });
@@ -322,7 +348,7 @@ const writes = [
   ["cancel", (calendar) => calendar.cancel("old")],
 ] satisfies [
   string,
-  (calendar: Awaited<ReturnType<typeof connected>>["calendar"]) => Promise<void>,
+  (calendar: Awaited<ReturnType<typeof connected>>["calendar"]) => Promise<unknown>,
 ][];
 const outcomes: [Mishap, "refused" | "unclear"][] = [
   ["lost-before", "unclear"],

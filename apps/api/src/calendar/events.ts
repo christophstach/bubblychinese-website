@@ -1,0 +1,120 @@
+import type { LessonKind, Range } from "@bubblychinese/contracts";
+import type { ApiEnv } from "../index";
+import { recipient } from "../mail";
+import { decode, encode } from "../secrets";
+import type { GoogleEvent } from "./google";
+
+// A UUID without dashes uses only characters that Google accepts.
+export const newEventId = (): string => crypto.randomUUID().replaceAll("-", "");
+
+// Google's form for a moment in UTC, such as 20270330T080000Z.
+export const compactTime = (time: number): string =>
+  new Date(time).toISOString().replaceAll(/[-:]|\.\d+/gu, "");
+
+// One date of a repeating event. It keeps this ID when it is moved.
+export const instanceId = (eventId: string, occurrenceAt: number): string =>
+  eventId + "_" + compactTime(occurrenceAt);
+
+export const eventTimes = (
+  { from, to }: Range,
+  timeZone: string,
+): Required<Pick<GoogleEvent, "start" | "end">> => ({
+  start: { dateTime: new Date(from).toISOString(), timeZone },
+  end: { dateTime: new Date(to).toISOString(), timeZone },
+});
+
+// Keeps these codes apart from every other use of the secret.
+const LINK_CONTEXT = "booking link:";
+const bytes = (value: string) => new TextEncoder().encode(value);
+const linkKey = (env: ApiEnv, usage: "sign" | "verify") =>
+  crypto.subtle.importKey(
+    "raw",
+    bytes(env.CALENDAR_SECRET),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    [usage],
+  );
+
+// Where a lesson is moved or cancelled. A visitor's link works without signing in.
+export async function lessonLink(env: ApiEnv, lessonId: string, visitor: boolean): Promise<string> {
+  if (!visitor) return env.ORIGINS.members + "/lessons";
+  const code = await crypto.subtle.sign(
+    "HMAC",
+    await linkKey(env, "sign"),
+    bytes(LINK_CONTEXT + lessonId),
+  );
+  return env.ORIGINS.public + "/booking#" + lessonId + "." + encode(new Uint8Array(code));
+}
+
+// The lesson ID in the part after #, or null if the academy didn't write it.
+export async function readLink(env: ApiEnv, token: string): Promise<string | null> {
+  const [, lessonId, code] = /^([\w-]+)\.([\w-]{43})$/u.exec(token) ?? [];
+  if (lessonId === undefined || code === undefined) return null;
+  const given = decode(code);
+  // Several spellings decode to the same bytes. Only one is ours.
+  if (encode(given) !== code) return null;
+  // Takes the same time wherever the codes differ.
+  const valid = await crypto.subtle.verify(
+    "HMAC",
+    await linkKey(env, "verify"),
+    given,
+    bytes(LINK_CONTEXT + lessonId),
+  );
+  return valid ? lessonId : null;
+}
+
+const ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+const escapeHtml = (text: string) =>
+  text.replaceAll(/[&<>"']/gu, (character) => ENTITIES[character] ?? character);
+
+const TITLES: Record<LessonKind, string> = {
+  call: "Free call",
+  trial: "Trial lesson",
+  lesson: "Chinese lesson",
+};
+
+export interface EventLesson {
+  id: string;
+  kind: LessonKind;
+  name: string;
+  email: string;
+  goals: string | null;
+  startsAt: number;
+  endsAt: number;
+  timezone: string;
+  // Booked on the website, without an account.
+  visitor: boolean;
+}
+
+export async function lessonEvent(
+  env: ApiEnv,
+  eventId: string,
+  lesson: EventLesson,
+  zoomUrl: string,
+): Promise<GoogleEvent> {
+  const { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor } = lesson;
+  const guest = recipient(env, email);
+  const link = await lessonLink(env, id, visitor);
+  return {
+    id: eventId,
+    // Google shows the title as plain text, but the description as HTML.
+    summary: TITLES[kind] + ": " + name,
+    description: [
+      "Student: " + escapeHtml(name),
+      ...(goals === null ? [] : ["Goals: " + escapeHtml(goals).replaceAll(/\r?\n/gu, "<br>")]),
+      `<a href="${escapeHtml(link)}">Move or cancel</a>`,
+    ].join("<br>"),
+    location: zoomUrl,
+    ...eventTimes({ from: startsAt, to: endsAt }, timezone),
+    attendees: guest === null ? [] : [{ email: guest }],
+    visibility: "private",
+    guestsCanModify: false,
+    guestsCanInviteOthers: false,
+  };
+}

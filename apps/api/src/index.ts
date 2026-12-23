@@ -5,6 +5,7 @@ import { ensureBootstrap } from "./acceptance";
 import { authRoute } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
 import { CALENDAR_CALLBACK, finishConnection } from "./calendar/connection";
+import { runDueJobs } from "./calendar/jobs";
 import { Failure } from "./failure";
 import { handler } from "./http";
 import { prepareRecoveries } from "./recovery";
@@ -34,7 +35,8 @@ export interface ApiBindings {
   // A Google project of its own, so its warning and limits never touch sign-in.
   CALENDAR_CLIENT_ID: string;
   CALENDAR_CLIENT_SECRET: string;
-  // Seals the calendar's refresh token. After a change Ines has to connect again.
+  // Seals the calendar's refresh token and signs visitors' links. After a change Ines has to
+  // connect again, and links sent before stop working.
   CALENDAR_SECRET: string;
 }
 export interface ApiEnv extends ApiBindings {
@@ -71,6 +73,10 @@ export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<v
   await prepareRecoveries(env);
   if (send) await deliverDue(env, send);
   await cleanUp(env);
+  // Last, so that trouble with Google stops neither mail nor cleanup.
+  await runDueJobs(env).catch((error: unknown) => {
+    report("calendar jobs", error);
+  });
 }
 
 export default {

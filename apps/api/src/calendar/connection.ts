@@ -36,9 +36,11 @@ const stored = (env: ApiEnv) =>
        sealed_token AS sealed,state FROM calendar_connection WHERE id=1`,
   ).first<Connection>();
 
-// Lessons ahead have events in the chosen calendar, so it can't change under them. Uses ?1 as now.
-const NO_LESSONS_AHEAD =
-  "NOT EXISTS (SELECT 1 FROM lessons WHERE state IN ('holding','booked') AND ends_at>?1)";
+// Lessons ahead have events in the chosen calendar, and open jobs still write to it, so it can't
+// change under them. Uses ?1 as now.
+const NOTHING_DEPENDS = `NOT EXISTS (
+    SELECT 1 FROM lessons WHERE state IN ('holding','booked') AND ends_at>?1
+  ) AND NOT EXISTS (SELECT 1 FROM calendar_jobs WHERE state IN ('queued','unclear'))`;
 
 // Asks Google for access and notices when the connection has ended.
 async function access(env: ApiEnv, sealed: string): Promise<string> {
@@ -108,14 +110,14 @@ export async function chooseCalendar(
     reason: "Chosen by the administrator",
     now: env.now(),
     writes: [
-      // Changes nothing, and so fails, if lessons are ahead or the account changed meanwhile.
+      // Changes nothing, and so fails, if something depends on the old one or the account changed.
       env.DB.prepare(
         `UPDATE calendar_connection SET calendar_id=?2,calendar_name=?3,
            checked_at=iif(calendar_id=?2,checked_at,NULL),
            watch_since=iif(calendar_id=?2,watch_since,NULL),
            watch_page=iif(calendar_id=?2,watch_page,NULL)
          WHERE id=1 AND google_account=?4
-           AND (calendar_id IS NULL OR calendar_id=?2 OR ${NO_LESSONS_AHEAD})`,
+           AND (calendar_id IS NULL OR calendar_id=?2 OR (${NOTHING_DEPENDS}))`,
       ).bind(env.now(), choice.id, choice.name, connection.account),
     ],
   });
@@ -168,7 +170,7 @@ async function save(env: ApiEnv, actor: Me, account: string, token: string): Pro
     reason: "Connected by the administrator",
     now: env.now(),
     writes: [
-      // The same account keeps its calendar. Another one replaces it only if no lessons are ahead.
+      // The same account keeps its calendar. Another one replaces it only if nothing depends on it.
       env.DB.prepare(
         `INSERT INTO calendar_connection (id,google_account,sealed_token,state)
          VALUES (1,?2,?3,'connected')
@@ -178,7 +180,7 @@ async function save(env: ApiEnv, actor: Me, account: string, token: string): Pro
            checked_at=iif(google_account=?2,checked_at,NULL),
            watch_since=iif(google_account=?2,watch_since,NULL),
            watch_page=iif(google_account=?2,watch_page,NULL)
-         WHERE google_account=?2 OR ${NO_LESSONS_AHEAD}`,
+         WHERE google_account=?2 OR (${NOTHING_DEPENDS})`,
       ).bind(env.now(), account, await seal(env.CALENDAR_SECRET, TOKEN_CONTEXT, token)),
     ],
   });
