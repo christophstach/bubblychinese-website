@@ -1,6 +1,6 @@
 import { defineConfig } from "vitest/config";
 export default defineConfig({
-  // Each test starts its own workerd with a migrated D1 database.
+  // Each test gets a migrated D1 database of its own on workerd.
   test: { testTimeout: 30_000 },
   ssr: { noExternal: true },
   build: {

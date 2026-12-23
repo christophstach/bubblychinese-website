@@ -16,6 +16,15 @@ test("one user cannot own two students", async ({ onTestFinished }) => {
     expect.stringContaining("UNIQUE constraint failed: students.user_id"),
   );
 });
+test("a test starts empty, and an ended one cannot write anymore", async ({ onTestFinished }) => {
+  const ended = await fixture();
+  await ended.seedStudent("s");
+  await ended.dispose();
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  expect(() => ended.db.prepare("DELETE FROM students")).toThrow("revoked");
+  expect(await f.db.prepare("SELECT count(*) AS n FROM students").first("n")).toBe(0);
+});
 test("a failed precondition rolls back the batch", async ({ onTestFinished }) => {
   const f = await fixture();
   onTestFinished(f.dispose);
