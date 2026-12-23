@@ -1,7 +1,13 @@
-import type { LessonPackage, Me, NewPackage, PackageChange } from "@bubblychinese/contracts";
+import type {
+  LessonPackage,
+  LessonTime,
+  Me,
+  NewPackage,
+  PackageChange,
+} from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { startOfNextDay } from "./academyTime";
-import { requireAdmin } from "./directory";
+import { dayAt, startOfNextDay } from "./academyTime";
+import { memberId, requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { commitChange } from "./operations";
@@ -40,8 +46,7 @@ export async function packagesOf(env: ApiEnv, studentId: string): Promise<Lesson
 }
 
 export function myPackages(env: ApiEnv, actor: Me): Promise<LessonPackage[]> {
-  if (actor.portal !== "members" || actor.studentId === null) throw new Failure("Forbidden");
-  return packagesOf(env, actor.studentId);
+  return packagesOf(env, memberId(actor));
 }
 
 export function studentPackages(
@@ -51,6 +56,35 @@ export function studentPackages(
 ): Promise<LessonPackage[]> {
   requireAdmin(actor);
   return packagesOf(env, studentId);
+}
+
+interface Covering {
+  id: string;
+  available: number;
+}
+// The student's packages that are valid at one moment. The first to expire comes first.
+export async function packagesOn(
+  env: ApiEnv,
+  studentId: string,
+  time: number,
+  timezone: string,
+): Promise<Covering[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT p.id,sum(c.lessons) AS available
+     FROM packages p JOIN credit_entries c ON c.package_id=p.id
+     WHERE p.student_id=? AND p.starts_on<=? AND p.expires_at>?
+     GROUP BY p.id ORDER BY p.expires_at,p.id`,
+  )
+    .bind(studentId, dayAt(time, timezone), time)
+    .all<Covering>();
+  return results;
+}
+
+// Validation: no package covers that day. Conflict: their lessons are used up by now.
+export function choosePackage(covering: readonly Covering[]): string {
+  const chosen = covering.find(({ available }) => available > 0);
+  if (!chosen) throw new Failure(covering.length === 0 ? "Validation" : "Conflict");
+  return chosen.id;
 }
 
 type Entry = {
@@ -81,19 +115,22 @@ export const creditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
     entry.lessonId ?? null,
   );
 
-// Gives back what these lessons still hold. A lesson that was given back or used stays as it is.
+// Gives back what these lessons still hold, in one package or in all. A lesson that was given back
+// or used stays as it is.
 export const releaseLessons = (
   env: ApiEnv,
   lessonIds: readonly string[],
   reason: string,
   actor: string,
+  packageId: string | null = null,
 ): D1PreparedStatement =>
   env.DB.prepare(
     `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at,lesson_id)
      SELECT lower(hex(randomblob(16))),package_id,'release',1,?2,?3,?4,lesson_id
      FROM credit_entries WHERE lesson_id IN (SELECT value FROM json_each(?1))
+       AND (?5 IS NULL OR package_id=?5)
      GROUP BY package_id,lesson_id HAVING sum(lessons)<0 AND sum(kind='consume')=0`,
-  ).bind(JSON.stringify(lessonIds), reason, actor, env.now());
+  ).bind(JSON.stringify(lessonIds), reason, actor, env.now(), packageId);
 
 // For lessons bought before the platform, or given without an order.
 export async function addPackage(
@@ -144,6 +181,31 @@ export async function addPackage(
   return packagesOf(env, studentId);
 }
 
+// The times at or after a moment (?2) that lessons still reserved in a package (?1) hold. While a
+// lesson moves, that is its old and its new one.
+const BEYOND = `SELECT lesson_id AS id,starts_at AS startsAt FROM slots
+  WHERE starts_at>=?2 AND lesson_id IN (SELECT lesson_id FROM credit_entries
+    WHERE package_id=?1 AND lesson_id IS NOT NULL
+    GROUP BY lesson_id HAVING sum(lessons)<0 AND sum(kind='consume')=0)`;
+
+export async function lessonsBeyond(
+  env: ApiEnv,
+  actor: Me,
+  packageId: string,
+  lastDay: string,
+): Promise<LessonTime[]> {
+  requireAdmin(actor);
+  const found = await env.DB.prepare("SELECT 1 AS found FROM packages WHERE id=?")
+    .bind(packageId)
+    .first("found");
+  if (found === null) throw new Failure("NotFound");
+  const { timezone } = await readSettings(env);
+  const { results } = await env.DB.prepare(BEYOND + " ORDER BY starts_at")
+    .bind(packageId, startOfNextDay(lastDay, timezone))
+    .all<LessonTime>();
+  return results;
+}
+
 export async function changePackage(
   env: ApiEnv,
   actor: Me,
@@ -177,11 +239,11 @@ export async function changePackage(
       ...(lastDay === current.last_day
         ? []
         : [
-            env.DB.prepare("UPDATE packages SET last_day=?,expires_at=? WHERE id=?").bind(
-              lastDay,
-              startOfNextDay(lastDay, timezone),
-              packageId,
-            ),
+            // Changes nothing, and so fails, if it would leave out a reserved lesson.
+            env.DB.prepare(
+              `UPDATE packages SET last_day=?3,expires_at=?2
+               WHERE id=?1 AND (?2>=expires_at OR NOT EXISTS (${BEYOND}))`,
+            ).bind(packageId, startOfNextDay(lastDay, timezone), lastDay),
           ]),
     ],
   });

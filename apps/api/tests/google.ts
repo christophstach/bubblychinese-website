@@ -1,6 +1,8 @@
 import type { Portal } from "@bubblychinese/contracts";
 import { vi } from "vitest";
-import { SimulatedCalendar } from "./calendarGoogle";
+import { redeemCode, SCOPES } from "../src/calendar/google";
+import { seal } from "../src/secrets";
+import { ACCOUNT, CALENDAR_CLIENT, LESSONS, SimulatedCalendar } from "./calendarGoogle";
 import type { Fixture } from "./fixture";
 import { callbackPath, tokensFor, type GooglePerson } from "./googleAnswers";
 
@@ -26,6 +28,27 @@ vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 export function googleCalendar(now?: () => number): SimulatedCalendar {
   calendar = new SimulatedCalendar(now);
   return calendar;
+}
+
+// Connects it without Ines's trip to Google.
+export async function connectCalendar(f: Fixture, google: SimulatedCalendar) {
+  const redirect = "https://admin.example.test/callback";
+  const query = new URLSearchParams({
+    client_id: CALENDAR_CLIENT.id,
+    redirect_uri: redirect,
+    scope: SCOPES.join(" "),
+  });
+  const code = new URL(google.consent("https://accounts.google.com/?" + String(query)));
+  const { refreshToken } = await redeemCode(f.env, code.searchParams.get("code") ?? "", redirect);
+  await f.db
+    .prepare(
+      `INSERT INTO calendar_connection (id,google_account,calendar_id,calendar_name,sealed_token)
+       VALUES (1,?1,?2,'Lessons',?3)
+       ON CONFLICT(id) DO UPDATE SET sealed_token=?3,state='connected'`,
+    )
+    .bind(ACCOUNT, LESSONS, await seal(f.env.CALENDAR_SECRET, "calendar", refreshToken ?? ""))
+    .run();
+  google.requests.length = 0;
 }
 
 export const cookiesOf = (response: { headers: { getSetCookie: () => string[] } }) =>

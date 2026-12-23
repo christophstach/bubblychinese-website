@@ -2,7 +2,7 @@ import { HttpApi } from "effect/http-api";
 import { DirectoryGroup } from "./directory";
 import { IdentityGroup } from "./identity";
 import { InvitationGroup } from "./invitations";
-import { CalendarGroup, RulesGroup } from "./lessons";
+import { CalendarGroup, LessonGroup, RulesGroup } from "./lessons";
 import { GuestGroup, OrderGroup } from "./orders";
 
 export const AcademyApi = HttpApi.make("academy").add(
@@ -13,4 +13,5 @@ export const AcademyApi = HttpApi.make("academy").add(
   OrderGroup,
   RulesGroup,
   CalendarGroup,
+  LessonGroup,
 );

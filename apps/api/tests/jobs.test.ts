@@ -2,14 +2,12 @@ import type { Range } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { instanceId } from "../src/calendar/events";
-import { redeemCode, SCOPES, type GoogleEvent } from "../src/calendar/google";
+import type { GoogleEvent } from "../src/calendar/google";
 import { queueJob, runDueJobs, runJob, type Job } from "../src/calendar/jobs";
 import { runSchedule } from "../src/index";
 import { creditEntry } from "../src/packages";
-import { seal } from "../src/secrets";
-import { ACCOUNT, CALENDAR_CLIENT, LESSONS, type SimulatedCalendar } from "./calendarGoogle";
-import { fixture, type Fixture } from "./fixture";
-import { googleCalendar } from "./google";
+import { fixture } from "./fixture";
+import { connectCalendar, googleCalendar } from "./google";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -33,26 +31,6 @@ const event = (id: string, startsAt: number, change: Partial<GoogleEvent> = {}):
 const weekly = (id: string, startsAt: number, count: number) =>
   event(id, startsAt, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=" + count] });
 
-async function connect(f: Fixture, google: SimulatedCalendar) {
-  const redirect = "https://admin.example.test/callback";
-  const query = new URLSearchParams({
-    client_id: CALENDAR_CLIENT.id,
-    redirect_uri: redirect,
-    scope: SCOPES.join(" "),
-  });
-  const code = new URL(google.consent("https://accounts.google.com/?" + String(query)));
-  const { refreshToken } = await redeemCode(f.env, code.searchParams.get("code") ?? "", redirect);
-  await f.db
-    .prepare(
-      `INSERT INTO calendar_connection (id,google_account,calendar_id,calendar_name,sealed_token)
-       VALUES (1,?1,?2,'Lessons',?3)
-       ON CONFLICT(id) DO UPDATE SET sealed_token=?3,state='connected'`,
-    )
-    .bind(ACCOUNT, LESSONS, await seal(f.env.CALENDAR_SECRET, "calendar", refreshToken ?? ""))
-    .run();
-  google.requests.length = 0;
-}
-
 async function calendar({ connected = true } = {}) {
   const f = await fixture(NOW);
   onTestFinished(f.dispose);
@@ -71,7 +49,7 @@ async function calendar({ connected = true } = {}) {
       .bind(NOW + 300 * DAY),
     creditEntry(f.env, { packageId: "p", kind: "grant", lessons: 30, reason: "", actor: "ines" }),
   ]);
-  if (connected) await connect(f, google);
+  if (connected) await connectCalendar(f, google);
 
   const holdSlot = (id: string, time: Range, seriesId: string | null, changeId: string | null) =>
     f.db
@@ -482,7 +460,7 @@ test("a sent booking stays unclear when the connection ends", async () => {
   await c.minutes(14);
   expect(await c.job()).toMatchObject({ state: "unclear" });
   expect(await c.states()).toEqual({ a: "holding" });
-  await connect(c.f, c.google);
+  await connectCalendar(c.f, c.google);
   await c.minutes(15);
   expect(await c.states()).toEqual({ a: "booked" });
 });
@@ -532,6 +510,70 @@ test("a refused move keeps the old time", async () => {
   expect(await c.states()).toEqual({ a: "booked" });
   expect(await c.balance()).toBe(29);
   expect(await c.concerns()).toEqual([["failed-move", "a"]]);
+});
+
+// A move to a day that only another package covers. The lesson is reserved in both.
+async function changingPackage() {
+  const c = await calendar();
+  const later = TUESDAY + 2 * HOUR;
+  c.google.put(event("ea", TUESDAY));
+  await c.f.db.batch([
+    ...c.lesson("a", TUESDAY, { state: "booked" }),
+    c.f.db
+      .prepare(
+        `INSERT INTO packages (id,student_id,starts_on,last_day,expires_at,created_at)
+         VALUES ('q','s','2027-01-01','2027-12-31',?,0)`,
+      )
+      .bind(NOW + 300 * DAY),
+    creditEntry(c.f.env, { packageId: "q", kind: "grant", lessons: 3, reason: "", actor: "ines" }),
+  ]);
+  const packages = { from: "p", to: "q" };
+  await c.queue(
+    "job",
+    { kind: "move", lessonId: "a", from: at(TUESDAY), to: at(later), packages },
+    [
+      c.holdSlot("a", at(later), null, null),
+      creditEntry(c.f.env, {
+        packageId: "q",
+        kind: "reserve",
+        lessons: -1,
+        reason: "",
+        actor: "s",
+        lessonId: "a",
+      }),
+    ],
+  );
+  return {
+    ...c,
+    held: async () => [
+      ...(await c.rows("SELECT package_id FROM lessons")).map((row) => row.package_id),
+      ...(
+        await c.rows("SELECT sum(lessons) AS n FROM credit_entries GROUP BY package_id ORDER BY 1")
+      ).map((row) => row.n),
+    ],
+  };
+}
+
+test("a move to another package gives the lesson back to the old one once", async () => {
+  const c = await changingPackage();
+  c.google.failNext("none");
+  c.google.failNext("lost-after");
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  expect(await c.held()).toEqual(["p", 2, 29]);
+  await c.minutes(1);
+  expect(await c.held()).toEqual(["q", 2, 30]);
+  expect(await runJob(c.f.env, "job")).toBe("done");
+  expect(await c.held()).toEqual(["q", 2, 30]);
+});
+
+test("a failed move to another package gives the lesson back to the new one once", async () => {
+  const c = await changingPackage();
+  c.google.failNext("none");
+  c.google.failNext(NO);
+  expect(await runJob(c.f.env, "job")).toBe("failed");
+  expect(await c.held()).toEqual(["p", 3, 29]);
+  expect(await runJob(c.f.env, "job")).toBe("failed");
+  expect(await c.held()).toEqual(["p", 3, 29]);
 });
 
 test("a lesson that was deleted in Google can't be moved", async () => {
@@ -611,7 +653,7 @@ test.each(["refused", "unanswered", "disconnected"])(
     expect(await c.job()).toMatchObject({ state: "unclear" });
     expect(await c.slots()).toHaveLength(1);
     expect(await c.concerns()).toEqual([["unclear-event", "a"]]);
-    if (problem === "disconnected") await connect(c.f, c.google);
+    if (problem === "disconnected") await connectCalendar(c.f, c.google);
     await c.minutes(15);
     expect(await c.states()).toEqual({ a: "cancelled" });
     expect(await c.slots()).toEqual([]);

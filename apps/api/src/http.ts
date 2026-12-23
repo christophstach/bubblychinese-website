@@ -8,6 +8,7 @@ import {
   createContact,
   createStudent,
   listStudents,
+  memberId,
   memberProfile,
   readStudent,
   requireAdmin,
@@ -18,8 +19,10 @@ import { calendarStatus, chooseCalendar, startConnection } from "./calendar/conn
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { invitationHistory, issue, revoke } from "./invitations";
+import { cancelLesson, moveLesson } from "./lessonChanges";
+import { bookLessons, myLessons, myTimes } from "./lessons";
 import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
-import { addPackage, changePackage, myPackages, studentPackages } from "./packages";
+import { addPackage, changePackage, lessonsBeyond, myPackages, studentPackages } from "./packages";
 import { createResetLink } from "./recovery";
 import { report } from "./report";
 import { readRules, saveRules } from "./rules";
@@ -136,6 +139,9 @@ const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
     .handle("changePackage", ({ params, payload, headers }) =>
       signedIn((env, me) => changePackage(env, me, params.id, payload, headers["idempotency-key"])),
     )
+    .handle("lessonsBeyond", ({ params, query }) =>
+      signedIn((env, me) => lessonsBeyond(env, me, params.id, query.lastDay)),
+    )
     .handle("settings", () =>
       signedIn((env, me) => {
         requireAdmin(me);
@@ -171,8 +177,41 @@ const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
     ),
 );
 
+const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
+  handlers
+    .handle("myLessons", () => signedIn((env, me) => myLessons(env, me)))
+    .handle("times", ({ query }) => signedIn((env, me) => myTimes(env, me, query)))
+    .handle("bookLessons", ({ payload, headers }) =>
+      signedIn((env, me) =>
+        bookLessons(env, me, memberId(me), payload, headers["idempotency-key"]),
+      ),
+    )
+    .handle("moveLesson", ({ params, payload, headers }) =>
+      signedIn((env, me) =>
+        moveLesson(
+          env,
+          { kind: "member", me },
+          params.id,
+          payload.startsAt,
+          headers["idempotency-key"],
+        ),
+      ),
+    )
+    .handle("cancelLesson", ({ params, payload, headers }) =>
+      signedIn((env, me) =>
+        cancelLesson(
+          env,
+          { kind: "member", me },
+          params.id,
+          payload.acceptLate,
+          headers["idempotency-key"],
+        ),
+      ),
+    ),
+);
+
 const routes = HttpApiBuilder.layer(AcademyApi).pipe(
-  Layer.provide([identity, directory, invitations, guest, orders, rules, calendar]),
+  Layer.provide([identity, directory, invitations, guest, orders, rules, calendar, lessons]),
   Layer.provide(HttpServer.layerServices),
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });

@@ -4,6 +4,7 @@ import type {
   CalendarChoice,
   CalendarStatus,
   Hours,
+  LessonTime,
   NewPackage,
   Order,
   OrderSummary,
@@ -156,10 +157,16 @@ function readCalendar(body: Fields): CalendarStatus | null {
   };
 }
 
+function readLessonTime(body: Fields): LessonTime | null {
+  const [id, { startsAt }] = [text(body.id), body];
+  return id === null || typeof startsAt !== "number" ? null : { id, startsAt };
+}
+
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
 const students = "/api/v1/admin/students";
 const order = (id: string) => "/api/v1/admin/orders/" + encodeURIComponent(id);
+const lessonPackage = (id: string) => "/api/v1/admin/packages/" + encodeURIComponent(id);
 const one = (id: string) => students + "/" + encodeURIComponent(id);
 
 export const adminClient = {
@@ -205,9 +212,12 @@ export const adminClient = {
   addPackage: (id: string, input: NewPackage, key: string) =>
     send(one(id) + "/packages", input, readPackages, { key }),
   changePackage: (id: string, input: PackageChange, key: string) =>
-    send("/api/v1/admin/packages/" + encodeURIComponent(id) + "/change", input, readPackages, {
-      key,
-    }),
+    send(lessonPackage(id) + "/change", input, readPackages, { key }),
+  // The booked lessons that this last day would leave out.
+  lessonsBeyond: (id: string, lastDay: string) =>
+    call(lessonPackage(id) + "/lessons-beyond?lastDay=" + encodeURIComponent(lastDay), (body) =>
+      readAll(body, readLessonTime),
+    ),
   settings: (signal: AbortSignal) => call("/api/v1/admin/academy", readSettings, { signal }),
   saveSettings: (settings: AcademySettings) =>
     send("/api/v1/admin/academy", settings, readSettings, { method: "PATCH" }),

@@ -87,6 +87,10 @@ export const PackageChangeSchema = Schema.Struct({
 });
 export type PackageChange = typeof PackageChangeSchema.Type;
 
+// A time that a reserved lesson holds.
+export const LessonTimeSchema = Schema.Struct({ id: Schema.String, startsAt: Schema.Finite });
+export type LessonTime = typeof LessonTimeSchema.Type;
+
 const instructions = Schema.String.check(Schema.isMaxLength(2000));
 export const AcademySettingsSchema = Schema.Struct({
   timezone: Schema.String.check(Schema.isMaxLength(60)),
@@ -154,6 +158,13 @@ export const OrderGroup = HttpApiGroup.make("orders").add(
     headers: IdempotencyHeaders,
     payload: PackageChangeSchema,
     success: Schema.Array(LessonPackageSchema),
+    error: ApiErrors,
+  }),
+  // The reserved lessons that this last day would leave out.
+  HttpApiEndpoint.get("lessonsBeyond", "/api/v1/admin/packages/:id/lessons-beyond", {
+    params: id,
+    query: Schema.Struct({ lastDay: DaySchema }),
+    success: Schema.Array(LessonTimeSchema),
     error: ApiErrors,
   }),
   HttpApiEndpoint.get("settings", "/api/v1/admin/academy", {

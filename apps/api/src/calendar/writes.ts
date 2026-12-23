@@ -130,10 +130,13 @@ interface Placed {
   eventId: string;
   occurrenceAt: number | null;
 }
-const eventOf = ({ eventId, occurrenceAt }: Placed) =>
+export const eventOf = ({ eventId, occurrenceAt }: Placed) =>
   occurrenceAt === null ? eventId : instanceId(eventId, occurrenceAt);
 
-async function placeOf(env: ApiEnv, lessonId: string): Promise<Placed & { timezone: string }> {
+export async function placeOf(
+  env: ApiEnv,
+  lessonId: string,
+): Promise<Placed & { timezone: string }> {
   const lesson = await env.DB.prepare(
     "SELECT event_id AS eventId,occurrence_at AS occurrenceAt,timezone FROM lessons WHERE id=?",
   )
@@ -143,7 +146,7 @@ async function placeOf(env: ApiEnv, lessonId: string): Promise<Placed & { timezo
   return lesson;
 }
 
-async function move(work: Work, { lessonId, from, to }: JobOf<"move">): Promise<Outcome> {
+async function move(work: Work, { lessonId, from, to, packages }: JobOf<"move">): Promise<Outcome> {
   const { env, calendar } = work;
   const lesson = await placeOf(env, lessonId);
   const eventId = eventOf(lesson);
@@ -162,11 +165,12 @@ async function move(work: Work, { lessonId, from, to }: JobOf<"move">): Promise<
   }
   return [
     env.DB.prepare("DELETE FROM slots WHERE lesson_id=? AND starts_at=?").bind(lessonId, from.from),
-    env.DB.prepare("UPDATE lessons SET starts_at=?,ends_at=? WHERE id=?").bind(
-      to.from,
-      to.to,
-      lessonId,
-    ),
+    env.DB.prepare(
+      "UPDATE lessons SET starts_at=?,ends_at=?,package_id=coalesce(?,package_id) WHERE id=?",
+    ).bind(to.from, to.to, packages?.to ?? null, lessonId),
+    ...(packages
+      ? [releaseLessons(env, [lessonId], "Moved to another package", "system", packages.from)]
+      : []),
   ];
 }
 
@@ -348,6 +352,17 @@ export function failureOf(
           job.lessonId,
           job.to.from,
         ),
+        ...(job.packages
+          ? [
+              releaseLessons(
+                env,
+                [job.lessonId],
+                "Google Calendar didn't take the new time",
+                "system",
+                job.packages.to,
+              ),
+            ]
+          : []),
         raise(
           env,
           "failed-move",

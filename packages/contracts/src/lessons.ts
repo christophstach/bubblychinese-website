@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { MAX_SERIES } from "./booking";
+import { IdempotencyHeaders } from "./directory";
 import { ApiErrors } from "./errors";
 import { DaySchema } from "./orders";
 
@@ -63,6 +65,98 @@ export const CalendarGroup = HttpApiGroup.make("calendar").add(
   HttpApiEndpoint.patch("chooseCalendar", "/api/v1/admin/calendar", {
     payload: Schema.Struct({ calendarId: Schema.String.check(Schema.isMaxLength(500)) }),
     success: CalendarStatusSchema,
+    error: ApiErrors,
+  }),
+);
+
+const moment = Schema.Finite.check(Schema.isInt());
+const lessonKind = Schema.Literals(["call", "trial", "lesson"]);
+
+export const WeeklySchema = Schema.Struct({
+  // 1 is Monday.
+  weekdays: Schema.Array(count(1, 7)).check(Schema.isMinLength(1), Schema.isMaxLength(7)),
+  // On the clock of the booking's timezone, like the days.
+  time: Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/u)),
+  firstDay: DaySchema,
+  end: Schema.Union([
+    Schema.Struct({ count: count(1, MAX_SERIES) }),
+    Schema.Struct({ lastDay: DaySchema }),
+  ]),
+});
+export type Weekly = typeof WeeklySchema.Type;
+
+export const BookingSchema = Schema.Struct({
+  // A name such as Europe/Berlin. Google doesn't know offsets such as +01:00.
+  timezone: Schema.String.check(Schema.isPattern(/^[A-Za-z][\w+/-]{1,59}$/u)),
+  // Null books a single lesson.
+  weekly: Schema.NullOr(WeeklySchema),
+  starts: Schema.Array(moment).check(Schema.isMinLength(1), Schema.isMaxLength(MAX_SERIES)),
+});
+export type Booking = typeof BookingSchema.Type;
+
+export const LessonSchema = Schema.Struct({
+  id: Schema.String,
+  kind: lessonKind,
+  // While a move is open, still the old time.
+  startsAt: Schema.Finite,
+  endsAt: Schema.Finite,
+  // The one it was booked in.
+  timezone: Schema.String,
+  // holding: Google hasn't confirmed the booking yet. failed: it never will.
+  state: Schema.Literals(["holding", "booked", "cancelled", "failed"]),
+  outcome: Schema.NullOr(Schema.Literals(["attended", "missed", "late"])),
+  // Set while Google hasn't confirmed this change yet.
+  changing: Schema.NullOr(Schema.Literals(["move", "cancel"])),
+  seriesId: Schema.NullOr(Schema.String),
+  // Without a package, and not settled in another way.
+  outstanding: Schema.Boolean,
+  // The last moment at which a move or cancellation is free.
+  freeUntil: Schema.Finite,
+  // Only for booked lessons that aren't over.
+  zoomUrl: Schema.NullOr(Schema.String),
+});
+export type Lesson = typeof LessonSchema.Type;
+
+const lessonId = Schema.Struct({ id: Schema.String });
+
+export const LessonGroup = HttpApiGroup.make("lessons").add(
+  // Upcoming ones in the order of their time, then the others with the newest first.
+  HttpApiEndpoint.get("myLessons", "/api/v1/member/lessons", {
+    success: Schema.Array(LessonSchema),
+    error: ApiErrors,
+  }),
+  // Possible starts between two moments. Both ends of each range are one, and so is every
+  // five-minute step in between.
+  HttpApiEndpoint.get("times", "/api/v1/member/times", {
+    query: Schema.Struct({
+      kind: lessonKind,
+      from: Schema.FiniteFromString.check(Schema.isInt()),
+      to: Schema.FiniteFromString.check(Schema.isInt()),
+      // The lesson to move, whose own time doesn't count as taken.
+      moving: Schema.optionalKey(Schema.String),
+    }),
+    success: Schema.Array(Schema.Struct({ from: Schema.Finite, to: Schema.Finite })),
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("bookLessons", "/api/v1/member/lessons", {
+    headers: IdempotencyHeaders,
+    payload: BookingSchema,
+    success: Schema.Array(LessonSchema),
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("moveLesson", "/api/v1/member/lessons/:id/move", {
+    params: lessonId,
+    headers: IdempotencyHeaders,
+    payload: Schema.Struct({ startsAt: moment }),
+    success: LessonSchema,
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("cancelLesson", "/api/v1/member/lessons/:id/cancel", {
+    params: lessonId,
+    headers: IdempotencyHeaders,
+    // Without acceptLate, a cancellation that would use up the lesson is refused.
+    payload: Schema.Struct({ acceptLate: Schema.Boolean }),
+    success: LessonSchema,
     error: ApiErrors,
   }),
 );

@@ -11,7 +11,14 @@ import { failureOf, perform, TooSoon, type Progress, type Work, type Writer } fr
 // about and runs right afterwards. The schedule repeats what is left.
 export type Job =
   | { kind: "create"; seriesId: string | null; lessonIds: string[]; events: GoogleEvent[] }
-  | { kind: "move"; lessonId: string; from: Range; to: Range }
+  // With packages, the lesson is reserved in both until the move is over.
+  | {
+      kind: "move";
+      lessonId: string;
+      from: Range;
+      to: Range;
+      packages?: { from: string; to: string };
+    }
   | { kind: "cancel"; lessonId: string }
   // The new slots carry this job's ID as their change_id. queueJob fills in the lessons.
   | { kind: "rest"; seriesId: string; from: number; events: GoogleEvent[]; lessonIds?: string[] }

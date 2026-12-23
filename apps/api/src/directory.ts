@@ -17,11 +17,16 @@ export function requireAdmin(actor: Me) {
   if (actor.portal !== "admin" || !actor.roles.includes("admin")) throw new Failure("Forbidden");
 }
 
-export async function memberProfile(db: D1Database, actor: Me): Promise<Contact> {
+export function memberId(actor: Me): string {
   if (actor.portal !== "members" || actor.studentId === null) throw new Failure("Forbidden");
+  return actor.studentId;
+}
+
+export async function memberProfile(db: D1Database, actor: Me): Promise<Contact> {
+  const id = memberId(actor);
   const row = await db
     .prepare("SELECT id,name,email FROM students WHERE id=? AND user_id=?")
-    .bind(actor.studentId, actor.userId)
+    .bind(id, actor.userId)
     .first<Contact>();
   if (!row) throw new Failure("NotFound");
   return row;

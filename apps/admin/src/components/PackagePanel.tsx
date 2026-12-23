@@ -1,4 +1,4 @@
-import type { FailureTag, LessonPackage } from "@bubblychinese/contracts";
+import type { FailureTag, LessonPackage, LessonTime } from "@bubblychinese/contracts";
 import {
   createPrivate,
   createRetryKey,
@@ -12,7 +12,7 @@ import {
   Unavailable,
 } from "@bubblychinese/portal-ui";
 import { buttonClasses } from "@bubblychinese/ui";
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
 import { today } from "./money";
 
@@ -25,6 +25,9 @@ const problemText = (failure: FailureTag) =>
     Conflict: "That would leave less than zero lessons. Check the balance and try again.",
   });
 
+const dateAndTime = (time: number) =>
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeStyle: "short" }).format(time);
+
 // An empty or odd number becomes one the API refuses.
 const whole = (text: string) => (/^[+-]?\d{1,3}$/u.test(text.trim()) ? Number(text) : 0.5);
 
@@ -32,10 +35,15 @@ export function PackagePanel(props: { studentId: string }) {
   const packages = createPrivate((signal) => adminClient.packages(props.studentId, signal));
   const [open, setOpen] = createSignal<string>();
   const [problem, setProblem] = createSignal<string>();
+  const [inTheWay, setInTheWay] = createSignal<readonly LessonTime[]>([]);
   const { busy, run } = createTask();
   const retry = createRetryKey();
-  const show = (id?: string) => {
+  const clear = () => {
     setProblem(undefined);
+    setInTheWay([]);
+  };
+  const show = (id?: string) => {
+    clear();
     setOpen(id);
   };
   const finish = async (result: { ok: true } | { ok: false; failure: FailureTag }) => {
@@ -58,21 +66,37 @@ export function PackagePanel(props: { studentId: string }) {
       await finish(await adminClient.addPackage(props.studentId, input, retry.keyFor(input)));
     });
   };
-  const change = (event: Submit, id: string) => {
+  const change = (event: Submit, { id, lastDay }: LessonPackage) => {
     const field = readForm(event);
     void run(async () => {
-      setProblem(undefined);
+      clear();
       const input = {
         lessons: whole(field("lessons")),
         lastDay: field("lastDay"),
         reason: field("reason").trim(),
       };
-      await finish(await adminClient.changePackage(id, input, retry.keyFor({ id, ...input })));
+      const result = await adminClient.changePackage(id, input, retry.keyFor({ id, ...input }));
+      if (!result.ok && result.failure === "Conflict" && input.lastDay < lastDay) {
+        const beyond = await adminClient.lessonsBeyond(id, input.lastDay);
+        if (beyond.ok && beyond.value.length > 0) {
+          setInTheWay(beyond.value);
+          return;
+        }
+      }
+      await finish(result);
     });
   };
   const Close = () => (
     <>
       <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+      <Show when={inTheWay().length > 0}>
+        <Notice tone="problem">
+          <p>These lessons are booked after that day. Move or cancel them first.</p>
+          <ul aria-label="Lessons in the way">
+            <For each={inTheWay()}>{(lesson) => <li>{dateAndTime(lesson.startsAt)}</li>}</For>
+          </ul>
+        </Notice>
+      </Show>
       <SubmitButton busy={busy() && "Saving…"}>Save lessons</SubmitButton>
       <button
         type="button"
@@ -90,7 +114,7 @@ export function PackagePanel(props: { studentId: string }) {
       method="post"
       novalidate
       onSubmit={(event) => {
-        change(event, form.entry.id);
+        change(event, form.entry);
       }}
       class="bc-portal-form__fields"
     >

@@ -209,6 +209,39 @@ test("Ines corrects a package and sees the new balance", async () => {
   });
 });
 
+test("a last day that leaves out booked lessons shows Ines which ones", async () => {
+  const change = "POST /api/v1/admin/packages/p-1/change";
+  const beyond = "GET /api/v1/admin/packages/p-1/lessons-beyond?lastDay=";
+  routes.set("GET " + PACKAGES, json([lessons]));
+  routes.set(change, status(409));
+  routes.set(
+    beyond + "2027-03-01",
+    json([
+      { id: "l-1", startsAt: new Date(2027, 2, 9, 10, 0).getTime() },
+      { id: "l-2", startsAt: new Date(2027, 2, 16, 17, 30).getTime() },
+    ]),
+  );
+  render(() => <PackagePanel studentId="s-lena" />);
+  await press("Correct lessons or last day");
+  await screen.findByLabelText("Last valid day");
+  type("Last valid day", "2027-03-01");
+  type("Reason, for your records", "Agreed");
+  await press("Save lessons");
+  const list = await screen.findByRole("list", { name: "Lessons in the way" });
+  expect([...list.children].map((entry) => entry.textContent)).toEqual([
+    "Tuesday, 9 March 2027 at 10:00",
+    "Tuesday, 16 March 2027 at 17:30",
+  ]);
+  expect(screen.getByRole("alert")).toHaveTextContent(/Move or cancel them first/u);
+  // The balance can be the reason too.
+  type("Last valid day", "2027-04-12");
+  type("Add or take away lessons", "-9");
+  await press("Save lessons");
+  expect(await screen.findByText(/less than zero lessons/u)).toBeVisible();
+  expect(screen.queryByRole("list", { name: "Lessons in the way" })).toBeNull();
+  expect(requests.filter(({ route }) => route.startsWith(beyond))).toHaveLength(1);
+});
+
 test("Ines enters the lessons a student already had", async () => {
   routes.set("GET " + PACKAGES, json([]));
   routes.set("POST " + PACKAGES, status(503));

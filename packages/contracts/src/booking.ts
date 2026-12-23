@@ -6,6 +6,8 @@ export const GAP_MS = 15 * 60_000;
 // Lessons start on multiples of this.
 export const STEP_MS = 5 * 60_000;
 export const MAX_SERIES = 24;
+// The longest range one request for free times may cover.
+export const MAX_TIMES_MS = 31 * 86_400_000;
 // Both ends belong to it. Times are UTC milliseconds.
 export interface Range {
   from: number;
