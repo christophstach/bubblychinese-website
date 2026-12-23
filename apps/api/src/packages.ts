@@ -55,8 +55,11 @@ export function studentPackages(
 
 interface Entry {
   packageId: string;
-  kind: "grant" | "correct";
+  kind: "grant" | "reserve" | "release" | "consume" | "correct";
+  // reserve counts -1, release 1 and consume 0, so the sum stays what can be booked.
   lessons: number;
+  // The database requires it for reserve, release and consume.
+  lessonId?: string;
   reason: string;
   actor: string;
 }
@@ -64,8 +67,8 @@ interface Entry {
 // Changes nothing if the balance would drop below zero, so two changes at once can't overdraw it.
 export const creditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
   env.DB.prepare(
-    `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at)
-     SELECT ?1,?2,?3,?4,?5,?6,?7
+    `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at,lesson_id)
+     SELECT ?1,?2,?3,?4,?5,?6,?7,?8
      WHERE ?4+(SELECT coalesce(sum(lessons),0) FROM credit_entries WHERE package_id=?2)>=0`,
   ).bind(
     crypto.randomUUID(),
@@ -75,6 +78,7 @@ export const creditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
     entry.reason,
     entry.actor,
     env.now(),
+    entry.lessonId ?? null,
   );
 
 // For lessons bought before the platform, or given without an order.

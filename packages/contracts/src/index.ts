@@ -6,5 +6,6 @@ export * from "./directory";
 export * from "./invitations";
 export * from "./accounts";
 export * from "./constants";
+export * from "./booking";
 export * from "./offers";
 export * from "./orders";

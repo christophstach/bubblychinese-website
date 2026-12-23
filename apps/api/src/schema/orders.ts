@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { students } from "./academy";
+import { lessons } from "./lessons";
 
 const id = () => text("id").primaryKey();
 const createdAt = () => integer("created_at").notNull();
@@ -81,6 +82,8 @@ export const creditEntries = sqliteTable(
       .references(() => packages.id),
     kind: text("kind", { enum: ["grant", "reserve", "release", "consume", "correct"] }).notNull(),
     lessons: integer("lessons").notNull(),
+    // Required for reserve, release and consume. 0002 adds that check by hand.
+    lessonId: text("lesson_id").references(() => lessons.id),
     reason: text("reason").notNull(),
     actor: text("actor").notNull(),
     createdAt: createdAt(),
@@ -90,6 +93,10 @@ export const creditEntries = sqliteTable(
     uniqueIndex("single_grant")
       .on(t.packageId)
       .where(sql`${t.kind}='grant'`),
+    index("credit_lesson").on(t.lessonId),
+    uniqueIndex("single_consume")
+      .on(t.lessonId)
+      .where(sql`${t.kind}='consume'`),
     check("credit_kind", sql`${t.kind} in ('grant','reserve','release','consume','correct')`),
     check("grant_adds", sql`${t.kind}<>'grant' or ${t.lessons}>0`),
   ],
