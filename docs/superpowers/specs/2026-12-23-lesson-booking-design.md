@@ -1,6 +1,6 @@
 # Lesson booking design
 
-Draft for approval · 23 December 2026
+Approved · 23 December 2026
 
 Extends the [platform design](2026-12-22-bubbly-chinese-platform-design.md). Its rules for availability, booking, credits and calendar failures apply unless this document changes them. "Changes to the platform design" lists every difference.
 
