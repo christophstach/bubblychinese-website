@@ -50,7 +50,7 @@ export const freeUntil = ({ startsAt, cutoffHours }: LessonRow): number =>
   startsAt - cutoffHours * HOUR_MS;
 
 // A lesson that was given back in time costs nothing, so nothing is owed for it.
-const isOutstanding = ({ kind, packageId, settled, state, outcome, changing }: LessonRow) =>
+export const isOutstanding = ({ kind, packageId, settled, state, outcome, changing }: LessonRow) =>
   kind === "lesson" &&
   packageId === null &&
   settled === 0 &&
@@ -122,7 +122,7 @@ export async function myTimes(
   return freeTimes(env, kind, { from, to }, moving);
 }
 
-interface Student {
+export interface Student {
   name: string;
   email: string;
   enforceCredits: number;
@@ -208,10 +208,7 @@ export async function bookLessons(
     const academy = await openAcademy(env);
     await requireFree(env, academy, "lesson", startsAt);
     const covering = await packagesOn(env, studentId, startsAt, academy.timezone);
-    const packageId =
-      student.enforceCredits === 0
-        ? (covering.find(({ available }) => available > 0)?.id ?? null)
-        : choosePackage(covering);
+    const packageId = choosePackage(covering, student.enforceCredits === 0);
 
     const [id, eventId, jobId] = [crypto.randomUUID(), newEventId(), crypto.randomUUID()];
     const endsAt = startsAt + LESSON_MINUTES.lesson * 60_000;

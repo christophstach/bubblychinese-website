@@ -512,8 +512,8 @@ test("a refused move keeps the old time", async () => {
   expect(await c.concerns()).toEqual([["failed-move", "a"]]);
 });
 
-// A move to a day that only another package covers. The lesson is reserved in both.
-async function changingPackage() {
+// A move to a day that package p doesn't cover. If q does, the lesson is reserved in both.
+async function changingPackage(to: "q" | null = "q") {
   const c = await calendar();
   const later = TUESDAY + 2 * HOUR;
   c.google.put(event("ea", TUESDAY));
@@ -527,20 +527,24 @@ async function changingPackage() {
       .bind(NOW + 300 * DAY),
     creditEntry(c.f.env, { packageId: "q", kind: "grant", lessons: 3, reason: "", actor: "ines" }),
   ]);
-  const packages = { from: "p", to: "q" };
+  const packages = { from: "p", to };
   await c.queue(
     "job",
     { kind: "move", lessonId: "a", from: at(TUESDAY), to: at(later), packages },
     [
       c.holdSlot("a", at(later), null, null),
-      creditEntry(c.f.env, {
-        packageId: "q",
-        kind: "reserve",
-        lessons: -1,
-        reason: "",
-        actor: "s",
-        lessonId: "a",
-      }),
+      ...(to === null
+        ? []
+        : [
+            creditEntry(c.f.env, {
+              packageId: to,
+              kind: "reserve",
+              lessons: -1,
+              reason: "",
+              actor: "s",
+              lessonId: "a",
+            }),
+          ]),
     ],
   );
   return {
@@ -572,6 +576,27 @@ test("a failed move to another package gives the lesson back to the new one once
   c.google.failNext(NO);
   expect(await runJob(c.f.env, "job")).toBe("failed");
   expect(await c.held()).toEqual(["p", 3, 29]);
+  expect(await runJob(c.f.env, "job")).toBe("failed");
+  expect(await c.held()).toEqual(["p", 3, 29]);
+});
+
+test("a move out of every package gives the lesson back once and leaves it without one", async () => {
+  const c = await changingPackage(null);
+  c.google.failNext("none");
+  c.google.failNext("lost-after");
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  expect(await c.held()).toEqual(["p", 3, 29]);
+  await c.minutes(1);
+  expect(await c.held()).toEqual([null, 3, 30]);
+  expect(await runJob(c.f.env, "job")).toBe("done");
+  expect(await c.held()).toEqual([null, 3, 30]);
+});
+
+test("a failed move out of every package releases nothing", async () => {
+  const c = await changingPackage(null);
+  c.google.failNext("none");
+  c.google.failNext(NO);
+  expect(await runJob(c.f.env, "job")).toBe("failed");
   expect(await runJob(c.f.env, "job")).toBe("failed");
   expect(await c.held()).toEqual(["p", 3, 29]);
 });

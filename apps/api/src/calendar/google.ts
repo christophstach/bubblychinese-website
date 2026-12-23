@@ -38,13 +38,19 @@ export class CalendarError extends Error {
   }
 }
 
+export interface EventList {
+  events: GoogleEvent[];
+  // The calendar's own. An event with only a date lasts from midnight to midnight there.
+  timezone: string;
+}
+
 // Reads never return a partial answer. If anything is missing, they throw a CalendarError.
 export interface Calendar {
   // Asks for access if there is none yet. If this fails, nothing was sent to the calendar.
   authorize(): Promise<void>;
   busy(range: Range): Promise<Range[]>;
   // Single events and dates of repeating ones that overlap the range, without deleted ones.
-  events(range: Range): Promise<GoogleEvent[]>;
+  events(range: Range): Promise<EventList>;
   get(eventId: string): Promise<GoogleEvent | null>;
   // False if the ID is in use already. That event may have been deleted, so read it.
   create(event: GoogleEvent): Promise<boolean>;
@@ -68,7 +74,7 @@ const PAGE_EVENTS = 250;
 // A run may send 50 requests. Reaching this many events means something is wrong.
 const MAX_PAGES = 10;
 const EVENT_FIELDS =
-  "nextPageToken,items(id,status,summary,description,location,start,end,recurrence,recurringEventId,originalStartTime,attendees(email,responseStatus),transparency,visibility,guestsCanModify,guestsCanInviteOthers)";
+  "timeZone,nextPageToken,items(id,status,summary,description,location,start,end,recurrence,recurringEventId,originalStartTime,attendees(email,responseStatus),transparency,visibility,guestsCanModify,guestsCanInviteOthers)";
 
 type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null;
@@ -245,7 +251,10 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     return busy.map((entry) => readBusy(entry));
   };
 
-  const search = async ({ from, to }: Range, filter: Record<string, string>) => {
+  const search = async (
+    { from, to }: Range,
+    filter: Record<string, string>,
+  ): Promise<EventList> => {
     const found: GoogleEvent[] = [];
     let page: string | undefined;
     for (let count = 0; count < MAX_PAGES; count += 1) {
@@ -262,11 +271,12 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
       // oxlint-disable-next-line no-await-in-loop
       const answer = await call(all + "?" + String(query));
       if (!succeeded(answer)) throw problem(answer);
-      const { items = [], nextPageToken } = fieldsOf(answer.body);
+      const { items = [], nextPageToken, timeZone } = fieldsOf(answer.body);
       if (!isFields(answer.body) || !Array.isArray(items) || !items.every((item) => isEvent(item)))
         throw new CalendarError("unclear", "events_missing");
+      if (typeof timeZone !== "string") throw new CalendarError("unclear", "no_timezone");
       found.push(...items);
-      if (typeof nextPageToken !== "string") return found;
+      if (typeof nextPageToken !== "string") return { events: found, timezone: timeZone };
       page = nextPageToken;
     }
     throw new CalendarError("unclear", "too_many_events");
@@ -292,6 +302,7 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     cancel: async (eventId) => {
       await write(one(eventId), "DELETE", undefined, [404, 410]);
     },
-    changedSince: (since, range) => search(range, { updatedMin: iso(since), showDeleted: "true" }),
+    changedSince: async (since, range) =>
+      (await search(range, { updatedMin: iso(since), showDeleted: "true" })).events,
   };
 }

@@ -166,10 +166,10 @@ async function move(work: Work, { lessonId, from, to, packages }: JobOf<"move">)
   return [
     env.DB.prepare("DELETE FROM slots WHERE lesson_id=? AND starts_at=?").bind(lessonId, from.from),
     env.DB.prepare(
-      "UPDATE lessons SET starts_at=?,ends_at=?,package_id=coalesce(?,package_id) WHERE id=?",
-    ).bind(to.from, to.to, packages?.to ?? null, lessonId),
-    ...(packages
-      ? [releaseLessons(env, [lessonId], "Moved to another package", "system", packages.from)]
+      "UPDATE lessons SET starts_at=?,ends_at=?,package_id=iif(?,?,package_id) WHERE id=?",
+    ).bind(to.from, to.to, packages ? 1 : 0, packages?.to ?? null, lessonId),
+    ...(typeof packages?.from === "string"
+      ? [releaseLessons(env, [lessonId], "Moved out of this package", "system", packages.from)]
       : []),
   ];
 }
@@ -352,7 +352,7 @@ export function failureOf(
           job.lessonId,
           job.to.from,
         ),
-        ...(job.packages
+        ...(typeof job.packages?.to === "string"
           ? [
               releaseLessons(
                 env,

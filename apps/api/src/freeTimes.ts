@@ -63,12 +63,12 @@ function timeOf({ start, end }: GoogleEvent, timezone: string): Range {
 // Google's busy times can't leave out the lesson that moves, so its events are read instead.
 async function busyExcept(
   env: ApiEnv,
-  { calendar, timezone }: Academy,
+  calendar: Calendar,
   range: Range,
   moving: string,
 ): Promise<Range[]> {
   const own = eventOf(await placeOf(env, moving));
-  const events = await calendar.events(range);
+  const { events, timezone } = await calendar.events(range);
   return events
     .filter(
       ({ id, status, transparency }) =>
@@ -93,7 +93,9 @@ async function takenNear(
     )
       .bind(range.from, range.to, moving ?? null, DAY_MS)
       .all<Range>(),
-    moving === undefined ? academy.calendar.busy(range) : busyExcept(env, academy, range, moving),
+    moving === undefined
+      ? academy.calendar.busy(range)
+      : busyExcept(env, academy.calendar, range, moving),
   ]);
   return [...slots.results, ...busy];
 }

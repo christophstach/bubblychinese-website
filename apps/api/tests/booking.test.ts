@@ -255,6 +255,18 @@ test("a student suspended while Google is asked gets no lesson", async () => {
   expect(await c.balances()).toEqual({ p: 5 });
 });
 
+test("a package that ends earlier right before the commit isn't used", async () => {
+  const c = await classroom();
+  await c.pack("p", 0, 30);
+  const shorten = { lessons: 0, lastDay: c.day(2), reason: "Agreed" };
+  c.beforeCommit(async () => {
+    expect((await c.ines("/admin/packages/p/change", "POST", shorten)).status).toBe(200);
+  });
+  expect((await c.book(c.at(3, "10:00"))).status).toBe(409);
+  expect(await c.rows("SELECT id FROM lessons")).toEqual([]);
+  expect(await c.balances()).toEqual({ p: 5 });
+});
+
 test("too many bookings in a short time are slowed down", async () => {
   const c = await classroom();
   for (let count = 0; count < 10; count += 1)

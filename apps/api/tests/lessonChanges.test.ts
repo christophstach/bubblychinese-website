@@ -2,7 +2,7 @@ import type { Me } from "@bubblychinese/contracts";
 import { expect, test } from "vitest";
 import { instanceId } from "../src/calendar/events";
 import { changePackage } from "../src/packages";
-import { classroom, DAY, DOWN, MINUTE, NO, readLesson, statuses } from "./classroom";
+import { classroom, DAY, DOWN, MINUTE, NO, readLesson, statuses, holdCommits } from "./classroom";
 
 type Classroom = Awaited<ReturnType<typeof classroom>>;
 
@@ -184,21 +184,171 @@ test("a cancellation is accepted while no calendar is connected", async () => {
   expect((await c.move(c.lesson.id, c.at(5, "10:00"))).status).toBe(409);
 });
 
-test("two changes at once leave one", async () => {
+test("of three changes at once, one is made and the others are refused", async () => {
   const c = await withLesson();
   const { id } = c.lesson;
+  // All have read the lesson before the first is committed.
+  let waiting = 3;
+  let go: (() => void) | undefined;
+  const ready = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  const stop = holdCommits(c.f, async () => {
+    waiting -= 1;
+    if (waiting === 0) {
+      // And Google doesn't answer the first one, so that its change stays open.
+      c.google.failNext(DOWN);
+      go?.();
+    }
+    await ready;
+  });
   const answers = await Promise.all([
     c.move(id, c.at(5, "10:00")),
     c.move(id, c.at(6, "10:00")),
     c.cancel(id),
   ]);
-  // Whoever comes after a finished move may still change the lesson again.
-  expect(statuses(answers)).toContain(200);
-  expect(await c.rows("SELECT id FROM calendar_jobs WHERE state<>'done'")).toEqual([]);
+  stop();
+  expect(statuses(answers)).toEqual([200, 409, 409]);
+  expect(await c.rows("SELECT id FROM calendar_jobs WHERE state='queued'")).toHaveLength(1);
+  await c.minutes(1);
   const [lesson] = await c.lessons();
   const cancelled = lesson?.state === "cancelled";
   expect(await c.rows("SELECT * FROM slots")).toHaveLength(cancelled ? 0 : 1);
   expect(await c.balances()).toEqual({ p: cancelled ? 5 : 4 });
+});
+
+test("a member suspended right before the commit changes nothing", async () => {
+  const c = await withLesson();
+  const status = (value: string) =>
+    c.f.db.prepare("UPDATE students SET status=? WHERE id='s-mei'").bind(value).run();
+  c.beforeCommit(() => status("suspended"));
+  expect((await c.move(c.lesson.id, c.at(5, "10:00"))).status).toBe(409);
+  await status("active");
+  c.beforeCommit(() => status("suspended"));
+  expect((await c.cancel(c.lesson.id)).status).toBe(409);
+  await status("active");
+  expect(await c.lessons()).toEqual([c.lesson]);
+  expect(await c.balances()).toEqual({ p: 4 });
+});
+
+test("a lesson isn't moved past a package that ends earlier right before the commit", async () => {
+  const c = await withLesson();
+  const shorten = { lessons: 0, lastDay: c.day(4), reason: "Agreed" };
+  c.beforeCommit(async () => {
+    expect((await c.ines("/admin/packages/p/change", "POST", shorten)).status).toBe(200);
+  });
+  expect((await c.move(c.lesson.id, c.at(5, "10:00"))).status).toBe(409);
+  expect(await c.lessons()).toEqual([c.lesson]);
+});
+
+test("a day off in Ines's calendar is a day in that calendar's timezone", async () => {
+  const c = await withLesson();
+  await c.f.db.prepare("UPDATE settings SET value='Asia/Taipei' WHERE key='timezone'").run();
+  await c.rules({ weekly: Array.from({ length: 7 }, () => [{ from: "00:00", to: "24:00" }]) });
+  c.google.put({ id: "off", start: { date: c.day(5) }, end: { date: c.day(6) } });
+  // In UTC, day 5 isn't over yet. In Taipei it is.
+  expect((await c.book(c.at(5, "18:00"))).status).toBe(409);
+  expect((await c.move(c.lesson.id, c.at(5, "18:00"))).status).toBe(409);
+  expect((await c.move(c.lesson.id, c.at(4, "18:00"))).status).toBe(200);
+  expect((await c.move(c.lesson.id, c.at(6, "00:15"))).status).toBe(200);
+});
+
+// Ines lets Mei book without a lesson left. The package ends before most of these days.
+async function trusted() {
+  const c = await classroom();
+  const enforce = (value: 0 | 1) =>
+    c.f.db.prepare("UPDATE students SET enforce_credits=? WHERE id='s-mei'").bind(value).run();
+  await enforce(0);
+  await c.pack("short", 0, 5);
+  return { ...c, enforce, lesson: await c.booked(c.at(3, "10:00")) };
+}
+
+test("a trusted student's lesson becomes outstanding when no package covers the new day", async () => {
+  const c = await trusted();
+  const { id } = c.lesson;
+  c.google.failNext("none");
+  c.google.failNext("none");
+  c.google.failNext(DOWN);
+  expect(readLesson(await (await c.move(id, c.at(6, "10:00"))).json())).toEqual({
+    ...c.lesson,
+    changing: "move",
+  });
+  expect(await c.balances()).toEqual({ short: 4 });
+  await c.minutes(1);
+  expect(await c.lessons()).toMatchObject([
+    { startsAt: c.at(6, "10:00"), outstanding: true, changing: null },
+  ]);
+  expect(await c.rows("SELECT package_id FROM lessons")).toEqual([{ package_id: null }]);
+  expect(await c.balances()).toEqual({ short: 5 });
+});
+
+test("the same goes for a day whose package has no lesson left", async () => {
+  const c = await trusted();
+  await c.pack("empty", 0, 10, 1);
+  await c.booked(c.at(7, "10:00"));
+  const moved = readLesson(await (await c.move(c.lesson.id, c.at(6, "10:00"))).json());
+  expect(moved).toMatchObject({ startsAt: c.at(6, "10:00"), outstanding: true });
+  expect(await c.balances()).toEqual({ short: 5, empty: 0 });
+});
+
+test("a move to an uncovered day that Google refuses keeps the lesson's package", async () => {
+  const c = await trusted();
+  c.google.failNext("none");
+  c.google.failNext("none");
+  c.google.failNext(NO);
+  const answer = await c.move(c.lesson.id, c.at(6, "10:00"));
+  expect(readLesson(await answer.json())).toEqual(c.lesson);
+  expect(await c.balances()).toEqual({ short: 4 });
+});
+
+test("without that trust, a lesson never becomes outstanding", async () => {
+  const c = await trusted();
+  c.beforeCommit(() => c.enforce(1));
+  expect((await c.move(c.lesson.id, c.at(6, "10:00"))).status).toBe(409);
+  expect((await c.move(c.lesson.id, c.at(6, "10:00"))).status).toBe(400);
+  expect(await c.lessons()).toEqual([c.lesson]);
+  expect(await c.balances()).toEqual({ short: 4 });
+});
+
+test("an outstanding lesson takes one from the package of its new day, if there is any", async () => {
+  const c = await trusted();
+  const { id } = await c.booked(c.at(7, "10:00"));
+  const move = async (startsAt: number) => readLesson(await (await c.move(id, startsAt)).json());
+  expect(await move(c.at(8, "10:00"))).toMatchObject({
+    startsAt: c.at(8, "10:00"),
+    outstanding: true,
+  });
+  expect(await c.balances()).toEqual({ short: 4 });
+  c.google.failNext("none");
+  c.google.failNext("none");
+  c.google.failNext(NO);
+  expect(await move(c.at(4, "10:00"))).toMatchObject({ outstanding: true, changing: null });
+  expect(await c.balances()).toEqual({ short: 4 });
+  expect(await move(c.at(4, "10:00"))).toMatchObject({
+    startsAt: c.at(4, "10:00"),
+    outstanding: false,
+  });
+  expect(await c.balances()).toEqual({ short: 3 });
+  // Its lesson comes back once.
+  expect((await c.cancel(id)).status).toBe(200);
+  expect(await c.balances()).toEqual({ short: 4 });
+});
+
+test("an outstanding lesson that was settled costs nothing more when it moves", async () => {
+  const c = await trusted();
+  const { id } = await c.booked(c.at(7, "10:00"));
+  const settle = () =>
+    c.f.db
+      .prepare(
+        "INSERT INTO settlements (lesson_id,kind,reason,created_at) VALUES (?,'waiver','',0)",
+      )
+      .bind(id)
+      .run();
+  c.beforeCommit(settle);
+  expect((await c.move(id, c.at(4, "10:00"))).status).toBe(409);
+  expect((await c.move(id, c.at(4, "10:00"))).status).toBe(200);
+  expect(await c.balances()).toEqual({ short: 4 });
+  expect(await c.rows("SELECT id FROM lessons WHERE package_id IS NULL")).toEqual([{ id }]);
 });
 
 test("a lesson that changes while Google is asked isn't moved", async () => {

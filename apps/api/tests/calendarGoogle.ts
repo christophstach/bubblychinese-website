@@ -129,6 +129,8 @@ export class SimulatedCalendar {
   ];
   // Reported for the calendar inside an otherwise successful free/busy answer.
   busyError: string | null = null;
+  // The calendar's own, in which whole days are meant.
+  readonly timeZone = "UTC";
   // Events per page at most, whatever the request asks for.
   pageSize = 250;
 
@@ -310,7 +312,9 @@ export class SimulatedCalendar {
       .filter(({ status }) => status !== "cancelled" || query.get("showDeleted") === "true");
     const first = Number(query.get("pageToken") ?? 0);
     const next = first + Math.min(this.pageSize, Number(query.get("maxResults") ?? 250));
+    const fields = (query.get("fields") ?? "").split(",");
     return Response.json({
+      ...(fields.includes("timeZone") ? { timeZone: this.timeZone } : {}),
       items: found.slice(first, next),
       ...(next < found.length ? { nextPageToken: String(next) } : {}),
     });

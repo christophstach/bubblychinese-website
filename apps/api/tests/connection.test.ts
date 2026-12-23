@@ -334,7 +334,7 @@ test("a date of a repeating event is read and changed by itself", async () => {
   await calendar.cancel("series_20270316T090000Z");
   await calendar.change("series_20270330T080000Z", { location: "Zoom" });
   const range = { from: Date.parse("2027-03-01"), to: Date.parse("2027-05-01") };
-  expect(await calendar.events(range)).toMatchObject([
+  expect((await calendar.events(range)).events).toMatchObject([
     { id: "series_20270330T080000Z", recurringEventId: "series", location: "Zoom" },
     { id: "series_20270406T080000Z", recurringEventId: "series" },
   ]);
@@ -448,7 +448,9 @@ test("events are read across pages, and too many are an error", async () => {
   google.put(event("gone", NOON, { status: "cancelled" }));
   google.put(event("free", NOON, { transparency: "transparent" }));
   google.put(event("after", NOON + DAY));
-  expect((await calendar.events(day())).map(({ id }) => id)).toEqual(["running", "free"]);
+  const { events, timezone } = await calendar.events(day());
+  expect(events.map(({ id }) => id)).toEqual(["running", "free"]);
+  expect(timezone).toBe("UTC");
   for (let index = 0; index < 12; index += 1) google.put(event("many" + index));
   await expect(calendar.events(day())).rejects.toMatchObject({ kind: "unclear" });
 });

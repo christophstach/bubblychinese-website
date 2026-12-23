@@ -1,10 +1,12 @@
 import { LessonSchema, type BookingRules, type Lesson } from "@bubblychinese/contracts";
+import type { D1Database } from "@cloudflare/workers-types";
 import { Schema } from "effect";
 import { onTestFinished, vi } from "vitest";
 import type { GoogleEvent } from "../src/calendar/google";
 import { runDueJobs } from "../src/calendar/jobs";
 import { creditEntry } from "../src/packages";
 import { academy } from "./academy";
+import type { Fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";
 
 export const MINUTE = 60_000;
@@ -16,6 +18,21 @@ export const ZOOM = "https://zoom.example.test/ines";
 
 export const readLesson = Schema.decodeUnknownSync(LessonSchema);
 export const readList = Schema.decodeUnknownSync(Schema.Array(LessonSchema));
+
+// Waits for something before each commit. Returns how to stop that.
+export function holdCommits(f: Fixture, wait: () => Promise<void>): () => void {
+  const batch: D1Database["batch"] = async (statements) => {
+    await wait();
+    return f.db.batch(statements);
+  };
+  // The test database is a proxy itself, so its methods can't be replaced.
+  f.env.DB = new Proxy(f.db, {
+    get: (db, name): unknown => (name === "batch" ? batch : Reflect.get(db, name)),
+  });
+  return () => {
+    f.env.DB = f.db;
+  };
+}
 
 // An academy that teaches from 08:00 to 20:00 UTC every day, with Mei as its student.
 export async function classroom({ connected = true } = {}) {
@@ -84,6 +101,13 @@ export async function classroom({ connected = true } = {}) {
           await rows("SELECT package_id,sum(lessons) AS n FROM credit_entries GROUP BY package_id")
         ).map((row) => [row.package_id, row.n]),
       ),
+    // Does something after everything was read, right before the next change is committed.
+    beforeCommit: (action: () => Promise<unknown>) => {
+      const stop = holdCommits(f, async () => {
+        stop();
+        await action();
+      });
+    },
     book,
     booked: async (startsAt: number): Promise<Lesson> => {
       const response = await book(startsAt);

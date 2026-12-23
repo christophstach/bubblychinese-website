@@ -80,9 +80,14 @@ export async function packagesOn(
   return results;
 }
 
-// Validation: no package covers that day. Conflict: their lessons are used up by now.
-export function choosePackage(covering: readonly Covering[]): string {
+// Null if there is none and the lesson may be outstanding. Otherwise Validation: no package covers
+// that day, or Conflict: their lessons are used up by now.
+export function choosePackage(
+  covering: readonly Covering[],
+  mayBeOutstanding: boolean,
+): string | null {
   const chosen = covering.find(({ available }) => available > 0);
+  if (!chosen && mayBeOutstanding) return null;
   if (!chosen) throw new Failure(covering.length === 0 ? "Validation" : "Conflict");
   return chosen.id;
 }
