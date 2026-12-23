@@ -41,10 +41,18 @@ const slot = (
   startsAt: number,
   minutes: number,
   seriesId: string | null = null,
-) =>
-  db
-    .prepare("INSERT INTO slots (lesson_id,series_id,starts_at,ends_at) VALUES (?,?,?,?)")
-    .bind(lessonId, seriesId, startsAt, startsAt + minutes * MINUTE);
+  changeId: string | null = null,
+) => {
+  const columns = ["lesson_id", "series_id", "starts_at", "ends_at"];
+  const values = [lessonId, seriesId, startsAt, startsAt + minutes * MINUTE];
+  if (changeId !== null) {
+    columns.push("change_id");
+    values.push(changeId);
+  }
+  return db
+    .prepare(`INSERT INTO slots (${columns.join()}) VALUES (${columns.map(() => "?").join()})`)
+    .bind(...values);
+};
 
 const lengths = [LESSON_MINUTES.call, LESSON_MINUTES.lesson];
 const pairs = lengths.flatMap((first) => lengths.map((second) => ({ first, second })));
@@ -68,14 +76,116 @@ test.for(pairs)(
   },
 );
 
-test("a moving lesson and the dates of one series may overlap themselves", async () => {
+test("a moving lesson may overlap its own slot", async () => {
   const db = await database();
-  await db.batch([lesson(db, "a"), lesson(db, "b"), lesson(db, "c")]);
+  await db.batch([lesson(db, "a")]);
+  await slot(db, "a", NOON, 50).run();
+  await slot(db, "a", NOON + STEP_MS, 50).run();
+});
+
+test("two dates of one series keep the gap, on booking and on a single move", async () => {
+  const db = await database();
+  await db.batch([lesson(db, "a"), lesson(db, "b")]);
   await slot(db, "a", NOON, 50, "series").run();
-  await slot(db, "a", NOON + STEP_MS, 50, "series").run();
-  await slot(db, "b", NOON, 50, "series").run();
-  await expect(slot(db, "c", NOON, 50, "other").run()).rejects.toThrow(/slot taken/u);
-  await expect(slot(db, "c", NOON, 50).run()).rejects.toThrow(/slot taken/u);
+  const later = NOON + 120 * MINUTE;
+  for (const start of [NOON, NOON + 64 * MINUTE, NOON - 64 * MINUTE]) {
+    // oxlint-disable-next-line no-await-in-loop -- each attempt must see the same single slot
+    await expect(slot(db, "b", start, 50, "series").run()).rejects.toThrow(/slot taken/u);
+  }
+  await slot(db, "b", later, 50, "series").run();
+  await expect(slot(db, "b", NOON + 64 * MINUTE, 50, "series").run()).rejects.toThrow(
+    /slot taken/u,
+  );
+});
+
+test("a change to the rest of a series may overlap only the slots it replaces", async () => {
+  const db = await database();
+  await db.batch(["a", "b", "c", "d"].map((id) => lesson(db, id)));
+  await slot(db, "a", NOON, 50, "series").run();
+  await slot(db, "b", NOON + 180 * MINUTE, 50, "series").run();
+  await slot(db, "c", NOON + 360 * MINUTE, 50, "other").run();
+  await slot(db, "b", NOON + STEP_MS, 50, "series", "change").run();
+  await expect(slot(db, "a", NOON + 2 * STEP_MS, 50, "series", "change").run()).rejects.toThrow(
+    /slot taken/u,
+  );
+  await expect(slot(db, "a", NOON + 360 * MINUTE, 50, "series", "change").run()).rejects.toThrow(
+    /slot taken/u,
+  );
+  // A later change replaces what the earlier one wrote.
+  await slot(db, "a", NOON + 2 * STEP_MS, 50, "series", "next").run();
+  await expect(slot(db, "d", NOON, 50, null, "change").run()).rejects.toThrow(/slot taken/u);
+});
+
+test("a slot lasts less than a day, and the longest one still keeps the gap", async () => {
+  const db = await database();
+  await db.batch([lesson(db, "a"), lesson(db, "b")]);
+  const longest = 24 * 60 - 15;
+  await expect(slot(db, "a", NOON, longest + 1).run()).rejects.toThrow(/slot_times/u);
+  await slot(db, "a", NOON, longest).run();
+  await expect(slot(db, "b", NOON + (longest + 14) * MINUTE, 50).run()).rejects.toThrow(
+    /slot taken/u,
+  );
+  await slot(db, "b", NOON + (longest + 15) * MINUTE, 50).run();
+});
+
+test("one change to the rest of a series runs at a time", async () => {
+  const db = await database();
+  const job = (id: string, kind = "rest", seriesId = "series") =>
+    db
+      .prepare(
+        `INSERT INTO calendar_jobs (id,kind,series_id,payload,next_attempt,deadline,created_at)
+         VALUES (?,?,?,'{}',0,0,0)`,
+      )
+      .bind(id, kind, seriesId)
+      .run();
+  await job("first");
+  await job("create", "create");
+  await job("elsewhere", "rest", "other");
+  await expect(job("second")).rejects.toThrow(/UNIQUE constraint failed/u);
+  await db.prepare("UPDATE calendar_jobs SET state='unclear' WHERE id='first'").run();
+  await expect(job("second")).rejects.toThrow(/UNIQUE constraint failed/u);
+  await db.prepare("UPDATE calendar_jobs SET state='done' WHERE id='first'").run();
+  await job("second");
+});
+
+test("a settlement is complete and one per lesson", async () => {
+  const db = await database();
+  await db.batch([lesson(db, "a"), lesson(db, "b")]);
+  const settle = (lessonId: string, change: Record<string, unknown>) => {
+    const row = { lesson_id: lessonId, created_at: 0, ...change };
+    const columns = Object.keys(row);
+    return db
+      .prepare(
+        `INSERT INTO settlements (${columns.join()}) VALUES (${columns.map(() => "?").join()})`,
+      )
+      .bind(...Object.values(row))
+      .run();
+  };
+  const paid = {
+    kind: "payment",
+    amount_cents: 2000,
+    currency: "USD",
+    method: "wise",
+    received_on: "2027-01-05",
+  };
+  for (const missing of ["amount_cents", "currency", "method", "received_on"]) {
+    // oxlint-disable-next-line no-await-in-loop -- entries share one database
+    await expect(settle("a", { ...paid, [missing]: null })).rejects.toThrow(/settlement_payment/u);
+  }
+  await expect(settle("a", { kind: "waiver" })).rejects.toThrow(/settlement_waiver/u);
+  await settle("a", paid);
+  await expect(settle("a", { kind: "package" })).rejects.toThrow(/UNIQUE constraint failed/u);
+  await settle("b", { kind: "waiver", reason: "Teacher was late" });
+});
+
+test("an email address has each introduction once", async () => {
+  const db = await database();
+  const introduce = (kind: string, email = "a@example.test") =>
+    db.prepare("INSERT INTO introductions (email_key,kind) VALUES (?,?)").bind(email, kind).run();
+  await introduce("call");
+  await introduce("trial");
+  await introduce("call", "b@example.test");
+  await expect(introduce("call")).rejects.toThrow(/UNIQUE constraint failed/u);
 });
 
 test("a taken slot answers a repeat-safe write with a conflict", async () => {

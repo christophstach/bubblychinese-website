@@ -11,7 +11,7 @@ CREATE TABLE `attention` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `open_attention` ON `attention` (`kind`,coalesce(`lesson_id`,'')) WHERE "attention"."resolved_at" is null;--> statement-breakpoint
 CREATE TABLE `calendar_connection` (
-	`id` integer PRIMARY KEY DEFAULT 1 NOT NULL,
+	`id` integer PRIMARY KEY NOT NULL,
 	`google_account` text NOT NULL,
 	`calendar_id` text,
 	`calendar_name` text,
@@ -45,6 +45,7 @@ CREATE TABLE `calendar_jobs` (
 CREATE INDEX `due_job` ON `calendar_jobs` (`state`,`next_attempt`);--> statement-breakpoint
 CREATE INDEX `job_lesson` ON `calendar_jobs` (`lesson_id`);--> statement-breakpoint
 CREATE INDEX `job_series` ON `calendar_jobs` (`series_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `open_rest` ON `calendar_jobs` (`series_id`) WHERE "calendar_jobs"."kind"='rest' and "calendar_jobs"."state" in ('queued','unclear');--> statement-breakpoint
 CREATE TABLE `introductions` (
 	`email_key` text NOT NULL,
 	`kind` text NOT NULL,
@@ -112,9 +113,10 @@ CREATE TABLE `slots` (
 	`series_id` text,
 	`starts_at` integer NOT NULL,
 	`ends_at` integer NOT NULL,
+	`change_id` text,
 	PRIMARY KEY(`lesson_id`, `starts_at`),
 	FOREIGN KEY (`lesson_id`) REFERENCES `lessons`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "slot_times" CHECK("slots"."ends_at">"slots"."starts_at")
+	CONSTRAINT "slot_times" CHECK("slots"."ends_at">"slots"."starts_at" and "slots"."ends_at"-"slots"."starts_at"<=85500000)
 );
 --> statement-breakpoint
 CREATE INDEX `slot_time` ON `slots` (`starts_at`);--> statement-breakpoint
@@ -123,7 +125,9 @@ CREATE INDEX `credit_lesson` ON `credit_entries` (`lesson_id`);--> statement-bre
 CREATE UNIQUE INDEX `single_consume` ON `credit_entries` (`lesson_id`) WHERE "credit_entries"."kind"='consume';--> statement-breakpoint
 CREATE TRIGGER slots_apart BEFORE INSERT ON slots
 WHEN EXISTS (SELECT 1 FROM slots s WHERE s.lesson_id<>NEW.lesson_id
-  AND (s.series_id IS NULL OR NEW.series_id IS NULL OR s.series_id<>NEW.series_id)
+  AND NOT (NEW.change_id IS NOT NULL AND s.series_id IS NOT NULL AND NEW.series_id IS NOT NULL
+    AND s.series_id=NEW.series_id AND s.change_id IS NOT NEW.change_id)
+  AND s.starts_at>NEW.starts_at-86400000
   AND s.starts_at<NEW.ends_at+900000 AND s.ends_at+900000>NEW.starts_at)
 BEGIN SELECT RAISE(ABORT, 'constraint failed: slot taken'); END;
 --> statement-breakpoint

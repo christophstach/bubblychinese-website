@@ -58,7 +58,9 @@ export const lessons = sqliteTable(
     check("lesson_outcome", sql`${t.outcome} in ('attended','missed','late')`),
   ],
 );
-// The time a lesson holds. A trigger keeps slots of different lessons apart.
+// The time a lesson holds. 0002 adds two triggers by hand: slots_apart keeps lessons apart and
+// slots_fixed refuses updates, so a move deletes and inserts. A generated migration that rebuilds
+// this table drops both.
 export const slots = sqliteTable(
   "slots",
   {
@@ -66,11 +68,14 @@ export const slots = sqliteTable(
     seriesId: text("series_id"),
     startsAt: startsAt(),
     endsAt: endsAt(),
+    // Set only by a change to the rest of a series, whose new slots may overlap the old ones.
+    changeId: text("change_id"),
   },
   (t) => [
     primaryKey({ columns: [t.lessonId, t.startsAt] }),
     index("slot_time").on(t.startsAt),
-    check("slot_times", sql`${t.endsAt}>${t.startsAt}`),
+    // Under a day, less the gap, so slots_apart can ignore slots that started a day earlier.
+    check("slot_times", sql`${t.endsAt}>${t.startsAt} and ${t.endsAt}-${t.startsAt}<=85500000`),
   ],
 );
 export const calendarJobs = sqliteTable(
@@ -95,6 +100,9 @@ export const calendarJobs = sqliteTable(
     index("due_job").on(t.state, t.nextAttempt),
     index("job_lesson").on(t.lessonId),
     index("job_series").on(t.seriesId),
+    uniqueIndex("open_rest")
+      .on(t.seriesId)
+      .where(sql`${t.kind}='rest' and ${t.state} in ('queued','unclear')`),
     check("job_kind", sql`${t.kind} in ('create','move','cancel','rest','zoom')`),
     check("job_state", sql`${t.state} in ('queued','done','failed','unclear')`),
   ],
@@ -102,7 +110,8 @@ export const calendarJobs = sqliteTable(
 export const calendarConnection = sqliteTable(
   "calendar_connection",
   {
-    id: integer("id").primaryKey().default(1),
+    // Writers must bind 1. SQLite would otherwise assign the rowid, and a default is ignored.
+    id: integer("id").primaryKey(),
     googleAccount: text("google_account").notNull(),
     // Chosen after connecting.
     calendarId: text("calendar_id"),
@@ -182,6 +191,7 @@ export const attention = sqliteTable(
   },
   (t) => [
     // SQLite treats nulls as different, so a missing lesson counts as ''.
+    // drizzle-kit splits this expression at its comma. The line in 0002 was fixed by hand.
     uniqueIndex("open_attention")
       .on(t.kind, sql`coalesce(${t.lessonId},'')`)
       .where(sql`${t.resolvedAt} is null`),

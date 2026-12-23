@@ -53,16 +53,16 @@ export function studentPackages(
   return packagesOf(env, studentId);
 }
 
-interface Entry {
+type Entry = {
   packageId: string;
-  kind: "grant" | "reserve" | "release" | "consume" | "correct";
   // reserve counts -1, release 1 and consume 0, so the sum stays what can be booked.
   lessons: number;
-  // The database requires it for reserve, release and consume.
-  lessonId?: string;
   reason: string;
   actor: string;
-}
+} & (
+  | { kind: "grant" | "correct"; lessonId?: never }
+  | { kind: "reserve" | "release" | "consume"; lessonId: string }
+);
 
 // Changes nothing if the balance would drop below zero, so two changes at once can't overdraw it.
 export const creditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2b9a3e6d-0465-432b-acba-6060d6173985",
+  "id": "6f938792-0ba6-438b-932e-ef4d2086005d",
   "prevId": "b5bd6da5-922e-4ca5-b3a2-593d38be8412",
   "tables": {
     "attempts": {
@@ -1326,8 +1326,7 @@
           "type": "integer",
           "primaryKey": true,
           "notNull": true,
-          "autoincrement": false,
-          "default": 1
+          "autoincrement": false
         },
         "google_account": {
           "name": "google_account",
@@ -1507,6 +1506,12 @@
           "name": "job_series",
           "columns": ["series_id"],
           "isUnique": false
+        },
+        "open_rest": {
+          "name": "open_rest",
+          "columns": ["series_id"],
+          "isUnique": true,
+          "where": "\"calendar_jobs\".\"kind\"='rest' and \"calendar_jobs\".\"state\" in ('queued','unclear')"
         }
       },
       "foreignKeys": {
@@ -1931,6 +1936,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "change_id": {
+          "name": "change_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -1961,7 +1973,7 @@
       "checkConstraints": {
         "slot_times": {
           "name": "slot_times",
-          "value": "\"slots\".\"ends_at\">\"slots\".\"starts_at\""
+          "value": "\"slots\".\"ends_at\">\"slots\".\"starts_at\" and \"slots\".\"ends_at\"-\"slots\".\"starts_at\"<=85500000"
         }
       }
     },
