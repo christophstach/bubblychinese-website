@@ -1,6 +1,6 @@
 # Packages, Payments and Lesson Credits Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A visitor orders a package on the website, Ines confirms the payment in the admin portal, and the student sees their lessons and expiry date in the student portal.
 
@@ -51,8 +51,8 @@
 
 **Produces:** `OFFERS: readonly Offer[]`, `findOffer(id): Offer | null`, with `Offer = { id: "pack-6" | "pack-10" | "pack-24"; lessons; weeks; lessonCents }`.
 
-- [ ] Write failing tests: the page shows the same numbers as `OFFERS`; a second grant, payment or package for one order is rejected; applying 0001 to a database with accounts from 0000 keeps them.
-- [ ] Add offers, schema and the generated migration. Run the API and web tests. Commit `Add package offers and order tables`.
+- [x] Write failing tests: the page shows the same numbers as `OFFERS`; a second grant, payment or package for one order is rejected; applying 0001 to a database with accounts from 0000 keeps them.
+- [x] Add offers, schema and the generated migration. Run the API and web tests. Commit `Add package offers and order tables`.
 
 ### Task 2: Place an order
 
@@ -60,17 +60,17 @@
 
 **Produces:** `POST /api/v1/guest/orders` with `{ packageId, name, email, method }` and an `Idempotency-Key`. Answers `{ reference }`.
 
-- [ ] Write failing tests: terms are copied from the server; a sent price is refused; an unknown package or method gives `Validation`; a repeated key gives the same reference; the answer is identical for students and strangers; the eleventh order in ten minutes from one source is refused; the public site reaches no other API path.
-- [ ] Implement, using `commitChange` and the existing limits. References look like `BCA-7K4M9Q`, without characters that are easily confused.
-- [ ] Bind the API to the website in Alchemy. Run tests and `alchemy dev`. Commit `Take package orders from the website`.
+- [x] Write failing tests: terms are copied from the server; a sent price is refused; an unknown package or method gives `Validation`; a repeated key gives the same reference; the answer is identical for students and strangers; the eleventh order in ten minutes from one source is refused; the public site reaches no other API path.
+- [x] Implement, using `commitChange` and the existing limits. References look like `BCA-7K4M9Q`, without characters that are easily confused.
+- [x] Bind the API to the website in Alchemy. Run tests and `alchemy dev`. Commit `Take package orders from the website`.
 
 ### Task 3: Buy page
 
 **Files:** Create `apps/web/src/routes/buy.$id.tsx`, `apps/web/src/components/OrderForm.tsx`. Modify `PricingGrid.tsx`, `privacy.tsx`, `content.ts`, `server/http.ts`. Test `apps/web/tests/{buy.dom,ssr,a11y,buy.hydrate}.test.tsx`.
 
-- [ ] Write failing tests: each package shows its own price, lessons and validity; `/buy/anything` answers 404; all three methods can be chosen by keyboard; a failed request keeps what was typed and a retry sends the same key; the page is `noindex` and outside the sitemap.
-- [ ] Build the page. After ordering it shows the reference and says Ines will send the payment details. Package cards link here instead of to Calendly. The free call and trial stay with Calendly.
-- [ ] Update the privacy page and the "pay only after confirming your schedule" texts. Commit `Let visitors order a package`.
+- [x] Write failing tests: each package shows its own price, lessons and validity; `/buy/anything` answers 404; all three methods can be chosen by keyboard; a failed request keeps what was typed and a retry sends the same key; the page is `noindex` and outside the sitemap.
+- [x] Build the page. After ordering it shows the reference and says Ines will send the payment details. Package cards link here instead of to Calendly. The free call and trial stay with Calendly.
+- [x] Update the privacy page and the "pay only after confirming your schedule" texts. Commit `Let visitors order a package`.
 
 ### Task 4: Confirm a payment
 
@@ -78,15 +78,15 @@
 
 **Produces:** `GET /api/v1/admin/orders`, `GET .../orders/:id`, `POST .../orders/:id/confirm` with `{ student: { id } | { new: true }, amount, currency, receivedOn, startsOn }`, `POST .../orders/:id/cancel`, `expiryOf(startsOn, weeks, timezone): number`.
 
-- [ ] Write failing tests: two confirmations at once leave one payment, package and grant; a repeated key returns the first result; a cancelled order can't be confirmed, nor a paid one cancelled; a failure halfway leaves nothing behind; a suspended student is refused; members and guests are refused; expiry is local midnight after the last day in Taipei, and in Berlin across both clock changes.
-- [ ] Implement confirmation as one batch: student if new, payment, package, grant, audit. Commit `Record payments and grant lessons once`.
+- [x] Write failing tests: two confirmations at once leave one payment, package and grant; a repeated key returns the first result; a cancelled order can't be confirmed, nor a paid one cancelled; a failure halfway leaves nothing behind; a suspended student is refused; members and guests are refused; expiry is local midnight after the last day in Taipei, and in Berlin across both clock changes.
+- [x] Implement confirmation as one batch: student if new, payment, package, grant, audit. Commit `Record payments and grant lessons once`.
 
 ### Task 5: Orders in the admin portal
 
 **Files:** Create `apps/admin/src/routes/{orders.index,orders.$id,academy}.tsx`, `apps/admin/src/components/{OrderList,OrderDetail,PaymentForm,PaymentSettings}.tsx`. Test `apps/admin/tests/orders.dom.test.tsx`.
 
-- [ ] Write failing tests: waiting orders come first; **Copy payment message** contains amount, reference and the chosen method's instructions; without instructions the page links to where Ines enters them; a double click confirms once; a new student leads straight to the invitation link.
-- [ ] Build the order list, order page and the form for timezone and payment instructions. Commit `Let Ines handle orders`.
+- [x] Write failing tests: waiting orders come first; **Copy payment message** contains amount, reference and the chosen method's instructions; without instructions the page links to where Ines enters them; a double click confirms once; a new student leads straight to the invitation link.
+- [x] Build the order list, order page and the form for timezone and payment instructions. Commit `Let Ines handle orders`.
 
 ### Task 6: Lessons on both portals
 
@@ -94,16 +94,22 @@
 
 **Produces:** `GET /api/v1/member/packages`, `GET` and `POST /api/v1/admin/students/:id/packages`, `POST /api/v1/admin/packages/:id/correct`.
 
-- [ ] Write failing tests: a student sees only their own packages; expired lessons don't count as available; a correction needs a reason and can't go below zero, also when two arrive at once; Ines can enter an existing student's remaining lessons and expiry without an order.
-- [ ] Build the balance on both portals and the correction and opening balance forms. Commit `Show lessons and expiry to students`.
+- [x] Write failing tests: a student sees only their own packages; expired lessons don't count as available; a correction needs a reason and can't go below zero, also when two arrive at once; Ines can enter an existing student's remaining lessons and expiry without an order.
+- [x] Build the balance on both portals and the correction and opening balance forms. Commit `Show lessons and expiry to students`.
 
 ### Task 7: Messages and release gate
 
 **Files:** Modify `apps/api/src/{mail,outbox}.ts`, `docs/superpowers/identity-staging-checklist.md`. Create `tests/identity/orders.spec.ts`.
 
 - [ ] Queue the payment message, receipt and invitation with one delivery key each. Test that repeats queue nothing and that a failed delivery never touches the order.
-- [ ] Add the browser journey: order on a phone, confirm in the admin portal, activate, see 10 lessons. Add the website to the test academy.
-- [ ] Extend the staging checklist. Run `pnpm check` and `pnpm test:identity`. Review the whole change. Commit `Verify orders from website to student portal`.
+- [x] Add the browser journey: order on a phone, confirm in the admin portal, activate, see 10 lessons. Add the website to the test academy.
+- [x] Extend the staging checklist. Run `pnpm check` and `pnpm test:identity`. Review the whole change. Commit `Verify orders from website to student portal`.
+
+## What changed while building
+
+- Order messages are not queued. No email can reach students yet, so Ines copies the payment message and the invitation link. Queue them when the email decision is made.
+- The admin home page shows how many orders wait for payment, because nothing notifies Ines.
+- Corrections use `POST /api/v1/admin/packages/:id/change`, and the shared list is `packages/portal-ui/src/PackageList.tsx`.
 
 ## Needed from Ines before production
 

@@ -1,4 +1,5 @@
 import { ProfileView, SignedInPage } from "@bubblychinese/portal-ui";
+import { MyPackages } from "../components/MyPackages";
 import { createFileRoute } from "@tanstack/solid-router";
 
 const bookingUrl =
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/")({
           <ProfileView />
           <section class="bc-portal-section" aria-labelledby="profile-lessons">
             <h2 id="profile-lessons">Lessons</h2>
+            <MyPackages />
             <p>
               For now, you book lessons on the academy website.{" "}
               <a id="profile-booking-link" href={bookingUrl}>

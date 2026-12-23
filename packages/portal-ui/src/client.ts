@@ -1,5 +1,5 @@
 import type { FailureTag } from "@bubblychinese/contracts";
-import type { Contact, Exchange, Me, Methods, Role } from "@bubblychinese/contracts";
+import type { Contact, Exchange, LessonPackage, Me, Methods, Role } from "@bubblychinese/contracts";
 import { FAILURE_STATUS } from "@bubblychinese/contracts/constants";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; failure: FailureTag };
@@ -23,6 +23,15 @@ const tagFor = (status: number) =>
 export const isFields = (value: unknown): value is Fields =>
   typeof value === "object" && value !== null;
 export const text = (value: unknown) => (typeof value === "string" ? value : null);
+
+export const oneOf = <T extends string>(allowed: readonly T[], value: unknown) =>
+  allowed.find((entry) => entry === value);
+// Reads every entry or, if one is wrong, nothing.
+export function readAll<T>(value: unknown, read: (entry: Fields) => T | null): T[] | null {
+  if (!Array.isArray(value)) return null;
+  const entries = value.flatMap((entry: unknown) => (isFields(entry) ? (read(entry) ?? []) : []));
+  return entries.length === value.length ? entries : null;
+}
 
 // Anything unexpected counts as a temporary failure and never reaches the page.
 export async function call<T>(
@@ -78,6 +87,15 @@ function readExchange(body: Fields): Exchange | null {
     ? { email, expiresAt: body.expiresAt }
     : null;
 }
+function readPackage(body: Fields): LessonPackage | null {
+  const [id, startsOn, lastDay] = [text(body.id), text(body.startsOn), text(body.lastDay)];
+  const { granted, available, expired } = body;
+  if (id === null || startsOn === null || lastDay === null) return null;
+  if (typeof granted !== "number" || typeof available !== "number" || typeof expired !== "boolean")
+    return null;
+  return { id, reference: text(body.reference), granted, available, startsOn, lastDay, expired };
+}
+export const readPackages = (body: Fields) => readAll(body, readPackage);
 // The next page must be Google's own sign-in and nothing else.
 function readGoogleUrl(body: Fields): string | null {
   const url = text(body.url);
@@ -89,6 +107,7 @@ export type GoogleStart = "sign-in" | "enroll" | "methods";
 export const portalClient = {
   me: (signal: AbortSignal) => call("/api/v1/me", readMe, { signal }),
   profile: (signal: AbortSignal) => call("/api/v1/member/profile", readContact, { signal }),
+  packages: (signal: AbortSignal) => call("/api/v1/member/packages", readPackages, { signal }),
   methods: (signal: AbortSignal) => call("/api/auth/methods", readMethods, { signal }),
   signIn: (email: string, password: string) =>
     send("/api/auth/sign-in/email", { email, password }, done),

@@ -1,4 +1,5 @@
 import {
+  createRetryKey,
   createTask,
   failureMessage,
   Notice,
@@ -13,16 +14,13 @@ import { adminClient } from "../client";
 export function NewStudent() {
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();
-  // A repeated try with the same details must not add the student twice.
-  let attempt = { details: "", key: "" };
+  const { keyFor } = createRetryKey();
   const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     const field = readForm(event);
     void run(async () => {
       setProblem(undefined);
       const person = { name: field("name").trim(), email: field("email").trim() };
-      const details = JSON.stringify(person);
-      if (attempt.details !== details) attempt = { details, key: crypto.randomUUID() };
-      const result = await adminClient.createStudent(person, attempt.key);
+      const result = await adminClient.createStudent(person, keyFor(person));
       if (result.ok) go("/students/" + encodeURIComponent(result.value.id));
       else
         setProblem(

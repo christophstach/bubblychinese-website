@@ -8,9 +8,11 @@ import { build } from "vite";
 import { tokensFor } from "../../apps/api/tests/googleAnswers";
 import { migrate } from "../../apps/api/tests/migrate";
 
-const PORTALS = ["members", "admin"] as const;
-export type Portal = (typeof PORTALS)[number];
-export const ORIGINS: Record<Portal, string> = {
+const SITES = ["public", "members", "admin"] as const;
+type Site = (typeof SITES)[number];
+export type Portal = Exclude<Site, "public">;
+export const ORIGINS: Record<Site, string> = {
+  public: "http://localhost:4390",
   members: "http://localhost:4391",
   admin: "http://localhost:4392",
 };
@@ -26,8 +28,8 @@ const compatibility = {
 const EDGE = `export default { fetch(request, env) {
   const headers = new Headers(request.headers);
   headers.delete("host");
-  const site = new URL(request.url).port === "4392" ? env.ADMIN : env.MEMBERS;
-  return site.fetch(new Request(request, { headers, redirect: "manual" }));
+  const sites = { 4390: env.PUBLIC, 4391: env.MEMBERS, 4392: env.ADMIN };
+  return sites[new URL(request.url).port].fetch(new Request(request, { headers, redirect: "manual" }));
 } }`;
 const TYPES: Record<string, string> = {
   ".js": "text/javascript",
@@ -35,23 +37,39 @@ const TYPES: Record<string, string> = {
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
 };
 
+const siteDir = (site: Site) => appDir(site === "public" ? "web" : site);
+
+// Passes on only the site itself. The local runtime refuses the shared values that the build
+// also exports, although Cloudflare accepts them.
+const ENTRY = "virtual:site";
+const onlyDefault = (file: string) => ({
+  name: "only-default",
+  resolveId: (id: string) => (id === ENTRY ? id : undefined),
+  load: (id: string) =>
+    id === ENTRY ? `export { default } from ${JSON.stringify(file)};` : undefined,
+});
+
 // Joins the built site into the single module that Miniflare can load.
-async function siteScript(portal: Portal): Promise<string> {
+async function siteScript(site: Site): Promise<string> {
   const conditions = ["solid", "worker", "node", "import"];
   const result = await build({
     configFile: false,
-    root: appDir(portal),
+    root: siteDir(site),
     logLevel: "silent",
+    plugins: [onlyDefault(siteDir(site) + "dist/server/server.js")],
     define: { "process.env.NODE_ENV": '"production"' },
     resolve: { conditions },
     ssr: { noExternal: true, target: "webworker", resolve: { conditions } },
     build: {
-      ssr: "dist/server/server.js",
+      ssr: true,
       write: false,
       rolldownOptions: {
+        input: ENTRY,
         external: [/^cloudflare:/u, /^node:/u],
         output: { codeSplitting: false },
       },
@@ -61,20 +79,21 @@ async function siteScript(portal: Portal): Promise<string> {
     .flat()
     .flatMap((bundle) => ("output" in bundle ? bundle.output : []))
     .find((file) => file.type === "chunk");
-  if (!entry) throw new Error(`Run pnpm build first: ${portal} has no server`);
+  if (!entry) throw new Error(`Run pnpm build first: ${site} has no server`);
   return entry.code;
 }
 
-let scripts: Promise<Record<Portal | "api", string>> | undefined;
+let scripts: Promise<Record<Site | "api", string>> | undefined;
 const loadScripts = async () => ({
+  public: await siteScript("public"),
   members: await siteScript("members"),
   admin: await siteScript("admin"),
   api: await readFile(appDir("api") + "dist/index.js", "utf8"),
 });
 
-async function asset(portal: Portal, path: string): Promise<string | null> {
+async function asset(site: Site, path: string): Promise<string | null> {
   if (extname(path) === "" || path.startsWith("/api/")) return null;
-  const file = join(appDir(portal), "dist/client", path);
+  const file = join(siteDir(site), "dist/client", path);
   const found = await stat(file).catch(() => null);
   return found?.isFile() ? file : null;
 }
@@ -83,12 +102,12 @@ const HOP = new Set(["connection", "content-length", "transfer-encoding", "accep
 
 async function answer(
   mf: Miniflare,
-  portal: Portal,
+  site: Site,
   request: IncomingMessage,
   response: ServerResponse,
 ) {
-  const url = new URL(request.url ?? "/", ORIGINS[portal]);
-  const file = await asset(portal, url.pathname);
+  const url = new URL(request.url ?? "/", ORIGINS[site]);
+  const file = await asset(site, url.pathname);
   if (file !== null) {
     response.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
     response.end(await readFile(file));
@@ -115,7 +134,7 @@ async function answer(
 
 const secret = (name: string) => `${name}-test-secret`.padEnd(40, "x");
 
-// Runs both built portals and the built API with an empty database and a simulated Google.
+// Runs the three built sites and the built API with an empty database and a simulated Google.
 export async function startAcademy() {
   scripts ??= loadScripts();
   const script = await scripts;
@@ -127,14 +146,14 @@ export async function startAcademy() {
           ...compatibility,
           name: "edge",
           script: EDGE,
-          serviceBindings: { MEMBERS: "members", ADMIN: "admin" },
+          serviceBindings: { PUBLIC: "public", MEMBERS: "members", ADMIN: "admin" },
         },
-        ...PORTALS.map((portal) => ({
+        ...SITES.map((site) => ({
           ...compatibility,
-          name: portal,
-          script: script[portal],
+          name: site,
+          script: script[site],
           serviceBindings: { API: "api" },
-          bindings: { SITE_URL: ORIGINS[portal] },
+          bindings: { SITE_URL: ORIGINS[site] },
         })),
         {
           ...compatibility,
@@ -149,7 +168,7 @@ export async function startAcademy() {
           },
           bindings: {
             STAGE: "test",
-            ORIGINS: { ...ORIGINS, public: "http://localhost:4390" },
+            ORIGINS,
             ADMIN_EMAIL: "ines@example.test",
             MEMBERS_AUTH_SECRET: secret("members"),
             ADMIN_AUTH_SECRET: secret("admin"),
@@ -165,13 +184,13 @@ export async function startAcademy() {
   // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
   const db: D1Database = await mf.getD1Database("DB", "api");
   await migrate(db);
-  const servers = PORTALS.map((portal) =>
+  const servers = SITES.map((site) =>
     createServer((request, response) => {
-      answer(mf, portal, request, response).catch((error: unknown) => {
+      answer(mf, site, request, response).catch((error: unknown) => {
         response.statusCode = 500;
         response.end(String(error));
       });
-    }).listen(Number(new URL(ORIGINS[portal]).port)),
+    }).listen(Number(new URL(ORIGINS[site]).port)),
   );
   return {
     db,

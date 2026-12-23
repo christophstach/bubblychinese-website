@@ -47,6 +47,7 @@ beforeEach(() => {
   routes.set("GET /api/v1/me", json(me));
   routes.set("GET " + STUDENT, json(tom));
   routes.set("GET " + STUDENT + "/invitations", json([]));
+  routes.set("GET " + STUDENT + "/packages", json([]));
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     const route = (init?.method ?? "GET") + " " + path;
     requests.push({

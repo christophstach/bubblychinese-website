@@ -1,10 +1,8 @@
 import type { Me, Portal } from "@bubblychinese/contracts";
-import { buttonClasses } from "@bubblychinese/ui";
+import { buttonClasses, createTask, Notice } from "@bubblychinese/ui";
 import type { JSX } from "@solidjs/web";
 import { createSignal, For, onSettled, Show, type Accessor } from "solid-js";
-import { createTask } from "./AuthForms";
 import { portalClient } from "./client";
-import { Notice } from "./fields";
 import { go } from "./navigation";
 import { createPrivate, type PrivateState } from "./private";
 import { usePageSeo } from "./seo";
@@ -46,6 +44,7 @@ const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
   ],
   admin: [
     { href: "/", label: "Students" },
+    { href: "/orders", label: "Orders" },
     { href: "/settings", label: "Settings" },
   ],
 };

@@ -1,4 +1,10 @@
 import type {
+  AcademySettings,
+  NewPackage,
+  Order,
+  OrderSummary,
+  PackageChange,
+  Receipt,
   InvitationStatus,
   IssuedInvitation,
   NewPerson,
@@ -7,11 +13,14 @@ import type {
   StudentPage,
   StudentSummary,
 } from "@bubblychinese/contracts";
+import { PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import {
   call,
   done,
-  isFields,
+  oneOf,
+  readAll,
   readContact,
+  readPackages,
   send,
   text,
   type Fields,
@@ -20,15 +29,7 @@ import {
 const STATUSES: Student["status"][] = ["pending", "active", "suspended"];
 const STATES: InvitationStatus["state"][] = ["open", "accepted", "expired", "revoked"];
 const DELIVERIES: InvitationStatus["delivery"][] = ["queued", "sent", "failed", "cancelled"];
-const oneOf = <T extends string>(allowed: T[], value: unknown) =>
-  allowed.find((entry) => entry === value);
 
-// Reads every entry or, if one is wrong, nothing.
-function readAll<T>(value: unknown, read: (entry: Fields) => T | null): T[] | null {
-  if (!Array.isArray(value)) return null;
-  const entries = value.flatMap((entry: unknown) => (isFields(entry) ? (read(entry) ?? []) : []));
-  return entries.length === value.length ? entries : null;
-}
 function readSummary(body: Fields): StudentSummary | null {
   const [id, name, status] = [text(body.id), text(body.name), oneOf(STATUSES, body.status)];
   return id === null || name === null || status === undefined ? null : { id, name, status };
@@ -65,9 +66,53 @@ function readResetLink(body: Fields): ResetLink | null {
     : { link, expiresAt: body.expiresAt };
 }
 
+const ORDER_STATES: Order["state"][] = ["pending", "paid", "cancelled"];
+function readOrderSummary(body: Fields): OrderSummary | null {
+  const [id, reference, name] = [text(body.id), text(body.reference), text(body.name)];
+  const state = oneOf(ORDER_STATES, body.state);
+  const { lessons, amountCents, createdAt } = body;
+  if (id === null || reference === null || name === null || state === undefined) return null;
+  if (typeof lessons !== "number" || typeof amountCents !== "number") return null;
+  return typeof createdAt === "number"
+    ? { id, reference, name, state, lessons, amountCents, createdAt }
+    : null;
+}
+function readOrder(body: Fields): Order | null {
+  const summary = readOrderSummary(body);
+  const [email, instructions] = [text(body.email), text(body.instructions)];
+  const [method, matches] = [
+    oneOf(PAYMENT_METHODS, body.method),
+    readAll(body.matches, readSummary),
+  ];
+  return summary === null ||
+    email === null ||
+    instructions === null ||
+    method === undefined ||
+    matches === null ||
+    typeof body.weeks !== "number"
+    ? null
+    : {
+        ...summary,
+        email,
+        instructions,
+        method,
+        matches,
+        weeks: body.weeks,
+        studentId: text(body.studentId),
+      };
+}
+function readSettings(body: Fields): AcademySettings | null {
+  const [timezone, wise] = [text(body.timezone), text(body.wise)];
+  const [paypal, bank] = [text(body.paypal), text(body.bank)];
+  return timezone === null || wise === null || paypal === null || bank === null
+    ? null
+    : { timezone, wise, paypal, bank };
+}
+
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
 const students = "/api/v1/admin/students";
+const order = (id: string) => "/api/v1/admin/orders/" + encodeURIComponent(id);
 const one = (id: string) => students + "/" + encodeURIComponent(id);
 
 export const adminClient = {
@@ -101,4 +146,22 @@ export const adminClient = {
       { key: crypto.randomUUID() },
     ),
   resetLink: (id: string) => send(one(id) + "/reset-link", {}, readResetLink),
+  orders: (signal: AbortSignal) =>
+    call("/api/v1/admin/orders", (body) => readAll(body, readOrderSummary), { signal }),
+  order: (id: string, signal: AbortSignal) => call(order(id), readOrder, { signal }),
+  confirmOrder: (id: string, receipt: Receipt, key: string) =>
+    send(order(id) + "/confirm", receipt, (body) => text(body.studentId), { key }),
+  cancelOrder: (id: string, reason: string) =>
+    send(order(id) + "/cancel", { reason }, readOrder, { key: crypto.randomUUID() }),
+  packages: (id: string, signal: AbortSignal) =>
+    call(one(id) + "/packages", readPackages, { signal }),
+  addPackage: (id: string, input: NewPackage, key: string) =>
+    send(one(id) + "/packages", input, readPackages, { key }),
+  changePackage: (id: string, input: PackageChange, key: string) =>
+    send("/api/v1/admin/packages/" + encodeURIComponent(id) + "/change", input, readPackages, {
+      key,
+    }),
+  settings: (signal: AbortSignal) => call("/api/v1/admin/academy", readSettings, { signal }),
+  saveSettings: (settings: AcademySettings) =>
+    send("/api/v1/admin/academy", settings, readSettings, { method: "PATCH" }),
 };

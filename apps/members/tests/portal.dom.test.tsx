@@ -10,6 +10,7 @@ import {
 import { go } from "@bubblychinese/portal-ui/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { MyPackages } from "../src/components/MyPackages";
 
 vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
   ...(await original<object>()),
@@ -275,4 +276,30 @@ test.each([
   history.replaceState(null, "", `/settings?error=${code}`);
   render(() => <Settings portal="members" />);
   expect(await screen.findByRole("alert")).toHaveTextContent(message);
+});
+
+const lessons = {
+  id: "p-1",
+  reference: "BCA-7K4M9Q",
+  granted: 10,
+  available: 7,
+  startsOn: "2027-01-05",
+  lastDay: "2027-04-12",
+  expired: false,
+};
+
+test("a student sees remaining lessons and expired ones don't count", async () => {
+  const old = { ...lessons, id: "p-0", available: 2, lastDay: "2026-12-01", expired: true };
+  routes.set("GET /api/v1/member/packages", json([lessons, old]));
+  const { container } = render(() => <MyPackages />);
+  expect(await screen.findByText("7 lessons left")).toBeVisible();
+  expect(container.querySelector("p")).toHaveTextContent("You have 7 lessons left.");
+  expect(screen.getByText(/Valid from 5 January 2027 to 12 April 2027/u)).toBeVisible();
+  expect(screen.getByText(/Expired after 1 December 2026/u)).toBeVisible();
+});
+
+test("a student without a package is told so", async () => {
+  routes.set("GET /api/v1/member/packages", json([]));
+  render(() => <MyPackages />);
+  expect(await screen.findByText("You have no lesson package yet.")).toBeVisible();
 });

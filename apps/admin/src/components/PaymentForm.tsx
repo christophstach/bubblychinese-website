@@ -1,0 +1,108 @@
+import type { Order, Receipt } from "@bubblychinese/contracts";
+import { METHOD_NAMES, PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
+import {
+  ChoiceField,
+  createRetryKey,
+  createTask,
+  failureMessage,
+  Notice,
+  readForm,
+  SubmitButton,
+  TextField,
+} from "@bubblychinese/portal-ui";
+import { go } from "@bubblychinese/portal-ui/navigation";
+import { createSignal, Show } from "solid-js";
+import { adminClient } from "../client";
+import { readAmount, today } from "./money";
+
+const NEW = "new";
+const METHODS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_NAMES[value] }));
+
+export function PaymentForm(props: { order: Order }) {
+  const [problem, setProblem] = createSignal<string>();
+  const { busy, run } = createTask();
+  const { keyFor } = createRetryKey();
+  const people = () => props.order.matches.filter((student) => student.status !== "suspended");
+  const options = () => [
+    ...people().map(({ id, name }) => ({
+      value: id,
+      label: name,
+      detail: "Already a student with this email address",
+    })),
+    { value: NEW, label: "Add " + props.order.name + " as a new student" },
+  ];
+  const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
+    const field = readForm(event);
+    void run(async () => {
+      setProblem(undefined);
+      const [buyer, amountCents] = [field("student"), readAmount(field("amount"))];
+      if (buyer === "") {
+        setProblem("Choose who gets the lessons.");
+        return;
+      }
+      if (amountCents === null) {
+        setProblem("Enter the amount like 400 or 400.50.");
+        return;
+      }
+      const receipt: Receipt = {
+        studentId: buyer === NEW ? null : buyer,
+        amountCents,
+        currency: field("currency").trim().toUpperCase(),
+        method: PAYMENT_METHODS.find((entry) => entry === field("method")) ?? props.order.method,
+        receivedOn: field("receivedOn"),
+        startsOn: field("startsOn"),
+      };
+      const result = await adminClient.confirmOrder(props.order.id, receipt, keyFor(receipt));
+      if (result.ok) go("/students/" + encodeURIComponent(result.value));
+      else
+        setProblem(
+          failureMessage(result.failure, {
+            Validation: "Check the currency, such as USD, and both dates.",
+            Conflict: "This order changed meanwhile. Reload the page to see it.",
+          }),
+        );
+    });
+  };
+  return (
+    <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields">
+      <ChoiceField
+        name="student"
+        legend="Who gets the lessons?"
+        options={options()}
+        {...(people().length === 0 ? { value: NEW } : {})}
+      />
+      <p class="bc-field__hint">
+        Is this someone you already teach under another address? Change the email in their details
+        first, then open this order again.
+      </p>
+      <TextField
+        name="amount"
+        label="Amount received"
+        inputmode="decimal"
+        autocomplete="off"
+        value={String(props.order.amountCents / 100)}
+      />
+      <TextField name="currency" label="Currency" autocomplete="off" value="USD" />
+      <ChoiceField name="method" legend="Paid with" options={METHODS} value={props.order.method} />
+      <TextField
+        name="receivedOn"
+        label="Received on"
+        type="date"
+        autocomplete="off"
+        value={today()}
+      />
+      <TextField
+        name="startsOn"
+        label="First day of the package"
+        type="date"
+        autocomplete="off"
+        value={today()}
+        hint={"The lessons are valid for " + props.order.weeks + " weeks from this day."}
+      />
+      <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+      <SubmitButton busy={busy() && "Confirming…"}>
+        Confirm payment and add {props.order.lessons} lessons
+      </SubmitButton>
+    </form>
+  );
+}

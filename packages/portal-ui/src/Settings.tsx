@@ -1,8 +1,8 @@
+import { createTask, Notice, readForm, SubmitButton } from "@bubblychinese/ui";
 import type { FailureTag, Methods, Portal } from "@bubblychinese/contracts";
 import { createSignal, onSettled, Show } from "solid-js";
-import { createTask } from "./AuthForms";
 import { portalClient } from "./client";
-import { Notice, PasswordField, passwordProblem, readForm, SubmitButton } from "./fields";
+import { PasswordField, passwordProblem } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage } from "./messages";
 import { takeArrival } from "./navigation";

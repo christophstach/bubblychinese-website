@@ -1,14 +1,8 @@
 import type { FailureTag, Portal } from "@bubblychinese/contracts";
 import { createSignal, onSettled, Show } from "solid-js";
 import { portalClient } from "./client";
-import {
-  Notice,
-  PasswordField,
-  passwordProblem,
-  readForm,
-  SubmitButton,
-  TextField,
-} from "./fields";
+import { createTask, Notice, readForm, SubmitButton, TextField } from "@bubblychinese/ui";
+import { PasswordField, passwordProblem } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage } from "./messages";
 import { go, loadNewLinks, takeArrival } from "./navigation";
@@ -16,21 +10,6 @@ import { go, loadNewLinks, takeArrival } from "./navigation";
 type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
 interface PortalProps {
   portal: Portal;
-}
-
-// Runs one request at a time, however often the button is pressed.
-export function createTask() {
-  const [busy, setBusy] = createSignal(false);
-  let running = false;
-  const run = async (task: () => Promise<void>) => {
-    if (running) return;
-    running = true;
-    setBusy(true);
-    await task();
-    running = false;
-    setBusy(false);
-  };
-  return { busy, run };
 }
 
 export function SignInForm(props: PortalProps) {

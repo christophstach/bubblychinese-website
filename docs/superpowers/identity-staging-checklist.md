@@ -28,6 +28,12 @@ production deployment. An empty box means "not checked yet". Any failed item blo
 - [ ] Create a reset link. It works once, and the old password and old sessions stop working.
 - [ ] Suspend a student. Their open page goes back to sign-in. Restore them afterwards.
 - [ ] Open an admin address while signed in as a student. It is refused.
+- [ ] Order a package on the website's pricing page. The admin portal shows that one order is waiting.
+- [ ] Enter test payment details there and copy the payment message. It has the amount, the order number
+      and those details.
+- [ ] Confirm the payment for a new student and send the invitation link. After activating, the student
+      sees the right number of lessons and the last valid day.
+- [ ] Correct the lessons once. Both portals show the new number.
 - [ ] In the Cloudflare dashboard, open the API Worker's metrics. CPU time for sign-in stays under the
       10 ms limit of Workers Free and there are no "exceeded CPU" errors.
 - [ ] Mail: decide how it is sent, then receive one real invitation and one real reset email.
@@ -42,4 +48,6 @@ migrations only add, so the earlier Workers keep working. Never delete D1 to go 
 - [ ] The `production` GitHub environment has its own secrets, not copies from staging. The password
       pepper is backed up outside GitHub. Losing it makes every password unusable.
 - [ ] Ines's own Google address is `ADMIN_EMAIL`, and she signs in first.
+- [ ] Ines has entered her real payment details and timezone in the admin portal.
+- [ ] Ines has settled her terms for refunds and withdrawal, and the website shows them.
 - [ ] A separate Google client has the production return addresses.

@@ -13,6 +13,7 @@ import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { adminClient, type StudentUpdate } from "../client";
 import { InvitationPanel } from "./InvitationPanel";
+import { PackagePanel } from "./PackagePanel";
 import { ResetPanel } from "./ResetPanel";
 import { StudentStatus } from "./StudentStatus";
 
@@ -155,6 +156,7 @@ export function StudentDetail(props: { id: string }) {
                 </dd>
               </div>
             </dl>
+            <PackagePanel studentId={props.id} />
             <Show when={current().status === "pending"}>
               <InvitationPanel studentId={props.id} email={current().email} />
             </Show>

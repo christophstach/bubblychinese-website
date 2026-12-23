@@ -1,16 +1,15 @@
 import type { Portal } from "@bubblychinese/contracts";
-import { buttonClasses } from "@bubblychinese/ui";
-import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
-import { createTask } from "./AuthForms";
-import { portalClient } from "./client";
 import {
+  buttonClasses,
+  createTask,
   Notice,
-  PasswordField,
-  passwordProblem,
   readForm,
   SubmitButton,
   TextField,
-} from "./fields";
+} from "@bubblychinese/ui";
+import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
+import { portalClient } from "./client";
+import { PasswordField, passwordProblem } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage, portalName } from "./messages";
 import { go, loadNewLinks, takeArrival } from "./navigation";
