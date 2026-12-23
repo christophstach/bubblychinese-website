@@ -14,6 +14,7 @@ import {
   searchContacts,
 } from "./directory";
 import { exchange } from "./attempts";
+import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { invitationHistory, issue, revoke } from "./invitations";
@@ -155,8 +156,23 @@ const rules = HttpApiBuilder.group(AcademyApi, "rules", (handlers) =>
     .handle("saveHours", ({ payload }) => signedIn((env, me) => saveRules(env, me, payload))),
 );
 
+const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
+  handlers
+    .handle("calendar", () => signedIn((env, me) => calendarStatus(env, me)))
+    .handle("connectCalendar", () =>
+      attempt((caller) => {
+        // Only Ines's portal has a calendar.
+        if (portalOf(caller) !== "admin") throw new Failure("Forbidden");
+        return startConnection(caller.request, caller.env);
+      }),
+    )
+    .handle("chooseCalendar", ({ payload }) =>
+      signedIn((env, me) => chooseCalendar(env, me, payload.calendarId)),
+    ),
+);
+
 const routes = HttpApiBuilder.layer(AcademyApi).pipe(
-  Layer.provide([identity, directory, invitations, guest, orders, rules]),
+  Layer.provide([identity, directory, invitations, guest, orders, rules, calendar]),
   Layer.provide(HttpServer.layerServices),
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });

@@ -1,18 +1,32 @@
 import type { Portal } from "@bubblychinese/contracts";
 import { vi } from "vitest";
+import { SimulatedCalendar } from "./calendarGoogle";
 import type { Fixture } from "./fixture";
 import { callbackPath, tokensFor, type GooglePerson } from "./googleAnswers";
 
 export { callbackPath, tokensFor, type GooglePerson } from "./googleAnswers";
 
-// Answers Google's token endpoint. Every other request keeps working.
+// Answers for Google, which no test may reach. Every other request keeps working.
 const realFetch = globalThis.fetch;
+let calendar: SimulatedCalendar | undefined;
 vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init);
-  return request.url === "https://oauth2.googleapis.com/token"
-    ? tokensFor(await request.text())
-    : realFetch(input, init);
+  const { hostname } = new URL(request.url);
+  if (!/(?:^|\.)(?:google|googleapis)\.com$/u.test(hostname)) return realFetch(input, init);
+  const { method, url, headers } = request;
+  const body = await request.text();
+  const authorization = headers.get("authorization");
+  const answer = calendar?.answer({ method, url, authorization, body });
+  if (answer) return answer;
+  if (url === "https://oauth2.googleapis.com/token") return tokensFor(body);
+  throw new Error("Nothing simulates " + hostname);
 });
+
+// Gives this test a Google Calendar of its own.
+export function googleCalendar(now?: () => number): SimulatedCalendar {
+  calendar = new SimulatedCalendar(now);
+  return calendar;
+}
 
 export const cookiesOf = (response: { headers: { getSetCookie: () => string[] } }) =>
   response.headers.getSetCookie().map((cookie) => cookie.split(";", 1).join(""));

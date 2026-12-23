@@ -1,6 +1,7 @@
 import type { Role, Site } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { CALENDAR_CLIENT } from "./calendarGoogle";
 import { migrate } from "./migrate";
 import { handle, type ApiEnv } from "../src/index";
 import { normalizeEmail, openDb } from "../src/db";
@@ -39,6 +40,9 @@ export async function fixture(nowMs = Date.now()) {
       MAIL_SECRET: "mail-test-secret-mail-test-secret-xxxx",
       GOOGLE_CLIENT_ID: "google-test-client",
       GOOGLE_CLIENT_SECRET: "google-test-secret",
+      CALENDAR_CLIENT_ID: CALENDAR_CLIENT.id,
+      CALENDAR_CLIENT_SECRET: CALENDAR_CLIENT.secret,
+      CALENDAR_SECRET: "calendar-seal-secret-calendar-seal-xx",
       now: () => time,
     };
     return {

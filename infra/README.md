@@ -99,16 +99,18 @@ Remote stages (`plan`, `deploy`, `destroy`) use `Cloudflare.state()` so resource
 
 Every deployment creates the public website, the student and admin portals, their private API Worker and the D1 database. All values below are required unless noted. If one is missing, the deployment stops before it changes anything.
 
-| Name                                                                         | Kind     | Description                                                                                                     |
-| ---------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `MEMBERS_URL`, `ADMIN_URL`                                                   | Variable | Exact portal addresses. Needed only without `CUSTOM_DOMAIN`, which gives `members.` or `staging-members.` hosts |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                   | Both     | One OAuth client per stage. Register `/api/auth/callback/google` on both portal addresses                       |
-| `MAIL_FROM`                                                                  | Variable | Sender on a Cloudflare Email domain                                                                             |
-| `ADMIN_EMAIL`                                                                | Secret   | The address that becomes administrator with its first Google sign-in                                            |
-| `MAIL_REDIRECT`                                                              | Secret   | Staging only and required there. Receives all mail instead of students                                          |
-| `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `PASSWORD_PEPPER` | Secret   | At least 32 characters each, different per stage. Create each with `openssl rand -base64 32`                    |
-| `PASSWORD_PEPPER_PREVIOUS`                                                   | Optional | The old pepper after a change, until everyone has signed in again                                               |
+| Name                                                                                            | Kind     | Description                                                                                                     |
+| ----------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `MEMBERS_URL`, `ADMIN_URL`                                                                      | Variable | Exact portal addresses. Needed only without `CUSTOM_DOMAIN`, which gives `members.` or `staging-members.` hosts |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                                      | Both     | One OAuth client per stage. Register `/api/auth/callback/google` on both portal addresses                       |
+| `CALENDAR_CLIENT_ID`, `CALENDAR_CLIENT_SECRET`                                                  | Both     | OAuth client of the separate calendar project, see below                                                        |
+| `MAIL_FROM`                                                                                     | Variable | Sender on a Cloudflare Email domain                                                                             |
+| `ADMIN_EMAIL`                                                                                   | Secret   | The address that becomes administrator with its first Google sign-in                                            |
+| `MAIL_REDIRECT`                                                                                 | Secret   | Staging only and required there. Receives all mail instead of students                                          |
+| `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `CALENDAR_SECRET`, `PASSWORD_PEPPER` | Secret   | At least 32 characters each, different per stage. Create each with `openssl rand -base64 32`                    |
+| `PASSWORD_PEPPER_PREVIOUS`                                                                      | Optional | The old pepper after a change, until everyone has signed in again                                               |
 
+- `CALENDAR_SECRET` protects the access to Ines's calendar. After a change she has to reconnect it on the **Hours** page.
 - Back up each `PASSWORD_PEPPER` in a password manager. If it is lost, no password works any more.
 - Mail goes through Cloudflare Email Service. The sender's domain must use Cloudflare DNS and be added under **Email Sending**. On Workers Free it only reaches verified destination addresses of the account, so `MAIL_REDIRECT` must be one. Writing to students needs Workers Paid.
 - The API has no public address. Only the sites reach it, through a private binding.
@@ -116,4 +118,15 @@ Every deployment creates the public website, the student and admin portals, thei
 - Alchemy refuses to delete the production database, so `destroy` fails for production.
 - Alchemy applies new files from `apps/api/migrations` before it updates the API. Never edit an applied file.
 
-`pnpm dev` needs none of these values. It runs the public site on port 1337, the student portal on 1338, the admin portal on 1339 and a local database, with throwaway secrets. Google sign-in and email do not work locally.
+`pnpm dev` needs none of these values. It runs the public site on port 1337, the student portal on 1338, the admin portal on 1339 and a local database, with throwaway secrets. Google sign-in, Google Calendar and email do not work locally.
+
+#### Google Calendar
+
+Lessons go into a Google Calendar that Ines connects on the **Hours** page of the admin portal. It needs a Google Cloud project separate from the one for sign-in, so its warning and user limit never affect students.
+
+1. Create the project and enable the **Google Calendar API** in it.
+2. Under **Google Auth Platform**, choose the audience **External** and set the publishing status to **In production**. In **Testing**, Google ends the connection after seven days.
+3. Under **Data access**, add the scopes `calendar.events.owned`, `calendar.freebusy` and `calendar.calendarlist.readonly`.
+4. Create one OAuth client of type **Web application** per stage. Its only redirect address is `/api/v1/admin/calendar/callback` on the admin portal, for example `https://admin.bubblychinese.academy/api/v1/admin/calendar/callback`.
+5. Save the client as `CALENDAR_CLIENT_ID` (variable) and `CALENDAR_CLIENT_SECRET` (secret) in that stage's GitHub environment.
+6. After deploying, open **Hours** as Ines, press **Connect Google Calendar**, tick every box and choose a calendar. Without verification by Google she sees an "unverified app" warning once. Connect staging to a test calendar only.

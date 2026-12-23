@@ -1,6 +1,8 @@
 import type {
   AcademySettings,
   BookingRules,
+  CalendarChoice,
+  CalendarStatus,
   Hours,
   NewPackage,
   Order,
@@ -22,6 +24,7 @@ import {
   oneOf,
   readAll,
   readContact,
+  readGoogleUrl,
   readPackages,
   send,
   text,
@@ -135,6 +138,24 @@ function readRules(body: Fields): BookingRules | null {
     : null;
 }
 
+const CALENDAR_STATES: CalendarStatus["state"][] = ["none", "connected", "disconnected"];
+function readChoice(body: Fields): CalendarChoice | null {
+  const [id, name] = [text(body.id), text(body.name)];
+  return id === null || name === null ? null : { id, name };
+}
+function readCalendar(body: Fields): CalendarStatus | null {
+  const state = oneOf(CALENDAR_STATES, body.state);
+  const calendars = readAll(body.calendars, readChoice);
+  if (state === undefined || (calendars === null && body.calendars !== null)) return null;
+  return {
+    state,
+    account: text(body.account),
+    calendarId: text(body.calendarId),
+    calendarName: text(body.calendarName),
+    calendars,
+  };
+}
+
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
 const students = "/api/v1/admin/students";
@@ -193,4 +214,8 @@ export const adminClient = {
   hours: (signal: AbortSignal) => call("/api/v1/admin/hours", readRules, { signal }),
   saveHours: (rules: BookingRules) =>
     send("/api/v1/admin/hours", rules, readRules, { method: "PATCH" }),
+  calendar: (signal: AbortSignal) => call("/api/v1/admin/calendar", readCalendar, { signal }),
+  connectCalendar: () => send("/api/v1/admin/calendar/connect", {}, readGoogleUrl),
+  chooseCalendar: (calendarId: string) =>
+    send("/api/v1/admin/calendar", { calendarId }, readCalendar, { method: "PATCH" }),
 };

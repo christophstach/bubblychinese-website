@@ -214,10 +214,13 @@ jobs:
           MEMBERS_URL: ${{ vars.MEMBERS_URL }}
           ADMIN_URL: ${{ vars.ADMIN_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          CALENDAR_CLIENT_ID: ${{ vars.CALENDAR_CLIENT_ID }}
           MAIL_FROM: ${{ vars.MAIL_FROM }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           MAIL_REDIRECT: ${{ secrets.MAIL_REDIRECT }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          CALENDAR_CLIENT_SECRET: ${{ secrets.CALENDAR_CLIENT_SECRET }}
+          CALENDAR_SECRET: ${{ secrets.CALENDAR_SECRET }}
           MEMBERS_AUTH_SECRET: ${{ secrets.MEMBERS_AUTH_SECRET }}
           ADMIN_AUTH_SECRET: ${{ secrets.ADMIN_AUTH_SECRET }}
           MAIL_SECRET: ${{ secrets.MAIL_SECRET }}

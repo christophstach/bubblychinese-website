@@ -37,3 +37,32 @@ export const RulesGroup = HttpApiGroup.make("rules").add(
     error: ApiErrors,
   }),
 );
+
+export const CalendarChoiceSchema = Schema.Struct({ id: Schema.String, name: Schema.String });
+export type CalendarChoice = typeof CalendarChoiceSchema.Type;
+export const CalendarStatusSchema = Schema.Struct({
+  state: Schema.Literals(["none", "connected", "disconnected"]),
+  // The address of the connected Google account.
+  account: Schema.NullOr(Schema.String),
+  calendarId: Schema.NullOr(Schema.String),
+  calendarName: Schema.NullOr(Schema.String),
+  // The calendars Ines can choose from. Null while Google can't be asked.
+  calendars: Schema.NullOr(Schema.Array(CalendarChoiceSchema)),
+});
+export type CalendarStatus = typeof CalendarStatusSchema.Type;
+
+export const CalendarGroup = HttpApiGroup.make("calendar").add(
+  HttpApiEndpoint.get("calendar", "/api/v1/admin/calendar", {
+    success: CalendarStatusSchema,
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("connectCalendar", "/api/v1/admin/calendar/connect", {
+    success: Schema.Struct({ url: Schema.String }),
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.patch("chooseCalendar", "/api/v1/admin/calendar", {
+    payload: Schema.Struct({ calendarId: Schema.String.check(Schema.isMaxLength(500)) }),
+    success: CalendarStatusSchema,
+    error: ApiErrors,
+  }),
+);

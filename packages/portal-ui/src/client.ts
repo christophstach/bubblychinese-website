@@ -97,7 +97,7 @@ function readPackage(body: Fields): LessonPackage | null {
 }
 export const readPackages = (body: Fields) => readAll(body, readPackage);
 // The next page must be Google's own sign-in and nothing else.
-function readGoogleUrl(body: Fields): string | null {
+export function readGoogleUrl(body: Fields): string | null {
   const url = text(body.url);
   return url !== null && URL.parse(url)?.origin === "https://accounts.google.com" ? url : null;
 }

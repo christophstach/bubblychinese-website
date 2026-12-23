@@ -4,6 +4,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { ensureBootstrap } from "./acceptance";
 import { authRoute } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
+import { CALENDAR_CALLBACK, finishConnection } from "./calendar/connection";
 import { Failure } from "./failure";
 import { handler } from "./http";
 import { prepareRecoveries } from "./recovery";
@@ -30,6 +31,11 @@ export interface ApiBindings {
   EMAIL?: MailBinding;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
+  // A Google project of its own, so its warning and limits never touch sign-in.
+  CALENDAR_CLIENT_ID: string;
+  CALENDAR_CLIENT_SECRET: string;
+  // Seals the calendar's refresh token. After a change Ines has to connect again.
+  CALENDAR_SECRET: string;
 }
 export interface ApiEnv extends ApiBindings {
   now: () => number;
@@ -42,14 +48,19 @@ function failureStatus(request: Request, error: unknown) {
   return 500;
 }
 
+function answer(request: Request, env: ApiEnv, site: Site): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  if (site !== "public" && pathname.startsWith("/api/auth/")) return authRoute(request, env, site);
+  // Answers with a redirect, like the way back from a Google sign-in.
+  if (site === "admin" && request.method === "GET" && pathname === CALENDAR_CALLBACK)
+    return finishConnection(request, env);
+  return handler(request, env, site);
+}
+
 export async function handle(request: Request, env: ApiEnv): Promise<Response> {
   try {
     const site = caller(request, env.ORIGINS);
-    return privateResponse(
-      site !== "public" && new URL(request.url).pathname.startsWith("/api/auth/")
-        ? await authRoute(request, env, site)
-        : await handler(request, env, site),
-    );
+    return privateResponse(await answer(request, env, site));
   } catch (error) {
     return privateResponse(new Response(null, { status: failureStatus(request, error) }));
   }
