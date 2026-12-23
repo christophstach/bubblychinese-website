@@ -14,6 +14,8 @@ export {
   TextField,
 } from "@bubblychinese/ui";
 export { PackageList, usable } from "./PackageList";
+export { LessonList } from "./LessonList";
+export { createLessons, isSettling, isUpcoming } from "./lessons";
 export { failureMessage } from "./messages";
 export { createPrivate } from "./private";
 export { usePageSeo } from "./seo";

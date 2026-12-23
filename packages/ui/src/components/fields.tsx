@@ -107,7 +107,7 @@ export function SubmitButton(
   );
 }
 
-export function Notice(props: ParentProps<{ tone: "problem" | "success" }>) {
+export function Notice(props: ParentProps<{ tone: "problem" | "success" | "waiting" }>) {
   return (
     <div
       role={props.tone === "problem" ? "alert" : "status"}

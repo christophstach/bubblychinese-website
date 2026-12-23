@@ -368,7 +368,8 @@ Accessible `3rem`-tall (`48px`) form controls used on `/buy/$id` and shared with
 
 - **Text Input (`input-default`, `.bc-field__input`):** White fill, `1px solid #a37f5c` border, `0.75rem` radius, `1rem` horizontal padding, coral caret; invalid state (`input-error`) highlights border and message in `#b3261e`.
 - **Choice Field (`.bc-choice__option`):** `3rem` selectable radio cards with `0.75rem` radius; checked state draws an inset `1px` `#d8392b` ring.
-- **Notices (`notice-problem`, `notice-success`):** `0.75rem` banners (`#ffe7e3` / `#8c1c15` for alerts; `#dff5e8` / `#1b603a` for confirmations).
+- **Notices (`notice-problem`, `notice-success`, `notice-waiting`):** `0.75rem` banners (`#ffe7e3` / `#8c1c15` for alerts; `#dff5e8` / `#1b603a` for confirmations; `#fff2c2` / `#7a4800` for what isn't settled yet).
+- **Time Picker (`.bc-picker`):** Timezone, day, hour and start. Every choice is a `2.75rem` radio box with a `0.75rem` radius. The checked state adds a `#fff2c2` fill to the inset coral ring.
 
 ```yaml
 components:
@@ -504,6 +505,12 @@ components:
   notice-success:
     backgroundColor: "{colors.matcha-container}"
     textColor: "{colors.on-matcha-container}"
+    typography: "{typography.body-md}"
+    rounded: "{rounded.md}"
+    padding: 1rem
+  notice-waiting:
+    backgroundColor: "{colors.tertiary-container}"
+    textColor: "{colors.on-tertiary-container}"
     typography: "{typography.body-md}"
     rounded: "{rounded.md}"
     padding: 1rem

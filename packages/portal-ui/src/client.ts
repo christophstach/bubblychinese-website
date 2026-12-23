@@ -1,5 +1,16 @@
-import type { FailureTag } from "@bubblychinese/contracts";
-import type { Contact, Exchange, LessonPackage, Me, Methods, Role } from "@bubblychinese/contracts";
+import type {
+  Booking,
+  Contact,
+  Exchange,
+  FailureTag,
+  Lesson,
+  LessonKind,
+  LessonPackage,
+  Me,
+  Methods,
+  Range,
+  Role,
+} from "@bubblychinese/contracts";
 import { FAILURE_STATUS } from "@bubblychinese/contracts/constants";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; failure: FailureTag };
@@ -96,11 +107,47 @@ function readPackage(body: Fields): LessonPackage | null {
   return { id, reference: text(body.reference), granted, available, startsOn, lastDay, expired };
 }
 export const readPackages = (body: Fields) => readAll(body, readPackage);
+
+const KINDS: LessonKind[] = ["call", "trial", "lesson"];
+const LESSON_STATES: Lesson["state"][] = ["holding", "booked", "cancelled", "failed"];
+const OUTCOMES = ["attended", "missed", "late"] as const;
+const CHANGES = ["move", "cancel"] as const;
+export function readLesson(body: Fields): Lesson | null {
+  const [id, timezone, zoom] = [text(body.id), text(body.timezone), text(body.zoomUrl)];
+  const [kind, state] = [oneOf(KINDS, body.kind), oneOf(LESSON_STATES, body.state)];
+  const { startsAt, endsAt, freeUntil, outstanding } = body;
+  if (id === null || timezone === null || kind === undefined || state === undefined) return null;
+  if (typeof startsAt !== "number" || typeof endsAt !== "number") return null;
+  if (typeof freeUntil !== "number" || typeof outstanding !== "boolean") return null;
+  return {
+    id,
+    kind,
+    startsAt,
+    endsAt,
+    timezone,
+    state,
+    outcome: oneOf(OUTCOMES, body.outcome) ?? null,
+    changing: oneOf(CHANGES, body.changing) ?? null,
+    seriesId: text(body.seriesId),
+    outstanding,
+    freeUntil,
+    // It becomes a link, so nothing but a web address may pass.
+    zoomUrl: zoom !== null && URL.parse(zoom)?.protocol === "https:" ? zoom : null,
+  };
+}
+export const readLessons = (body: Fields) => readAll(body, readLesson);
+const readRange = ({ from, to }: Fields): Range | null =>
+  typeof from === "number" && typeof to === "number" ? { from, to } : null;
+export const readTimes = (body: Fields) => readAll(body, readRange);
+
 // The next page must be Google's own sign-in and nothing else.
 export function readGoogleUrl(body: Fields): string | null {
   const url = text(body.url);
   return url !== null && URL.parse(url)?.origin === "https://accounts.google.com" ? url : null;
 }
+
+const lessons = "/api/v1/member/lessons";
+const oneLesson = (id: string) => lessons + "/" + encodeURIComponent(id);
 
 export type GoogleStart = "sign-in" | "enroll" | "methods";
 
@@ -108,6 +155,30 @@ export const portalClient = {
   me: (signal: AbortSignal) => call("/api/v1/me", readMe, { signal }),
   profile: (signal: AbortSignal) => call("/api/v1/member/profile", readContact, { signal }),
   packages: (signal: AbortSignal) => call("/api/v1/member/packages", readPackages, { signal }),
+  lessons: (signal: AbortSignal) => call(lessons, readLessons, { signal }),
+  // Possible starts within the range. A lesson that moves doesn't count as taken.
+  times: (
+    { kind, moving }: { kind: LessonKind; moving?: string },
+    { from, to }: Range,
+    signal: AbortSignal,
+  ) =>
+    call(
+      "/api/v1/member/times?" +
+        new URLSearchParams({
+          kind,
+          from: String(from),
+          to: String(to),
+          ...(moving === undefined ? {} : { moving }),
+        }).toString(),
+      readTimes,
+      { signal },
+    ),
+  bookLesson: (booking: Booking, key: string) =>
+    send(lessons, booking, (body) => readLessons(body)?.[0] ?? null, { key }),
+  moveLesson: (id: string, startsAt: number, key: string) =>
+    send(oneLesson(id) + "/move", { startsAt }, readLesson, { key }),
+  cancelLesson: (id: string, acceptLate: boolean, key: string) =>
+    send(oneLesson(id) + "/cancel", { acceptLate }, readLesson, { key }),
   methods: (signal: AbortSignal) => call("/api/auth/methods", readMethods, { signal }),
   signIn: (email: string, password: string) =>
     send("/api/auth/sign-in/email", { email, password }, done),

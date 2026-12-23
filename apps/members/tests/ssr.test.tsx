@@ -5,7 +5,17 @@ import { describe, expect, it, vi } from "vitest";
 import { portalMiddleware } from "@bubblychinese/portal-ui/server";
 import { renderPage } from "./render";
 
-const PAGES = ["/", "/login", "/activate", "/recover", "/reset", "/settings", "/missing"];
+const PAGES = [
+  "/",
+  "/lessons",
+  "/book",
+  "/login",
+  "/activate",
+  "/recover",
+  "/reset",
+  "/settings",
+  "/missing",
+];
 const ORIGIN = "https://members.example.test";
 
 describe("server-rendered pages", () => {

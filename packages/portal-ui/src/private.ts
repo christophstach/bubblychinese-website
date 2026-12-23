@@ -11,7 +11,7 @@ export function createPrivate<T>(load: (signal: AbortSignal) => Promise<Result<T
   const [state, setState] = createSignal<PrivateState<T>>({ status: "loading" });
   let running: AbortController | undefined;
 
-  const refresh = async () => {
+  const read = async (keeps: boolean) => {
     running?.abort();
     const request = new AbortController();
     running = request;
@@ -22,9 +22,19 @@ export function createPrivate<T>(load: (signal: AbortSignal) => Promise<Result<T
       setState({ status: "ready", value: result.value });
       return;
     }
+    // Reads what is shown now, so a first answer that is still missing counts as failed.
+    if (keeps && result.failure === "TemporaryFailure" && state().status === "ready") return;
     const ended = result.failure === "Unauthenticated" || result.failure === "Forbidden";
     setState({ status: ended ? "signed-out" : "failed" });
     if (ended) go("/login");
+  };
+  const refresh = () => read(false);
+  // Keeps what is shown if the answer doesn't arrive, for repeated looks at the same thing.
+  const reload = () => read(true);
+  // Shows what another answer has told. An older answer on its way no longer counts.
+  const put = (value: T) => {
+    running?.abort();
+    setState({ status: "ready", value });
   };
   const clear = () => {
     running?.abort();
@@ -38,5 +48,5 @@ export function createPrivate<T>(load: (signal: AbortSignal) => Promise<Result<T
     const current = state();
     return current.status === "ready" ? current.value : undefined;
   };
-  return { status: () => state().status, value, refresh, clear };
+  return { status: () => state().status, value, refresh, reload, put, clear };
 }

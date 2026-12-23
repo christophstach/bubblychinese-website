@@ -186,6 +186,7 @@
   }
 
   .bc-text-button {
+    gap: var(--space-1);
     justify-self: start;
     padding: 0;
     border: 0;
@@ -427,6 +428,76 @@
 
   .bc-package-list p {
     color: var(--color-ink-secondary);
+  }
+
+  .bc-lessons {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 40rem;
+  }
+
+  .bc-lessons h2 {
+    font-size: 1.25rem;
+    line-height: var(--leading-snug);
+  }
+
+  .bc-lessons > p,
+  .bc-lessons__note {
+    max-width: 40rem;
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-lesson-list > li {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    padding-block: var(--space-5);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-lesson-list h3 {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    letter-spacing: normal;
+  }
+
+  .bc-lesson-list__state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .bc-lesson-list__zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 2.75rem;
+    color: var(--color-caramel-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-booking {
+    display: grid;
+    gap: var(--space-6);
+    width: 100%;
+    max-width: 30rem;
+  }
+
+  .bc-booking h4 {
+    font-size: 1.25rem;
+    line-height: var(--leading-snug);
+  }
+
+  .bc-booking__chosen {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: 0.75rem;
+    background-color: var(--color-cream-muted);
   }
 
   .bc-nowrap {
