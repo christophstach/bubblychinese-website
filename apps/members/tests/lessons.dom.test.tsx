@@ -1,10 +1,10 @@
 import type { BookingTerms, Lesson, LessonPackage, Range } from "@bubblychinese/contracts";
 import { MAX_TIMES_MS, STEP_MS } from "@bubblychinese/contracts/booking";
 import { go } from "@bubblychinese/portal-ui/navigation";
-import { createTimeChoice, TimePicker } from "@bubblychinese/ui";
+import { createTask, createTimeChoice, TimePicker } from "@bubblychinese/ui";
 import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import axe from "axe-core";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BookLesson } from "../src/components/BookLesson";
 import { MyLessons } from "../src/components/MyLessons";
@@ -995,3 +995,112 @@ test("reloading eases off, stops, and starts over when asked or when something c
   await later(10_000);
   expect(count()).toBe(again + 1);
 }, 20_000);
+
+test.each(["before", "after"])(
+  "a lesson beyond the last bookable month can be moved, with the limit known %s opening",
+  async (known) => {
+    const april = lesson({ startsAt: at("2027-04-13T08:00Z") });
+    free = [{ from: at("2027-02-02T09:00Z"), to: at("2027-02-02T09:00Z") }];
+    const answer = held();
+    const limit = { ...terms, lastStart: at("2027-02-20T00:00Z") };
+    routes.set(TERMS, known === "before" ? json(limit) : () => answer.promise);
+    routes.set(LESSONS, json([april]));
+    render(() => <MyLessons />);
+    await screen.findByRole("button", { name: /^Move/u });
+    await later(20);
+    await press(/^Move/u);
+    if (known === "after") {
+      expect(await screen.findByText("April 2027")).toBeVisible();
+      answer.resolve(Response.json(limit));
+    }
+    expect(await screen.findByRole("radio", { name: "Tuesday 2 February 2027" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Next month" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await press("Previous month");
+    expect(screen.getByText("January 2027")).toBeVisible();
+  },
+);
+
+test("a picker beyond its limit still goes back", async () => {
+  const [last, setLast] = createSignal<number>();
+  const { choice } = showPicker({ near: at("2027-04-13T08:00Z"), last });
+  await press("Previous month");
+  expect(choice.month()).toBe("2027-03");
+  setLast(at("2027-01-20T00:00Z"));
+  flush();
+  expect(choice.month()).toBe("2027-01");
+});
+
+test("the warning about a lost booking doesn't hide other messages", async () => {
+  routes.set(BOOK, () => {
+    routes.set(LESSONS, status(503));
+    return new Response(null, { status: 503 });
+  });
+  render(() => <BookLesson />);
+  await chooseTime();
+  await press("Book lesson");
+  expect(await screen.findByText(/can’t tell whether/u)).toBeVisible();
+  await screen.findByRole("button", { name: "Book lesson" });
+  await pick("Thursday 14 January 2027");
+  await press("Book lesson");
+  expect(await screen.findByText("Choose a day and a time first.")).toBeVisible();
+  expect(screen.getByText(/can’t tell whether/u)).toBeVisible();
+});
+
+test("a returning tab doesn't spoil the search for a lost booking", async () => {
+  const slow = held();
+  routes.set(BOOK, () => {
+    routes.set(LESSONS, () => slow.promise);
+    return new Response(null, { status: 503 });
+  });
+  render(() => <BookLesson />);
+  await chooseTime();
+  await press("Book lesson");
+  await waitFor(() => {
+    expect(sentTo(LESSONS)).toHaveLength(2);
+  });
+  const newer = held();
+  routes.set(LESSONS, () => newer.promise);
+  fireEvent.focus(window);
+  // A real browser ends the older request at once.
+  slow.resolve(new Response(null, { status: 503 }));
+  await later(20);
+  expect(screen.queryByText(/can’t tell whether/u)).toBeNull();
+  newer.resolve(Response.json([lesson()]));
+  expect(await screen.findByText(/^Booked: Tuesday 12 January 2027, 10:00/u)).toBeVisible();
+  expect(sentTo(BOOK)).toHaveLength(1);
+});
+
+test("a lesson that was freed in another tab opens the booking page again", async () => {
+  routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
+  render(() => <BookLesson />);
+  const link = await screen.findByRole("link", { name: /See lesson packages/u });
+  link.focus();
+  // Without an answer nothing changes.
+  routes.set(PACKAGES, status(503));
+  fireEvent.focus(window);
+  await later(20);
+  expect(link).toHaveFocus();
+  routes.set(PACKAGES, json([pack]));
+  fireEvent.focus(window);
+  expect(await screen.findByText("4 lessons")).toBeVisible();
+  expect(document.body).not.toHaveFocus();
+});
+
+test("a task that fails unexpectedly gives its button back", async () => {
+  const holder: { task?: ReturnType<typeof createTask> } = {};
+  render(() => {
+    holder.task = createTask();
+    return null;
+  });
+  const { task } = holder;
+  if (!task) throw new Error("No task");
+  await expect(task.run(() => Promise.reject(new Error("broken")))).rejects.toThrow("broken");
+  flush();
+  expect(task.busy()).toBe(false);
+  const next = vi.fn(() => Promise.resolve());
+  await task.run(next);
+  expect(next).toHaveBeenCalledOnce();
+});

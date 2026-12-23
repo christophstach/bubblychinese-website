@@ -25,7 +25,7 @@ import {
   timezoneText,
   whenText,
 } from "@bubblychinese/ui";
-import { createSignal, flush, Match, Show, Switch } from "solid-js";
+import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
 import { ChangeNotice } from "./ChangeNotice";
 import { createProblem } from "./createProblem";
 import { PackagesLink } from "./PackagesLink";
@@ -194,7 +194,7 @@ function BookingForm(props: BookingFormProps) {
           </Notice>
         )}
       </Show>
-      <Show when={unsure() === undefined && (problem() ?? goneText(choice))}>
+      <Show when={problem() ?? goneText(choice)}>
         {(message) => <Notice tone="problem">{message()}</Notice>}
       </Show>
       <SubmitButton id="book-submit" busy={busy() && "Booking…"}>
@@ -208,6 +208,7 @@ function Booking(props: {
   terms: BookingTerms;
   packages: readonly LessonPackage[];
   reloadPackages: () => Promise<boolean>;
+  reloadTerms: () => Promise<boolean>;
 }) {
   const lessons = createLessons(portalClient.lessons);
   const [booked, setBooked] = createSignal<{ lesson: Lesson; timezone: string }>();
@@ -228,6 +229,21 @@ function Booking(props: {
     if (blocked() && !booked()) focus();
     return arrived;
   };
+  // A lesson or the permission to pay later can have come in the meantime.
+  const look = async () => {
+    if (!blocked() || booked()) return;
+    const focused = box?.contains(document.activeElement);
+    await Promise.all([props.reloadTerms(), props.reloadPackages()]);
+    flush();
+    if (focused && !blocked()) focus();
+  };
+  const returned = () => void look();
+  onSettled(() => {
+    window.addEventListener("focus", returned);
+    return () => {
+      window.removeEventListener("focus", returned);
+    };
+  });
   const finish = (lesson: Lesson, timezone: string) => {
     before = { near: lesson.startsAt, timezone };
     setBooked({ lesson, timezone });
@@ -340,6 +356,7 @@ export function BookLesson() {
           terms={current().terms}
           packages={current().packages}
           reloadPackages={packages.reload}
+          reloadTerms={terms.reload}
         />
       )}
     </Show>

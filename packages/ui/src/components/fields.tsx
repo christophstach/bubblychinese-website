@@ -135,9 +135,12 @@ export function createTask() {
     if (running) return;
     running = true;
     setBusy(true);
-    await task();
-    running = false;
-    setBusy(false);
+    try {
+      await task();
+    } finally {
+      running = false;
+      setBusy(false);
+    }
   };
   return { busy, run };
 }

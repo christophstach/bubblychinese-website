@@ -1,5 +1,6 @@
 import type { Range } from "@bubblychinese/contracts/booking";
 import {
+  createEffect,
   createMemo,
   createSignal,
   flush,
@@ -9,6 +10,7 @@ import {
   Repeat,
   Show,
   Switch,
+  untrack,
 } from "solid-js";
 import {
   addMonths,
@@ -66,10 +68,12 @@ interface State {
 export function createTimeChoice(options: TimeChoiceOptions) {
   const detected = detectTimezone();
   const timezone = options.timezone ?? detected;
+  const near = options.near ?? Date.now();
+  const end = untrack(() => options.last?.());
   // Signals change a moment after they are set, so the logic reads this copy.
   let state: State = {
     timezone,
-    month: monthOf(dayAt(options.near ?? Date.now(), timezone)),
+    month: monthOf(dayAt(end === undefined ? near : Math.min(near, end), timezone)),
     day: undefined,
     hour: undefined,
     start: undefined,
@@ -115,6 +119,22 @@ export function createTimeChoice(options: TimeChoiceOptions) {
   });
 
   const fresh = { hour: undefined, start: undefined, gone: undefined };
+  const lastMonth = () => {
+    const last = options.last?.();
+    return last === undefined ? undefined : monthOf(dayAt(last, shown().timezone));
+  };
+  const showMonth = (month: string) => {
+    change({ ...fresh, month, day: undefined, starts: undefined });
+    void reload();
+  };
+  // The limit can become known after the picker has opened beyond it.
+  createEffect(
+    () => lastMonth(),
+    (last) => {
+      if (last !== undefined && state.month > last) showMonth(last);
+    },
+  );
+
   return {
     timezone: () => shown().timezone,
     month: () => shown().month,
@@ -126,15 +146,9 @@ export function createTimeChoice(options: TimeChoiceOptions) {
     gone: () => shown().gone,
     // The timezones to offer in any case.
     timezones: [detected, timezone],
-    lastMonth: () => {
-      const last = options.last?.();
-      return last === undefined ? undefined : monthOf(dayAt(last, shown().timezone));
-    },
+    lastMonth,
     reload,
-    showMonth: (month: string) => {
-      change({ ...fresh, month, day: undefined, starts: undefined });
-      void reload();
-    },
+    showMonth,
     chooseDay: (day: string | undefined) => {
       change({ ...fresh, day });
     },
@@ -209,7 +223,7 @@ export function TimePicker(props: { id: string; choice: TimeChoice }) {
   const canGo = (months: number) => {
     const month = addMonths(choice().month(), months);
     const last = choice().lastMonth();
-    return month >= firstMonth() && (last === undefined || month <= last);
+    return months < 0 ? month >= firstMonth() : last === undefined || month <= last;
   };
   // For buttons that disappear when they are pressed.
   const keepFocus = () => {

@@ -10,15 +10,15 @@ export type PrivateState<T> =
 export function createPrivate<T>(load: (signal: AbortSignal) => Promise<Result<T>>) {
   const [state, setState] = createSignal<PrivateState<T>>({ status: "loading" });
   let running: AbortController | undefined;
+  let newest: Promise<boolean> | undefined;
 
-  // Whether an answer arrived.
-  const read = async (keeps: boolean): Promise<boolean> => {
+  const ask = async (keeps: boolean): Promise<boolean> => {
     running?.abort();
     const request = new AbortController();
     running = request;
     const result = await load(request.signal);
-    // A newer request or a sign-out has replaced this one.
-    if (request.signal.aborted) return false;
+    // A newer request replaced this one and answers for both, or there is nothing left to answer.
+    if (request.signal.aborted) return running !== request && newest !== undefined && newest;
     if (result.ok) {
       setState({ status: "ready", value: result.value });
       return true;
@@ -29,6 +29,11 @@ export function createPrivate<T>(load: (signal: AbortSignal) => Promise<Result<T
     setState({ status: ended ? "signed-out" : "failed" });
     if (ended) go("/login");
     return false;
+  };
+  // Whether an answer arrived.
+  const read = (keeps: boolean): Promise<boolean> => {
+    newest = ask(keeps);
+    return newest;
   };
   const refresh = async () => {
     await read(false);
