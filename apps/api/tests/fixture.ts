@@ -1,24 +1,11 @@
 import type { Portal, Role } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
-import { readFile, readdir } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { migrate } from "./migrate";
 import { handle, type ApiEnv } from "../src/index";
 import { normalizeEmail, openDb } from "../src/db";
 import { contacts, roles, students } from "../src/schema/academy";
 import { account, user } from "../src/schema/auth";
-
-export async function migrate(db: D1Database) {
-  const folder = new URL("../migrations/", import.meta.url);
-  const files = (await readdir(folder)).filter((name) => name.endsWith(".sql")).toSorted();
-  const migrations = await Promise.all(
-    files.map((file) => readFile(new URL(file, folder), "utf8")),
-  );
-  await db.batch(
-    migrations.flatMap((migration) =>
-      migration.split("--> statement-breakpoint").map((statement) => db.prepare(statement.trim())),
-    ),
-  );
-}
 
 export type Fixture = Awaited<ReturnType<typeof fixture>>;
 export async function fixture(nowMs = Date.now()) {

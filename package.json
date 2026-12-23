@@ -12,6 +12,7 @@
     "format:check": "oxfmt --check .",
     "typecheck": "pnpm -r typecheck && tsc -p scripts/tsconfig.json --noEmit",
     "test": "pnpm -r --if-present test",
+    "test:identity": "pnpm --filter @bubblychinese/identity-tests browser",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "generate:social": "node scripts/generate-social-assets.ts"
   },

@@ -17,3 +17,15 @@ export function takeArrival(): Arrival {
     window.history.replaceState(window.history.state, "", pathname);
   return { token, error };
 }
+
+function reload(): void {
+  window.location.reload();
+}
+
+// A new link opened in the same tab changes only the part after #, which loads nothing by itself.
+export function loadNewLinks(): () => void {
+  window.addEventListener("hashchange", reload);
+  return () => {
+    window.removeEventListener("hashchange", reload);
+  };
+}

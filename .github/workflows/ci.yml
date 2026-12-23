@@ -44,3 +44,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Install Chromium
+        run: pnpm --filter @bubblychinese/identity-tests exec playwright install --with-deps --only-shell chromium
+
+      - name: Browser tests
+        run: pnpm test:identity

@@ -352,7 +352,7 @@ Started early on 22 December 2026: D1, the private API, the student portal and s
 
 **Interfaces:** Add `pnpm test:identity` for a local three-origin browser run with ephemeral D1, intercepted test delivery and a simulated OAuth provider. Exercise built Workers and real cookies. Keep test controls outside deployed entrypoints. Use the recorded test commit and stage configuration in the release checklist.
 
-- [ ] Write `activate on phone and return on desktop` and `Ines and students remain isolated`. Assert in separate browser contexts after password and Google activation.
+- [x] Write `activate on phone and return on desktop` and `Ines and students remain isolated`. Assert in separate browser contexts after password and Google activation.
 
 ```ts
 expect(returningStudentId).toBe(invitedStudentId);
@@ -362,12 +362,12 @@ expect(privateHeaders["cache-control"]).toBe("private, no-store");
 expect(externalDeliveries).toEqual([]);
 ```
 
-- [ ] Run `pnpm test:identity` after wiring the runner. First run `pnpm build` on a clean checkout. Expect the browser suite to fail because the root build currently produces only the public site.
-- [ ] Use `pnpm -r --if-present build` at the root for contracts and all deployables. Include `tsc -p tests/identity/tsconfig.json --noEmit` in the root typecheck. Build the client-safe contracts as an ESM library with Effect externalized. Extend both workflows to install Chromium and run the local suite after build. Keep all existing formatting, lint, workspace typecheck, unit, accessibility and build gates. Exercise fresh and upgraded D1 fixtures and the prior compatible Worker against the migrated schema.
-- [ ] Use `playwright test --config tests/identity/playwright.config.ts`, with local HTTPS origins for the three sites. Run phone and desktop cases for both methods, linking, recovery, the first admin invitation, selected claims, failed mail and resend, logout and denied cross-student reads. Check no private HTML is cached or indexed, no direct API hostname or secret appears in client assets, no secrets enter logs, and production-origin SSR still uses Calendly.
-- [ ] Write the staging checklist. After separate deployment authorization, record tested SHA, migration state, binding and hostname isolation, approved test inbox, real test Google callbacks, role-specific browser journeys and rollback to compatible Workers without dropping data. Record Worker bundle size and password operation CPU against [the configured plan](https://developers.cloudflare.com/workers/platform/limits/). Block launch on any failed gate. Keep production and real students untouched.
-- [ ] Run `pnpm install --frozen-lockfile`, `pnpm check` and `pnpm test:identity`. Expect all checks green from a clean checkout. Rehearse local rollback, inspect `git diff --check` and record staging-only checks as pending until actually run.
-- [ ] Commit `Verify identity journeys across portals and build every deployable in CI`.
+- [x] Run `pnpm test:identity` after wiring the runner. First run `pnpm build` on a clean checkout. Expect the browser suite to fail because the root build currently produces only the public site.
+- [x] Use `pnpm -r --if-present build` at the root for contracts and all deployables. Include `tsc -p tests/identity/tsconfig.json --noEmit` in the root typecheck. Build the client-safe contracts as an ESM library with Effect externalized. Extend both workflows to install Chromium and run the local suite after build. Keep all existing formatting, lint, workspace typecheck, unit, accessibility and build gates. Exercise fresh and upgraded D1 fixtures and the prior compatible Worker against the migrated schema.
+- [x] Use `playwright test --config tests/identity/playwright.config.ts`, with local HTTPS origins for the three sites. Run phone and desktop cases for both methods, linking, recovery, the first admin invitation, selected claims, failed mail and resend, logout and denied cross-student reads. Check no private HTML is cached or indexed, no direct API hostname or secret appears in client assets, no secrets enter logs, and production-origin SSR still uses Calendly.
+- [x] Write the staging checklist. After separate deployment authorization, record tested SHA, migration state, binding and hostname isolation, approved test inbox, real test Google callbacks, role-specific browser journeys and rollback to compatible Workers without dropping data. Record Worker bundle size and password operation CPU against [the configured plan](https://developers.cloudflare.com/workers/platform/limits/). Block launch on any failed gate. Keep production and real students untouched.
+- [x] Run `pnpm install --frozen-lockfile`, `pnpm check` and `pnpm test:identity`. Expect all checks green from a clean checkout. Rehearse local rollback, inspect `git diff --check` and record staging-only checks as pending until actually run.
+- [x] Commit `Verify identity journeys across portals and build every deployable in CI`.
 
 ## Completion evidence
 

@@ -13,7 +13,7 @@ import {
 } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage, portalName } from "./messages";
-import { go, takeArrival } from "./navigation";
+import { go, loadNewLinks, takeArrival } from "./navigation";
 
 type Step = "reading" | "no-link" | "invited" | "choose";
 const UNUSABLE =
@@ -36,6 +36,7 @@ export function Activation(props: { portal: Portal }) {
     else if (arrival.error !== null) setStep("choose");
     else setStep("no-link");
     if (arrival.error !== null) setProblem(arrivalMessage(arrival.error, props.portal));
+    return loadNewLinks();
   });
 
   const open = () =>

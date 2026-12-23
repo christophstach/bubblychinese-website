@@ -11,7 +11,7 @@ import {
 } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage } from "./messages";
-import { go, takeArrival } from "./navigation";
+import { go, loadNewLinks, takeArrival } from "./navigation";
 
 type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
 interface PortalProps {
@@ -153,6 +153,7 @@ export function ResetForm(_props: PortalProps) {
   const { busy, run } = createTask();
   onSettled(() => {
     setToken(takeArrival().token);
+    return loadNewLinks();
   });
   const submit = (event: Submit) => {
     const password = readForm(event)("password");

@@ -17,6 +17,7 @@ pnpm format:check             # oxfmt --check .
 pnpm typecheck                # Check all workspaces, then scripts/tsconfig.json (patched tsc)
 pnpm test                     # pnpm -r --if-present test (vitest run: SSR/a11y + jsdom DOM tests)
 pnpm generate:social          # Regenerate assets/social/, OG JPEGs and favicon.ico with sharp and Chrome
+pnpm test:identity            # Account journeys in a real browser against the built Workers. Run pnpm build first
 pnpm check                    # Full CI gate: format:check && lint && typecheck && test && build
 ```
 
@@ -35,11 +36,12 @@ pnpm --filter @bubblychinese/infra deploy     # Deploy to Cloudflare Workers (NE
 pnpm --filter @bubblychinese/infra destroy    # Tear down Cloudflare Workers (NEVER run without explicit user confirmation)
 ```
 
-Always run `pnpm check` before concluding code changes.
+Always run `pnpm check` before concluding code changes. For changes to accounts or the portals, run `pnpm test:identity` after it.
+Install its browser once with `pnpm --filter @bubblychinese/identity-tests exec playwright install --only-shell chromium`.
 
 ## Architecture & Source of Truth
 
-Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`.
+Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`, `tests/*`.
 
 | Path                                   | Responsibility                                                                                                                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -61,6 +63,7 @@ Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`.
 | `packages/contracts`                   | Browser-safe API schemas and failures. Import `./constants` in browser code to avoid bundling Effect                                                                                                                                                                            |
 | `packages/portal-ui`                   | Screens, fetch client, document and middleware shared by the student and admin portals                                                                                                                                                                                          |
 | `packages/site-api`                    | Forwards same-origin `/api/*` from the site Workers over a private binding                                                                                                                                                                                                      |
+| `tests/identity/`                      | Playwright account journeys on phone and desktop. Runs both built portals and the built API with an empty D1 and a simulated Google                                                                                                                                             |
 | `infra/src/alchemy.run.ts`             | Alchemy v2 Cloudflare Workers deployment via `Cloudflare.Website.Vite` (`rootDir: "../apps/web"`, `nodejs_compat`, `runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"]`) and `Cloudflare.state()` (`localState()` in `alchemy dev`)                                      |
 
 ## Bleeding-Edge API Guardrails
@@ -114,5 +117,5 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 
 ## CI/CD
 
-- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, and `build` on Node 24 for PRs and pushes to `main`.
+- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, `build` and `test:identity` on Node 24 for PRs and pushes to `main`.
 - **Deploy (`.github/workflows/deploy.yml`):** Any repository branch can deploy manually to `staging` (the default). Use `staging_branch` from the `main` workflow for older branches. The workflow runs its own checks on Node 24, verifies the Cloudflare account, computes stage URLs (including the `STAGING_SITE_URL` override), and runs `alchemy deploy --stage` (which builds and deploys `apps/web` via `Cloudflare.Website.Vite`). Pushes to `main` deploy `staging` automatically except changes confined to the deploy workflow, `AGENTS.md` and `infra/README.md`. Production requires a manual dispatch from `main` without a branch override.

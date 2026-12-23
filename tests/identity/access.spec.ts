@@ -1,0 +1,102 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { appDir, ORIGINS } from "./academy";
+import {
+  activateWithPassword,
+  addStudent,
+  button,
+  copyLink,
+  expect,
+  signInAsInes,
+  signInWithGoogle,
+  signInWithPassword,
+  test,
+} from "./fixtures";
+
+async function browserFiles(app: string) {
+  const folder = join(appDir(app), "dist/client");
+  const files = await readdir(folder, { recursive: true });
+  const scripts = files.filter((file) => /\.(?:js|css|html)$/u.test(file));
+  expect(scripts.length).toBeGreaterThan(0);
+  return Promise.all(scripts.map((file) => readFile(join(folder, file), "utf8")));
+}
+
+test("Ines and her students stay apart", async ({ open }) => {
+  const stranger = await open({ id: "eve" });
+  await signInWithGoogle(stranger, "admin");
+  await expect(stranger.getByRole("alert")).toContainText("doesn’t have access");
+
+  const ines = await open({ id: "ines" });
+  await signInAsInes(ines);
+  const people = [
+    { id: "tom", name: "Tom Weber" },
+    { id: "ana", name: "Ana Silva" },
+  ];
+  const pages = [];
+  for (const { id, name } of people) {
+    const email = id + "@example.test";
+    // Ines works in one window, so she invites one person at a time.
+    /* oxlint-disable no-await-in-loop */
+    await addStudent(ines, name, email);
+    const page = await open({ id });
+    await activateWithPassword(page, await copyLink(ines, "Create invitation link"));
+    await expect(page.getByText(name)).toBeVisible();
+    pages.push(page);
+    /* oxlint-enable no-await-in-loop */
+  }
+  const [tom, ana] = pages;
+  if (!tom || !ana) throw new Error("Both students should be signed in");
+  await expect(ana.getByText("Tom Weber")).toHaveCount(0);
+
+  // Neither a student's password nor their cookies open the admin portal.
+  const cookies = await tom.context().cookies(ORIGINS.members);
+  expect(cookies.map(({ name }) => name)).toContain("__Host-members.session_token");
+  const cookie = cookies.map(({ name, value }) => name + "=" + value).join("; ");
+  const forged = cookie.replaceAll("__Host-members", "__Host-admin");
+  const answers = await Promise.all(
+    [cookie, forged].map((value) =>
+      fetch(ORIGINS.admin + "/api/v1/admin/students", { headers: { cookie: value } }),
+    ),
+  );
+  expect(answers.map((answer) => answer.status)).toEqual([401, 401]);
+  const intruder = await open({ id: "tom" });
+  await signInWithPassword(intruder, "admin", "tom@example.test");
+  await expect(intruder.getByRole("alert")).toContainText("doesn’t have access");
+
+  // Suspending Tom ends his session and leaves Ana's alone.
+  await ines.goto(ORIGINS.admin + "/");
+  await ines.getByRole("link", { name: "Tom Weber" }).click();
+  await button(ines, "Suspend access…").click();
+  await ines.getByLabel("Reason, for your records").fill("Paused lessons");
+  await button(ines, "Suspend access").click();
+  await button(ines, "Restore access").waitFor();
+  await tom.reload();
+  await tom.waitForURL("**/login");
+  await ana.reload();
+  await expect(ana.getByText("Ana Silva")).toBeVisible();
+
+  await button(ana, "Sign out").click();
+  await ana.waitForURL("**/login");
+  await ana.goBack();
+  await ana.waitForURL("**/login");
+  await expect(ana.getByText("Ana Silva")).toHaveCount(0);
+});
+
+test("pages are private and carry no student data", async ({ open }) => {
+  const ines = await open({ id: "ines" });
+  await signInAsInes(ines);
+  await addStudent(ines, "Tom Weber", "tom@example.test");
+  const page = await ines.reload();
+  expect(await page?.text()).not.toContain("Tom Weber");
+  for (const [name, value] of [
+    ["cache-control", "private, no-store"],
+    ["x-robots-tag", "noindex, nofollow"],
+  ])
+    expect(page?.headers()[name ?? ""]).toBe(value);
+});
+
+test("browser files name neither the API nor any secret", async () => {
+  const contents = await Promise.all(["members", "admin", "web"].map((app) => browserFiles(app)));
+  for (const text of contents.flat())
+    expect(text).not.toMatch(/bubblychinese-api|AUTH_SECRET|PASSWORD_PEPPER|CLIENT_SECRET/u);
+});

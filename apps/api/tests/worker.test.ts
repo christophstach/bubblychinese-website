@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { expect, onTestFinished, test } from "vitest";
 import { digest } from "../src/limits";
 import { PASSWORD } from "./accounts";
-import { migrate } from "./fixture";
+import { migrate } from "./migrate";
 import { callbackPath, cookiesOf, googleUrl } from "./google";
 import { builtWorker, ORIGINS } from "./worker";
 
