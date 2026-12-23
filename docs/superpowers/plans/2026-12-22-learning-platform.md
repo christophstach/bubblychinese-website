@@ -35,12 +35,14 @@ The earlier browser-only milestone was dropped on 22 December 2026. Its checkout
 
 ### Identity and storage
 
-Follow the [identity plan](2026-12-22-identity-database-api.md). Tasks 1–6 are complete.
+Follow the [identity plan](2026-12-22-identity-database-api.md). All tasks are complete. Open staging checks are in the [checklist](../identity-staging-checklist.md).
 
-- [ ] Add `apps/api/src/{index,auth,db}.ts`, committed migrations and tests for verified invitations, expired tokens, cross-student denial. Bind one D1 per environment and private API access in `infra/src/alchemy.run.ts`.
-- [ ] Move member and admin screens to `apps/members` and `apps/admin` with shared UI. Serve separate subdomains and host-specific sessions. Use typed same-origin requests. Extend root build and CI. Verify staging isolation and no indexing.
+- [x] Add `apps/api/src/{index,auth,db}.ts`, committed migrations and tests for verified invitations, expired tokens, cross-student denial. Bind one D1 per environment and private API access in `infra/src/alchemy.run.ts`.
+- [x] Move member and admin screens to `apps/members` and `apps/admin` with shared UI. Serve separate subdomains and host-specific sessions. Use typed same-origin requests. Extend root build and CI. Verify staging isolation and no indexing.
 
 ### Orders, credits and notifications
+
+Follow the [orders plan](2026-12-23-orders-credits.md).
 
 - [ ] Build the public **Buy** page, order review in the admin portal and the balance in the student portal on this API.
 - [ ] Implement `apps/api/src/{orders,credits,mail}.ts` and integration tests. Enforce server-side prices, atomic grants, per-student exceptions, expiry, manual settlement and audited overrides. Race two confirmations and assert a single grant.
