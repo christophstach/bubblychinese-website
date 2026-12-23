@@ -979,4 +979,40 @@
     justify-content: center;
     gap: var(--space-3);
   }
+
+  /* Buy a package */
+  .bc-buy {
+    display: grid;
+    gap: var(--space-10);
+  }
+
+  .bc-buy__terms {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-4) var(--space-10);
+    margin-block: var(--space-5);
+  }
+
+  .bc-buy__terms dt {
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .bc-buy__terms dd {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .bc-buy__form {
+    display: grid;
+    gap: var(--space-6);
+    max-width: 30rem;
+  }
+
+  .bc-buy__done {
+    display: grid;
+    gap: var(--space-3);
+    overflow-wrap: anywhere;
+  }
 }

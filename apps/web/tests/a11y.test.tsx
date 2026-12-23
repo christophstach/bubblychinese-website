@@ -107,6 +107,8 @@ const ROUTES_TO_AUDIT = [
   "/about",
   "/imprint",
   "/privacy",
+  "/buy/pack-10",
+  "/buy/pack-1",
   "/does-not-exist",
 ] as const;
 

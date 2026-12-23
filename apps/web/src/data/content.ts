@@ -1,3 +1,4 @@
+import { OFFERS, totalCents, type Offer } from "@bubblychinese/contracts/offers";
 import {
   businessChineseJpgUrl,
   businessChineseWebpUrl,
@@ -89,7 +90,7 @@ export interface PricingTier {
   readonly validity?: string;
   readonly totalUsd?: number;
   readonly summary?: string;
-  readonly badge?: string;
+  readonly badge?: string | undefined;
   readonly highlighted: boolean;
 }
 
@@ -253,6 +254,12 @@ export const APP_MENTION: AppMention = {
   url: SITE_META.defaultAppUrl,
 };
 
+const PACKAGE_BADGES: Record<Offer["id"], string | undefined> = {
+  "pack-6": undefined,
+  "pack-10": "Most Popular",
+  "pack-24": "Best Value",
+};
+
 export const PRICING_TIERS: readonly PricingTier[] = [
   {
     id: "consultation",
@@ -271,35 +278,16 @@ export const PRICING_TIERS: readonly PricingTier[] = [
     summary: "Try one full 1-on-1 Zoom lesson tailored to your level with shared notes.",
     highlighted: false,
   },
-  {
-    id: "pack-6",
-    name: "6 Classes",
-    priceUsd: 45,
+  ...OFFERS.map((offer): PricingTier => ({
+    id: offer.id,
+    name: `${offer.lessons} Classes`,
+    priceUsd: offer.lessonCents / 100,
     priceNote: "/ class",
-    validity: "6 weeks",
-    totalUsd: 270,
-    highlighted: false,
-  },
-  {
-    id: "pack-10",
-    name: "10 Classes",
-    priceUsd: 40,
-    priceNote: "/ class",
-    validity: "10 weeks",
-    totalUsd: 400,
-    badge: "Most Popular",
-    highlighted: true,
-  },
-  {
-    id: "pack-24",
-    name: "24 Classes",
-    priceUsd: 35,
-    priceNote: "/ class",
-    validity: "16 weeks",
-    totalUsd: 840,
-    badge: "Best Value",
-    highlighted: false,
-  },
+    validity: `${offer.weeks} weeks`,
+    totalUsd: totalCents(offer) / 100,
+    badge: PACKAGE_BADGES[offer.id],
+    highlighted: offer.id === "pack-10",
+  })),
 ];
 
 export const TESTIMONIALS: readonly TestimonialItem[] = [
@@ -372,6 +360,6 @@ export const FAQS: readonly FaqItem[] = [
     id: "payment-methods",
     question: "What payment methods do you accept?",
     answer:
-      "You can pay via PayPal, Wise, or Taiwan bank transfer—only after we confirm your schedule together.",
+      "You can pay for a package with Wise, PayPal or a Taiwanese bank transfer. Order it on the pricing page, and I’ll send you the payment details. Nothing is charged automatically.",
   },
 ];

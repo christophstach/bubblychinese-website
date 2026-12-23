@@ -1,3 +1,4 @@
+import { findOffer } from "@bubblychinese/contracts/offers";
 import { Accordion, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { BookingCta } from "../components/BookingCta";
@@ -48,7 +49,7 @@ function PricingPage() {
               `1-on-1 online Mandarin lesson package (${tier.validity ?? "flexible scheduling"}).`,
             price: String(tier.totalUsd ?? tier.priceUsd),
             priceCurrency: "USD",
-            url: getCalendlyUrl(tier.id),
+            url: findOffer(tier.id) ? `${origin}/buy/${tier.id}` : getCalendlyUrl(tier.id),
           })),
         },
       },

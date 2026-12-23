@@ -16,7 +16,7 @@ function PrivacyPage() {
   usePageSeo({
     title: "Privacy Policy",
     description:
-      "How Bubbly Chinese handles hosting, session scheduling via Calendly and Zoom, embedded videos, and your privacy rights.",
+      "How Bubbly Chinese handles hosting, package orders, session scheduling via Calendly and Zoom, embedded videos, and your privacy rights.",
     path: "/privacy",
     jsonLdKey: "jsonld:privacy",
     jsonLd: createBreadcrumbJsonLd(origin, [
@@ -59,15 +59,25 @@ function PrivacyPage() {
           <h2 class="bc-legal__heading">2. Hosting &amp; Technical Logs</h2>
           <p class="bc-legal__text">
             This website is hosted on Cloudflare Workers and designed to be lightweight and
-            privacy-friendly. We do not collect personal data through on-site forms, sell personal
-            information, set advertising cookies, or run cross-site tracking scripts. Cloudflare may
-            process standard technical network logs (such as IP address and request metadata)
-            strictly to deliver pages and protect the service from abuse.
+            privacy-friendly. We do not sell personal information, set advertising cookies, or run
+            cross-site tracking scripts. Cloudflare may process standard technical network logs
+            (such as IP address and request metadata) strictly to deliver pages and protect the
+            service from abuse.
           </p>
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">3. Scheduling, Lessons &amp; Third-Party Services</h2>
+          <h2 class="bc-legal__heading">3. Ordering a Package</h2>
+          <p class="bc-legal__text">
+            When you order a lesson package, we store your name, email address, chosen package and
+            payment method in our database at Cloudflare. Ines uses them to send you the payment
+            details, record your payment and set up your student account. You pay directly through
+            Wise, PayPal or your bank. This website never sees your card or bank details.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="bc-legal__heading">4. Scheduling, Lessons &amp; Third-Party Services</h2>
           <p class="bc-legal__text">
             Embedded introduction videos use YouTube’s privacy-enhanced mode (
             <code>youtube-nocookie.com</code>) behind a static preview card—no YouTube scripts or
@@ -100,7 +110,7 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">4. Data Retention &amp; Your Rights</h2>
+          <h2 class="bc-legal__heading">5. Data Retention &amp; Your Rights</h2>
           <p class="bc-legal__text">
             Information shared when scheduling or attending lessons is kept only as long as
             necessary to coordinate your coaching or meet legal obligations. You may request access

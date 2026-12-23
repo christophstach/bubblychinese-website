@@ -21,7 +21,7 @@ function formatPrice(tier: PricingTier): string {
 function ctaLabel(tier: PricingTier): string {
   if (tier.id === "consultation") return "Book Free Call";
   if (tier.id === "trial") return "Book Trial Class";
-  return `Book ${tier.name}`;
+  return `Buy ${tier.name}`;
 }
 
 function packageBadgeTone(tier: PricingTier): BadgeTone {
@@ -113,18 +113,15 @@ export function PricingGrid(props: PricingGridProps) {
 
       <div class="bc-pricing__cta">
         <a
-          id={`${prefix()}-calendly-${tier.id}`}
-          href={getCalendlyUrl(tier.id)}
-          target="_blank"
-          rel="noopener noreferrer"
+          id={`${prefix()}-buy-${tier.id}`}
+          href={"/buy/" + tier.id}
           class={buttonClasses({
             variant: tier.highlighted ? "coral" : "secondary",
             size: "md",
             class: "bc-btn--full",
           })}
         >
-          <span>{ctaLabel(tier)}</span>
-          <span aria-hidden="true">↗</span>
+          {ctaLabel(tier)}
         </a>
       </div>
     </Card>
@@ -147,8 +144,9 @@ export function PricingGrid(props: PricingGridProps) {
       </div>
 
       <p class="bc-pricing__footer-note">
-        Pay only after confirming your schedule via <strong>PayPal</strong>, <strong>Wise</strong>,
-        or <strong>Taiwan bank transfer</strong>.
+        Pay for a package with <strong>Wise</strong>, <strong>PayPal</strong> or a{" "}
+        <strong>Taiwanese bank transfer</strong>. Ines sends you the payment details after you
+        order.
       </p>
     </div>
   );
