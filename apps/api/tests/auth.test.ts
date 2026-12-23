@@ -15,7 +15,7 @@ async function academy() {
     await Promise.all(roles.map((role) => f.seedRole(id, role)));
   };
   await person("mei", ["member"]);
-  await person("ines", ["admin", "teacher"]);
+  await person("ines", ["admin"]);
   return { f, person };
 }
 const post = (body: unknown, cookie = "", source = "192.0.2.1"): RequestInit => ({
@@ -79,26 +79,25 @@ test("google sign-in requests identity only and returns to its own portal", asyn
 
 test("each portal returns only its own capabilities", async () => {
   const { f } = await academy();
-  const [member, staff] = await Promise.all([
+  const [member, admin] = await Promise.all([
     cookieFor(f, "mei", "members"),
     cookieFor(f, "ines", "admin"),
   ]);
-  const [memberMe, staffMe] = await Promise.all([me(f, member, "members"), me(f, staff, "admin")]);
+  const [memberMe, adminMe] = await Promise.all([me(f, member, "members"), me(f, admin, "admin")]);
   expect(await memberMe.json()).toEqual({
     userId: "mei",
     portal: "members",
     roles: ["member"],
     studentId: "student-mei",
-    teacherId: null,
   });
-  expect(await staffMe.json()).toMatchObject({ userId: "ines", roles: ["admin", "teacher"] });
+  expect(await adminMe.json()).toMatchObject({ userId: "ines", roles: ["admin"] });
   await expectRefused(f, "mei", "admin");
   await expectRefused(f, "ines", "members");
 });
 
 test("sessions cannot cross hosts", async () => {
   const { f, person } = await academy();
-  await person("both", ["member", "teacher"]);
+  await person("both", ["member", "admin"]);
   const cookie = await cookieFor(f, "both", "members");
   const renamed = cookie.replace("__Host-members", "__Host-admin");
   expect((await me(f, cookie, "members")).status).toBe(200);
@@ -113,13 +112,13 @@ test("sessions cannot cross hosts", async () => {
 test("absolute expiry survives activity", async () => {
   const { f } = await academy();
   const member = await cookieFor(f, "mei", "members");
-  const staff = await cookieFor(f, "ines", "admin");
+  const admin = await cookieFor(f, "ines", "admin");
   // Sessions start on the real clock, slightly after the fixture clock.
   const margin = 60_000;
   f.advance(SESSION_SECONDS.admin * 1000 - margin);
-  expect((await me(f, staff, "admin")).status).toBe(200);
+  expect((await me(f, admin, "admin")).status).toBe(200);
   f.advance(margin * 2);
-  expect((await me(f, staff, "admin")).status).toBe(401);
+  expect((await me(f, admin, "admin")).status).toBe(401);
   f.advance((SESSION_SECONDS.members - SESSION_SECONDS.admin) * 1000 - margin * 2);
   expect((await me(f, member, "members")).status).toBe(200);
   f.advance(margin * 2);

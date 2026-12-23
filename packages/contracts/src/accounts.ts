@@ -19,7 +19,7 @@ export const SignInSchema = Schema.Struct({
 export const NewPasswordSchema = Schema.Struct({ password: PasswordSchema });
 export const EnrollPasswordSchema = Schema.Struct({
   password: PasswordSchema,
-  // Staff only. A student's name comes from the record Ines created.
+  // Administrator only. A student's name comes from the record Ines created.
   name: Schema.optionalKey(Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(100))),
 });
 export const RecoveryRequestSchema = Schema.Struct({ email: TypedEmailSchema });

@@ -3,7 +3,6 @@ import { AcademyApi } from "@bubblychinese/contracts";
 import { Context, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import { assign, unassign } from "./assignments";
 import {
   changeStudent,
   createContact,
@@ -70,16 +69,6 @@ const directory = HttpApiBuilder.group(AcademyApi, "directory", (handlers) =>
     .handle("student", ({ params }) => signedIn((env, me) => readStudent(env.DB, me, params.id)))
     .handle("changeStudent", ({ params, payload, headers }) =>
       signedIn((env, me) => changeStudent(env, me, params.id, payload, headers["idempotency-key"])),
-    )
-    .handle("assign", ({ params, headers }) =>
-      signedIn((env, me) =>
-        assign(env, me, params.id, params.teacherId, headers["idempotency-key"]),
-      ),
-    )
-    .handle("unassign", ({ params, headers }) =>
-      signedIn((env, me) =>
-        unassign(env, me, params.id, params.teacherId, headers["idempotency-key"]),
-      ),
     ),
 );
 

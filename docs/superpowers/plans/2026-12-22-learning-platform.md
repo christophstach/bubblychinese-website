@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Let a visitor book with Ines or buy a package on the website, then manage it in real student and staff portals on their own subdomains.
+**Goal:** Let a visitor book with Ines or buy a package on the website, then manage it in real student and admin portals on their own subdomains.
 
 **Architecture:** Develop on `feat/academy-platform`. Every screen uses the private API Worker and D1 from its first version. Staging runs the same code as production with its own database, credentials, test calendar and redirected mail. There is no demo, sample data or browser-only state. Production receives a revision only after that revision passes on staging.
 
@@ -37,12 +37,12 @@ The earlier browser-only milestone was dropped on 22 December 2026. Its checkout
 
 Follow the [identity plan](2026-12-22-identity-database-api.md). Tasks 1–6 are complete.
 
-- [ ] Add `apps/api/src/{index,auth,db}.ts`, committed migrations and tests for verified invitations, expired tokens, teacher assignments and cross-student denial. Bind one D1 per environment and private API access in `infra/src/alchemy.run.ts`.
+- [ ] Add `apps/api/src/{index,auth,db}.ts`, committed migrations and tests for verified invitations, expired tokens, cross-student denial. Bind one D1 per environment and private API access in `infra/src/alchemy.run.ts`.
 - [ ] Move member and admin screens to `apps/members` and `apps/admin` with shared UI. Serve separate subdomains and host-specific sessions. Use typed same-origin requests. Extend root build and CI. Verify staging isolation and no indexing.
 
 ### Orders, credits and notifications
 
-- [ ] Build the public **Buy** page, order review in the staff portal and the balance in the student portal on this API.
+- [ ] Build the public **Buy** page, order review in the admin portal and the balance in the student portal on this API.
 - [ ] Implement `apps/api/src/{orders,credits,mail}.ts` and integration tests. Enforce server-side prices, atomic grants, per-student exceptions, expiry, manual settlement and audited overrides. Race two confirmations and assert a single grant.
 - [ ] Deliver private payment instructions, invitations, reminders and management links via retryable D1 work. Test failures and redelivery without duplicate payments. Keep Stripe deferred.
 

@@ -18,7 +18,7 @@ export interface Attempt {
 
 const cookieName = (portal: Portal) => "__Host-" + portal + ".attempt";
 
-// Student invitations open the members portal. Staff invitations have no student.
+// Student invitations open the members portal. The admin invitation has no student.
 const USABLE = `i.revoked_at IS NULL AND i.accepted_at IS NULL AND i.expires_at>?2
   AND ((?3='members' AND s.status IN ('pending','active')) OR (?3='admin' AND i.student_id IS NULL))`;
 

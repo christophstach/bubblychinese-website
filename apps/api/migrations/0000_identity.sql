@@ -1,16 +1,3 @@
-CREATE TABLE `assignments` (
-	`id` text PRIMARY KEY NOT NULL,
-	`teacher_id` text NOT NULL,
-	`student_id` text NOT NULL,
-	`starts_at` integer NOT NULL,
-	`ends_at` integer,
-	FOREIGN KEY (`teacher_id`) REFERENCES `teachers`(`id`) ON UPDATE no action ON DELETE no action,
-	FOREIGN KEY (`student_id`) REFERENCES `students`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "assignment_dates" CHECK("assignments"."ends_at">="assignments"."starts_at")
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `live_assignment` ON `assignments` (`teacher_id`,`student_id`) WHERE "assignments"."ends_at" is null;--> statement-breakpoint
-CREATE INDEX `student_assignments` ON `assignments` (`student_id`);--> statement-breakpoint
 CREATE TABLE `attempts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`invitation_id` text NOT NULL,
@@ -79,9 +66,9 @@ CREATE TABLE `invitations` (
 CREATE UNIQUE INDEX `invitations_digest_unique` ON `invitations` (`digest`);--> statement-breakpoint
 CREATE UNIQUE INDEX `invitation_version` ON `invitations` (`id`,`version`);--> statement-breakpoint
 CREATE UNIQUE INDEX `student_version` ON `invitations` (`student_id`,`purpose`,`version`);--> statement-breakpoint
-CREATE UNIQUE INDEX `staff_version` ON `invitations` (`email`,`version`) WHERE "invitations"."student_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `admin_version` ON `invitations` (`email`,`version`) WHERE "invitations"."student_id" is null;--> statement-breakpoint
 CREATE UNIQUE INDEX `open_student` ON `invitations` (`student_id`,`purpose`) WHERE "invitations"."revoked_at" is null and "invitations"."accepted_at" is null;--> statement-breakpoint
-CREATE UNIQUE INDEX `open_staff` ON `invitations` (`email`) WHERE "invitations"."revoked_at" is null and "invitations"."accepted_at" is null and "invitations"."student_id" is null;--> statement-breakpoint
+CREATE UNIQUE INDEX `open_admin` ON `invitations` (`email`) WHERE "invitations"."revoked_at" is null and "invitations"."accepted_at" is null and "invitations"."student_id" is null;--> statement-breakpoint
 CREATE INDEX `invite_expiry` ON `invitations` (`expires_at`);--> statement-breakpoint
 CREATE TABLE `operations` (
 	`actor` text NOT NULL,
@@ -131,7 +118,7 @@ CREATE TABLE `roles` (
 	`created_at` integer NOT NULL,
 	PRIMARY KEY(`user_id`, `role`),
 	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "role_type" CHECK("roles"."role" in ('member','teacher','admin'))
+	CONSTRAINT "role_type" CHECK("roles"."role" in ('member','admin'))
 );
 --> statement-breakpoint
 CREATE TABLE `students` (
@@ -148,14 +135,6 @@ CREATE TABLE `students` (
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `students_user_id_unique` ON `students` (`user_id`);--> statement-breakpoint
-CREATE TABLE `teachers` (
-	`id` text PRIMARY KEY NOT NULL,
-	`user_id` text NOT NULL,
-	`name` text NOT NULL,
-	FOREIGN KEY (`user_id`) REFERENCES `user`(`id`) ON UPDATE no action ON DELETE no action
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `teachers_user_id_unique` ON `teachers` (`user_id`);--> statement-breakpoint
 CREATE TABLE `write_guard` (
 	`affected` integer NOT NULL,
 	CONSTRAINT "write_matched" CHECK("write_guard"."affected">0)

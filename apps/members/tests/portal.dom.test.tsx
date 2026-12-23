@@ -46,7 +46,6 @@ const me = {
   portal: "members",
   roles: ["member"],
   studentId: "s",
-  teacherId: null,
 };
 const profile = { id: "s", name: "Mei Chen", email: "mei@example.test" };
 

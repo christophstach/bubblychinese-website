@@ -13,7 +13,7 @@ async function invited() {
   await f.seedContact("c-other", "tom@example.test");
   const { messages, send } = mailbox();
   const invite = async () => {
-    const response = await ines("/staff/students/s-tom/invitations", "POST", {
+    const response = await ines("/admin/students/s-tom/invitations", "POST", {
       email: "Tom@example.test",
       contactIds: ["c-one"],
       reason: "New student",
@@ -46,7 +46,7 @@ test("an invited student activates once and gets only the approved records", asy
   expect(await state()).toMatchObject({
     student: { status: "active" },
     contacts: [["s-tom"], [null]],
-    users: 4,
+    users: 3,
   });
   await expect(openLink(f, "members", token)).rejects.toThrow("404");
   const accounts = await f.db.prepare("SELECT * FROM account").all();

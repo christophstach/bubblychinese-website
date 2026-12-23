@@ -21,7 +21,7 @@ export interface ApiBindings {
   // Keep the old value here after a change until everyone has signed in again.
   PASSWORD_PEPPER_PREVIOUS?: string;
   // The administrator to invite while none exists.
-  STAFF_EMAIL?: string;
+  ADMIN_EMAIL?: string;
   // Required outside production. All mail goes here instead of to students.
   MAIL_REDIRECT?: string;
   MAIL_FROM?: string;

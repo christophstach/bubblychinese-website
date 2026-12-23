@@ -30,19 +30,12 @@ function memberWrites(env: ApiEnv, userId: string, studentId: string, contactIds
 }
 
 // An existing administrator closes this path.
-function staffWrites(env: ApiEnv, userId: string) {
+function adminWrites(env: ApiEnv, userId: string) {
   return [
     env.DB.prepare(
       `INSERT INTO roles (user_id,role,created_at)
        SELECT ?1,'admin',?2 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role='admin')`,
     ).bind(userId, env.now()),
-    env.DB.prepare("INSERT INTO roles (user_id,role,created_at) VALUES (?,'teacher',?)").bind(
-      userId,
-      env.now(),
-    ),
-    env.DB.prepare(
-      "INSERT INTO teachers (id,user_id,name) SELECT ?,id,name FROM user WHERE id=?",
-    ).bind(crypto.randomUUID(), userId),
   ];
 }
 
@@ -87,7 +80,7 @@ export async function accept(
       ...account,
       consume,
       ...(claim.studentId === null
-        ? staffWrites(env, userId)
+        ? adminWrites(env, userId)
         : memberWrites(env, userId, claim.studentId, claim.contactIds)),
       env.DB.prepare("UPDATE user SET pending_attempt_id=NULL WHERE id=?").bind(userId),
     ],
@@ -99,7 +92,7 @@ export async function accept(
 export async function ensureBootstrap(
   env: ApiEnv,
 ): Promise<"issued" | "already-issued" | "closed" | "not-configured"> {
-  const email = env.STAFF_EMAIL?.trim().toLowerCase();
+  const email = env.ADMIN_EMAIL?.trim().toLowerCase();
   if (!email) return "not-configured";
   const admin = await env.DB.prepare("SELECT 1 AS found FROM roles WHERE role='admin'").first(
     "found",
@@ -131,7 +124,7 @@ export async function ensureBootstrap(
   });
   await commitChange(env.DB, {
     actor: { userId: "system" },
-    action: "staff.bootstrap",
+    action: "admin.bootstrap",
     target: email,
     key: id,
     input: { email },

@@ -80,7 +80,7 @@ test("Google is linked only to the matching address and one method always stays"
     return (await finishGoogle(f, "members", person, trip)).location;
   };
   expect(await link({ id: "eve" })).toContain("/settings?error=");
-  expect(await link({ id: "li", email: EMAIL })).toContain("/settings?error=");
+  expect(await link({ id: "ines", email: EMAIL })).toContain("/settings?error=");
   expect(await methods(first)).toEqual({ google: false, password: true });
   expect(await link({ id: "mei-new", email: EMAIL })).toBe(f.env.ORIGINS.members + "/settings");
   expect(await methods(first)).toEqual({ google: true, password: true });
@@ -131,7 +131,7 @@ test("answers never reveal accounts, and Google students get guidance", async ()
   ]);
   expect(new Set(answers.map((answer) => JSON.stringify(answer))).size).toBe(1);
   await run();
-  // Staff have no access here, so only the student hears back.
+  // The administrator has no access here, so only the student hears back.
   expect(messages.map((message) => message.to)).toEqual([EMAIL]);
   expect(messages[0]?.text).toContain("Google");
   expect(messages[0]?.text).not.toContain("/reset#");
@@ -141,7 +141,7 @@ test("answers never reveal accounts, and Google students get guidance", async ()
   expect(links).toBe(0);
 });
 
-test("a staff reset link does not work on the student portal", async () => {
+test("an admin reset link does not work on the student portal", async () => {
   const { f, run, resetToken, complete } = await recovery();
   const { cookie } = await signInWithGoogle(f, "admin", { id: "ines" });
   await postAuth(f, "/methods/password", { password: PASSWORD }, { portal: "admin", cookie });
@@ -149,11 +149,11 @@ test("a staff reset link does not work on the student portal", async () => {
   await run();
   const token = resetToken();
   expect(await complete(token)).toBe(404);
-  const staff = await postAuth(
+  const admin = await postAuth(
     f,
     "/recovery/complete",
     { token, password: NEXT },
     { portal: "admin" },
   );
-  expect(staff.status).toBe(204);
+  expect(admin.status).toBe(204);
 });

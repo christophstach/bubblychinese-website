@@ -46,7 +46,6 @@ test("errors are safe to display", async () => {
     portal: "members",
     roles: ["member"],
     studentId: null,
-    teacherId: null,
   };
   expect(Schema.decodeSync(MeSchema)(profile)).toEqual(profile);
   expect(() => Schema.decodeSync(MeSchema)({ ...profile, ownerId: "other" })).toThrow();

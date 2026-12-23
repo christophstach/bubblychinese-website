@@ -47,8 +47,7 @@ const send = <T>(path: string, body: object, read: (body: Fields) => T | null) =
   });
 const done = () => true as const;
 
-const isRole = (value: unknown): value is Role =>
-  value === "member" || value === "teacher" || value === "admin";
+const isRole = (value: unknown): value is Role => value === "member" || value === "admin";
 function readMe(body: Fields): Me | null {
   const userId = text(body.userId);
   const { portal, roles } = body;
@@ -59,7 +58,6 @@ function readMe(body: Fields): Me | null {
     portal,
     roles: roles.filter((role) => isRole(role)),
     studentId: text(body.studentId),
-    teacherId: text(body.teacherId),
   };
 }
 function readProfile(body: Fields): Contact | null {

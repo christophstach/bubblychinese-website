@@ -16,7 +16,7 @@ async function invitations() {
   await f.seedContact("c-two", "tom@example.test");
   const input = { email: "Tom@Example.test", contactIds: ["c-one"], reason: "New student" };
   const send = async (body: object = input, key?: string) => {
-    const response = await ines("/staff/students/s-tom/invitations", "POST", body, key);
+    const response = await ines("/admin/students/s-tom/invitations", "POST", body, key);
     expect(response.status).toBe(200);
     return decodeStatus(await response.json());
   };
@@ -44,7 +44,7 @@ async function invitations() {
       "members",
     );
   const history = async () =>
-    decodeHistory(await (await ines("/staff/students/s-tom/invitations")).json());
+    decodeHistory(await (await ines("/admin/students/s-tom/invitations")).json());
   return { ...base, input, send, tokenFor, exchange, attempt, history };
 }
 
@@ -99,7 +99,7 @@ test("every unusable link gives the same answer", async () => {
   f.advance(7 * DAY);
   const expired = await exchange(token);
   f.advance(-7 * DAY);
-  const revoked = await ines("/staff/invitations/" + invite.id + "/revoke", "POST", {
+  const revoked = await ines("/admin/invitations/" + invite.id + "/revoke", "POST", {
     reason: "Wrong person",
   });
   expect(revoked.status).toBe(204);
@@ -111,17 +111,17 @@ test("every unusable link gives the same answer", async () => {
 });
 
 test("retries send one invitation and conflicts change nothing", async () => {
-  const { f, ines, li, input, send, history } = await invitations();
+  const { f, ines, mei, input, send, history } = await invitations();
   const [first, retry] = await Promise.all([send(input, "retry-key"), send(input, "retry-key")]);
   expect(retry.id).toBe(first.id);
   expect((await send(input, "retry-key")).id).toBe(first.id);
   expect(await f.db.prepare("SELECT count(*) AS n FROM outbox").first("n")).toBe(1);
   await f.db.prepare("UPDATE contacts SET student_id='s-mei' WHERE id='c-two'").run();
   const refused = await Promise.all([
-    ines("/staff/students/s-tom/invitations", "POST", { ...input, email: "else@example.test" }),
-    ines("/staff/students/s-tom/invitations", "POST", { ...input, contactIds: ["c-two"] }),
-    ines("/staff/students/missing/invitations", "POST", input),
-    li("/staff/students/s-tom/invitations", "POST", input),
+    ines("/admin/students/s-tom/invitations", "POST", { ...input, email: "else@example.test" }),
+    ines("/admin/students/s-tom/invitations", "POST", { ...input, contactIds: ["c-two"] }),
+    ines("/admin/students/missing/invitations", "POST", input),
+    mei("/admin/students/s-tom/invitations", "POST", input),
   ]);
   expect(refused.map((response) => response.status)).toEqual([409, 409, 404, 403]);
   expect(await history()).toEqual([first]);

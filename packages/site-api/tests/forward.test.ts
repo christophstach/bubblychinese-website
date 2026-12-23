@@ -16,13 +16,13 @@ test("rejects forged callers and sibling origins", async () => {
     origin,
     api,
   );
-  const publicStaffRead = await forward(
-    new Request(origin + "/api/v1/staff/students"),
+  const publicAdminRead = await forward(
+    new Request(origin + "/api/v1/admin/students"),
     "public",
     origin,
     api,
   );
-  expect([unknownHost.status, crossOriginPost.status, publicStaffRead.status]).toEqual([
+  expect([unknownHost.status, crossOriginPost.status, publicAdminRead.status]).toEqual([
     403, 403, 403,
   ]);
 });

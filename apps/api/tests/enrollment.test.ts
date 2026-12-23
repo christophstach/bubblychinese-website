@@ -14,7 +14,7 @@ async function invited(studentId = "s-tom", email = EMAIL) {
   f.env.STAGE = "production";
   await f.seedContact("c-one", email);
   const { messages, send } = mailbox();
-  const response = await ines("/staff/students/" + studentId + "/invitations", "POST", {
+  const response = await ines("/admin/students/" + studentId + "/invitations", "POST", {
     email,
     contactIds: ["c-one"],
     reason: "New student",
@@ -76,7 +76,7 @@ test("an existing student accepts more records with the current password only", 
   expect(await enroll(PASSWORD)).toBe(204);
   await f.seedContact("c-two", EMAIL);
   const { messages, send } = mailbox();
-  await ines("/staff/students/s-tom/invitations", "POST", {
+  await ines("/admin/students/s-tom/invitations", "POST", {
     email: EMAIL,
     contactIds: ["c-two"],
     reason: "Second course",
@@ -125,7 +125,7 @@ test("the first administrator can use a password", async () => {
   const f = await fixture();
   onTestFinished(f.dispose);
   f.env.STAGE = "production";
-  f.env.STAFF_EMAIL = "ines@example.test";
+  f.env.ADMIN_EMAIL = "ines@example.test";
   const { messages, send } = mailbox();
   await ensureBootstrap(f.env);
   await deliverDue(f.env, send);
@@ -142,5 +142,5 @@ test("the first administrator can use a password", async () => {
   expect(named.status).toBe(204);
   const session = await signIn(f, "ines@example.test", PASSWORD, { portal: "admin" });
   expect(await meStatus(f, session.cookie, "admin")).toBe(200);
-  expect(await f.db.prepare("SELECT name FROM teachers").first("name")).toBe("Ines");
+  expect(await f.db.prepare("SELECT name FROM user").first("name")).toBe("Ines");
 });

@@ -22,19 +22,14 @@ export const roles = sqliteTable(
   "roles",
   {
     userId: userId().notNull(),
-    role: text("role", { enum: ["member", "teacher", "admin"] }).notNull(),
+    role: text("role", { enum: ["member", "admin"] }).notNull(),
     createdAt: createdAt(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.role] }),
-    check("role_type", sql`${t.role} in ('member','teacher','admin')`),
+    check("role_type", sql`${t.role} in ('member','admin')`),
   ],
 );
-export const teachers = sqliteTable("teachers", {
-  id: id(),
-  userId: userId().notNull().unique(),
-  name: text("name").notNull(),
-});
 export const students = sqliteTable(
   "students",
   {
@@ -50,25 +45,6 @@ export const students = sqliteTable(
   (t) => [
     check("student_status", sql`${t.status} in ('active','pending','suspended')`),
     check("credit_policy", sql`${t.enforceCredits} in (0,1)`),
-  ],
-);
-export const assignments = sqliteTable(
-  "assignments",
-  {
-    id: id(),
-    teacherId: text("teacher_id")
-      .notNull()
-      .references(() => teachers.id),
-    studentId: studentId().notNull(),
-    startsAt: integer("starts_at").notNull(),
-    endsAt: integer("ends_at"),
-  },
-  (t) => [
-    uniqueIndex("live_assignment")
-      .on(t.teacherId, t.studentId)
-      .where(sql`${t.endsAt} is null`),
-    index("student_assignments").on(t.studentId),
-    check("assignment_dates", sql`${t.endsAt}>=${t.startsAt}`),
   ],
 );
 export const contacts = sqliteTable(
@@ -106,11 +82,11 @@ export const invitations = sqliteTable(
     return [
       uniqueIndex("invitation_version").on(t.id, t.version),
       uniqueIndex("student_version").on(t.studentId, t.purpose, t.version),
-      uniqueIndex("staff_version")
+      uniqueIndex("admin_version")
         .on(t.email, t.version)
         .where(sql`${t.studentId} is null`),
       uniqueIndex("open_student").on(t.studentId, t.purpose).where(open),
-      uniqueIndex("open_staff")
+      uniqueIndex("open_admin")
         .on(t.email)
         .where(sql`${open} and ${t.studentId} is null`),
       index("invite_expiry").on(t.expiresAt),

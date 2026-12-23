@@ -4,7 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { handle, type ApiEnv } from "../src/index";
 import { normalizeEmail, openDb } from "../src/db";
-import { contacts, roles, students, teachers } from "../src/schema/academy";
+import { contacts, roles, students } from "../src/schema/academy";
 import { account, user } from "../src/schema/auth";
 
 export async function migrate(db: D1Database) {
@@ -93,8 +93,6 @@ export async function fixture(nowMs = Date.now()) {
             updatedAt: new Date(time),
           })
           .run(),
-      seedTeacher: (id: string, userId: string) =>
-        orm.insert(teachers).values({ id, userId, name: "Test" }).run(),
       seedStudent: (id: string, userId: string | null = null) =>
         orm
           .insert(students)

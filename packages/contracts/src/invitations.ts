@@ -27,19 +27,19 @@ export type Exchange = typeof ExchangeSchema.Type;
 const id = Schema.Struct({ id: Schema.String });
 
 export const InvitationGroup = HttpApiGroup.make("invitations").add(
-  HttpApiEndpoint.get("invitationHistory", "/api/v1/staff/students/:id/invitations", {
+  HttpApiEndpoint.get("invitationHistory", "/api/v1/admin/students/:id/invitations", {
     params: id,
     success: Schema.Array(InvitationStatusSchema),
     error: ApiErrors,
   }),
-  HttpApiEndpoint.post("invite", "/api/v1/staff/students/:id/invitations", {
+  HttpApiEndpoint.post("invite", "/api/v1/admin/students/:id/invitations", {
     params: id,
     headers: IdempotencyHeaders,
     payload: InviteSchema,
     success: InvitationStatusSchema,
     error: ApiErrors,
   }),
-  HttpApiEndpoint.post("revokeInvitation", "/api/v1/staff/invitations/:id/revoke", {
+  HttpApiEndpoint.post("revokeInvitation", "/api/v1/admin/invitations/:id/revoke", {
     params: id,
     headers: IdempotencyHeaders,
     payload: Schema.Struct({ reason: Reason }),

@@ -28,7 +28,7 @@ export function permitted(request: Request, site: Site, origin: string): boolean
     path.startsWith("/api/auth/") ||
     path === "/api/v1/me" ||
     path.startsWith("/api/v1/invitations/") ||
-    path.startsWith(site === "members" ? "/api/v1/member/" : "/api/v1/staff/")
+    path.startsWith(site === "members" ? "/api/v1/member/" : "/api/v1/admin/")
   );
 }
 

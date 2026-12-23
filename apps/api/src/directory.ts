@@ -16,18 +16,6 @@ import { commitChange } from "./operations";
 export function requireAdmin(actor: Me) {
   if (actor.portal !== "admin" || !actor.roles.includes("admin")) throw new Failure("Forbidden");
 }
-function requireStaff(actor: Me) {
-  if (actor.portal !== "admin") throw new Failure("Forbidden");
-}
-
-// A SQL condition limiting students to those this person may see, with its bindings.
-function visible(actor: Me): [string, string[]] {
-  if (actor.roles.includes("admin")) return ["1=1", []];
-  return [
-    "EXISTS (SELECT 1 FROM assignments a WHERE a.student_id=s.id AND a.teacher_id=? AND a.ends_at IS NULL)",
-    [actor.teacherId ?? ""],
-  ];
-}
 
 export async function memberProfile(db: D1Database, actor: Me): Promise<Contact> {
   if (actor.portal !== "members" || actor.studentId === null) throw new Failure("Forbidden");
@@ -67,7 +55,7 @@ export async function createContact(
     target: "contacts",
     key,
     input,
-    reason: "Contact added by staff",
+    reason: "Contact added by the administrator",
     now: env.now(),
     writes: [
       env.DB.prepare(
@@ -100,16 +88,15 @@ export async function listStudents(
   cursor: string | null,
   pageSize = 50,
 ): Promise<StudentPage> {
-  requireStaff(actor);
-  const [scope, bindings] = visible(actor);
+  requireAdmin(actor);
   const after = cursor === null ? ["", ""] : parseCursor(cursor);
   const [rows, count] = await db.batch<StudentSummary & { total: number }>([
     db
       .prepare(
-        `SELECT s.id,s.name FROM students s WHERE ${scope} AND (s.name,s.id)>(?,?) ORDER BY s.name,s.id LIMIT ?`,
+        `SELECT s.id,s.name FROM students s WHERE (s.name,s.id)>(?,?) ORDER BY s.name,s.id LIMIT ?`,
       )
-      .bind(...bindings, ...after, pageSize + 1),
-    db.prepare(`SELECT count(*) AS total FROM students s WHERE ${scope}`).bind(...bindings),
+      .bind(...after, pageSize + 1),
+    db.prepare("SELECT count(*) AS total FROM students"),
   ]);
   const found = rows?.results ?? [];
   const items = found.slice(0, pageSize).map(({ id, name }) => ({ id, name }));
@@ -124,41 +111,22 @@ export async function listStudents(
 interface StudentRow extends Contact {
   status: Student["status"];
   enforce_credits: number;
-  teacher_ids: string | null;
 }
 
-export async function readStudent(
-  db: D1Database,
-  actor: Me,
-  id: string,
-): Promise<Student | StudentSummary> {
-  requireStaff(actor);
-  const [scope, bindings] = visible(actor);
+export async function readStudent(db: D1Database, actor: Me, id: string): Promise<Student> {
+  requireAdmin(actor);
   const row = await db
-    .prepare(
-      `SELECT s.id,s.name,s.email,s.status,s.enforce_credits,
-         (SELECT group_concat(a.teacher_id) FROM assignments a WHERE a.student_id=s.id AND a.ends_at IS NULL) AS teacher_ids
-       FROM students s WHERE ${scope} AND s.id=?`,
-    )
-    .bind(...bindings, id)
+    .prepare("SELECT id,name,email,status,enforce_credits FROM students WHERE id=?")
+    .bind(id)
     .first<StudentRow>();
   if (!row) throw new Failure("NotFound");
-  if (!actor.roles.includes("admin")) return { id: row.id, name: row.name };
   return {
     id: row.id,
     name: row.name,
     email: row.email,
     status: row.status,
     enforceCredits: row.enforce_credits === 1,
-    teacherIds: row.teacher_ids?.split(",") ?? [],
   };
-}
-
-async function readFullStudent(db: D1Database, actor: Me, id: string): Promise<Student> {
-  requireAdmin(actor);
-  const student = await readStudent(db, actor, id);
-  if (!("status" in student)) throw new Failure("Forbidden");
-  return student;
 }
 
 export async function createStudent(
@@ -175,7 +143,7 @@ export async function createStudent(
     target: "students",
     key,
     input,
-    reason: "Student added by staff",
+    reason: "Student added by the administrator",
     now: env.now(),
     writes: [
       env.DB.prepare("INSERT INTO students (id,name,email,created_at) VALUES (?,?,?,?)").bind(
@@ -187,7 +155,7 @@ export async function createStudent(
     ],
     result: newId,
   });
-  return readFullStudent(env.DB, actor, id);
+  return readStudent(env.DB, actor, id);
 }
 
 export async function changeStudent(
@@ -197,7 +165,7 @@ export async function changeStudent(
   input: StudentChange,
   key: string,
 ): Promise<Student> {
-  await readFullStudent(env.DB, actor, id);
+  await readStudent(env.DB, actor, id);
   const { suspended } = input;
   // Only acceptance activates a student. Lifting a suspension restores the earlier state.
   const update = env.DB.prepare(
@@ -233,5 +201,5 @@ export async function changeStudent(
         ]
       : [],
   });
-  return readFullStudent(env.DB, actor, id);
+  return readStudent(env.DB, actor, id);
 }

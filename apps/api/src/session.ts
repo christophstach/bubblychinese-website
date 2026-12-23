@@ -4,31 +4,28 @@ import { authFor, SESSION_SECONDS } from "./auth";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 
-type Access = Pick<Me, "roles" | "studentId" | "teacherId">;
+type Access = Pick<Me, "roles" | "studentId">;
 interface AccessRow {
   role: Role;
   student_id: string | null;
   status: string | null;
-  teacher_id: string | null;
 }
 
 export async function rolesFor(db: D1Database, userId: string, portal: Portal): Promise<Access> {
   const { results } = await db
     .prepare(
-      `SELECT r.role, s.id AS student_id, s.status, t.id AS teacher_id FROM roles r
+      `SELECT r.role, s.id AS student_id, s.status FROM roles r
        LEFT JOIN students s ON s.user_id=r.user_id
-       LEFT JOIN teachers t ON t.user_id=r.user_id
        WHERE r.user_id=? ORDER BY r.role`,
     )
     .bind(userId)
     .all<AccessRow>();
   const allowed = results.filter((row) =>
-    portal === "members" ? row.role === "member" && row.status === "active" : row.role !== "member",
+    portal === "members" ? row.role === "member" && row.status === "active" : row.role === "admin",
   );
   return {
     roles: allowed.map((row) => row.role),
     studentId: portal === "members" ? (allowed[0]?.student_id ?? null) : null,
-    teacherId: portal === "admin" ? (allowed[0]?.teacher_id ?? null) : null,
   };
 }
 

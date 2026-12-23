@@ -1,90 +1,9 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2beb2896-36e1-4d87-94b9-0f7d958b38b5",
+  "id": "d740b8e4-cb29-46dd-a61c-7774fb7871a6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
-    "assignments": {
-      "name": "assignments",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "teacher_id": {
-          "name": "teacher_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "student_id": {
-          "name": "student_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "ends_at": {
-          "name": "ends_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "live_assignment": {
-          "name": "live_assignment",
-          "columns": ["teacher_id", "student_id"],
-          "isUnique": true,
-          "where": "\"assignments\".\"ends_at\" is null"
-        },
-        "student_assignments": {
-          "name": "student_assignments",
-          "columns": ["student_id"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "assignments_teacher_id_teachers_id_fk": {
-          "name": "assignments_teacher_id_teachers_id_fk",
-          "tableFrom": "assignments",
-          "tableTo": "teachers",
-          "columnsFrom": ["teacher_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "assignments_student_id_students_id_fk": {
-          "name": "assignments_student_id_students_id_fk",
-          "tableFrom": "assignments",
-          "tableTo": "students",
-          "columnsFrom": ["student_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "assignment_dates": {
-          "name": "assignment_dates",
-          "value": "\"assignments\".\"ends_at\">=\"assignments\".\"starts_at\""
-        }
-      }
-    },
     "attempts": {
       "name": "attempts",
       "columns": {
@@ -465,8 +384,8 @@
           "columns": ["student_id", "purpose", "version"],
           "isUnique": true
         },
-        "staff_version": {
-          "name": "staff_version",
+        "admin_version": {
+          "name": "admin_version",
           "columns": ["email", "version"],
           "isUnique": true,
           "where": "\"invitations\".\"student_id\" is null"
@@ -477,8 +396,8 @@
           "isUnique": true,
           "where": "\"invitations\".\"revoked_at\" is null and \"invitations\".\"accepted_at\" is null"
         },
-        "open_staff": {
-          "name": "open_staff",
+        "open_admin": {
+          "name": "open_admin",
           "columns": ["email"],
           "isUnique": true,
           "where": "\"invitations\".\"revoked_at\" is null and \"invitations\".\"accepted_at\" is null and \"invitations\".\"student_id\" is null"
@@ -825,7 +744,7 @@
       "checkConstraints": {
         "role_type": {
           "name": "role_type",
-          "value": "\"roles\".\"role\" in ('member','teacher','admin')"
+          "value": "\"roles\".\"role\" in ('member','admin')"
         }
       }
     },
@@ -914,53 +833,6 @@
           "value": "\"students\".\"enforce_credits\" in (0,1)"
         }
       }
-    },
-    "teachers": {
-      "name": "teachers",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "teachers_user_id_unique": {
-          "name": "teachers_user_id_unique",
-          "columns": ["user_id"],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {
-        "teachers_user_id_user_id_fk": {
-          "name": "teachers_user_id_user_id_fk",
-          "tableFrom": "teachers",
-          "tableTo": "user",
-          "columnsFrom": ["user_id"],
-          "columnsTo": ["id"],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "write_guard": {
       "name": "write_guard",

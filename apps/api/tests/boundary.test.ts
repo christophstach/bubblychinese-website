@@ -4,7 +4,7 @@ import { fixture } from "./fixture";
 test.each([
   ["admin", "me", "GET"],
   ["members", "me", "POST"],
-  ["members", "staff/students", "GET"],
+  ["members", "admin/students", "GET"],
   ["", "me", "GET"],
 ] as const)("rejects forged callers and sibling origins %s %s %s", async (site, path, method) => {
   const f = await fixture();

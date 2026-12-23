@@ -73,7 +73,7 @@ interface NewInvitation {
   replaces: string | null;
 }
 
-// Prepares a new version with its own token and queued email. Staff have no student.
+// Prepares a new version with its own token and queued email. The administrator has no student.
 export async function openInvitation(
   env: ApiEnv,
   invitation: NewInvitation,
@@ -88,7 +88,7 @@ export async function openInvitation(
     studentId === null
       ? env.DB.prepare(
           `INSERT INTO invitations (id,purpose,email,version,digest,created_at,expires_at)
-           VALUES (?1,'staff',?2,?3,?4,?5,?6)`,
+           VALUES (?1,'admin',?2,?3,?4,?5,?6)`,
         ).bind(...values)
       : env.DB.prepare(
           `INSERT INTO invitations (id,student_id,purpose,email,version,digest,created_at,expires_at)

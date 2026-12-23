@@ -44,16 +44,16 @@ function recipient(env: ApiEnv, address: string): string | null {
   return env.STAGE === "production" ? address : (env.MAIL_REDIRECT ?? null);
 }
 
-function invitationMessage(env: ApiEnv, to: string, staff: boolean, token: string): Message {
-  const portal = staff ? env.ORIGINS.admin : env.ORIGINS.members;
+function invitationMessage(env: ApiEnv, to: string, admin: boolean, token: string): Message {
+  const portal = admin ? env.ORIGINS.admin : env.ORIGINS.members;
   return {
     to,
-    subject: staff
-      ? "Your Bubbly Chinese Academy staff account"
+    subject: admin
+      ? "Your Bubbly Chinese Academy admin account"
       : "Your invitation to Bubbly Chinese Academy",
     text: [
-      staff
-        ? "Set up your staff account for Bubbly Chinese Academy:"
+      admin
+        ? "Set up your admin account for Bubbly Chinese Academy:"
         : "Ines has invited you to the Bubbly Chinese Academy student portal:",
       portal + "/activate#" + token,
       "Continue with the Google account that uses this email address. The link works once and expires after seven days.",
@@ -91,7 +91,7 @@ interface DueRow {
   ciphertext: string;
   retries: number;
   email: string;
-  staff: number;
+  admin: number;
   usable: number;
 }
 
@@ -112,7 +112,7 @@ async function deliver(env: ApiEnv, send: SendMail, row: DueRow, lease: string):
     const token = await unseal(env.MAIL_SECRET, row.id, row.ciphertext);
     await send(
       row.purpose === "invitation"
-        ? invitationMessage(env, to, row.staff === 1, token)
+        ? invitationMessage(env, to, row.admin === 1, token)
         : recoveryMessage(env, to, row.purpose, token),
       row.id,
     );
@@ -143,7 +143,7 @@ export async function deliverDue(env: ApiEnv, send: SendMail): Promise<number> {
     .run();
   const { results } = await env.DB.prepare(
     `SELECT o.id,o.purpose,o.ciphertext,o.retries,coalesce(i.email,u.email) AS email,
-       i.student_id IS NULL AS staff,
+       i.student_id IS NULL AS admin,
        (o.expires_at>?2 AND i.revoked_at IS NULL AND i.accepted_at IS NULL) AS usable
      FROM outbox o LEFT JOIN invitations i ON i.id=o.invitation_id AND i.version=o.version
      LEFT JOIN user u ON u.id=o.user_id

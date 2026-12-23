@@ -76,6 +76,6 @@ describe("portal middleware", () => {
     expect((await run("/api/v1/me", {}, { API })).status).toBe(200);
     expect(seen).toEqual(["members"]);
     expect((await run("/api/v1/me")).status).toBe(503);
-    expect((await run("/api/v1/staff/students", {}, { API })).status).toBe(403);
+    expect((await run("/api/v1/admin/students", {}, { API })).status).toBe(403);
   });
 });

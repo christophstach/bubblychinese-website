@@ -1,7 +1,7 @@
 import type { FailureTag, Portal } from "@bubblychinese/contracts";
 
 export const portalName = (portal: Portal) =>
-  portal === "members" ? "student portal" : "staff portal";
+  portal === "members" ? "student portal" : "admin portal";
 
 const GENERAL: Partial<Record<FailureTag, string>> = {
   Throttled: "Too many attempts. Wait ten minutes, then try again.",

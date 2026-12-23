@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Give Ines a private staff portal for managing students and invitations, and let each invited student access their own persistent profile from another device.
+**Goal:** Give Ines a private admin portal for managing students and invitations, and let each invited student access their own persistent profile from another device.
 
 **Architecture:** Three SolidJS sites forward same-origin requests over private bindings to one API Worker. Better Auth handles credentials and session protocols while Effect HttpApi checks access to application resources. Drizzle describes one D1 database per stage and the same Worker drains a durable identity mail outbox.
 
@@ -15,6 +15,7 @@
 - Work on `feat/academy-platform`. Read `AGENTS.md`. Keep strict TS, Effect v4, Solid 2 two-function effects, local signals, shared UI tokens, accessible English copy and stable control IDs. Generate route trees with Vite.
 - One student per member and at most one member per student. Guest contacts need no login. Enroll by invitation only. Require a matching verified Google address or email and password. No second factor at launch.
 - One role directory per environment. Separate portal sessions. Authorize every resource in the API. Only that Worker receives database and identity provider credentials. Keep secrets and personal data out of logs, fixtures, bundles and test reports.
+- Ines is the only teacher and administrator. Decided on 23 December 2026: no other staff, no teacher roles, profiles or assignments, and no feature toggles. Completed tasks below still describe the earlier teacher and staff design. The code no longer has it, and paths are `/api/v1/admin/*`.
 - No demo or sample data on any stage. Neither portal shows balances until the orders milestone provides real ones. Preserve production Calendly, public SEO, CSP, static headers, legacy redirects and the independent learning app.
 - Stop this milestone at contact claims. Defer orders, payments, credits, lesson history, guest management links, calendar consent and scheduling to their owning milestones. No live student data, production migration, deployment or teardown is authorized here.
 - Run `pnpm check` before concluding code changes. Keep each commit scoped to its task. Include lockfile updates with dependency changes and generated route trees with their routes.
@@ -23,8 +24,7 @@
 
 - Two tabs redeem a link while Ines replaces it. Only a still-current invitation may commit, with one owner and no partial claims (Task 8).
 - A matching Google email belongs to a different provider subject. Do not silently link or change the student (Task 7).
-- A teacher loses an assignment between pages of results. Remove the student from detail, lists and totals immediately (Task 5).
-- A member session reaches the staff host, including an auth management route. Reject it before reading private data (Tasks 3 and 4).
+- A member session reaches the admin host, including an auth management route. Reject it before reading private data (Tasks 3 and 4).
 - A mail worker resumes after its lease expired or a link was revoked. It cannot overwrite a newer delivery or authorize an old link (Task 9).
 
 ---
@@ -274,7 +274,7 @@ expect([oldMember.status, oldStaff.status]).toEqual([401, 401]);
 - [x] Repeat the command. Test expired and reused tokens, fresh sign-in to add either method, failed enqueue and successful recovery without changing student ID. Expect green.
 - [x] Commit `Protect sign-in method changes and cross-portal account recovery`.
 
-Still open in Task 10: the operator recovery for a total staff lockout belongs to Task 13. On 22 December 2026 a password sign-in on the built Worker used 11.3 ms of process CPU locally. About 6 ms of that is the simulated database and the stand-in site Worker, which do not count towards the API Worker's limit. Measure it on staging before inviting anyone.
+On 22 December 2026 a password sign-in on the built Worker used 11.3 ms of process CPU locally. About 6 ms of that is the simulated database and the stand-in site Worker, which do not count towards the API Worker's limit. Measure it on staging before inviting anyone.
 
 ### Task 11 — Give members a private, accessible profile
 
@@ -298,32 +298,32 @@ expect(screen.queryByText(student.name)).toBeNull();
 - [x] Run `pnpm --filter @bubblychinese/members build` then repeat the tests. Expect green for keyboard navigation, axe, hydration, sign-out during a delayed response, Google mismatch and a successful activation. Include generated `src/routeTree.gen.ts`.
 - [x] Commit `Add the private student portal and shared account screens`.
 
-### Task 12 — Give Ines the staff workflow
+### Task 12 — Give Ines the admin portal
 
-**Files:** Create the corresponding Task 11 site files under `apps/admin` including its workspace metadata, routes, generated tree and test setup. Add `apps/admin/src/routes/{contacts,students.index,students.$id}.tsx`, `apps/admin/src/components/{InvitationPanel,Assignments}.tsx` and `apps/admin/tests/directory.dom.test.tsx`.
+**Files:** Create the corresponding Task 11 site files under `apps/admin` including its workspace metadata, routes, generated tree and test setup. Add `apps/admin/src/routes/{contacts,students.index,students.$id}.tsx`, `apps/admin/src/components/InvitationPanel.tsx` and `apps/admin/tests/directory.dom.test.tsx`.
 
-**Interfaces:** Use Task 11's shared components with `portal="admin"` and Task 5–6 clients. `InvitationPanel(props: { studentId: string }): JSX.Element` and `Assignments(props: { studentId: string; teacherIds: string[] }): JSX.Element`. Use the authenticated teacher ID to assign Ines. Other teachers are test fixtures only.
+**Interfaces:** Use Task 11's shared components with `portal="admin"` and Task 5–6 clients. `InvitationPanel(props: { studentId: string }): JSX.Element`.
 
-- [ ] Write `two contacts share an address` and `teacher never gets admin actions`.
+- [ ] Write `two contacts share an address` and `a member session gets no admin page`.
 
 ```ts
 expect(issueBody.contactIds).toEqual([selectedId]);
 expect(screen.getByText("Delivery failed")).toBeVisible();
 expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
-expect(staffHtml).not.toContain(student.email);
+expect(adminHtml).not.toContain(student.email);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/admin test`. Expect missing staff pages.
-- [ ] Implement admin contact creation and search, student list, detail, edit, suspension, teacher assignment and removal. Render assigned student summaries for teacher-only sessions. Show both capabilities for Ines. Re-fetch after a change. Clear a selection on access denial.
-- [ ] Require explicit contact selection and recipient review before issuance. Show approved records, delivery state, versions, expiry, acceptance, resend and revocation without displaying secrets. Reset selection after changing recipient. Provide keyboard-operable confirmation and failure recovery. Reuse shared staff activation and settings.
-- [ ] Build with `pnpm --filter @bubblychinese/admin build` and repeat the tests including SSR, axe and DOM cases for each role. Expect green without member data in the initial response.
-- [ ] Commit `Add staff contact selection, assignment and invitation management`.
+- [ ] Run `pnpm --filter @bubblychinese/admin test`. Expect missing admin pages.
+- [ ] Implement admin contact creation and search, student list, detail, edit, and suspension. Re-fetch after a change. Clear a selection on access denial.
+- [ ] Require explicit contact selection and recipient review before issuance. Show approved records, delivery state, versions, expiry, acceptance, resend and revocation without displaying secrets. Reset selection after changing recipient. Provide keyboard-operable confirmation and failure recovery. Reuse shared activation and settings.
+- [ ] Build with `pnpm --filter @bubblychinese/admin build` and repeat the tests including SSR, axe, DOM and hydration cases. Expect green without member data in the initial response.
+- [ ] Commit `Add the admin portal with students, contacts and invitations`.
 
 ### Task 13 — Provision the private topology and stage boundaries
 
-**Files:** Modify `infra/src/alchemy.run.ts`, `infra/package.json`, `infra/README.md` and `.github/workflows/deploy.yml`. Create `infra/src/{identity,stage}.ts`, `infra/tests/identity.test.ts` and `apps/api/src/operator.ts`. Modify `apps/api/src/{index,scheduled}.ts` and `infra/tsconfig.json` to include infrastructure tests.
+**Files:** Modify `infra/src/alchemy.run.ts`, `infra/package.json`, `infra/README.md` and `.github/workflows/deploy.yml`. Create `infra/src/{identity,stage}.ts` and `infra/tests/identity.test.ts`. Modify `infra/tsconfig.json` to include infrastructure tests.
 
-**Interfaces:** `SiteConfig = { public: string; members: string; admin: string }`. `stageOrigins(stage: string, config: SiteConfig): Record<Site, string>` validates explicit origins after resolving custom-domain defaults. Bind `API` to each site and `DB` only to the API. Expose Task 8 bootstrap and Task 10 staff recovery only to an authenticated, operator-controlled deployment operation. No browser path or site binding can invoke those operations.
+**Interfaces:** `SiteConfig = { public: string; members: string; admin: string }`. `stageOrigins(stage: string, config: SiteConfig): Record<Site, string>` validates explicit origins after resolving custom-domain defaults. Bind `API` to each site and `DB` only to the API. Only the schedule can run the Task 8 bootstrap.
 
 - [ ] Write `staging and production share no identity resources` and `site cannot invoke bootstrap`.
 
@@ -338,11 +338,11 @@ expect(await siteCanBootstrap()).toBe(false);
 - [ ] Add Vitest discovery under `infra/tests`. Run `pnpm --filter @bubblychinese/infra test`. Expect missing stage configuration.
 - [ ] Define Alchemy D1 with `../apps/api/migrations` and the private module Worker with `workersDev: false`, no domain or public route, Node compatibility and the minute schedule. Deploy in dependency order, D1 migrations, API, then portals. Use [HTTP service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/) to bind only the ordinary fetch entrypoint to sites. Include contracts, UI, forwarding packages, migrations and lockfile in relevant build inputs. Keep local dev isolated.
 - [ ] Configure exact origins for public, members and admin. Production uses `bubblychinese.academy`, `members.bubblychinese.academy` and `admin.bubblychinese.academy`. Use configured staging workers.dev URLs or `staging`, `staging-members` and `staging-admin` custom hosts. Register `/api/auth/callback/google` on both portals in each stage. Reject stage mismatch and missing origins. Do not construct trust from suffixes.
-- [ ] Document per-stage OAuth clients, portal secrets, staff identity, mail sender, encryption key, Resend key and required staging inbox. Use secret bindings. Keep the existing deploy checks, tested SHA and production restrictions. Use a restricted deployment secret for a one-time operator instruction with unique ID, stage, configured staff email, action, actor and reason. The scheduled Worker reads it, rejects a mismatched stage or identity, records it once and invokes bootstrap or recovery. Document how to clear the instruction, replace an expired bootstrap invitation before activation and recover a locked account without creating another admin. Routine deploys supply no instruction. Make resource creation opt-in until configured so the current website workflow cannot silently migrate production.
+- [ ] Document per-stage OAuth clients, portal secrets, Ines's address, mail sender, encryption key, Resend key and required staging inbox. Use secret bindings. Keep the existing deploy checks, tested SHA and production restrictions. Required values have no fallback, so a missing one stops the deploy.
 - [ ] Repeat tests and run `pnpm --filter @bubblychinese/infra typecheck`. Expect green. Exercise local bindings, unknown hosts, ordinary-site access denial and a second bootstrap using synthetic data. Do not run remote deployment commands.
 - [ ] Commit `Bind isolated D1 and private identity Workers to the three sites`.
 
-Started early on 22 December 2026: D1, the private API, the student portal and stage address checks exist behind `ACADEMY_PLATFORM` and ran together in `alchemy dev`. Still open: the staff portal binding, the operator instruction for bootstrap and staff recovery, and the checks that depend on them.
+Started early on 22 December 2026: D1, the private API, the student portal and stage address checks exist and ran together in `alchemy dev`. Still open: the admin portal binding.
 
 ### Task 14 — Prove the complete journey and release gates
 
@@ -350,19 +350,19 @@ Started early on 22 December 2026: D1, the private API, the student portal and s
 
 **Interfaces:** Add `pnpm test:identity` for a local three-origin browser run with ephemeral D1, intercepted test delivery and a simulated OAuth provider. Exercise built Workers and real cookies. Keep test controls outside deployed entrypoints. Use the recorded test commit and stage configuration in the release checklist.
 
-- [ ] Write `activate on phone and return on desktop` and `staff and students remain isolated`. Assert in separate browser contexts after password and Google activation.
+- [ ] Write `activate on phone and return on desktop` and `Ines and students remain isolated`. Assert in separate browser contexts after password and Google activation.
 
 ```ts
 expect(returningStudentId).toBe(invitedStudentId);
 expect(claimedContactIds).toEqual([selectedContactId]);
-expect((await staffRequestWithMemberCookie()).status()).toBe(401);
+expect((await adminRequestWithMemberCookie()).status()).toBe(401);
 expect(privateHeaders["cache-control"]).toBe("private, no-store");
 expect(externalDeliveries).toEqual([]);
 ```
 
 - [ ] Run `pnpm test:identity` after wiring the runner. First run `pnpm build` on a clean checkout. Expect the browser suite to fail because the root build currently produces only the public site.
 - [ ] Use `pnpm -r --if-present build` at the root for contracts and all deployables. Include `tsc -p tests/identity/tsconfig.json --noEmit` in the root typecheck. Build the client-safe contracts as an ESM library with Effect externalized. Extend both workflows to install Chromium and run the local suite after build. Keep all existing formatting, lint, workspace typecheck, unit, accessibility and build gates. Exercise fresh and upgraded D1 fixtures and the prior compatible Worker against the migrated schema.
-- [ ] Use `playwright test --config tests/identity/playwright.config.ts`, with local HTTPS origins for the three sites. Run phone and desktop cases for both methods, linking, recovery, staff bootstrap, selected claims, failed mail and resend, assignment withdrawal, logout and denied cross-student reads. Check no private HTML is cached or indexed, no direct API hostname or secret appears in client assets, no secrets enter logs, and production-origin SSR still uses Calendly.
+- [ ] Use `playwright test --config tests/identity/playwright.config.ts`, with local HTTPS origins for the three sites. Run phone and desktop cases for both methods, linking, recovery, the first admin invitation, selected claims, failed mail and resend, logout and denied cross-student reads. Check no private HTML is cached or indexed, no direct API hostname or secret appears in client assets, no secrets enter logs, and production-origin SSR still uses Calendly.
 - [ ] Write the staging checklist. After separate deployment authorization, record tested SHA, migration state, binding and hostname isolation, approved test inbox, real test Google callbacks, role-specific browser journeys and rollback to compatible Workers without dropping data. Record Worker bundle size and password operation CPU against [the configured plan](https://developers.cloudflare.com/workers/platform/limits/). Block launch on any failed gate. Keep production and real students untouched.
 - [ ] Run `pnpm install --frozen-lockfile`, `pnpm check` and `pnpm test:identity`. Expect all checks green from a clean checkout. Rehearse local rollback, inspect `git diff --check` and record staging-only checks as pending until actually run.
 - [ ] Commit `Verify identity journeys across portals and build every deployable in CI`.

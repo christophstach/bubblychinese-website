@@ -17,7 +17,7 @@ Agreed requirements
 - Anyone can buy a package without signing in or taking an introductory call. **Buy** opens a second page for choosing the payment method. New students receive a membership invitation.
 - Keep Wise, PayPal and Taiwanese bank transfer as the three payment options at launch. Ines verifies receipt manually. She would prefer Stripe for future automation and does not have a Stripe account yet.
 - Default to a configurable 24-hour cancellation and rescheduling window. Members and Ines can book recurring lessons. Students choose how to resolve conflicts.
-- Give members and admins separate subdomains. Ines teaches initially. Keep teacher ownership explicit so others can join later.
+- Give members and admins separate subdomains. Ines is the only teacher and administrator. Do not build for other staff.
 - Track lesson history now, then learning material completion and vocabulary learned when the existing app is integrated.
 - Use the default stack and one central API Worker. Simplicity is the deciding criterion.
 
@@ -45,7 +45,7 @@ Do not show Stripe at launch. Revisit [Stripe availability](https://stripe.com/g
 - **Public site** at bubblychinese.academy. Show the correct booking form for a free 30-minute intro or a USD 20, 50-minute trial. Show local dates, timezone, price and cancellation terms before submission. Collect name, email and timezone, with optional learning goals. Package links open the public payment selection page.
 - **Guest**. Offer one intro and one trial per normalized email with an admin exception. A timely cancellation releases that allowance. Send a private link limited to that booking for cancellation or rescheduling. Booking creates a contact and appointment, never a login.
 - **Member** at members.bubblychinese.academy. Ines can invite a guest or an existing student. After email verification, associate only records explicitly included in that invitation. Show upcoming lessons, Zoom access, history, available and reserved credits, expiry and booking actions. Apply the same intro and trial limits across guest and member history.
-- **Ines** at admin.bubblychinese.academy. Show today's schedule, unpaid lessons and sync problems first. Provide calendar, availability, student profiles, invitations, packages, pending orders, payments and policy settings. Allow manual bookings, attendance updates, cancellation, rescheduling and audited overrides. Ines holds admin and teacher roles. Administrators manage all records. Teachers can manage their own schedule and assigned students. No teacher chooser or teacher onboarding in the first release.
+- **Ines** at admin.bubblychinese.academy. Show today's schedule, unpaid lessons and sync problems first. Provide calendar, availability, student profiles, invitations, packages, pending orders, payments and policy settings. Allow manual bookings, attendance updates, cancellation, rescheduling and audited overrides. There are no teacher roles, assignments or teacher choosers.
 
 ## Availability and the 15-minute break
 
@@ -89,12 +89,12 @@ Keep apps/web and packages/ui. Add apps/members and apps/admin using the same So
 
 Use Effect v4 services, Schema validation and tagged errors inside the API Worker. Start with modules for identity, bookings, calendar, credits and messaging. Share only necessary request and response types across applications. Use Better Auth with Drizzle and one Cloudflare D1 database per stage. Commit SQL migrations. Model these relationships explicitly.
 
-- Users, sessions and roles are separate from student contacts, teacher profiles, assignments and invitations. A contact can exist before registration.
-- Each teacher owns working hours, overrides and a calendar connection. Each booking references a teacher, student, session type, time interval, state, policy snapshot and optional series. Persist the Google event ID and synchronization state per occurrence.
+- Users, sessions and roles are separate from student contacts and invitations. A contact can exist before registration.
+- The academy has one set of working hours and overrides and one calendar connection. Each booking references a student, session type, time interval, state, policy snapshot and optional series. Persist the Google event ID and synchronization state per occurrence.
 - Packages belong to students. Orders link a buyer contact, offer snapshot and payment method to a payment and, once paid, a single package. Payments and credit entries can also reference individual lessons. Record unique operation IDs and actors so retries cannot apply a change twice.
 - Keep pending calendar and email work in D1 with retry status. Use the same Worker's scheduled handler for recovery and reminders. No additional application services initially.
 
-Use invitation-only accounts with verified email sign-in, host-specific sessions and a single role directory. Bootstrap Ines through an explicitly configured admin identity. Authorize every action and resource in the API, including teacher and student ownership. Check request origins on mutations. Limit guest requests, store only digests of expiring management tokens, require deliberate confirmation for changes and revoke links on cancellation. Keep private responses out of caches, secrets out of logs and Google credentials encrypted with a Worker secret. Use separate staging credentials, test calendars and redirected test mail.
+Use invitation-only accounts with verified email sign-in, host-specific sessions and a single role directory. Bootstrap Ines through an explicitly configured admin identity. Authorize every action and resource in the API, including student ownership. Check request origins on mutations. Limit guest requests, store only digests of expiring management tokens, require deliberate confirmation for changes and revoke links on cancellation. Keep private responses out of caches, secrets out of logs and Google credentials encrypted with a Worker secret. Use separate staging credentials, test calendars and redirected test mail.
 
 ## Calendar consistency and failures
 

@@ -12,7 +12,7 @@ async function empty() {
   const f = await fixture();
   onTestFinished(f.dispose);
   f.env.STAGE = "production";
-  f.env.STAFF_EMAIL = "Ines@example.test";
+  f.env.ADMIN_EMAIL = "Ines@example.test";
   const box = mailbox();
   const outbox = () =>
     f.db.prepare("SELECT state,retries,ciphertext FROM outbox ORDER BY created_at DESC").first();
@@ -29,8 +29,8 @@ test("the first administrator is invited once and then the path closes", async (
   const trip = await begin(f, "admin", tokenIn(messages[0]));
   const { cookie } = await trip.finish({ id: "ines" });
   const me = await f.request("/api/v1/me", { headers: { cookie } }, "admin");
-  expect(await me.json()).toMatchObject({ roles: ["admin", "teacher"] });
-  f.env.STAFF_EMAIL = "someone@example.test";
+  expect(await me.json()).toMatchObject({ roles: ["admin"] });
+  f.env.ADMIN_EMAIL = "someone@example.test";
   expect(await ensureBootstrap(f.env)).toBe("closed");
   expect((await signInWithGoogle(f, "admin", { id: "ines" })).cookie).not.toBe("");
 });
@@ -39,7 +39,7 @@ test("bootstrap replaces a changed, expired or undelivered invitation", async ()
   const { f } = await empty();
   expect(await ensureBootstrap(f.env)).toBe("issued");
   expect(await ensureBootstrap(f.env)).toBe("already-issued");
-  f.env.STAFF_EMAIL = "new@example.test";
+  f.env.ADMIN_EMAIL = "new@example.test";
   expect(await ensureBootstrap(f.env)).toBe("issued");
   f.advance(7 * 86_400_000);
   expect(await ensureBootstrap(f.env)).toBe("issued");
@@ -49,7 +49,7 @@ test("bootstrap replaces a changed, expired or undelivered invitation", async ()
     .prepare("SELECT count(*) AS n FROM invitations WHERE revoked_at IS NULL")
     .first("n");
   expect(open).toBe(1);
-  delete f.env.STAFF_EMAIL;
+  delete f.env.ADMIN_EMAIL;
   expect(await ensureBootstrap(f.env)).toBe("not-configured");
 });
 
