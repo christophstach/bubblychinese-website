@@ -97,14 +97,14 @@ Remote stages (`plan`, `deploy`, `destroy`) use `Cloudflare.state()` so resource
 
 ### 7. Student Platform
 
-Every deployment creates the public website, the student portal, its private API Worker and the D1 database. All values below are required unless noted. If one is missing, the deployment stops before it changes anything.
+Every deployment creates the public website, the student and admin portals, their private API Worker and the D1 database. All values below are required unless noted. If one is missing, the deployment stops before it changes anything.
 
 | Name                                                                         | Kind     | Description                                                                                                     |
 | ---------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
 | `MEMBERS_URL`, `ADMIN_URL`                                                   | Variable | Exact portal addresses. Needed only without `CUSTOM_DOMAIN`, which gives `members.` or `staging-members.` hosts |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                   | Both     | One OAuth client per stage. Register `/api/auth/callback/google` on both portal addresses                       |
 | `MAIL_FROM`                                                                  | Variable | Sender on a Cloudflare Email domain                                                                             |
-| `ADMIN_EMAIL`                                                                | Secret   | Ines's address. The API invites it until the account exists                                                     |
+| `ADMIN_EMAIL`                                                                | Secret   | The address that becomes administrator with its first Google sign-in                                            |
 | `MAIL_REDIRECT`                                                              | Secret   | Staging only and required there. Receives all mail instead of students                                          |
 | `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `PASSWORD_PEPPER` | Secret   | At least 32 characters each, different per stage. Create each with `openssl rand -base64 32`                    |
 | `PASSWORD_PEPPER_PREVIOUS`                                                   | Optional | The old pepper after a change, until everyone has signed in again                                               |
@@ -116,4 +116,4 @@ Every deployment creates the public website, the student portal, its private API
 - Alchemy refuses to delete the production database, so `destroy` fails for production.
 - Alchemy applies new files from `apps/api/migrations` before it updates the API. Never edit an applied file.
 
-`pnpm dev` needs none of these values. It runs the public site on port 1337, the student portal on 1338 and a local database, with throwaway secrets. Google sign-in and email do not work locally.
+`pnpm dev` needs none of these values. It runs the public site on port 1337, the student portal on 1338, the admin portal on 1339 and a local database, with throwaway secrets. Google sign-in and email do not work locally.

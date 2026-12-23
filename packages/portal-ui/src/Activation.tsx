@@ -87,8 +87,8 @@ export function Activation(props: { portal: Portal }) {
         </Match>
         <Match when={step() === "no-link"}>
           <p>
-            Open the link in your invitation email to set up your account. If you already have one,
-            sign in.
+            Open the link in your invitation to set up your account. If you already have one, sign
+            in.
           </p>
           <p class="bc-portal-form__links">
             <a id="activate-login-link" href="/login">

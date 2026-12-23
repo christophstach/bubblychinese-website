@@ -1,4 +1,4 @@
-import type { InvitationStatus, Invite, Me } from "@bubblychinese/contracts";
+import type { InvitationStatus, Invite, IssuedInvitation, Me } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { normalizeEmail } from "./db";
 import { requireAdmin } from "./directory";
@@ -77,7 +77,7 @@ interface NewInvitation {
 export async function openInvitation(
   env: ApiEnv,
   invitation: NewInvitation,
-): Promise<{ id: string; writes: D1PreparedStatement[] }> {
+): Promise<{ id: string; token: string; writes: D1PreparedStatement[] }> {
   const { studentId, email, version, contactIds, replaces } = invitation;
   const now = env.now();
   const id = crypto.randomUUID();
@@ -96,6 +96,7 @@ export async function openInvitation(
         ).bind(...values, studentId);
   return {
     id,
+    token,
     writes: [
       ...(replaces === null ? [] : [revokeOpen(env, replaces)]),
       insert,
@@ -116,7 +117,7 @@ export async function issue(
   studentId: string,
   input: Invite,
   key: string,
-): Promise<InvitationStatus> {
+): Promise<IssuedInvitation> {
   requireAdmin(actor);
   const now = env.now();
   const email = normalizeEmail(input.email);
@@ -137,7 +138,11 @@ export async function issue(
   if (replayed === null && previous && previous.email !== email) throw new Failure("Conflict");
 
   const contactIds = [...new Set([...(previous?.contactIds ?? []), ...input.contactIds])];
-  const { id: newId, writes } = await openInvitation(env, {
+  const {
+    id: newId,
+    token,
+    writes,
+  } = await openInvitation(env, {
     studentId,
     email,
     version: (history[0]?.version ?? 0) + 1,
@@ -158,7 +163,7 @@ export async function issue(
   });
   const issued = (await invitationHistory(env, actor, studentId)).find((entry) => entry.id === id);
   if (!issued) throw new Failure("NotFound");
-  return issued;
+  return { ...issued, link: id === newId ? env.ORIGINS.members + "/activate#" + token : null };
 }
 
 export async function revoke(

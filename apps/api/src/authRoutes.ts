@@ -8,6 +8,7 @@ import {
   type Portal,
 } from "@bubblychinese/contracts";
 import { Schema } from "effect";
+import { awaitsAdmin } from "./acceptance";
 import { bindState, requireAttempt } from "./attempts";
 import { authFor } from "./auth";
 import { normalizeEmail } from "./db";
@@ -86,7 +87,9 @@ async function toGoogle(
 async function signInWithGoogle(request: Request, env: ApiEnv, portal: Portal) {
   await limitSource(request, env, "google");
   const pages = { done: "/", failed: "/login" };
-  return (await toGoogle(request, env, portal, "/sign-in/social", pages)).response;
+  const first = portal === "admin" && (await awaitsAdmin(env));
+  const options = first ? { requestSignUp: true } : {};
+  return (await toGoogle(request, env, portal, "/sign-in/social", pages, options)).response;
 }
 
 async function enrollWithGoogle(request: Request, env: ApiEnv, portal: Portal) {

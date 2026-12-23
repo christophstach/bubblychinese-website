@@ -304,7 +304,7 @@ expect(screen.queryByText(student.name)).toBeNull();
 
 **Interfaces:** Use Task 11's shared components with `portal="admin"` and Task 5–6 clients. `InvitationPanel(props: { studentId: string }): JSX.Element`.
 
-- [ ] Write `two contacts share an address` and `a member session gets no admin page`.
+- [x] Write `two contacts share an address` and `a member session gets no admin page`.
 
 ```ts
 expect(issueBody.contactIds).toEqual([selectedId]);
@@ -313,11 +313,13 @@ expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
 expect(adminHtml).not.toContain(student.email);
 ```
 
-- [ ] Run `pnpm --filter @bubblychinese/admin test`. Expect missing admin pages.
-- [ ] Implement admin contact creation and search, student list, detail, edit, and suspension. Re-fetch after a change. Clear a selection on access denial.
-- [ ] Require explicit contact selection and recipient review before issuance. Show approved records, delivery state, versions, expiry, acceptance, resend and revocation without displaying secrets. Reset selection after changing recipient. Provide keyboard-operable confirmation and failure recovery. Reuse shared activation and settings.
-- [ ] Build with `pnpm --filter @bubblychinese/admin build` and repeat the tests including SSR, axe, DOM and hydration cases. Expect green without member data in the initial response.
-- [ ] Commit `Add the admin portal with students, contacts and invitations`.
+- [x] Run `pnpm --filter @bubblychinese/admin test`. Expect missing admin pages.
+- [x] Implement admin contact creation and search, student list, detail, edit, and suspension. Re-fetch after a change. Clear a selection on access denial.
+- [x] Require explicit contact selection and recipient review before issuance. Show approved records, delivery state, versions, expiry, acceptance, resend and revocation without displaying secrets. Reset selection after changing recipient. Provide keyboard-operable confirmation and failure recovery. Reuse shared activation and settings.
+- [x] Build with `pnpm --filter @bubblychinese/admin build` and repeat the tests including SSR, axe, DOM and hydration cases. Expect green without member data in the initial response.
+- [x] Commit `Add the admin portal with students, contacts and invitations`.
+
+Changed on 23 December 2026 at the user's request: Ines can copy each new invitation link and make password reset links to send herself. The API returns a link once and never stores it in readable form. The contacts screen and record selection wait for orders, because contacts have no use before then. The configured address becomes administrator with its first Google sign-in.
 
 ### Task 13 — Provision the private topology and stage boundaries
 
@@ -342,7 +344,7 @@ expect(await siteCanBootstrap()).toBe(false);
 - [ ] Repeat tests and run `pnpm --filter @bubblychinese/infra typecheck`. Expect green. Exercise local bindings, unknown hosts, ordinary-site access denial and a second bootstrap using synthetic data. Do not run remote deployment commands.
 - [ ] Commit `Bind isolated D1 and private identity Workers to the three sites`.
 
-Started early on 22 December 2026: D1, the private API, the student portal and stage address checks exist and ran together in `alchemy dev`. Still open: the admin portal binding.
+Started early on 22 December 2026: D1, the private API, the student portal and stage address checks exist and ran together in `alchemy dev`. The admin portal joined them on 23 December 2026.
 
 ### Task 14 — Prove the complete journey and release gates
 

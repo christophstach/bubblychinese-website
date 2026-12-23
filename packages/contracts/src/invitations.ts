@@ -21,6 +21,16 @@ export const InvitationStatusSchema = Schema.Struct({
 });
 export type InvitationStatus = typeof InvitationStatusSchema.Type;
 
+// The link is null when a repeated request finds an invitation made earlier.
+export const IssuedInvitationSchema = Schema.Struct({
+  ...InvitationStatusSchema.fields,
+  link: Schema.NullOr(Schema.String),
+});
+export type IssuedInvitation = typeof IssuedInvitationSchema.Type;
+
+export const ResetLinkSchema = Schema.Struct({ link: Schema.String, expiresAt: Schema.Number });
+export type ResetLink = typeof ResetLinkSchema.Type;
+
 export const ExchangeSchema = Schema.Struct({ email: Schema.String, expiresAt: Schema.Number });
 export type Exchange = typeof ExchangeSchema.Type;
 
@@ -36,7 +46,7 @@ export const InvitationGroup = HttpApiGroup.make("invitations").add(
     params: id,
     headers: IdempotencyHeaders,
     payload: InviteSchema,
-    success: InvitationStatusSchema,
+    success: IssuedInvitationSchema,
     error: ApiErrors,
   }),
   HttpApiEndpoint.post("revokeInvitation", "/api/v1/admin/invitations/:id/revoke", {
@@ -44,6 +54,12 @@ export const InvitationGroup = HttpApiGroup.make("invitations").add(
     headers: IdempotencyHeaders,
     payload: Schema.Struct({ reason: Reason }),
     success: HttpApiSchema.NoContent,
+    error: ApiErrors,
+  }),
+  // Only for active students who already have a password.
+  HttpApiEndpoint.post("resetLink", "/api/v1/admin/students/:id/reset-link", {
+    params: id,
+    success: ResetLinkSchema,
     error: ApiErrors,
   }),
   // Every unusable link gives the same NotFound answer.

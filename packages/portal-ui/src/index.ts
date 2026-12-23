@@ -1,7 +1,10 @@
-export { SignInForm, RecoverForm, ResetForm } from "./AuthForms";
+export { createTask, SignInForm, RecoverForm, ResetForm } from "./AuthForms";
 export { Activation } from "./Activation";
 export { Settings } from "./Settings";
 export { ProfileView } from "./ProfileView";
-export { SignedInPage } from "./SignedInPage";
+export { SignedInPage, Unavailable } from "./SignedInPage";
 export { SignedOutPage, PHRASES } from "./SignedOutPage";
+export { Notice, readForm, SubmitButton, TextField } from "./fields";
+export { failureMessage } from "./messages";
+export { createPrivate } from "./private";
 export { usePageSeo } from "./seo";

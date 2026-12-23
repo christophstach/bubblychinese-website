@@ -210,6 +210,61 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.12)(jsdom@31.2.0(@noble/hashes@2.5.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
+  apps/admin:
+    dependencies:
+      '@bubblychinese/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@bubblychinese/portal-ui':
+        specifier: workspace:*
+        version: link:../../packages/portal-ui
+      '@bubblychinese/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      '@fontsource-variable/fraunces':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/plus-jakarta-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@solidjs/web':
+        specifier: ^2.0.5
+        version: 2.0.5(solid-js@2.0.5)
+      '@tanstack/solid-router':
+        specifier: 2.0.0-rc.12
+        version: 2.0.0-rc.12(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
+      solid-js:
+        specifier: ^2.0.5
+        version: 2.0.5
+    devDependencies:
+      '@solidjs/testing-library':
+        specifier: 1.0.0-rc.2
+        version: 1.0.0-rc.2(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
+      '@solidjs/vite-plugin':
+        specifier: ^3.0.1
+        version: 3.0.1(@babel/core@7.29.19(supports-color@10.2.2))(@solidjs/web@2.0.5(solid-js@2.0.5))(@testing-library/jest-dom@7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@26.6.12)(jsdom@31.2.0(@noble/hashes@2.5.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))))(solid-js@2.0.5)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      '@tanstack/router-plugin':
+        specifier: ^1.170.1
+        version: 1.170.1(esbuild@0.28.2)(rolldown@1.4.0)(supports-color@10.2.2)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+      '@testing-library/jest-dom':
+        specifier: ^7.0.1
+        version: 7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@26.6.12)(jsdom@31.2.0(@noble/hashes@2.5.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)))
+      '@types/jsdom':
+        specifier: ^30.0.0
+        version: 30.0.0
+      axe-core:
+        specifier: ^4.14.1
+        version: 4.14.1
+      jsdom:
+        specifier: ^31.2.0
+        version: 31.2.0(@noble/hashes@2.5.1)
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.12)(jsdom@31.2.0(@noble/hashes@2.5.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
+
   apps/api:
     dependencies:
       '@better-auth/drizzle-adapter':

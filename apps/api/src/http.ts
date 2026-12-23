@@ -16,6 +16,7 @@ import { exchange } from "./attempts";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { invitationHistory, issue, revoke } from "./invitations";
+import { createResetLink } from "./recovery";
 import { principal } from "./session";
 
 interface CallerInfo {
@@ -80,6 +81,7 @@ const invitations = HttpApiBuilder.group(AcademyApi, "invitations", (handlers) =
     .handle("invite", ({ params, payload, headers }) =>
       signedIn((env, me) => issue(env, me, params.id, payload, headers["idempotency-key"])),
     )
+    .handle("resetLink", ({ params }) => signedIn((env, me) => createResetLink(env, me, params.id)))
     .handle("revokeInvitation", ({ params, payload, headers }) =>
       signedIn((env, me) => revoke(env, me, params.id, payload.reason, headers["idempotency-key"])),
     )

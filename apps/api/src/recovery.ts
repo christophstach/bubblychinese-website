@@ -1,6 +1,7 @@
-import type { Portal } from "@bubblychinese/contracts";
+import type { Me, Portal, ResetLink } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { normalizeEmail } from "./db";
+import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { digest } from "./limits";
@@ -11,6 +12,8 @@ import { rolesFor } from "./session";
 
 const REQUEST_MS = 60 * 60_000;
 const RESET_MS = 30 * 60_000;
+// Ines passes these on by hand, so they last longer than emailed ones.
+const HANDED_RESET_MS = 24 * 60 * 60_000;
 const BATCH = 5;
 
 const resetId = async (portal: Portal, token: string) =>
@@ -91,6 +94,42 @@ export async function prepareRecoveries(env: ApiEnv): Promise<void> {
     .bind(env.now())
     .all<RequestRow>();
   await Promise.all(results.map((row) => prepare(env, row)));
+}
+
+// Makes a reset link for Ines to send herself. It replaces every earlier one.
+export async function createResetLink(
+  env: ApiEnv,
+  actor: Me,
+  studentId: string,
+): Promise<ResetLink> {
+  requireAdmin(actor);
+  const student = await env.DB.prepare(
+    `SELECT s.status,s.user_id,
+       EXISTS (SELECT 1 FROM account a WHERE a.user_id=s.user_id AND a.provider_id='credential') AS has_password
+     FROM students s WHERE s.id=?`,
+  )
+    .bind(studentId)
+    .first<{ status: string; user_id: string | null; has_password: number }>();
+  if (!student) throw new Failure("NotFound");
+  if (student.status !== "active" || student.user_id === null || student.has_password === 0)
+    throw new Failure("Conflict");
+  const token = randomToken();
+  const now = env.now();
+  await env.DB.batch(dropResets(env, student.user_id));
+  await commitChange(env.DB, {
+    actor,
+    action: "account.reset-link",
+    target: studentId,
+    key: crypto.randomUUID(),
+    input: null,
+    reason: "Reset link made by the administrator",
+    now,
+    writes: [remember(env, await resetId("members", token), student.user_id, HANDED_RESET_MS)],
+  });
+  return {
+    link: env.ORIGINS.members + "/reset#" + token,
+    expiresAt: now + HANDED_RESET_MS,
+  };
 }
 
 export async function completeRecovery(

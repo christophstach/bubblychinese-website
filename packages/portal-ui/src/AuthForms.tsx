@@ -10,7 +10,7 @@ import {
   TextField,
 } from "./fields";
 import { GoogleButton } from "./GoogleButton";
-import { arrivalMessage, failureMessage, portalName } from "./messages";
+import { arrivalMessage, failureMessage } from "./messages";
 import { go, takeArrival } from "./navigation";
 
 type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
@@ -82,14 +82,15 @@ export function SignInForm(props: PortalProps) {
         </a>
       </p>
       <p class="bc-portal-form__note">
-        New here? The {portalName(props.portal)} is by invitation. Open the link in your invitation
-        email to set up your account.
+        {props.portal === "admin"
+          ? "Only Ines can sign in here. The first time, continue with Google."
+          : "New here? The student portal is by invitation. Open the link Ines sent you to set up your account."}
       </p>
     </div>
   );
 }
 
-export function RecoverForm(_props: PortalProps) {
+export function RecoverForm(props: PortalProps) {
   const [sentTo, setSentTo] = createSignal<string>();
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();
@@ -130,7 +131,10 @@ export function RecoverForm(_props: PortalProps) {
             If <strong>{email()}</strong> has an account, an email is on its way. It can take a few
             minutes.
           </Notice>
-          <p>The link works for 30 minutes. If nothing arrives, check your spam folder.</p>
+          <p>
+            The link works for 30 minutes. If nothing arrives, check your spam folder
+            {props.portal === "members" && " or ask Ines for a link"}.
+          </p>
           <p class="bc-portal-form__links">
             <a id="recover-login-link" href="/login">
               Back to sign in

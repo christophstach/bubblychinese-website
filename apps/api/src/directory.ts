@@ -93,13 +93,13 @@ export async function listStudents(
   const [rows, count] = await db.batch<StudentSummary & { total: number }>([
     db
       .prepare(
-        `SELECT s.id,s.name FROM students s WHERE (s.name,s.id)>(?,?) ORDER BY s.name,s.id LIMIT ?`,
+        `SELECT s.id,s.name,s.status FROM students s WHERE (s.name,s.id)>(?,?) ORDER BY s.name,s.id LIMIT ?`,
       )
       .bind(...after, pageSize + 1),
     db.prepare("SELECT count(*) AS total FROM students"),
   ]);
   const found = rows?.results ?? [];
-  const items = found.slice(0, pageSize).map(({ id, name }) => ({ id, name }));
+  const items = found.slice(0, pageSize).map(({ id, name, status }) => ({ id, name, status }));
   const last = items.at(-1);
   return {
     items,
@@ -169,7 +169,7 @@ export async function changeStudent(
   const { suspended } = input;
   // Only acceptance activates a student. Lifting a suspension restores the earlier state.
   const update = env.DB.prepare(
-    `UPDATE students SET name=coalesce(?2,name), enforce_credits=coalesce(?3,enforce_credits),
+    `UPDATE students SET name=coalesce(?2,name), email=coalesce(?5,email), enforce_credits=coalesce(?3,enforce_credits),
        status=CASE ?4 WHEN 1 THEN 'suspended'
          WHEN 0 THEN CASE WHEN user_id IS NULL THEN 'pending' ELSE 'active' END
          ELSE status END
@@ -179,6 +179,7 @@ export async function changeStudent(
     input.name ?? null,
     input.enforceCredits === undefined ? null : Number(input.enforceCredits),
     suspended === undefined ? null : Number(suspended),
+    input.email ?? null,
   );
   await commitChange(env.DB, {
     actor,

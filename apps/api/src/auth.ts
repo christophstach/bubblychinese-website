@@ -3,7 +3,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
-import { accept } from "./acceptance";
+import { accept, claimFirstAdmin, isFirstAdmin } from "./acceptance";
 import { requireAttempt, type Attempt } from "./attempts";
 import { normalizeEmail, openDb } from "./db";
 import { Failure } from "./failure";
@@ -75,7 +75,7 @@ function createAuth(env: ApiEnv, portal: Portal) {
       google: {
         clientId: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
-        // Only the invitation route asks for sign-up, and the user hook checks it again.
+        // Only an invitation or the first administrator may sign up, and the user hook checks it again.
         disableImplicitSignUp: true,
         // Calendar access is granted separately and never joins a sign-in.
         includeGrantedScopes: false,
@@ -110,6 +110,11 @@ function createAuth(env: ApiEnv, portal: Portal) {
         create: {
           before: async (user, context) => {
             const attempt = await enrollment(env, portal, context);
+            if (portal === "admin" && attempt === null) {
+              if (!user.emailVerified || !(await isFirstAdmin(env, user.email)))
+                throw refused("no_access");
+              return { data: user };
+            }
             if (attempt?.email !== normalizeEmail(user.email) || !user.emailVerified)
               throw refused("invitation_mismatch");
             return { data: { ...user, pendingAttemptId: attempt.id } };
@@ -130,6 +135,7 @@ function createAuth(env: ApiEnv, portal: Portal) {
           before: async (session, context) => {
             const attempt = await enrollment(env, portal, context);
             if (attempt) await activate(env, attempt, session.userId);
+            else if (portal === "admin") await claimFirstAdmin(env, session.userId);
             const access = await rolesFor(env.DB, session.userId, portal);
             if (access.roles.length === 0) throw refused("no_access");
             return { data: { ...session, audience: portal } };

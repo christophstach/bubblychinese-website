@@ -138,3 +138,25 @@ test.each([
   ]);
   expect(await outbox()).toMatchObject({ state: "sent" });
 });
+
+test("the configured address becomes administrator with its first Google sign-in", async () => {
+  const { f } = await empty();
+  const status = async (cookie: string) =>
+    (await f.request("/api/v1/me", { headers: { cookie } }, "admin")).status;
+  const refused = [
+    await signInWithGoogle(f, "admin", { id: "eve" }),
+    await signInWithGoogle(f, "admin", { id: "ines", verified: false }),
+    await signInWithGoogle(f, "members", { id: "ines" }),
+  ];
+  expect(refused.map((trip) => trip.cookie)).toEqual(["", "", ""]);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM user").first("n")).toBe(0);
+  const first = await signInWithGoogle(f, "admin", { id: "ines" });
+  expect(await status(first.cookie)).toBe(200);
+  expect(await status((await signInWithGoogle(f, "admin", { id: "ines" })).cookie)).toBe(200);
+  // Another configured address gets nothing while an administrator exists.
+  f.env.ADMIN_EMAIL = "eve@example.test";
+  expect((await signInWithGoogle(f, "admin", { id: "eve" })).cookie).toBe("");
+  expect(await f.db.prepare("SELECT count(*) AS n FROM user").first("n")).toBe(1);
+  const audit = await f.db.prepare("SELECT action FROM audit").all();
+  expect(audit.results).toEqual([{ action: "admin.first-sign-in" }]);
+});

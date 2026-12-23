@@ -1,3 +1,5 @@
+import { ResetLinkSchema } from "@bubblychinese/contracts";
+import { Schema } from "effect";
 import { expect, test } from "vitest";
 import { runSchedule } from "../src/index";
 import { academy } from "./academy";
@@ -157,3 +159,41 @@ test("an admin reset link does not work on the student portal", async () => {
   );
   expect(admin.status).toBe(204);
 });
+
+test("Ines makes a reset link that she can send herself", async () => {
+  const { f, ines, mei, google, setPassword, complete, messages } = await recovery();
+  const make = (id = "s-mei", by = ines) => by("/admin/students/" + id + "/reset-link", "POST");
+  // Mei uses Google only, and Tom has no account yet.
+  expect([(await make()).status, (await make("s-tom")).status]).toEqual([409, 409]);
+  expect((await make("missing")).status).toBe(404);
+  const session = await google();
+  await setPassword(PASSWORD, session);
+  expect((await make("s-mei", mei)).status).toBe(403);
+  const older = await readLink(await make());
+  const { url, token, expiresAt } = await readLink(await make());
+  expect(url).toBe(f.env.ORIGINS.members + "/reset");
+  expect(expiresAt - f.env.now()).toBe(24 * 60 * 60_000);
+  expect(messages).toEqual([]);
+  f.advance(23 * 60 * 60_000);
+  expect(await complete(older.token)).toBe(404);
+  expect(await complete(token)).toBe(204);
+  expect(await complete(token)).toBe(404);
+  expect((await signIn(f, EMAIL, NEXT)).status).toBe(204);
+  const audit = await f.db
+    .prepare("SELECT count(*) AS n FROM audit WHERE actor='ines' AND action='account.reset-link'")
+    .first("n");
+  expect(audit).toBe(2);
+});
+
+test("a suspended student gets no reset link", async () => {
+  const { ines, google, setPassword } = await recovery();
+  await setPassword(PASSWORD, await google());
+  await ines("/admin/students/s-mei", "PATCH", { suspended: true, reason: "Paused" });
+  expect((await ines("/admin/students/s-mei/reset-link", "POST")).status).toBe(409);
+});
+
+async function readLink(response: { json: () => Promise<unknown> }) {
+  const body = Schema.decodeUnknownSync(ResetLinkSchema)(await response.json());
+  const [url, token = ""] = body.link.split("#");
+  return { url, token, expiresAt: body.expiresAt };
+}

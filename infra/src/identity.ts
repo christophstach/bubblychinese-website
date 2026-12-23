@@ -88,7 +88,7 @@ export const platformSettings = (
     return { origins, env };
   });
 
-// The student portal, its private API and their database.
+// The two portals, their private API and its database.
 export const platform = (stage: string, publicUrl: string, domain: string | undefined) =>
   Effect.gen(function* () {
     const { dev } = yield* AlchemyContext;
@@ -110,15 +110,18 @@ export const platform = (stage: string, publicUrl: string, domain: string | unde
       env: { ...env, DB: database },
     });
 
-    yield* Cloudflare.Website.Vite("Members", {
-      ...layout.members,
-      ...localPort(origins.members),
-      rootDir: "../apps/members",
-      memo: { include: ["**/*", "../../packages/*/src/**"], lockfile: true },
-      assets: { runWorkerFirst: ["/api/*", "/robots.txt"] },
-      compatibility: { flags: ["nodejs_compat"] },
-      env: { STAGE: stage, SITE_URL: origins.members, VITE_SITE_URL: origins.public, API: api },
-    });
+    const portal = (id: string, site: "members" | "admin") =>
+      Cloudflare.Website.Vite(id, {
+        ...layout[site],
+        ...localPort(origins[site]),
+        rootDir: `../apps/${site}`,
+        memo: { include: ["**/*", "../../packages/*/src/**"], lockfile: true },
+        assets: { runWorkerFirst: ["/api/*", "/robots.txt"] },
+        compatibility: { flags: ["nodejs_compat"] },
+        env: { STAGE: stage, SITE_URL: origins[site], VITE_SITE_URL: origins.public, API: api },
+      });
+    yield* portal("Members", "members");
+    yield* portal("Admin", "admin");
 
     return { api, origins };
   });

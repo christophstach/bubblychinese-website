@@ -1,6 +1,7 @@
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import type { Attempt } from "./attempts";
 import type { ApiEnv } from "./index";
+import { normalizeEmail } from "./db";
 import { Failure } from "./failure";
 import { commitChange } from "./operations";
 import { dropProofs, openInvitation } from "./invitations";
@@ -29,12 +30,14 @@ function memberWrites(env: ApiEnv, userId: string, studentId: string, contactIds
   ];
 }
 
+const NO_ADMIN = "NOT EXISTS (SELECT 1 FROM roles WHERE role='admin')";
+
 // An existing administrator closes this path.
 function adminWrites(env: ApiEnv, userId: string) {
   return [
     env.DB.prepare(
       `INSERT INTO roles (user_id,role,created_at)
-       SELECT ?1,'admin',?2 WHERE NOT EXISTS (SELECT 1 FROM roles WHERE role='admin')`,
+       SELECT ?1,'admin',?2 WHERE ${NO_ADMIN}`,
     ).bind(userId, env.now()),
   ];
 }
@@ -85,6 +88,31 @@ export async function accept(
       env.DB.prepare("UPDATE user SET pending_attempt_id=NULL WHERE id=?").bind(userId),
     ],
     cleanup: dropProofs(env, attempt.invitationId),
+  });
+}
+
+export const awaitsAdmin = async (env: ApiEnv): Promise<boolean> =>
+  Boolean(env.ADMIN_EMAIL?.trim()) &&
+  (await env.DB.prepare(`SELECT ${NO_ADMIN} AS open`).first("open")) === 1;
+
+// The configured address needs no invitation while nobody administers the academy.
+export const isFirstAdmin = async (env: ApiEnv, email: string): Promise<boolean> =>
+  normalizeEmail(env.ADMIN_EMAIL ?? "") === normalizeEmail(email) && (await awaitsAdmin(env));
+
+export async function claimFirstAdmin(env: ApiEnv, userId: string): Promise<void> {
+  const user = await env.DB.prepare("SELECT email FROM user WHERE id=? AND email_verified=1")
+    .bind(userId)
+    .first<{ email: string }>();
+  if (!user || !(await isFirstAdmin(env, user.email))) return;
+  await commitChange(env.DB, {
+    actor: { userId },
+    action: "admin.first-sign-in",
+    target: userId,
+    key: crypto.randomUUID(),
+    input: null,
+    reason: "The configured address signed in first",
+    now: env.now(),
+    writes: adminWrites(env, userId),
   });
 }
 

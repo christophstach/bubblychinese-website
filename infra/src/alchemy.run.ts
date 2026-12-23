@@ -141,6 +141,7 @@ export const stack = Alchemy.Stack(
       urls: web.urls,
       workerName: web.workerName,
       membersUrl: academy.origins.members,
+      adminUrl: academy.origins.admin,
     };
   }),
 );

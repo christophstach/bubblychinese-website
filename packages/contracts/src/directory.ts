@@ -21,12 +21,17 @@ export const ContactSchema = Schema.Struct({
 });
 export type Contact = typeof ContactSchema.Type;
 
-export const StudentSummarySchema = Schema.Struct({ id: Schema.String, name: Schema.String });
+const studentStatus = Schema.Literals(["pending", "active", "suspended"]);
+export const StudentSummarySchema = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  status: studentStatus,
+});
 export type StudentSummary = typeof StudentSummarySchema.Type;
 
 export const StudentSchema = Schema.Struct({
   ...ContactSchema.fields,
-  status: Schema.Literals(["pending", "active", "suspended"]),
+  status: studentStatus,
   enforceCredits: Schema.Boolean,
 });
 export type Student = typeof StudentSchema.Type;
@@ -40,6 +45,8 @@ export type StudentPage = typeof StudentPageSchema.Type;
 
 export const StudentChangeSchema = Schema.Struct({
   name: Schema.optionalKey(text(120)),
+  // Where Ines writes to. It never changes the address someone signs in with.
+  email: Schema.optionalKey(EmailSchema),
   enforceCredits: Schema.optionalKey(Schema.Boolean),
   suspended: Schema.optionalKey(Schema.Boolean),
   reason: Reason,

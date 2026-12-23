@@ -10,7 +10,7 @@ CI uses Node 24 (`>=22`) and the repository pins `pnpm@12.29.0`. Run from repo r
 pnpm install                  # Install workspace dependencies & run effect-tsgo patch
 pnpm dev                      # Start Alchemy local dev (workerd + Vite HMR via @bubblychinese/infra)
 pnpm dev:web                  # Start standalone @bubblychinese/web Vite dev server
-pnpm build                    # Build apps/web, apps/members and apps/api (Vite 8 -> apps/*/dist/)
+pnpm build                    # Build apps/web, apps/members, apps/admin and apps/api (Vite 8 -> apps/*/dist/)
 pnpm lint                     # oxlint --deny-warnings (zero warnings allowed)
 pnpm format                   # oxfmt --write .
 pnpm format:check             # oxfmt --check .
@@ -56,6 +56,7 @@ Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`.
 | `apps/web/public/_headers`             | Cache and security headers for static assets                                                                                                                                                                                                                                    |
 | `packages/ui` (`@bubblychinese/ui`)    | Source-only UI primitives (`buttonClasses`, `Card`, `Badge`, `SectionHeader`, `Accordion`, `BobaMascot`) + CSS exports (`./tokens.css`, `./components.css`, `./fonts.css` with `latin` + `latin-ext` `@font-face` rules; the fonts lack third-tone letters such as `ǎ` and `ǐ`) |
 | `apps/members/`                        | Private student portal (`members.` host): login, activation, recovery, profile, settings. Neutral SSR shell, no student data in HTML. Own `routeTree.gen.ts` — **never hand-edit**.                                                                                             |
+| `apps/admin/`                          | Private admin portal (`admin.` host) for Ines: students, invitation and password reset links to copy, suspension, settings. Same rules as `apps/members`.                                                                                                                       |
 | `apps/api/`                            | Private API Worker: Effect HttpApi, Better Auth, Drizzle/D1 migrations, mail outbox. Only this Worker gets database and provider secrets                                                                                                                                        |
 | `packages/contracts`                   | Browser-safe API schemas and failures. Import `./constants` in browser code to avoid bundling Effect                                                                                                                                                                            |
 | `packages/portal-ui`                   | Screens, fetch client, document and middleware shared by the student and admin portals                                                                                                                                                                                          |

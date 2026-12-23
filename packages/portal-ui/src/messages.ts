@@ -22,7 +22,7 @@ export function arrivalMessage(code: string, portal: Portal): string {
     case "no_access":
       return "This account doesn’t have access to the " + portalName(portal) + ".";
     case "signup_disabled":
-      return "There is no account for that Google address yet. Open the link in your invitation email first.";
+      return "There is no account for that Google address yet. Open the link in your invitation first.";
     case "account_not_linked":
       return "This address signs in with a password. Sign in with it, then connect Google in Settings.";
     case "access_denied":

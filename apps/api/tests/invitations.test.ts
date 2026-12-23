@@ -1,4 +1,4 @@
-import { InvitationStatusSchema } from "@bubblychinese/contracts";
+import { InvitationStatusSchema, IssuedInvitationSchema } from "@bubblychinese/contracts";
 import { Schema } from "effect";
 import { expect, test } from "vitest";
 import { requireAttempt } from "../src/attempts";
@@ -7,6 +7,7 @@ import { academy } from "./academy";
 
 const DAY = 86_400_000;
 const decodeStatus = Schema.decodeUnknownSync(InvitationStatusSchema);
+const decodeIssued = Schema.decodeUnknownSync(IssuedInvitationSchema);
 const decodeHistory = Schema.decodeUnknownSync(Schema.Array(InvitationStatusSchema));
 
 async function invitations() {
@@ -125,6 +126,19 @@ test("retries send one invitation and conflicts change nothing", async () => {
   ]);
   expect(refused.map((response) => response.status)).toEqual([409, 409, 404, 403]);
   expect(await history()).toEqual([first]);
+});
+
+test("Ines gets the link once, to send herself", async () => {
+  const { f, ines, input, tokenFor, exchange } = await invitations();
+  const invite = async () =>
+    decodeIssued(
+      await (await ines("/admin/students/s-tom/invitations", "POST", input, "one-key-1")).json(),
+    );
+  const first = await invite();
+  expect(first.link).toBe(f.env.ORIGINS.members + "/activate#" + (await tokenFor(first.id)));
+  expect((await exchange(first.link?.split("#")[1] ?? "")).status).toBe(200);
+  // The link is not stored in readable form, so a repeated request cannot show it again.
+  expect(await invite()).toMatchObject({ id: first.id, link: null });
 });
 
 test("tokens are never stored or shown in readable form", async () => {

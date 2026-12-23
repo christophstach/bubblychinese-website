@@ -60,16 +60,27 @@ test.each([
 test("staging and production share no identity resources", () => {
   const live = platformLayout("production", production);
   const trial = platformLayout("staging", staging);
-  const names = (layout: typeof live) => [layout.database, layout.api.name, layout.members.name];
+  const names = (layout: typeof live) => [
+    layout.database,
+    layout.api.name,
+    layout.members.name,
+    layout.admin.name,
+  ];
   expect(names(live).filter((name) => names(trial).includes(name))).toEqual([]);
-  expect(names(live)).toEqual(["bubblychinese-db", "bubblychinese-api", "bubblychinese-members"]);
+  expect(names(live)).toEqual([
+    "bubblychinese-db",
+    "bubblychinese-api",
+    "bubblychinese-members",
+    "bubblychinese-admin",
+  ]);
 });
 
-test("the API has no public address and the portal uses its own domain", () => {
-  const { api, members } = platformLayout("production", production);
+test("the API has no public address and each portal uses its own domain", () => {
+  const { api, members, admin } = platformLayout("production", production);
   expect(api.workersDev).toBe(false);
   expect("domain" in api).toBe(false);
   expect(members).toMatchObject({ domain: "members.bubblychinese.academy", workersDev: false });
+  expect(admin).toMatchObject({ domain: "admin.bubblychinese.academy", workersDev: false });
   const trial = platformLayout("staging", {
     ...staging,
     members: "https://bubblychinese-members-staging.example.workers.dev",

@@ -4,7 +4,7 @@ import { FAILURE_STATUS } from "@bubblychinese/contracts/constants";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; failure: FailureTag };
 
-type Fields = Record<string, unknown>;
+export type Fields = Record<string, unknown>;
 const failed = (failure: FailureTag): { ok: false; failure: FailureTag } => ({
   ok: false,
   failure,
@@ -20,11 +20,12 @@ const TAGS: FailureTag[] = [
 const tagFor = (status: number) =>
   TAGS.find((tag) => FAILURE_STATUS[tag] === status) ?? "TemporaryFailure";
 
-const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null;
-const text = (value: unknown) => (typeof value === "string" ? value : null);
+export const isFields = (value: unknown): value is Fields =>
+  typeof value === "object" && value !== null;
+export const text = (value: unknown) => (typeof value === "string" ? value : null);
 
 // Anything unexpected counts as a temporary failure and never reaches the page.
-async function call<T>(
+export async function call<T>(
   path: string,
   read: (body: Fields) => T | null,
   init: RequestInit = {},
@@ -39,13 +40,18 @@ async function call<T>(
     return failed("TemporaryFailure");
   }
 }
-const send = <T>(path: string, body: object, read: (body: Fields) => T | null) =>
+export const send = <T>(
+  path: string,
+  body: object,
+  read: (body: Fields) => T | null,
+  { method = "POST", key }: { method?: "POST" | "PATCH"; key?: string } = {},
+) =>
   call(path, read, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
+    method,
+    headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
     body: JSON.stringify(body),
   });
-const done = () => true as const;
+export const done = () => true as const;
 
 const isRole = (value: unknown): value is Role => value === "member" || value === "admin";
 function readMe(body: Fields): Me | null {
@@ -60,7 +66,7 @@ function readMe(body: Fields): Me | null {
     studentId: text(body.studentId),
   };
 }
-function readProfile(body: Fields): Contact | null {
+export function readContact(body: Fields): Contact | null {
   const [id, name, email] = [text(body.id), text(body.name), text(body.email)];
   return id === null || name === null || email === null ? null : { id, name, email };
 }
@@ -82,7 +88,7 @@ export type GoogleStart = "sign-in" | "enroll" | "methods";
 
 export const portalClient = {
   me: (signal: AbortSignal) => call("/api/v1/me", readMe, { signal }),
-  profile: (signal: AbortSignal) => call("/api/v1/member/profile", readProfile, { signal }),
+  profile: (signal: AbortSignal) => call("/api/v1/member/profile", readContact, { signal }),
   methods: (signal: AbortSignal) => call("/api/auth/methods", readMethods, { signal }),
   signIn: (email: string, password: string) =>
     send("/api/auth/sign-in/email", { email, password }, done),

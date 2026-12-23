@@ -9,6 +9,8 @@ interface FieldProps {
   type?: "text" | "email";
   autocomplete: JSX.InputHTMLAttributes<HTMLInputElement>["autocomplete"];
   error?: string | undefined;
+  value?: string | undefined;
+  hint?: string | undefined;
 }
 
 function FieldError(props: { id: string; message: string | undefined }) {
@@ -25,6 +27,8 @@ function FieldError(props: { id: string; message: string | undefined }) {
 
 export function TextField(props: FieldProps) {
   const id = createUniqueId();
+  const describedBy = () =>
+    [props.hint ? id + "-hint" : "", props.error ? id + "-error" : ""].join(" ").trim();
   return (
     <div class="bc-field">
       <label for={id} class="bc-field__label">
@@ -38,9 +42,15 @@ export function TextField(props: FieldProps) {
         autocapitalize={props.type === "email" ? "none" : undefined}
         spellcheck={props.type === "email" ? "false" : undefined}
         aria-invalid={props.error ? "true" : undefined}
-        aria-describedby={props.error ? id + "-error" : undefined}
+        aria-describedby={describedBy() || undefined}
+        value={props.value}
         class="bc-field__input"
       />
+      <Show when={props.hint}>
+        <p id={id + "-hint"} class="bc-field__hint">
+          {props.hint}
+        </p>
+      </Show>
       <FieldError id={id + "-error"} message={props.error} />
     </div>
   );

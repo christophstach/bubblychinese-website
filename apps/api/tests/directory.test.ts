@@ -57,6 +57,18 @@ test("contacts sharing an address stay separate and retries create one", async (
   expect(await f.db.prepare("SELECT count(*) AS n FROM audit").first("n")).toBe(2);
 });
 
+test("Ines can correct a name or address, and the list shows who is active", async () => {
+  const { ines } = await academy();
+  const change = { name: "Mei Chen", email: "mei.chen@example.test", reason: "Corrected" };
+  const changed = await ines("/admin/students/s-mei", "PATCH", change);
+  expect(await changed.json()).toMatchObject({ name: "Mei Chen", email: "mei.chen@example.test" });
+  const { items } = studentPage(await (await ines("/admin/students")).json());
+  expect(items).toEqual([
+    { id: "s-mei", name: "Mei Chen", status: "active" },
+    { id: "s-tom", name: "Test", status: "pending" },
+  ]);
+});
+
 test("suspension ends access and restoring returns the earlier state", async () => {
   const { mei, ines } = await academy();
   expect((await mei("/member/profile")).status).toBe(200);
