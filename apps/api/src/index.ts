@@ -7,7 +7,7 @@ import { caller, InvalidCaller } from "./boundary";
 import { Failure } from "./failure";
 import { handler } from "./http";
 import { prepareRecoveries } from "./recovery";
-import { cleanUp, deliverDue, mailer, type SendMail } from "./mail";
+import { cleanUp, deliverDue, mailer, type MailBinding, type SendMail } from "./mail";
 
 export interface ApiBindings {
   STAGE: string;
@@ -25,7 +25,8 @@ export interface ApiBindings {
   // Required outside production. All mail goes here instead of to students.
   MAIL_REDIRECT?: string;
   MAIL_FROM?: string;
-  RESEND_API_KEY?: string;
+  // Cloudflare Email Service. The free plan only reaches verified addresses of the account.
+  EMAIL?: MailBinding;
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
 }

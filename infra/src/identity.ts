@@ -72,11 +72,11 @@ export const platformSettings = (
       ...(previousPepper ? { PASSWORD_PEPPER_PREVIOUS: previousPepper } : {}),
       GOOGLE_CLIENT_ID: yield* required(dev, "GOOGLE_CLIENT_ID"),
       GOOGLE_CLIENT_SECRET: yield* secret(dev, "GOOGLE_CLIENT_SECRET"),
-      // Without a mail key the API queues messages and sends nothing.
+      // Without the email binding the API queues messages and sends nothing.
       ...(dev
         ? {}
         : {
-            RESEND_API_KEY: yield* Config.Redacted("RESEND_API_KEY"),
+            EMAIL: yield* Cloudflare.Email.SendEmail("Email"),
             MAIL_FROM: yield* Config.NonEmptyString("MAIL_FROM"),
             ADMIN_EMAIL: yield* Config.NonEmptyString("ADMIN_EMAIL"),
           }),

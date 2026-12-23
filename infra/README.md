@@ -103,13 +103,14 @@ Every deployment creates the public website, the student portal, its private API
 | ---------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
 | `MEMBERS_URL`, `ADMIN_URL`                                                   | Variable | Exact portal addresses. Needed only without `CUSTOM_DOMAIN`, which gives `members.` or `staging-members.` hosts |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                                   | Both     | One OAuth client per stage. Register `/api/auth/callback/google` on both portal addresses                       |
-| `MAIL_FROM`, `RESEND_API_KEY`                                                | Both     | Verified sender and its Resend key                                                                              |
+| `MAIL_FROM`                                                                  | Variable | Sender on a Cloudflare Email domain                                                                             |
 | `ADMIN_EMAIL`                                                                | Secret   | Ines's address. The API invites it until the account exists                                                     |
 | `MAIL_REDIRECT`                                                              | Secret   | Staging only and required there. Receives all mail instead of students                                          |
 | `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `PASSWORD_PEPPER` | Secret   | At least 32 characters each, different per stage. Create each with `openssl rand -base64 32`                    |
 | `PASSWORD_PEPPER_PREVIOUS`                                                   | Optional | The old pepper after a change, until everyone has signed in again                                               |
 
 - Back up each `PASSWORD_PEPPER` in a password manager. If it is lost, no password works any more.
+- Mail goes through Cloudflare Email Service. The sender's domain must use Cloudflare DNS and be added under **Email Sending**. On Workers Free it only reaches verified destination addresses of the account, so `MAIL_REDIRECT` must be one. Writing to students needs Workers Paid.
 - The API has no public address. Only the sites reach it, through a private binding.
 - Addresses are checked before anything is created. A staging address in production, or the reverse, stops the deployment.
 - Alchemy refuses to delete the production database, so `destroy` fails for production.

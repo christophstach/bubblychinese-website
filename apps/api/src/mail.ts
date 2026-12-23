@@ -6,6 +6,15 @@ export interface Message {
   subject: string;
   text: string;
 }
+// The part of Cloudflare's `send_email` binding used here.
+export interface MailBinding {
+  send(message: {
+    from: string | { name: string; email: string };
+    to: string;
+    subject: string;
+    text: string;
+  }): Promise<{ messageId: string }>;
+}
 export type SendMail = (message: Message, deliveryId: string) => Promise<void>;
 
 const LEASE_MS = 2 * 60_000;
@@ -13,30 +22,19 @@ const RETRY_MINUTES = [1, 5, 15, 60];
 // Small batches keep a scheduled run within the free plan's CPU limit.
 const BATCH = 5;
 
-function resend(apiKey: string, from: string): SendMail {
-  return async (message, deliveryId) => {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        authorization: "Bearer " + apiKey,
-        "content-type": "application/json",
-        "idempotency-key": deliveryId,
-      },
-      body: JSON.stringify({
-        from,
-        to: [message.to],
-        subject: message.subject,
-        text: message.text,
-      }),
-    });
-    if (!response.ok) throw new Error("Mail provider answered " + response.status);
-  };
+// "Name <address>" or a bare address.
+function sender(from: string) {
+  const [, name, email] = /^(.+?)\s*<([^<>]+)>$/u.exec(from.trim()) ?? [];
+  return name && email ? { name, email } : from;
 }
 
 // Without complete settings nothing is sent, and queued mail waits instead of failing.
 export function mailer(env: ApiEnv): SendMail | null {
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM || recipient(env, "") === null) return null;
-  return resend(env.RESEND_API_KEY, env.MAIL_FROM);
+  const { EMAIL, MAIL_FROM } = env;
+  if (!EMAIL || !MAIL_FROM || recipient(env, "") === null) return null;
+  return async ({ to, subject, text }) => {
+    await EMAIL.send({ from: sender(MAIL_FROM), to, subject, text });
+  };
 }
 
 // Only production writes to real people. Other stages need a test inbox or send nothing.

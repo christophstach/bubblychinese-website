@@ -96,7 +96,6 @@ const COMPLETE = {
   PASSWORD_PEPPER: "p".repeat(32),
   GOOGLE_CLIENT_ID: "client",
   GOOGLE_CLIENT_SECRET: "secret",
-  RESEND_API_KEY: "key",
   MAIL_FROM: "hello@example.test",
   ADMIN_EMAIL: "ines@example.test",
   MAIL_REDIRECT: "inbox@example.test",

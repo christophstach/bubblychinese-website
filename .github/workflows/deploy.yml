@@ -212,7 +212,6 @@ jobs:
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           MAIL_REDIRECT: ${{ secrets.MAIL_REDIRECT }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           MEMBERS_AUTH_SECRET: ${{ secrets.MEMBERS_AUTH_SECRET }}
           ADMIN_AUTH_SECRET: ${{ secrets.ADMIN_AUTH_SECRET }}
           MAIL_SECRET: ${{ secrets.MAIL_SECRET }}

@@ -103,7 +103,7 @@ test("failures retry with growing delays and then stop", async () => {
 test("stages other than production write only to the test inbox", async () => {
   const { f, messages, send, outbox } = await empty();
   f.env.STAGE = "staging";
-  f.env.RESEND_API_KEY = "test";
+  f.env.EMAIL = { send: () => Promise.reject(new Error("not used")) };
   f.env.MAIL_FROM = "academy@example.test";
   expect(mailer(f.env)).toBeNull();
   await runSchedule(f.env, mailer(f.env));
@@ -112,4 +112,29 @@ test("stages other than production write only to the test inbox", async () => {
   expect(mailer(f.env)).not.toBeNull();
   await deliverDue(f.env, send);
   expect(messages.map((message) => message.to)).toEqual(["inbox@example.test"]);
+});
+
+test.each([
+  ["Bubbly Chinese <hello@example.test>", { name: "Bubbly Chinese", email: "hello@example.test" }],
+  ["hello@example.test", "hello@example.test"],
+])("Cloudflare sends the invitation from %s", async (from, sender) => {
+  const { f, outbox } = await empty();
+  const sent: unknown[] = [];
+  f.env.MAIL_FROM = from;
+  f.env.EMAIL = {
+    send: (message) => {
+      sent.push(message);
+      return Promise.resolve({ messageId: "one" });
+    },
+  };
+  await runSchedule(f.env, mailer(f.env));
+  expect(sent).toEqual([
+    {
+      from: sender,
+      to: "ines@example.test",
+      subject: "Your Bubbly Chinese Academy admin account",
+      text: expect.stringContaining("/activate#") as unknown,
+    },
+  ]);
+  expect(await outbox()).toMatchObject({ state: "sent" });
 });
