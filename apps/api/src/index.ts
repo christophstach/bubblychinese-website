@@ -69,14 +69,23 @@ export async function handle(request: Request, env: ApiEnv): Promise<Response> {
 }
 
 export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<void> {
-  await ensureBootstrap(env);
-  await prepareRecoveries(env);
-  if (send) await deliverDue(env, send);
-  await cleanUp(env);
-  // Last, so that trouble with Google stops neither mail nor cleanup.
-  await runDueJobs(env).catch((error: unknown) => {
-    report("calendar jobs", error);
-  });
+  // None of them may stop another. Calendar jobs come last, because they can take a minute.
+  const steps: [string, () => Promise<unknown>][] = [
+    ["bootstrap", () => ensureBootstrap(env)],
+    ["recoveries", () => prepareRecoveries(env)],
+    ["mail", () => (send ? deliverDue(env, send) : Promise.resolve())],
+    ["cleanup", () => cleanUp(env)],
+    ["calendar jobs", () => runDueJobs(env)],
+  ];
+  for (const [name, step] of steps) {
+    try {
+      // Later steps send what earlier ones prepare.
+      // oxlint-disable-next-line no-await-in-loop
+      await step();
+    } catch (error) {
+      report("schedule: " + name, error);
+    }
+  }
 }
 
 export default {

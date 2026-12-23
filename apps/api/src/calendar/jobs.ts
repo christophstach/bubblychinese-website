@@ -1,11 +1,11 @@
 import type { Range } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { raise, settled } from "../attention";
+import { raise, settleUnclear } from "../attention";
 import type { ApiEnv } from "../index";
 import { report } from "../report";
 import { openCalendar } from "./connection";
 import { CalendarError, type Calendar, type GoogleEvent } from "./google";
-import { failureOf, perform, type Step, type Work, type Writer } from "./writes";
+import { failureOf, perform, TooSoon, type Progress, type Work, type Writer } from "./writes";
 
 // Every write to Ines's calendar is one of these. It is committed together with the lessons it is
 // about and runs right afterwards. The schedule repeats what is left.
@@ -13,8 +13,8 @@ export type Job =
   | { kind: "create"; seriesId: string | null; lessonIds: string[]; events: GoogleEvent[] }
   | { kind: "move"; lessonId: string; from: Range; to: Range }
   | { kind: "cancel"; lessonId: string }
-  // The new slots carry this job's ID as their change_id.
-  | { kind: "rest"; seriesId: string; from: number; events: GoogleEvent[] }
+  // The new slots carry this job's ID as their change_id. queueJob fills in the lessons.
+  | { kind: "rest"; seriesId: string; from: number; events: GoogleEvent[]; lessonIds?: string[] }
   // Writes the current Zoom link to one event.
   | { kind: "zoom"; eventId: string };
 // waiting: queued for another attempt, or unclear.
@@ -23,6 +23,8 @@ export type JobResult = "done" | "failed" | "waiting";
 const MINUTE = 60_000;
 const GIVE_UP_MS = 15 * MINUTE;
 const RETRY_MINUTES = [1, 2, 4, 7];
+// A write that wasn't answered can still arrive for this long.
+const LAND_MS = 2 * MINUTE;
 const CHECK_MS = 15 * MINUTE;
 const LEASE_MS = 2 * MINUTE;
 // No request starts later than this. Each ends within seconds, so a run is over before its lease.
@@ -30,6 +32,7 @@ const RUN_MS = MINUTE;
 // The free plan allows 50 per run. The rest is left to whatever else the run does.
 const REQUESTS = 40;
 const BATCH = 3;
+const START: Progress = { step: "new", landedBy: 0, live: [], undo: null, ended: [] };
 
 // The run used up its requests or time. The job continues in the next one.
 class Paused extends Error {}
@@ -55,7 +58,13 @@ export function queueJob(env: ApiEnv, id: string, job: Job): D1PreparedStatement
          WHEN 'zoom' THEN (SELECT id FROM lessons WHERE event_id=?3
            AND state IN ('holding','booked') AND ends_at>?6 ORDER BY starts_at LIMIT 1)
          ELSE ?3 END,
-       ?4,?5,?6,
+       ?4,
+       -- Ending the old event takes every date from there on, also those moved ahead of it.
+       iif(?2='rest',json_set(?5,'$.lessonIds',json((SELECT json_group_array(l.id) FROM lessons l
+         WHERE l.series_id=?4 AND l.state='booked' AND l.ends_at>?6
+           AND (l.occurrence_at>=?10 OR l.starts_at>=?10 OR EXISTS (
+             SELECT 1 FROM slots s WHERE s.lesson_id=l.id AND s.change_id=?1))))),?5),
+       ?6,
        (SELECT min(moment) FROM (
           SELECT ?6+?7 AS moment
           UNION ALL SELECT value FROM json_each(?8)
@@ -72,6 +81,7 @@ export function queueJob(env: ApiEnv, id: string, job: Job): D1PreparedStatement
     GIVE_UP_MS,
     JSON.stringify(starts),
     JSON.stringify(lessonIds),
+    job.kind === "rest" ? job.from : null,
   );
 }
 
@@ -80,15 +90,15 @@ interface Row {
   payload: string;
   state: "queued" | "unclear";
   retries: number;
-  nextAttempt: number;
   deadline: number;
 }
+// Its next turn comes when the lease ends, so a job that breaks every time goes behind the others.
 const claim = (env: ApiEnv, id: string, lease: string) =>
   env.DB.prepare(
-    `UPDATE calendar_jobs SET lease_id=?1,lease_until=?2
+    `UPDATE calendar_jobs SET lease_id=?1,lease_until=?2,next_attempt=?2
      WHERE id=?3 AND state IN ('queued','unclear') AND next_attempt<=?4
        AND (lease_until IS NULL OR lease_until<=?4)
-     RETURNING lesson_id AS lessonId,payload,state,retries,next_attempt AS nextAttempt,deadline`,
+     RETURNING lesson_id AS lessonId,payload,state,retries,deadline`,
   )
     .bind(lease, env.now() + LEASE_MS, id, env.now())
     .first<Row>();
@@ -104,15 +114,18 @@ interface Session {
   calendar: () => Promise<Calendar | null>;
   // Counts one request, or ends the run.
   spend: () => void;
+  over: () => boolean;
 }
 function newSession(env: ApiEnv): Session {
   const until = env.now() + RUN_MS;
   let left = REQUESTS;
   let opened: Promise<Calendar | null> | undefined;
+  const over = () => left === 0 || env.now() >= until;
   return {
+    over,
     calendar: () => (opened ??= openCalendar(env)),
     spend: () => {
-      if (left === 0 || env.now() >= until) throw new Paused("Calendar run used up");
+      if (over()) throw new Paused("Calendar run used up");
       left -= 1;
     },
   };
@@ -161,14 +174,17 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
   const lease = crypto.randomUUID();
   const row = await claim(env, id, lease);
   if (!row) return resultOf(env, id);
-  // Only queueJob and mark write it.
+  // Only this file writes it.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const job = JSON.parse(row.payload) as Job & { step?: Step };
+  const job = JSON.parse(row.payload) as Job & { progress?: Progress };
+  const progress = job.progress ?? structuredClone(START);
   const expired = env.now() >= row.deadline;
+  let announced = false;
 
   // Does all or, if the lease is gone, nothing.
   const save = async ({ state, nextAttempt, retries, writes }: Verdict): Promise<JobResult> => {
     const over = state === "done" || state === "failed";
+    const closes = state === "done" && job.kind === "zoom" ? job.eventId : null;
     try {
       await env.DB.batch([
         env.DB.prepare(
@@ -180,8 +196,12 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
         // What was sent can hold a visitor's link, so it goes once nobody needs it.
         env.DB.prepare(
           `UPDATE calendar_jobs SET state=?2,next_attempt=?3,retries=?4,
-             payload=iif(?5,'{}',payload),lease_id=NULL,lease_until=NULL WHERE id=?1`,
-        ).bind(id, state, nextAttempt, retries, over ? 1 : 0),
+             payload=iif(?5,'{}',json_set(payload,'$.progress',json(?6))),
+             lease_id=NULL,lease_until=NULL WHERE id=?1`,
+        ).bind(id, state, nextAttempt, retries, over ? 1 : 0, JSON.stringify(progress)),
+        ...(over && (row.state === "unclear" || closes !== null)
+          ? [settleUnclear(env, row.lessonId, closes)]
+          : []),
       ]);
     } catch (error) {
       if (error instanceof Error && error.message.includes("write_matched"))
@@ -193,57 +213,69 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
   const finish = (writes: D1PreparedStatement[] | null) =>
     save({
       state: writes ? "done" : "failed",
-      nextAttempt: row.nextAttempt,
+      nextAttempt: env.now(),
       retries: row.retries,
-      writes: [
-        ...(row.state === "unclear" ? [settled(env, "unclear-event", row.lessonId)] : []),
-        ...(writes ?? failureOf(env, id, job, row.lessonId)),
-      ],
+      writes: writes ?? failureOf(env, id, job, row.lessonId),
     });
+  const unclear = (nextAttempt: number) =>
+    save({
+      state: "unclear",
+      nextAttempt,
+      retries: row.retries,
+      writes: [raise(env, "unclear-event", row.lessonId, UNCLEAR[job.kind])],
+    });
+  // Goes on in the next run, behind jobs that have waited longer.
+  const pause = () =>
+    expired
+      ? unclear(env.now())
+      : save({ state: "queued", nextAttempt: env.now(), retries: row.retries, writes: [] });
   const postpone = (error: unknown) => {
+    if (announced) progress.landedBy = env.now() + LAND_MS;
     // Waiting doesn't help a refused cancellation, but it stays what was decided.
     const stuck =
       job.kind === "cancel" && error instanceof CalendarError && error.kind === "refused";
+    if (expired || stuck) return unclear(env.now() + CHECK_MS);
     const later = env.now() + (RETRY_MINUTES[row.retries] ?? Infinity) * MINUTE;
-    return save(
-      expired || stuck
-        ? {
-            state: "unclear",
-            nextAttempt: env.now() + CHECK_MS,
-            retries: row.retries,
-            writes: [raise(env, "unclear-event", row.lessonId, UNCLEAR[job.kind])],
-          }
-        : {
-            state: "queued",
-            nextAttempt: Math.min(later, row.deadline),
-            retries: row.retries + 1,
-            writes: [],
-          },
-    );
+    return save({
+      state: "queued",
+      // The attempt at the deadline decides, so what was sent has to have arrived by then.
+      nextAttempt: later < row.deadline ? later : Math.max(row.deadline, progress.landedBy),
+      retries: row.retries + 1,
+      writes: [],
+    });
   };
 
   const work = async (): Promise<D1PreparedStatement[] | null> => {
-    const { step = "new" } = job;
     // Google never heard of it, so there is nothing to look up.
-    if (expired && step === "new" && job.kind !== "cancel" && job.kind !== "zoom") return null;
+    if (expired && progress.step === "new" && job.kind !== "cancel" && job.kind !== "zoom")
+      return null;
     const calendar = await session.calendar();
     if (!calendar) throw new CalendarError("disconnected", "not_connected");
+    const store = async (stored: Progress) => {
+      const kept = await env.DB.prepare(
+        `UPDATE calendar_jobs SET payload=json_set(payload,'$.progress',json(?))
+         WHERE id=? AND lease_id=? RETURNING id`,
+      )
+        .bind(JSON.stringify(stored), id, lease)
+        .first();
+      if (!kept) throw new Superseded("Another run has this job");
+    };
     const state: Work = {
       env,
       jobId: id,
       calendar: counted(calendar, session.spend),
       expired,
-      step,
-      mark: async (next) => {
-        if (state.step === next) return;
-        const marked = await env.DB.prepare(
-          `UPDATE calendar_jobs SET payload=json_set(payload,'$.step',?)
-           WHERE id=? AND lease_id=? RETURNING id`,
-        )
-          .bind(next, id, lease)
-          .first();
-        if (!marked) throw new Superseded("Another run has this job");
-        state.step = next;
+      progress,
+      announce: async () => {
+        if (announced) return;
+        if (progress.step === "new") progress.step = "sent";
+        // If this run dies, its last write can be as late as this.
+        await store({ ...progress, landedBy: env.now() + RUN_MS + LAND_MS });
+        announced = true;
+      },
+      remember: async (change) => {
+        Object.assign(progress, change);
+        await store(progress);
       },
     };
     await state.calendar.authorize();
@@ -255,7 +287,15 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
     outcome = await work();
   } catch (error) {
     if (error instanceof Superseded) throw error;
-    if (error instanceof Paused) return save({ ...row, writes: [] });
+    // Every write of this run was answered, so what landedBy says still holds.
+    if (error instanceof Paused) return pause();
+    if (error instanceof TooSoon)
+      return save({
+        state: row.state,
+        nextAttempt: progress.landedBy,
+        retries: row.retries,
+        writes: [],
+      });
     report("calendar job " + id, error);
     return postpone(error);
   }
@@ -281,12 +321,14 @@ export async function runDueJobs(env: ApiEnv): Promise<void> {
   const now = env.now();
   const { results } = await env.DB.prepare(
     `SELECT id FROM calendar_jobs WHERE state IN ('queued','unclear') AND next_attempt<=?1
-       AND (lease_until IS NULL OR lease_until<=?1) ORDER BY state,next_attempt LIMIT ?2`,
+       AND (lease_until IS NULL OR lease_until<=?1) ORDER BY next_attempt LIMIT ?2`,
   )
     .bind(now, BATCH)
     .all<{ id: string }>();
   const session = newSession(env);
   for (const { id } of results) {
+    // Whoever is left keeps its place for the next run.
+    if (session.over()) return;
     // One after another, because they share the run's requests.
     // oxlint-disable-next-line no-await-in-loop
     await run(env, id, session);

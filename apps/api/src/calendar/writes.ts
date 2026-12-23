@@ -7,9 +7,20 @@ import { compactTime, eventTimes, instanceId } from "./events";
 import { CalendarError, type Calendar, type GoogleEvent } from "./google";
 import type { Job } from "./jobs";
 
-// new: nothing was sent to Google yet. sent: something may have been.
-// ending: all new events of a changed series exist, and its old ones may be gone already.
-export type Step = "new" | "sent" | "ending";
+// Kept with the job, so that a later run goes on where this one ended.
+export interface Progress {
+  // new: nothing was sent to Google yet. sent: something may have been.
+  // ending: all new events of a changed series exist, and its old ones may be gone already.
+  step: "new" | "sent" | "ending";
+  // Until then a write without an answer may still arrive, so nothing counts as missing.
+  landedBy: number;
+  // New events that Google has.
+  live: string[];
+  // Set once the job has failed: the events that still have to go.
+  undo: string[] | null;
+  // Old events that are gone.
+  ended: string[];
+}
 export type Writer = Pick<Calendar, "authorize" | "get" | "create" | "change" | "cancel">;
 export interface Work {
   env: ApiEnv;
@@ -17,10 +28,18 @@ export interface Work {
   calendar: Writer;
   // Past the deadline nothing new is started. What was sent before is still settled.
   expired: boolean;
-  step: Step;
-  // Comes before the write it announces, so that a run that dies leaves a trace.
-  mark: (step: Step) => Promise<void>;
+  progress: Progress;
+  // Comes before the first write of a run, so that a run that dies leaves a trace.
+  announce: () => Promise<void>;
+  // Stores progress at once. Otherwise it is stored when the run ends.
+  remember: (change: Partial<Progress>) => Promise<void>;
 }
+// A write that wasn't answered may still arrive, so it is too early to call it missing.
+export class TooSoon extends Error {}
+function ensureLanded({ env, progress }: Work): void {
+  if (env.now() < progress.landedBy) throw new TooSoon("A write may still arrive");
+}
+
 // The changes to commit, or null if Google definitely has nothing of it.
 // Anything still open is thrown.
 type Outcome = D1PreparedStatement[] | null;
@@ -40,7 +59,7 @@ async function refused(write: Promise<unknown>): Promise<boolean> {
   }
 }
 
-// False if the event isn't there and won't be.
+// False if the event isn't there and nothing more is tried.
 async function createOne(work: Work, event: GoogleEvent, sentBefore: boolean): Promise<boolean> {
   const { calendar } = work;
   if (sentBefore) {
@@ -49,7 +68,7 @@ async function createOne(work: Work, event: GoogleEvent, sentBefore: boolean): P
     if (found) return isLive(found);
     if (work.expired) return false;
   }
-  await work.mark("sent");
+  await work.announce();
   let created = false;
   const write = async () => {
     created = await calendar.create(event);
@@ -58,30 +77,46 @@ async function createOne(work: Work, event: GoogleEvent, sentBefore: boolean): P
   return created || isLive(await calendar.get(event.id));
 }
 
+async function removeAll(work: Work, eventIds: readonly string[]): Promise<void> {
+  // An event that arrives later would stay behind.
+  ensureLanded(work);
+  // Stored first: a later run must not take a removed event for a live one.
+  if (eventIds.length > 0) await work.remember({ live: [], undo: [...eventIds] });
+  await finishRemoving(work);
+}
+
+async function finishRemoving({ calendar, progress }: Work): Promise<void> {
+  for (const id of progress.undo ?? []) {
+    // One at a time, to stay within what Google allows.
+    // oxlint-disable-next-line no-await-in-loop
+    await calendar.cancel(id);
+    progress.undo = progress.undo?.filter((other) => other !== id) ?? null;
+  }
+}
+
 // Creates all of them or, once one can't be, leaves none.
 async function createAll(work: Work, events: readonly GoogleEvent[]): Promise<boolean> {
-  const sentBefore = work.step !== "new";
-  const created: string[] = [];
-  for (const event of events) {
+  const { progress } = work;
+  const sentBefore = progress.step !== "new";
+  for (const event of events.filter(({ id }) => !progress.live.includes(id))) {
     // Stops at the first problem, so later events are never written in vain.
     // oxlint-disable-next-line no-await-in-loop
     if (!(await createOne(work, event, sentBefore))) {
-      const leftovers = sentBefore
-        ? events.map(({ id }) => id).filter((id) => id !== event.id)
-        : created;
-      for (const id of leftovers) {
-        // One at a time, to stay within what Google allows.
-        // oxlint-disable-next-line no-await-in-loop
-        await work.calendar.cancel(id);
-      }
+      const others = events.map(({ id }) => id).filter((id) => id !== event.id);
+      // oxlint-disable-next-line no-await-in-loop -- the loop ends here
+      await removeAll(work, sentBefore ? others : progress.live);
       return false;
     }
-    created.push(event.id);
+    progress.live.push(event.id);
   }
   return true;
 }
 
 async function create(work: Work, job: JobOf<"create">): Promise<Outcome> {
+  if (work.progress.undo) {
+    await finishRemoving(work);
+    return null;
+  }
   if (!(await createAll(work, job.events))) return null;
   return [
     work.env.DB.prepare(
@@ -116,9 +151,14 @@ async function move(work: Work, { lessonId, from, to }: JobOf<"move">): Promise<
   const found = await calendar.get(eventId);
   if (!isLive(found)) return null;
   if (startOf(found) !== to.from) {
-    if (work.expired) return null;
-    await work.mark("sent");
-    if (await refused(calendar.change(eventId, eventTimes(to, lesson.timezone)))) return null;
+    const change = async () => {
+      await work.announce();
+      return refused(calendar.change(eventId, eventTimes(to, lesson.timezone)));
+    };
+    if (work.expired || (await change())) {
+      ensureLanded(work);
+      return null;
+    }
   }
   return [
     env.DB.prepare("DELETE FROM slots WHERE lesson_id=? AND starts_at=?").bind(lessonId, from.from),
@@ -147,15 +187,15 @@ interface Change extends Placed {
 }
 
 // The lessons a change to the rest of a series is about, with their old events and new times.
-async function changesOf(work: Work, { seriesId, from }: JobOf<"rest">): Promise<Change[]> {
-  const { results } = await work.env.DB.prepare(
+// queueJob chose them. Whatever joins the series later is none of its business.
+async function changesOf({ env, jobId }: Work, lessonIds: readonly string[]): Promise<Change[]> {
+  const { results } = await env.DB.prepare(
     `SELECT l.id,l.event_id AS eventId,l.occurrence_at AS occurrenceAt,
        s.starts_at AS startsAt,s.ends_at AS endsAt
      FROM lessons l LEFT JOIN slots s ON s.lesson_id=l.id AND s.change_id=?1
-     WHERE l.series_id=?2 AND l.state='booked' AND (l.starts_at>=?3 OR s.lesson_id IS NOT NULL)
-     ORDER BY l.starts_at`,
+     WHERE l.id IN (SELECT value FROM json_each(?2)) ORDER BY l.starts_at`,
   )
-    .bind(work.jobId, seriesId, from)
+    .bind(jobId, JSON.stringify(lessonIds))
     .all<Change>();
   return results;
 }
@@ -188,36 +228,49 @@ async function endBefore(calendar: Writer, eventId: string, from: number): Promi
     await calendar.change(eventId, { recurrence });
 }
 
-async function endOld(calendar: Writer, changes: readonly Change[], from: number): Promise<void> {
+async function endOld(work: Work, changes: readonly Change[], from: number): Promise<void> {
+  const { calendar, progress } = work;
   const ending = (change: Change) => change.occurrenceAt !== null && change.occurrenceAt >= from;
-  for (const eventId of new Set(
-    changes.filter((change) => ending(change)).map((change) => change.eventId),
-  )) {
-    // oxlint-disable-next-line no-await-in-loop -- one at a time, to stay within Google's limits
-    await endBefore(calendar, eventId, from);
-  }
+  const repeating = changes.filter((change) => ending(change)).map(({ eventId }) => eventId);
   // Events of their own, and dates from before the change that were moved behind it.
-  for (const change of changes.filter((entry) => !ending(entry))) {
-    // oxlint-disable-next-line no-await-in-loop -- one at a time, to stay within Google's limits
-    await calendar.cancel(eventOf(change));
+  const single = changes.filter((change) => !ending(change)).map((change) => eventOf(change));
+  for (const eventId of new Set([...repeating, ...single])) {
+    if (progress.ended.includes(eventId)) continue;
+    // One at a time, to stay within what Google allows.
+    // oxlint-disable-next-line no-await-in-loop
+    await (repeating.includes(eventId)
+      ? endBefore(calendar, eventId, from)
+      : calendar.cancel(eventId));
+    progress.ended.push(eventId);
   }
 }
 
 async function rest(work: Work, job: JobOf<"rest">): Promise<Outcome> {
-  const { env, jobId } = work;
-  const changes = await changesOf(work, job);
+  const { env, jobId, progress } = work;
+  if (progress.undo) {
+    await finishRemoving(work);
+    return null;
+  }
+  const changes = await changesOf(work, job.lessonIds ?? []);
   const placed = changes.flatMap((change) => {
     const place = newPlace(job.events, change.startsAt);
     return place ? [{ ...change, ...place }] : [];
   });
-  if (work.step !== "ending") {
+  if (progress.step !== "ending") {
     // Ending the old event would leave a lesson without one.
-    if (placed.length < changes.length) return null;
+    if (placed.length < changes.length) {
+      if (progress.step === "sent")
+        await removeAll(
+          work,
+          job.events.map(({ id }) => id),
+        );
+      return null;
+    }
     if (!(await createAll(work, job.events))) return null;
     // From here on the change can only go forward.
-    await work.mark("ending");
+    await work.remember({ step: "ending" });
   }
-  await endOld(work.calendar, changes, job.from);
+  await endOld(work, changes, job.from);
   const lessons = JSON.stringify(placed);
   return [
     env.DB.prepare(

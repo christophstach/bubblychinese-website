@@ -18,8 +18,14 @@ export interface GoogleRequest {
   body: string;
 }
 // A status answers without doing anything. The lost ones never answer, before or after doing it.
+// One that is lost and late takes effect only when it lands.
 // With "none" that call works, so that a later one can go wrong.
-export type Mishap = { status: number; reason?: string } | "lost-before" | "lost-after" | "none";
+export type Mishap =
+  | { status: number; reason?: string }
+  | "lost-before"
+  | "lost-after"
+  | "lost-late"
+  | "none";
 
 interface Stored {
   event: GoogleEvent;
@@ -126,7 +132,11 @@ export class SimulatedCalendar {
   // Events per page at most, whatever the request asks for.
   pageSize = 250;
 
+  // Called with every request, so that a test can let time pass.
+  arrived: () => void = () => {};
+
   private readonly now: () => number;
+  private readonly late: GoogleRequest[] = [];
   private readonly events = new Map<string, Map<string, Stored>>();
   private readonly codes = new Map<string, { redirect: string; scope: string }>();
   private readonly refreshTokens = new Set<string>();
@@ -141,6 +151,11 @@ export class SimulatedCalendar {
   // Lets the next call go wrong. Several of these happen one after another.
   failNext(mishap: Mishap, at: "calendar" | "token" = "calendar"): void {
     this.mishaps[at].push(mishap);
+  }
+
+  // Lets late requests take effect.
+  land(): void {
+    for (const request of this.late.splice(0)) this.calendar(request);
   }
 
   // Ends the connection, as Google does when its owner removes the access.
@@ -180,9 +195,11 @@ export class SimulatedCalendar {
       return null;
     if (!token && !request.url.startsWith(API)) return null;
     this.requests.push(request);
+    this.arrived();
     const mishap = this.mishaps[token ? "token" : "calendar"].shift();
     if (typeof mishap === "object") return failed(mishap.status, mishap.reason);
-    if (mishap === "lost-before") throw lost();
+    if (mishap === "lost-late") this.late.push(request);
+    if (mishap === "lost-before" || mishap === "lost-late") throw lost();
     const response = token ? this.tokens(request) : this.calendar(request);
     if (mishap === "lost-after") throw lost();
     return response;
@@ -237,7 +254,18 @@ export class SimulatedCalendar {
       return new Response(null, { status: 204 });
     }
     this.put({ ...event, ...change(), id }, calendarId);
+    this.dropMoved(id, calendarId);
     return Response.json(this.read(id, calendarId));
+  }
+
+  // Dates that were moved individually go too when their original date is no longer part of the event.
+  private dropMoved(id: string, calendarId: string): void {
+    const master = this.read(id, calendarId);
+    if (!master?.recurrence) return;
+    const left = new Set(instances(master).map((date) => date.id));
+    for (const { event } of this.events.get(calendarId)?.values() ?? [])
+      if (event.recurringEventId === id && !left.has(event.id))
+        this.put({ ...event, status: "cancelled" }, calendarId);
   }
 
   private owns(calendarId: string): boolean {

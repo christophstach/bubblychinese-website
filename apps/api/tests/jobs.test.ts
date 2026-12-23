@@ -335,6 +335,9 @@ test("a write is tried again after 1, 2, 4 and 7 minutes and given up after 15",
   }
   expect(await c.states()).toEqual({ a: "holding" });
   c.google.requests.length = 0;
+  // The last write was just sent and could still arrive.
+  await c.minutes(1);
+  expect(c.calls()).toEqual([]);
   await c.minutes(1);
   // By now a new event would come too late. Google only has to say that there is none.
   expect(c.calls()).toEqual(["GET ea"]);
@@ -342,6 +345,47 @@ test("a write is tried again after 1, 2, 4 and 7 minutes and given up after 15",
   expect(await c.slots()).toEqual([]);
   expect(await c.balance()).toBe(30);
   expect(await c.concerns()).toEqual([["failed-booking", "a"]]);
+});
+
+test("a booking that reaches Google late still counts", async () => {
+  const c = await calendar();
+  await c.book({ a: NOW + 2 * MINUTE });
+  c.f.advance(MINUTE);
+  c.google.failNext("lost-late");
+  await runJob(c.f.env, "job");
+  // The lesson starts, but the event may still be on its way.
+  await c.minutes(1);
+  expect(await c.states()).toEqual({ a: "holding" });
+  c.google.land();
+  await c.minutes(1);
+  expect(await c.states()).toEqual({ a: "booked" });
+  expect(await c.concerns()).toEqual([]);
+});
+
+test("a refused repetition waits for the first write, which can be late", async () => {
+  const c = await calendar();
+  await c.book({ a: TUESDAY });
+  c.google.failNext("lost-late");
+  await runJob(c.f.env, "job");
+  c.google.failNext("none");
+  c.google.failNext(NO);
+  await c.minutes(1);
+  expect(await c.states()).toEqual({ a: "holding" });
+  c.google.land();
+  await c.minutes(1);
+  expect(await c.states()).toEqual({ a: "booked" });
+});
+
+test("while a later event may be on its way, a failed booking isn't released", async () => {
+  const c = await calendar();
+  await c.book({ a: TUESDAY, b: TUESDAY + DAY });
+  c.google.failNext("lost-after");
+  await runJob(c.f.env, "job");
+  c.google.put(event("ea", TUESDAY, { status: "cancelled" }));
+  await c.minutes(1);
+  expect(await c.states()).toEqual({ a: "holding", b: "holding" });
+  await c.minutes(1);
+  expect(await c.states()).toEqual({ a: "failed", b: "failed" });
 });
 
 test("retries end when the lesson starts, if that is sooner", async () => {
@@ -512,6 +556,20 @@ test("a move that Google never got ends at the old time, an unclear one holds bo
   expect(c.calls()).toEqual(["GET ea"]);
   expect(await c.slots()).toEqual([["a", TUESDAY]]);
   expect(await c.concerns()).toEqual([["failed-move", "a"]]);
+});
+
+test("a move that reaches Google late still counts", async () => {
+  const c = await moving();
+  c.f.advance(14 * MINUTE);
+  c.google.failNext("none");
+  c.google.failNext("lost-late");
+  await runJob(c.f.env, "job");
+  await c.minutes(1);
+  expect(await c.slots()).toHaveLength(2);
+  c.google.land();
+  await c.minutes(1);
+  expect(await c.slots()).toEqual([["a", c.later]]);
+  expect(await c.startsAt()).toBe(c.later);
 });
 
 test("a cancelled lesson frees its time only after Google confirms", async () => {
@@ -697,6 +755,97 @@ test("a change to the rest without a time for every lesson changes nothing", asy
   expect(await c.slots()).toHaveLength(3);
 });
 
+// A booking of its own in the same series, confirmed while a change to the rest is under way.
+const extra = (c: Awaited<ReturnType<typeof rest>>) => {
+  const startsAt = c.dates[2] + 5 * DAY;
+  c.google.put(event("own", startsAt));
+  return c.f.db.batch(
+    c.lesson("d", startsAt, { eventId: "own", seriesId: "series", state: "booked" }),
+  );
+};
+
+test.each([
+  ["before", ["none", "lost-after"]],
+  ["while", ["none", "none", "none", "lost-after"]],
+] as const)("a lesson booked %s the old event ends stays out of the change", async (_, mishaps) => {
+  const c = await rest();
+  await c.queue("job", c.change, heldBy(c));
+  for (const mishap of mishaps) c.google.failNext(mishap);
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  await extra(c);
+  await c.minutes(1);
+  expect(await c.job()).toMatchObject({ state: "done" });
+  expect(c.google.read("own")).not.toHaveProperty("status");
+  expect(
+    await c.rows("SELECT event_id,state FROM lessons WHERE id IN ('b','d') ORDER BY id"),
+  ).toEqual([
+    { event_id: "new", state: "booked" },
+    { event_id: "own", state: "booked" },
+  ]);
+  expect(await c.slots()).toHaveLength(4);
+});
+
+test("a change that fails after its first events were sent removes them", async () => {
+  const c = await rest();
+  await c.queue("job", c.change, heldBy(c));
+  c.google.failNext("none");
+  c.google.failNext("lost-after");
+  await runJob(c.f.env, "job");
+  await c.f.db.prepare("DELETE FROM slots WHERE lesson_id='c' AND change_id='job'").run();
+  await c.minutes(2);
+  expect(await c.job()).toMatchObject({ state: "failed" });
+  expect(c.google.read("new")).toMatchObject({ status: "cancelled" });
+  expect(c.google.read("extra")).toMatchObject({ status: "cancelled" });
+  expect(c.google.read("old")).toEqual(weekly("old", TUESDAY, 3));
+});
+
+// b was moved from its Tuesday to before the change, which starts with that Tuesday.
+async function movedAhead() {
+  const c = await rest();
+  const [first, second] = c.dates;
+  await c.f.db.batch([
+    c.f.db.prepare("DELETE FROM slots WHERE lesson_id='b'"),
+    c.f.db
+      .prepare("UPDATE lessons SET starts_at=?1,ends_at=?2 WHERE id='b'")
+      .bind(first + DAY, first + DAY + LENGTH),
+    c.holdSlot("b", at(first + DAY), "series", null),
+  ]);
+  c.google.put(event(instanceId("old", second), first + DAY, { recurringEventId: "old" }));
+  return c;
+}
+
+test("a lesson moved ahead of the change needs a new time too", async () => {
+  const c = await movedAhead();
+  await c.queue("job", c.change, heldBy(c).slice(1));
+  expect(await runJob(c.f.env, "job")).toBe("failed");
+  expect(c.calls()).toEqual([]);
+  await c.queue("again", c.change, [
+    c.holdSlot("b", at(c.starts.b), "series", "again"),
+    c.holdSlot("c", at(c.starts.c), "series", "again"),
+  ]);
+  expect(await runJob(c.f.env, "again")).toBe("done");
+  expect(await c.slots()).toEqual([
+    ["a", c.dates[0]],
+    ["b", c.starts.b],
+    ["c", c.starts.c],
+  ]);
+});
+
+test("a past lesson that was moved ahead of the change stays as it is", async () => {
+  const c = await movedAhead();
+  c.f.advance(c.dates[0] + 2 * DAY - NOW);
+  const before = await c.rows("SELECT * FROM lessons WHERE id='b'");
+  await c.queue(
+    "job",
+    { kind: "rest", seriesId: "series", from: c.dates[1], events: [event("extra", c.starts.c)] },
+    heldBy(c).slice(1),
+  );
+  expect(await runJob(c.f.env, "job")).toBe("done");
+  // Google drops it together with its original date.
+  expect(c.google.read(instanceId("old", c.dates[1]))).toMatchObject({ status: "cancelled" });
+  expect(await c.rows("SELECT * FROM lessons WHERE id='b'")).toEqual(before);
+});
+
 test("old events of their own and dates moved past the change are cancelled one by one", async () => {
   const c = await calendar();
   const next = TUESDAY + WEEK;
@@ -835,6 +984,114 @@ test("removing many events continues where the allowance ended", async () => {
   await c.minutes(0);
   expect(await c.job()).toMatchObject({ state: "failed" });
   expect(await c.balance()).toBe(30);
+});
+
+const many = (count: number, prefix = "l", from = TUESDAY) =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [prefix + index, from + index * DAY]),
+  );
+
+test("a slow Google finishes a long job bit by bit and lets others have their turn", async () => {
+  const c = await calendar();
+  await c.book(many(24));
+  c.f.advance(1);
+  await c.book({ x: TUESDAY + 30 * DAY }, "other");
+  // Each request takes seven seconds, so a run has time for nine.
+  c.google.arrived = () => {
+    c.f.advance(7000);
+  };
+  await runDueJobs(c.f.env);
+  expect(await c.job()).toMatchObject({ state: "queued" });
+  await runDueJobs(c.f.env);
+  expect(await c.job("other")).toMatchObject({ state: "done" });
+  for (let count = 0; count < 4; count += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one run after another
+    await runDueJobs(c.f.env);
+  }
+  expect(await c.job()).toMatchObject({ state: "done" });
+  // A run that starts over would look up everything again.
+  const lookups = c.calls().filter((call) => call.startsWith("GET"));
+  expect(lookups.length).toBeLessThanOrEqual(24);
+  expect(c.calls().filter((call) => call === "POST")).toHaveLength(25);
+  expect(await c.concerns()).toEqual([]);
+});
+
+test("after the deadline a job that is still under way shows in Ines's list", async () => {
+  const c = await calendar();
+  await c.book(many(24));
+  // The last event is refused, and Google gets slow while the others are removed.
+  for (let count = 0; count < 23; count += 1) c.google.failNext("none");
+  c.google.failNext(NO);
+  c.google.arrived = () => {
+    c.f.advance(1000);
+  };
+  await runJob(c.f.env, "job");
+  c.google.arrived = () => {
+    c.f.advance(20_000);
+  };
+  await c.minutes(15);
+  expect(await c.job()).toMatchObject({ state: "unclear" });
+  expect(await c.concerns()).toEqual([["unclear-event", "l0"]]);
+  expect(await c.slots()).toHaveLength(24);
+  // It goes on at once, not only after a quarter of an hour.
+  c.google.arrived = () => {};
+  await runDueJobs(c.f.env);
+  expect(await c.job()).toMatchObject({ state: "failed" });
+  expect(await c.concerns()).toEqual([["failed-booking", "l0"]]);
+});
+
+test("a job that breaks every time goes behind the others", async () => {
+  const c = await calendar();
+  for (const [id, startsAt] of Object.entries(many(3, "bad"))) {
+    // oxlint-disable-next-line no-await-in-loop -- they must be the oldest
+    await c.book({ [id]: startsAt }, id);
+  }
+  await c.f.db.prepare("UPDATE calendar_jobs SET payload='broken'").run();
+  await runDueJobs(c.f.env);
+  c.f.advance(MINUTE);
+  await c.book({ x: TUESDAY + 30 * DAY }, "other");
+  await c.minutes(1);
+  expect(await c.job("other")).toMatchObject({ state: "done" });
+});
+
+test("a problem stays listed until every job behind it is settled", async () => {
+  const c = await calendar();
+  await c.f.db.batch(c.lesson("a", TUESDAY, { state: "booked" }));
+  await c.queue("zoom", { kind: "zoom", eventId: "ea" });
+  expect(await runJob(c.f.env, "zoom")).toBe("failed");
+  c.google.put(event("ea", TUESDAY));
+  // A move with an unclear end, on the same lesson.
+  await c.queue("job", { kind: "move", lessonId: "a", from: at(TUESDAY), to: at(TUESDAY + DAY) }, [
+    c.holdSlot("a", at(TUESDAY + DAY), null, null),
+  ]);
+  c.google.failNext("none");
+  c.google.failNext("lost-after");
+  await runJob(c.f.env, "job");
+  c.google.failNext(DOWN);
+  await c.minutes(15);
+  expect(await c.job()).toMatchObject({ state: "unclear" });
+  await c.minutes(15);
+  expect(await c.job()).toMatchObject({ state: "done" });
+  expect(await c.concerns()).toEqual([["unclear-event", "a"]]);
+  await c.queue("link", { kind: "zoom", eventId: "ea" });
+  expect(await runJob(c.f.env, "link")).toBe("done");
+  expect(await c.concerns()).toEqual([]);
+});
+
+test("a new link leaves another unclear end listed, and closes its own on a later date", async () => {
+  const c = await series();
+  await c.queue("zoom", { kind: "zoom", eventId: "old" });
+  c.google.failNext(NO);
+  await runJob(c.f.env, "zoom");
+  c.google.failNext(NO);
+  await c.queue("cancel", { kind: "cancel", lessonId: "c" });
+  await runJob(c.f.env, "cancel");
+  expect(await c.concerns()).toHaveLength(2);
+  // The first lesson is over, so the next job stands for the second one.
+  c.f.advance(TUESDAY + DAY - NOW);
+  await c.queue("link", { kind: "zoom", eventId: "old" });
+  expect(await runJob(c.f.env, "link")).toBe("done");
+  expect(await c.concerns()).toEqual([["unclear-event", "c"]]);
 });
 
 test("the schedule runs jobs, and their failure stops neither mail nor cleanup", async () => {

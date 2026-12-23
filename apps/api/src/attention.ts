@@ -24,13 +24,21 @@ export const raise = (
      ON CONFLICT DO NOTHING`,
   ).bind(crypto.randomUUID(), kind, lessonId, details, env.now());
 
-// Takes it off the list once it has settled itself.
-export const settled = (
+// Closes the entry about an unclear event of this lesson, or of all lessons in the event whose Zoom
+// link was just written. It stays open while another job of the lesson is unclear, or its link was
+// refused and no later one was written.
+export const settleUnclear = (
   env: ApiEnv,
-  kind: AttentionKind,
   lessonId: string | null,
+  zoomEventId: string | null,
 ): D1PreparedStatement =>
   env.DB.prepare(
-    `UPDATE attention SET resolved_at=?
-     WHERE kind=? AND coalesce(lesson_id,'')=coalesce(?,'') AND resolved_at IS NULL`,
-  ).bind(env.now(), kind, lessonId);
+    `UPDATE attention SET resolved_at=?1
+     WHERE kind='unclear-event' AND resolved_at IS NULL
+       AND (lesson_id IS ?2 OR lesson_id IN (SELECT id FROM lessons WHERE event_id=?3))
+       AND NOT EXISTS (SELECT 1 FROM calendar_jobs j WHERE j.lesson_id IS attention.lesson_id
+         AND (j.state='unclear' OR (j.kind='zoom' AND j.state='failed' AND NOT EXISTS (
+           SELECT 1 FROM calendar_jobs later JOIN lessons a ON a.id=later.lesson_id
+             JOIN lessons b ON b.id=j.lesson_id AND b.event_id=a.event_id
+           WHERE later.kind='zoom' AND later.state='done' AND later.rowid>j.rowid))))`,
+  ).bind(env.now(), lessonId, zoomEventId);
