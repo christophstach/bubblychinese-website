@@ -167,6 +167,14 @@ Weekly hours, days off, Zoom link, which calendar, minimum notice, and her Googl
 
 Ines can change each one in settings: 24 hours minimum notice, booking up to 16 weeks ahead so the 24-lesson package fits, and a 24-hour cancellation window. Start times are offered every five minutes, as in the platform design, grouped by hour.
 
+## Settled after review
+
+These three are the author's calls, open to correction.
+
+- **Failed bookings.** The private link is shown while a booking is still being confirmed, and that page always shows the current state. The platform gives up after 15 minutes, or at the lesson's start if that comes sooner. It then releases the slot and lessons and gives Ines a task with the person's address and a message to copy. A move that fails keeps the old time and creates the same task. If Google can't confirm whether an event exists, the slot stays blocked and Ines sees it as a calendar problem.
+- **Ines booking for students.** She can go outside her hours, notice and horizon, and over a personal appointment, after a warning. She can book without an available lesson, which is then marked as outstanding. The 15-minute gap between two lessons always applies.
+- **Changed settings.** A new Zoom link is written to all upcoming lessons, and students get Google's update. The calendar or Google account can't be changed while lessons are upcoming. Reconnecting the same account always works.
+
 ## Left to the builder
 
 File names, endpoints, indexes, the form of the overlap check, how far to split Google requests, retry timing and the design of the time picker within existing components.
