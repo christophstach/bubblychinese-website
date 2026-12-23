@@ -350,6 +350,19 @@ Only after the staging checklist passed.
 - [ ] **Step 5:** Update `AGENTS.md` for the new modules, routes, settings and booking rules. Add the launch order to the checklist: Ines closes Calendly bookings, enters lessons not yet booked as opening balances, marks used calls and trials, then the production deployment follows with the user's yes.
 - [ ] **Step 6:** Run `pnpm check && pnpm test:identity`. Commit `Replace Calendly with the academy's own booking`.
 
+## Calendar findings
+
+Checked on 23 December 2026 against a real Google calendar.
+
+- A weekly event with its own ID, one `EXDATE` and a guest works. The skipped date is missing, and 10:00 stays 10:00 across 28 March 2027.
+- An instance ID is `<eventId>_<original start as YYYYMMDDTHHMMSSZ>`. It works for changing and deleting without reading first, and stays the same after a move.
+- Creating the same ID again answers 409, also after the event was deleted. Cancelling twice answers 410. Reading a cancelled date answers 200 with the status `cancelled`.
+- Ending the old event with `UNTIL` also removes later dates that were moved individually before. Replacement dates with their own event stay and must be cancelled separately.
+- Free/busy works for 60 and 90 days. 112 days answer 400, "The requested time range is too long". Queries stay split into 60-day parts.
+- `updatedMin` works together with `singleEvents`, `showDeleted`, `timeMin` and `timeMax`, and also returns cancelled dates.
+- While the Google project is in **Testing**, the connection ends after seven days.
+- Still open: how invitations arrive at an address outside Google. The staging checklist covers it.
+
 ## Needed before the end
 
 - From the user, for Task 1: Google test account, Google Cloud project and an address outside Google.
