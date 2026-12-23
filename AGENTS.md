@@ -12,13 +12,14 @@ pnpm dev                      # Start Alchemy local dev (workerd + Vite HMR via 
 pnpm dev:web                  # Start standalone @bubblychinese/web Vite dev server
 pnpm build                    # Build apps/web, apps/members, apps/admin and apps/api (Vite 8 -> apps/*/dist/)
 pnpm lint                     # oxlint --deny-warnings (zero warnings allowed)
+pnpm lint:design              # designmd lint --format markdown DESIGN.md (@google/design.md)
 pnpm format                   # oxfmt --write .
 pnpm format:check             # oxfmt --check .
 pnpm typecheck                # Check all workspaces, then scripts/tsconfig.json (patched tsc)
 pnpm test                     # pnpm -r --if-present test (vitest run: SSR/a11y + jsdom DOM tests)
 pnpm generate:social          # Regenerate assets/social/, OG JPEGs and favicon.ico with sharp and Chrome
 pnpm test:identity            # Account journeys in a real browser against the built Workers. Run pnpm build first
-pnpm check                    # Full CI gate: format:check && lint && typecheck && test && build
+pnpm check                    # Full CI gate: format:check && lint && lint:design && typecheck && test && build
 ```
 
 For social assets, set `CHROME_BIN` if Chrome is outside `/usr/bin/google-chrome`. Generation is separate from `pnpm check`.
@@ -45,6 +46,7 @@ Workspaces (`pnpm-workspace.yaml`): `apps/*`, `packages/*`, `infra`, `tests/*`.
 
 | Path                                   | Responsibility                                                                                                                                                                                                                                                                  |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DESIGN.md`                            | Project-wide visual design system specification (tokens, typography, layout, elevation, shapes, motion, voice, components, do's & don'ts), validated by `@google/design.md`                                                                                                     |
 | `apps/web/src/data/content.ts`         | Shared site content: `SITE_META`, `INES_PROFILE`, `HOME_PATHWAYS`, `CLASS_TOPICS`, `APP_MENTION`, `PRICING_TIERS`, `TESTIMONIALS`, `FAQS`                                                                                                                                       |
 | `apps/web/src/routes/`                 | File-based TanStack Router routes: `__root.tsx`, `index.tsx`, `classes.tsx`, `pricing.tsx`, `about.tsx`, `buy.$id.tsx` (orders a package, not indexed), `imprint.tsx`, `privacy.tsx`                                                                                            |
 | `apps/web/src/routeTree.gen.ts`        | Auto-generated route tree — **never hand-edit**                                                                                                                                                                                                                                 |
@@ -117,5 +119,5 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 
 ## CI/CD
 
-- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `typecheck`, `test`, `build` and `test:identity` on Node 24 for PRs and pushes to `main`.
-- **Deploy (`.github/workflows/deploy.yml`):** Any repository branch can deploy manually to `staging` (the default). Use `staging_branch` from the `main` workflow for older branches. The workflow runs its own checks on Node 24, verifies the Cloudflare account, computes stage URLs (including the `STAGING_SITE_URL` override), and runs `alchemy deploy --stage` (which builds and deploys `apps/web` via `Cloudflare.Website.Vite`). Pushes to `main` deploy `staging` automatically except changes confined to the deploy workflow, `AGENTS.md` and `infra/README.md`. Production requires a manual dispatch from `main` without a branch override.
+- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `lint:design`, `typecheck`, `test`, `build` and `test:identity` on Node 24 for PRs and pushes to `main`.
+- **Deploy (`.github/workflows/deploy.yml`):** Any repository branch can deploy manually to `staging` (the default). Use `staging_branch` from the `main` workflow for older branches. The workflow runs its own checks on Node 24, verifies the Cloudflare account, computes stage URLs (including the `STAGING_SITE_URL` override), and runs `alchemy deploy --stage` (which builds and deploys `apps/web` via `Cloudflare.Website.Vite`). Pushes to `main` deploy `staging` automatically except changes confined to the deploy workflow, `AGENTS.md`, `DESIGN.md` and `infra/README.md`. Production requires a manual dispatch from `main` without a branch override.
