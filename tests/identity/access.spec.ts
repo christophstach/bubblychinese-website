@@ -64,7 +64,7 @@ test("Ines and her students stay apart", async ({ open }) => {
   await expect(intruder.getByRole("alert")).toContainText("doesn’t have access");
 
   // Suspending Tom ends his session and leaves Ana's alone.
-  await ines.goto(ORIGINS.admin + "/");
+  await ines.goto(ORIGINS.admin + "/students");
   await ines.getByRole("link", { name: "Tom Weber" }).click();
   await button(ines, "Suspend access…").click();
   await ines.getByLabel("Reason, for your records").fill("Paused lessons");

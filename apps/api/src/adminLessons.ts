@@ -18,11 +18,14 @@ import { despite, openAcademy, requireAccepted, warningsAt } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import {
   LESSON_FIELDS,
+  lessonRow,
   NOTHING_OPEN,
   reserveLesson,
   shown,
   singleStart,
+  timesFor,
   type LessonRow,
+  type TimesQuery,
 } from "./lessons";
 import { replaySafe } from "./operations";
 import { choosePackage, packagesOn } from "./packages";
@@ -101,19 +104,29 @@ export async function adminLesson(env: ApiEnv, actor: Me, id: string): Promise<A
 export async function lessonsBetween(
   env: ApiEnv,
   actor: Me,
-  { from, to }: Range,
+  { from, to, student }: Range & { student?: string },
 ): Promise<LessonsShown> {
   requireAdmin(actor);
   if (from > to) throw new Failure("Validation");
   const [{ results }, shared] = await Promise.all([
     env.DB.prepare(
-      SELECT + " WHERE l.starts_at BETWEEN ? AND ? ORDER BY l.starts_at,l.rowid LIMIT ?",
+      `${SELECT} WHERE l.starts_at BETWEEN ?1 AND ?2 ${student === undefined ? "" : "AND l.student_id=?4"}
+       ORDER BY l.starts_at,l.rowid LIMIT ?3`,
     )
-      .bind(from, to, LISTED + 1)
+      .bind(from, to, LISTED + 1, ...(student === undefined ? [] : [student]))
       .all<AdminRow>(),
     readShared(env),
   ]);
   return cut(results, LISTED, (row) => present(env, row, shared));
+}
+
+export async function adminTimes(
+  env: ApiEnv,
+  actor: Me,
+  { moving, ...range }: TimesQuery,
+): Promise<Range[]> {
+  requireAdmin(actor);
+  return timesFor(env, range, moving === undefined ? null : await lessonRow(env, moving));
 }
 
 interface AttentionRow extends Pick<Attention, "id" | "kind" | "details" | "seenAt"> {

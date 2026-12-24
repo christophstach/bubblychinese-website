@@ -125,3 +125,30 @@ test("removing hours and special days takes the right ones", async () => {
     exceptions: [{ day: "2027-03-01", hours: [] }],
   });
 });
+
+const remove = (name: string | RegExp) => {
+  const button = screen.getByRole("button", { name });
+  button.focus();
+  fireEvent.click(button);
+  flush();
+};
+test("removing hours or a special day moves the focus to what is next", async () => {
+  render(() => <HoursForm />);
+  const monday = await screen.findByRole("group", { name: "Monday" });
+  const add = within(monday).getByRole("button", { name: /Add hours/u });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  await rows("From", 2);
+  remove("Remove Monday hours 1");
+  expect(group("Monday").getByLabelText("From")).toHaveFocus();
+  remove("Remove Monday hours 1");
+  expect(add).toHaveFocus();
+  const addDay = screen.getByRole("button", { name: "Add a day" });
+  fireEvent.click(addDay);
+  fireEvent.click(addDay);
+  flush();
+  remove("Remove special day 2");
+  expect(screen.getByLabelText("Date")).toHaveFocus();
+  remove("Remove special day 1");
+  expect(addDay).toHaveFocus();
+});

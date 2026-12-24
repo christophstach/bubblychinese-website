@@ -257,7 +257,7 @@
   .bc-portal-nav {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-5);
+    gap: 0 var(--space-5);
   }
 
   .bc-portal-nav a,
@@ -364,6 +364,16 @@
     overflow-wrap: anywhere;
   }
 
+  .bc-portal-facts a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-portal-facts__text {
+    white-space: pre-line;
+  }
+
   .bc-portal-actions {
     display: flex;
     flex-wrap: wrap;
@@ -377,6 +387,11 @@
     padding: var(--space-5);
     border-radius: 0.75rem;
     background-color: var(--color-mango-soft);
+  }
+
+  /* Long email addresses */
+  .bc-link-box .bc-field__label {
+    overflow-wrap: anywhere;
   }
 
   .bc-link-box > output:empty {
@@ -468,6 +483,18 @@
     letter-spacing: normal;
   }
 
+  .bc-lesson-list h3 a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-lesson-list h3 a span {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 1.125rem;
+  }
+
   .bc-lesson-list__state {
     display: flex;
     flex-wrap: wrap;
@@ -505,6 +532,84 @@
     padding: var(--space-4);
     border-radius: 0.75rem;
     background-color: var(--color-cream-muted);
+  }
+
+  fieldset.bc-booking {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  /* Asks once before something happens. */
+  .bc-confirm {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-5);
+    border: 0;
+    border-radius: 0.75rem;
+    background-color: var(--color-mango-soft);
+  }
+
+  .bc-confirm__title {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .bc-confirm ul {
+    display: grid;
+    gap: var(--space-2);
+    list-style: disc;
+    padding-left: var(--space-5);
+  }
+
+  /* Beside its words, a tick says which result a lesson has. */
+  .bc-mark[aria-pressed="true"] {
+    border-color: var(--color-ink);
+    background-color: var(--color-mango-soft);
+  }
+
+  .bc-mark[aria-pressed="true"]::before {
+    content: "✓" / "";
+  }
+
+  .bc-lesson-actions {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .bc-attention h3 + div a {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-attention__email {
+    color: var(--color-ink-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .bc-attention__question {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .bc-attention__answer {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+
+  .bc-today__empty {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: start;
   }
 
   .bc-nowrap {

@@ -55,20 +55,3 @@ export function OrderList() {
     </>
   );
 }
-
-// Without email, this is how Ines notices a new order.
-export function WaitingOrders() {
-  const orders = createPrivate(adminClient.orders);
-  const waiting = () => orders.value()?.filter((order) => order.state === "pending").length ?? 0;
-  return (
-    <Show when={waiting() > 0}>
-      <p class="bc-portal-form__links">
-        <a id="students-orders" href="/orders">
-          {waiting() === 1
-            ? "1 order is waiting for payment"
-            : waiting() + " orders are waiting for payment"}
-        </a>
-      </p>
-    </Show>
-  );
-}

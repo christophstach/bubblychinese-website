@@ -16,15 +16,18 @@ export const isSettling = ({ state, changing }: Lesson): boolean =>
 export const isUpcoming = ({ state, endsAt }: Lesson, now: number): boolean =>
   (state === "holding" || state === "booked") && endsAt > now;
 
-// Lessons that reload when the tab returns, and by themselves while one of them is settling: less
-// often after two minutes, and no more after 20.
-export function createLessons(load: (signal: AbortSignal) => Promise<Result<Lesson[]>>) {
-  const lessons = createPrivate(load);
+interface Source {
+  reload: () => Promise<boolean>;
+  status: () => string;
+}
+// Reads the source again when the tab returns, and by itself while one of the lessons is settling:
+// less often after two minutes, and no more after 20.
+export function createWatch(source: Source, lessons: () => readonly Lesson[]) {
   const [paused, setPaused] = createSignal(false);
   const [round, setRound] = createSignal(0);
   // What is settling, as text, so that an equal answer starts nothing.
   const settling = createMemo(() =>
-    (lessons.value() ?? [])
+    lessons()
       .filter((lesson) => isSettling(lesson))
       .map(({ id, changing }) => id + " " + (changing ?? "book"))
       .toSorted()
@@ -51,7 +54,7 @@ export function createLessons(load: (signal: AbortSignal) => Promise<Result<Less
           return;
         }
         timer = setTimeout(() => {
-          void lessons.reload().then(() => {
+          void source.reload().then(() => {
             if (!left) next();
           });
         }, delayAfter(waited));
@@ -64,7 +67,7 @@ export function createLessons(load: (signal: AbortSignal) => Promise<Result<Less
     },
   );
   const look = () => {
-    if (lessons.status() === "ready") void lessons.reload();
+    if (source.status() === "ready") void source.reload();
   };
   onSettled(() => {
     window.addEventListener("focus", look);
@@ -73,20 +76,30 @@ export function createLessons(load: (signal: AbortSignal) => Promise<Result<Less
     };
   });
   return {
-    ...lessons,
     // Whether it has stopped reloading although something is still settling.
     paused,
     resume: () => {
       known = new Set();
       setRound((count) => count + 1);
-      void lessons.reload();
+      void source.reload();
     },
+  };
+}
+export type Watch = ReturnType<typeof createWatch>;
+
+export function createLessons<T extends Lesson>(
+  load: (signal: AbortSignal) => Promise<Result<T[]>>,
+) {
+  const lessons = createPrivate(load);
+  return {
+    ...lessons,
+    ...createWatch(lessons, () => lessons.value() ?? []),
     byId: (id: string) => lessons.value()?.find((lesson) => lesson.id === id),
     // Shows a lesson as an answer gave it, before the list is read again.
-    update: (lesson: Lesson) => {
+    update: (lesson: T) => {
       const others = (lessons.value() ?? []).filter(({ id }) => id !== lesson.id);
       lessons.put([...others, lesson]);
     },
   };
 }
-export type Lessons = ReturnType<typeof createLessons>;
+export type Lessons = ReturnType<typeof createLessons<Lesson>>;

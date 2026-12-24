@@ -1,0 +1,122 @@
+import type { AdminLesson } from "@bubblychinese/contracts";
+import {
+  createLessons,
+  createPrivate,
+  createTask,
+  LessonList,
+  LessonsPaused,
+  Notice,
+  Unavailable,
+} from "@bubblychinese/portal-ui";
+import { buttonClasses, dayAt, dayText } from "@bubblychinese/ui";
+import { createSignal, Show } from "solid-js";
+import { adminClient } from "../client";
+
+const WEEK_MS = 7 * 86_400_000;
+// How far the list reaches back and ahead at first.
+const [BACK, AHEAD] = [4 * WEEK_MS, 12 * WEEK_MS];
+
+interface LessonOverviewProps {
+  // Everyone's lessons if missing.
+  student?: { id: string; suspended: boolean };
+}
+export function LessonOverview(props: LessonOverviewProps) {
+  const opened = Date.now();
+  let range = { from: opened - BACK, to: opened + AHEAD };
+  const [shown, setShown] = createSignal(range);
+  const [problem, setProblem] = createSignal(false);
+  const lessons = createLessons<AdminLesson>((signal) =>
+    adminClient.lessons({ ...range, student: props.student?.id }, signal),
+  );
+  const settings = createPrivate(adminClient.settings);
+  const { busy, run } = createTask();
+  const [now] = createSignal(() => {
+    lessons.value();
+    return Date.now();
+  });
+  const loaded = () => {
+    const [list, known] = [lessons.value(), settings.value()];
+    return list && known ? { list, timezone: known.timezone } : undefined;
+  };
+  const reach = (from: number, to: number) =>
+    run(async () => {
+      setProblem(false);
+      const before = range;
+      range = { from: range.from - from, to: range.to + to };
+      if (await lessons.reload()) setShown(range);
+      else {
+        range = before;
+        setProblem(true);
+      }
+    });
+  const Reach = (button: { id: string; from: number; to: number; label: string }) => (
+    <button
+      id={button.id}
+      type="button"
+      class={buttonClasses({ variant: "secondary", size: "sm" })}
+      aria-disabled={busy() ? "true" : undefined}
+      onClick={() => void reach(button.from, button.to)}
+    >
+      {button.label}
+    </button>
+  );
+  const hrefToBook = () =>
+    "/lessons/new" + (props.student ? "?student=" + encodeURIComponent(props.student.id) : "");
+  return (
+    <Show
+      when={loaded()}
+      fallback={
+        <Unavailable
+          status={lessons.status() === "ready" ? settings.status() : lessons.status()}
+          retry={async () => {
+            await Promise.all([lessons.refresh(), settings.refresh()]);
+          }}
+        />
+      }
+    >
+      {(current) => (
+        <>
+          <LessonsPaused lessons={lessons} />
+          <Show
+            when={props.student?.suspended !== true}
+            fallback={<p>Restore access to book new lessons for this student.</p>}
+          >
+            <div class="bc-portal-actions">
+              <a id="lessons-new" href={hrefToBook()} class={buttonClasses({ size: "md" })}>
+                Book a lesson
+              </a>
+            </div>
+          </Show>
+          <LessonList
+            lessons={current().list}
+            timezone={current().timezone}
+            now={now()}
+            past="Not marked yet"
+            link={(lesson) => ({
+              href: "/lessons/" + encodeURIComponent(lesson.id),
+              name: props.student ? null : lesson.name,
+            })}
+          />
+          <div class="bc-lessons">
+            <output>
+              {busy()
+                ? "Loading…"
+                : "Showing lessons from " +
+                  dayText(dayAt(shown().from, current().timezone)) +
+                  " to " +
+                  dayText(dayAt(shown().to, current().timezone)) +
+                  "."}
+            </output>
+            <Show when={problem()}>
+              <Notice tone="problem">We couldn’t load more lessons. Please try again.</Notice>
+            </Show>
+            <div class="bc-portal-actions">
+              <Reach id="lessons-earlier" from={3 * BACK} to={0} label="Show earlier lessons" />
+              <Reach id="lessons-later" from={0} to={AHEAD} label="Show later lessons" />
+            </div>
+          </div>
+        </>
+      )}
+    </Show>
+  );
+}

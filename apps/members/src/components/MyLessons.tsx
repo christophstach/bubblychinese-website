@@ -1,20 +1,22 @@
 import type { Lesson } from "@bubblychinese/contracts";
 import {
+  ChangeNotice,
   createLessons,
   createPrivate,
   createRetryKey,
   createTask,
+  FocusNotice,
   isUpcoming,
   LessonList,
   LessonsPaused,
-  Notice,
   Unavailable,
+  type Change,
 } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import { buttonClasses, dayAt, dayText, detectTimezone, momentText } from "@bubblychinese/ui";
-import { createEffect, createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
+import { createEffect, createSignal, flush, Match, Show, Switch } from "solid-js";
 import { CancelForm } from "./CancelForm";
-import { ChangeNotice, type Change } from "./ChangeNotice";
+import { changeText } from "./changeText";
 import { MoveForm } from "./MoveForm";
 
 const ACTIONS = /^lesson-(?:move|cancel)-/u;
@@ -25,24 +27,11 @@ const focusLate = (id: string) => {
 const canChange = ({ state, changing, startsAt }: Lesson) =>
   state === "booked" && changing === null && startsAt > Date.now();
 
-function Changed() {
-  let box: HTMLDivElement | undefined;
-  onSettled(() => {
-    box?.focus();
-  });
-  return (
-    <div
-      tabindex={-1}
-      ref={(element) => {
-        box = element;
-      }}
-    >
-      <Notice tone="problem">
-        This lesson changed in the meantime. The list shows how it stands now.
-      </Notice>
-    </div>
-  );
-}
+const Changed = () => (
+  <FocusNotice tone="problem">
+    This lesson changed in the meantime. The list shows how it stands now.
+  </FocusNotice>
+);
 
 type Shown = { change: Change; timezone: string } | "changed";
 
@@ -158,8 +147,7 @@ export function MyLessons() {
               close(row.lesson, "cancel");
             }}
             onCancelled={(lesson) => {
-              const fromPackage = row.lesson.covered === "package";
-              finish({ kind: "cancel", lesson, fromPackage });
+              finish({ kind: "cancel", lesson });
             }}
           />
         </Match>
@@ -214,6 +202,7 @@ export function MyLessons() {
                 <Changed />
               ) : (
                 <ChangeNotice
+                  text={changeText}
                   change={entry.change}
                   lesson={lessons.byId(entry.change.lesson.id) ?? entry.change.lesson}
                   timezone={entry.timezone}

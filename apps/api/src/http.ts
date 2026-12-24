@@ -14,7 +14,7 @@ import {
   requireAdmin,
   searchContacts,
 } from "./directory";
-import { adminLesson, bookForStudent, lessonsBetween, today } from "./adminLessons";
+import { adminLesson, adminTimes, bookForStudent, lessonsBetween, today } from "./adminLessons";
 import { markLesson, settleLesson } from "./attendance";
 import { exchange } from "./attempts";
 import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
@@ -220,6 +220,7 @@ const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers)
     .handle("today", () => signedIn((env, me) => today(env, me)))
     .handle("lessons", ({ query }) => signedIn((env, me) => lessonsBetween(env, me, query)))
     .handle("lesson", ({ params }) => signedIn((env, me) => adminLesson(env, me, params.id)))
+    .handle("timesForAdmin", ({ query }) => signedIn((env, me) => adminTimes(env, me, query)))
     .handle("bookForStudent", ({ params, payload, headers }) =>
       signedIn((env, me) =>
         bookForStudent(env, me, params.id, payload, headers["idempotency-key"]),

@@ -215,10 +215,55 @@ function Option(props: OptionProps) {
   );
 }
 
-// A timezone, a day, an hour and a start. The id begins the IDs of all its controls.
-export function TimePicker(props: { id: string; choice: TimeChoice }) {
+interface TimezoneFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  // Offered in any case.
+  known: readonly string[];
+  hint: string;
+  onChoose: (timezone: string) => void;
+}
+export function TimezoneField(props: TimezoneFieldProps) {
+  const regions = createMemo(() => timezoneChoices(...props.known));
+  return (
+    <div class="bc-field">
+      <label for={props.id} class="bc-field__label">
+        {props.label}
+      </label>
+      <select
+        id={props.id}
+        class="bc-field__input"
+        aria-describedby={props.id + "-hint"}
+        onChange={(event) => {
+          props.onChoose(event.currentTarget.value);
+        }}
+      >
+        <For each={regions()}>
+          {({ region, zones }) => (
+            <optgroup label={region}>
+              <For each={zones}>
+                {({ id, name }) => (
+                  <option value={id} selected={id === props.value}>
+                    {name}
+                  </option>
+                )}
+              </For>
+            </optgroup>
+          )}
+        </For>
+      </select>
+      <p id={props.id + "-hint"} class="bc-field__hint">
+        {props.hint}
+      </p>
+    </div>
+  );
+}
+
+// A timezone, a day, an hour and a start. The id begins the IDs of all its controls. With a fixed
+// timezone, the page has to say which one it is.
+export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: boolean }) {
   const choice = () => props.choice;
-  const regions = createMemo(() => timezoneChoices(...choice().timezones));
   const firstMonth = () => monthOf(dayAt(Date.now(), choice().timezone()));
   const canGo = (months: number) => {
     const month = addMonths(choice().month(), months);
@@ -268,36 +313,18 @@ export function TimePicker(props: { id: string; choice: TimeChoice }) {
   );
   return (
     <div class="bc-picker">
-      <div class="bc-field">
-        <label for={props.id + "-timezone"} class="bc-field__label">
-          Timezone
-        </label>
-        <select
+      <Show when={!props.fixed}>
+        <TimezoneField
           id={props.id + "-timezone"}
-          class="bc-field__input"
-          aria-describedby={props.id + "-timezone-hint"}
-          onChange={(event) => {
-            choice().chooseTimezone(event.currentTarget.value);
+          label="Timezone"
+          value={choice().timezone()}
+          known={choice().timezones}
+          hint={"All times below are in " + timezoneText(choice().timezone()) + "."}
+          onChoose={(timezone) => {
+            choice().chooseTimezone(timezone);
           }}
-        >
-          <For each={regions()}>
-            {({ region, zones }) => (
-              <optgroup label={region}>
-                <For each={zones}>
-                  {({ id, name }) => (
-                    <option value={id} selected={id === choice().timezone()}>
-                      {name}
-                    </option>
-                  )}
-                </For>
-              </optgroup>
-            )}
-          </For>
-        </select>
-        <p id={props.id + "-timezone-hint"} class="bc-field__hint">
-          All times below are in {timezoneText(choice().timezone())}.
-        </p>
-      </div>
+        />
+      </Show>
       <fieldset
         class="bc-picker__group"
         aria-busy={choice().status() === "loading" ? "true" : undefined}

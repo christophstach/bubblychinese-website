@@ -1,9 +1,9 @@
 import { buttonClasses } from "@bubblychinese/ui";
 import { Show } from "solid-js";
-import type { Lessons } from "./lessons";
+import type { Watch } from "./lessons";
 
 // Shown once a page no longer looks for Google's answer by itself.
-export function LessonsPaused(props: { lessons: Lessons }) {
+export function LessonsPaused(props: { lessons: Watch }) {
   return (
     <Show when={props.lessons.paused()}>
       <div class="bc-lessons__paused">

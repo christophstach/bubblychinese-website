@@ -56,8 +56,9 @@ export const NOTHING_OPEN = `NOT EXISTS (SELECT 1 FROM calendar_jobs j
 export const freeUntil = ({ startsAt, cutoffHours }: LessonRow): number =>
   startsAt - cutoffHours * HOUR_MS;
 
-const coveredBy = ({ packageId, settlement }: LessonRow): Lesson["covered"] =>
-  packageId === null ? settlement : "package";
+// A failed booking keeps its package only as a record. Its lesson was given back.
+const coveredBy = ({ state, packageId, settlement }: LessonRow): Lesson["covered"] =>
+  state === "failed" ? null : packageId === null ? settlement : "package";
 
 // A lesson that was given back in time costs nothing, so nothing is owed for it. OUTSTANDING in
 // adminLessons.ts says the same for lists.
@@ -134,13 +135,23 @@ export async function myLessons(env: ApiEnv, actor: Me): Promise<Lesson[]> {
 export async function myTimes(
   env: ApiEnv,
   actor: Me,
-  { kind, from, to, moving }: Range & { kind: LessonKind; moving?: string },
+  { kind, from, to, moving }: TimesQuery,
 ): Promise<Range[]> {
   memberId(actor);
-  if (from > to || to - from > MAX_TIMES_MS) throw new Failure("Validation");
-  if (moving !== undefined && (await ownLesson(env, actor, moving)).kind !== kind)
+  const lesson = moving === undefined ? null : await ownLesson(env, actor, moving);
+  return timesFor(env, { kind, from, to }, lesson);
+}
+
+export type TimesQuery = Range & { kind: LessonKind; moving?: string };
+// For callers that have checked whose lesson moves.
+export function timesFor(
+  env: ApiEnv,
+  { kind, from, to }: Omit<TimesQuery, "moving">,
+  moving: LessonRow | null,
+): Promise<Range[]> {
+  if (from > to || to - from > MAX_TIMES_MS || (moving !== null && moving.kind !== kind))
     throw new Failure("Validation");
-  return freeTimes(env, kind, { from, to }, moving);
+  return freeTimes(env, kind, { from, to }, moving?.id);
 }
 
 export interface Student {

@@ -639,7 +639,7 @@ test("lessons show what is coming, then what was", async () => {
     "Attended",
     "Missed",
     "Past",
-    "Cancelled late",
+    "Cancelled and used up",
     "Couldn’t be confirmed",
   ]);
   expect(await violations(container)).toEqual([]);
@@ -1138,4 +1138,26 @@ test("a task that fails unexpectedly gives its button back", async () => {
   const next = vi.fn(() => Promise.resolve());
   await task.run(next);
   expect(next).toHaveBeenCalledOnce();
+});
+
+test("a session that ends during a booking leads to sign-in and nothing else", async () => {
+  const problems: unknown[] = [];
+  const note = (problem: unknown) => {
+    problems.push(problem);
+  };
+  process.on("unhandledRejection", note);
+  vi.spyOn(console, "error").mockImplementation(note);
+  routes.set(BOOK, status(409));
+  render(() => <BookLesson />);
+  await chooseTime();
+  routes.set(PACKAGES, status(401));
+  await press("Book lesson");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login");
+  });
+  await later(50);
+  expect(screen.queryByRole("button", { name: /^Book/u })).toBeNull();
+  expect(problems).toEqual([]);
+  process.off("unhandledRejection", note);
+  vi.mocked(console.error).mockRestore();
 });

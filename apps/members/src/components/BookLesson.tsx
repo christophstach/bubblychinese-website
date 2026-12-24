@@ -1,11 +1,14 @@
 import type { BookingTerms, Lesson, LessonPackage } from "@bubblychinese/contracts";
 import { LESSON_MINUTES } from "@bubblychinese/contracts/booking";
 import {
+  ChangeNotice,
+  createLeft,
   createLessons,
   createPrivate,
   createRetryKey,
   createTask,
   failureMessage,
+  leaveIfEnded,
   LessonsPaused,
   Notice,
   SubmitButton,
@@ -26,10 +29,10 @@ import {
   whenText,
 } from "@bubblychinese/ui";
 import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
-import { ChangeNotice } from "./ChangeNotice";
+import { changeText } from "./changeText";
 import { createProblem } from "./createProblem";
 import { PackagesLink } from "./PackagesLink";
-import { leaveIfEnded, loadTimes } from "./session";
+import { loadTimes } from "./session";
 
 const NO_LESSON =
   "You have no lesson left for that day. Choose a day your package covers, or get a new package.";
@@ -63,6 +66,8 @@ function BookingForm(props: BookingFormProps) {
   let lost: { details: string; start: number } | undefined;
   const { busy, run } = createTask();
   const retry = createRetryKey();
+  // The session can end while the page waits for an answer.
+  const left = createLeft();
 
   const covered = (start: number) => {
     const day = dayAt(start, props.terms.timezone);
@@ -77,6 +82,7 @@ function BookingForm(props: BookingFormProps) {
   const lookUp = async (start: number): Promise<"booked" | "absent" | "unknown"> => {
     const arrived = await props.lessons.reload();
     flush();
+    if (left()) return "unknown";
     setUnsure(arrived ? undefined : start);
     if (!arrived) return "unknown";
     const lesson = props.lessons
@@ -125,7 +131,7 @@ function BookingForm(props: BookingFormProps) {
       // The answer doesn't say why. Fresh times and packages may.
       const [time] = await Promise.all([choice.reload(), props.reloadPackages()]);
       flush();
-      if (time === "gone") return;
+      if (left() || time === "gone") return;
       setProblem(
         props.terms.needsPackage && !covered(start)
           ? NO_LESSON
@@ -217,6 +223,7 @@ function Booking(props: {
     timezone: detectTimezone(),
   };
   let box: HTMLDivElement | undefined;
+  const left = createLeft();
   const focus = () => {
     flush();
     box?.focus();
@@ -225,6 +232,7 @@ function Booking(props: {
   const reloadPackages = async () => {
     const arrived = await props.reloadPackages();
     flush();
+    if (left()) return false;
     // The form is gone if the last lesson was used elsewhere.
     if (blocked() && !booked()) focus();
     return arrived;
@@ -235,6 +243,7 @@ function Booking(props: {
     const focused = box?.contains(document.activeElement);
     await Promise.all([props.reloadTerms(), props.reloadPackages()]);
     flush();
+    if (left()) return;
     if (focused && !blocked()) focus();
   };
   const returned = () => void look();
@@ -280,6 +289,7 @@ function Booking(props: {
             return (
               <div class="bc-booking">
                 <ChangeNotice
+                  text={changeText}
                   change={{ kind: "book", lesson: entry().lesson }}
                   lesson={lesson()}
                   timezone={entry().timezone}

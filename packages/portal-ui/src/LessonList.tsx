@@ -10,30 +10,56 @@ const NAMES: Record<Lesson["kind"], string> = {
   lesson: "",
 };
 
-function standing(lesson: Lesson, upcoming: boolean): { tone: BadgeTone; text: string } {
+function standing(
+  lesson: Lesson,
+  upcoming: boolean,
+  past: string,
+): { tone: BadgeTone; text: string } {
   const { state, outcome, changing } = lesson;
   if (changing === "cancel") return { tone: "mango", text: "Cancellation being confirmed" };
   if (changing === "move") return { tone: "mango", text: "New time being confirmed" };
   if (state === "holding") return { tone: "mango", text: "Being confirmed" };
   if (state === "failed") return { tone: "caramel", text: "Couldn’t be confirmed" };
-  if (outcome === "late") return { tone: "coral", text: "Cancelled late" };
+  if (outcome === "late") return { tone: "coral", text: "Cancelled and used up" };
   if (state === "cancelled") return { tone: "caramel", text: "Cancelled" };
   if (outcome === "attended") return { tone: "matcha", text: "Attended" };
   if (outcome === "missed") return { tone: "coral", text: "Missed" };
-  return upcoming ? { tone: "matcha", text: "Booked" } : { tone: "caramel", text: "Past" };
+  return upcoming ? { tone: "matcha", text: "Booked" } : { tone: "caramel", text: past };
 }
 
-interface LessonListProps {
-  lessons: readonly Lesson[];
+// Kind and state, as badges beside each other.
+export function LessonState(props: {
+  lesson: Lesson;
+  upcoming: boolean;
+  // What a lesson is called that is over and has no result.
+  past?: string;
+}) {
+  const state = () => standing(props.lesson, props.upcoming, props.past ?? "Past");
+  return (
+    <p class="bc-lesson-list__state">
+      <Show when={NAMES[props.lesson.kind]}>{(name) => <span>{name()}</span>}</Show>
+      <Badge tone={state().tone}>{state().text}</Badge>
+      <Show when={props.lesson.outstanding}>
+        <Badge tone="mango">Payment open</Badge>
+      </Show>
+    </p>
+  );
+}
+
+interface LessonListProps<T extends Lesson> {
+  lessons: readonly T[];
   // All times are shown in this one.
   timezone: string;
   // Divides what is coming from what was.
   now: number;
   // What can be done with an upcoming lesson. It stays open while the list reloads.
-  children?: (lesson: Accessor<Lesson>) => JSX.Element;
+  children?: (lesson: Accessor<T>) => JSX.Element;
+  // For Ines: a page with more about each lesson, which then also has the Zoom link.
+  link?: (lesson: T) => { href: string; name: string | null };
+  past?: string;
 }
 
-export function LessonList(props: LessonListProps) {
+export function LessonList<T extends Lesson>(props: LessonListProps<T>) {
   const upcoming = () =>
     props.lessons
       .filter((lesson) => isUpcoming(lesson, props.now))
@@ -42,19 +68,24 @@ export function LessonList(props: LessonListProps) {
     props.lessons
       .filter((lesson) => !isUpcoming(lesson, props.now))
       .toSorted((a, b) => b.startsAt - a.startsAt);
-  const Row = (row: { lesson: Lesson; upcoming: boolean; children?: JSX.Element }) => (
+  const when = (lesson: T) => whenText(lesson.startsAt, lesson.endsAt, props.timezone);
+  const Row = (row: { lesson: T; upcoming: boolean; children?: JSX.Element }) => (
     <li>
-      <h3>{whenText(row.lesson.startsAt, row.lesson.endsAt, props.timezone)}</h3>
-      <p class="bc-lesson-list__state">
-        <Show when={NAMES[row.lesson.kind]}>{(name) => <span>{name()}</span>}</Show>
-        <Badge tone={standing(row.lesson, row.upcoming).tone}>
-          {standing(row.lesson, row.upcoming).text}
-        </Badge>
-        <Show when={row.lesson.outstanding}>
-          <Badge tone="mango">Payment open</Badge>
+      <h3>
+        <Show when={props.link?.(row.lesson)} fallback={when(row.lesson)}>
+          {(link) => (
+            <a id={"lesson-link-" + row.lesson.id} href={link().href}>
+              <Show when={link().name}>{(name) => <span>{name()}</span>}</Show> {when(row.lesson)}
+            </a>
+          )}
         </Show>
-      </p>
-      <Show when={row.lesson.zoomUrl}>
+      </h3>
+      <LessonState
+        lesson={row.lesson}
+        upcoming={row.upcoming}
+        {...(props.past === undefined ? {} : { past: props.past })}
+      />
+      <Show when={props.link === undefined && row.lesson.zoomUrl}>
         {(url) => (
           <a
             id={"lesson-zoom-" + row.lesson.id}

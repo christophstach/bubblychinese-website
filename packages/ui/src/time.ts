@@ -90,6 +90,19 @@ export const monthRange = (month: string, timezone: string): Range => ({
   to: startOfDay(addMonths(month, 1) + "-01", timezone) - STEP_MS,
 });
 
+// The moments at which a timezone's clocks show a time such as 10:05 on a day: one, or none or two
+// if they are changed then.
+export function momentsAt(day: string, clock: string, timezone: string): number[] {
+  // Browsers read a date from almost anything, even from empty fields.
+  const written = day + "T" + clock;
+  const shown = Date.parse(written + ":00Z");
+  if (Number.isNaN(shown) || isoOf(shown).slice(0, 16) !== written) return [];
+  const near = [shown - DAY_MS, shown + DAY_MS].map((time) => shown - offsetAt(time, timezone));
+  return [...new Set(near)]
+    .filter((time) => time + offsetAt(time, timezone) === shown)
+    .toSorted((a, b) => a - b);
+}
+
 // One request may cover 31 days, and a month in which the clocks go back is an hour longer.
 export function requestsFor({ from, to }: Range): Range[] {
   if (to - from <= MAX_TIMES_MS) return [{ from, to }];

@@ -1,15 +1,26 @@
 import type {
   AcademySettings,
+  AdminBooking,
+  AdminCancellation,
+  AdminLesson,
+  AdminMove,
+  Attendance,
+  Attention,
   BookingRules,
   CalendarChoice,
   CalendarStatus,
+  Doubt,
   Hours,
+  LessonsShown,
   LessonTime,
   NewPackage,
   Order,
   OrderSummary,
   PackageChange,
+  Range,
   Receipt,
+  Resolution,
+  Settlement,
   InvitationStatus,
   IssuedInvitation,
   NewPerson,
@@ -17,19 +28,25 @@ import type {
   Student,
   StudentPage,
   StudentSummary,
+  Today,
 } from "@bubblychinese/contracts";
 import { PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import {
   call,
+  callTimes,
   done,
   oneOf,
   readAll,
   readContact,
   readGoogleUrl,
+  readLesson,
   readPackages,
   send,
   text,
+  isFields,
   type Fields,
+  type Result,
+  type Timed,
 } from "@bubblychinese/portal-ui/client";
 
 const STATUSES: Student["status"][] = ["pending", "active", "suspended"];
@@ -162,6 +179,80 @@ function readLessonTime(body: Fields): LessonTime | null {
   return id === null || typeof startsAt !== "number" ? null : { id, startsAt };
 }
 
+function readAdminLesson(body: Fields): AdminLesson | null {
+  const [lesson, name, email] = [readLesson(body), text(body.name), text(body.email)];
+  const instructions = text(body.instructions);
+  if (lesson === null || name === null || email === null || instructions === null) return null;
+  return {
+    ...lesson,
+    studentId: text(body.studentId),
+    contactId: text(body.contactId),
+    name,
+    email,
+    suspended: body.suspended === true,
+    goals: text(body.goals),
+    packageId: text(body.packageId),
+    paymentMethod: oneOf(PAYMENT_METHODS, body.paymentMethod) ?? null,
+    instructions,
+  };
+}
+const readFirstLesson = (body: Fields) => readAll(body, readAdminLesson)?.[0] ?? null;
+
+function readShown<T>(
+  value: unknown,
+  read: (body: Fields) => T | null,
+): { items: T[]; more: boolean } | null {
+  if (!isFields(value) || typeof value.more !== "boolean") return null;
+  const items = readAll(value.items, read);
+  return items && { items, more: value.more };
+}
+const readLessonsShown = (value: unknown): LessonsShown | null => readShown(value, readAdminLesson);
+
+const DOUBTS: Doubt["kind"][] = ["create", "move", "cancel", "rest", "zoom"];
+const ANSWERS: Doubt["answers"][number][] = ["done", "undone"];
+function readDoubt(body: Fields): Doubt | null {
+  const [job, kind] = [text(body.job), oneOf(DOUBTS, body.kind)];
+  if (job === null || kind === undefined || !Array.isArray(body.answers)) return null;
+  const { movingTo, answers } = body;
+  return {
+    job,
+    kind,
+    movingTo: typeof movingTo === "number" ? movingTo : null,
+    answers: ANSWERS.filter((answer) => answers.includes(answer)),
+  };
+}
+const CONCERNS: Attention["kind"][] = [
+  "failed-booking",
+  "failed-move",
+  "unclear-event",
+  "paid-cancellation",
+  "overlap",
+  "moved-in-google",
+  "deleted-in-google",
+  "declined",
+  "calendar-unreachable",
+];
+function readAttention(body: Fields): Attention | null {
+  const [id, details, kind] = [text(body.id), text(body.details), oneOf(CONCERNS, body.kind)];
+  const [doubts, { seenAt }] = [readAll(body.doubts, readDoubt), body];
+  const lesson = isFields(body.lesson) ? readAdminLesson(body.lesson) : null;
+  if (id === null || details === null || kind === undefined || doubts === null) return null;
+  if (typeof seenAt !== "number" || (lesson === null && body.lesson !== null)) return null;
+  return { id, kind, details, seenAt, lesson, doubts };
+}
+function readToday(body: Fields): Today | null {
+  const timezone = text(body.timezone);
+  const [lessons, toMark] = [readLessonsShown(body.lessons), readLessonsShown(body.toMark)];
+  const unpaidTrials = readLessonsShown(body.unpaidTrials);
+  const outstanding = readLessonsShown(body.outstanding);
+  const suspended = readLessonsShown(body.suspended);
+  const attention = readShown(body.attention, readAttention);
+  if (timezone === null || lessons === null || toMark === null || unpaidTrials === null)
+    return null;
+  if (outstanding === null || suspended === null || attention === null) return null;
+  return { timezone, lessons, toMark, unpaidTrials, outstanding, suspended, attention };
+}
+
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
 const students = "/api/v1/admin/students";
@@ -169,7 +260,77 @@ const order = (id: string) => "/api/v1/admin/orders/" + encodeURIComponent(id);
 const lessonPackage = (id: string) => "/api/v1/admin/packages/" + encodeURIComponent(id);
 const one = (id: string) => students + "/" + encodeURIComponent(id);
 
+const lessons = "/api/v1/admin/lessons";
+const oneLesson = (id: string) => lessons + "/" + encodeURIComponent(id);
+
+export interface LessonSearch extends Range {
+  // Everyone's if missing.
+  student?: string | undefined;
+}
+// Every lesson that starts in the range. The API gives 100 at a time, so this asks until it has
+// them all. The next page begins with the last start, because several lessons can have the same.
+async function lessonsIn(
+  { from, to, student }: LessonSearch,
+  signal?: AbortSignal,
+  found: ReadonlyMap<string, AdminLesson> = new Map(),
+): Promise<Result<AdminLesson[]>> {
+  const query = new URLSearchParams({
+    from: String(from),
+    to: String(to),
+    ...(student === undefined ? {} : { student }),
+  });
+  const page = await call(
+    lessons + "?" + query.toString(),
+    readLessonsShown,
+    signal ? { signal } : {},
+  );
+  if (!page.ok) return page;
+  const { items, more } = page.value;
+  const all = new Map([...found, ...items.map((lesson) => [lesson.id, lesson] as const)]);
+  const last = items.at(-1);
+  return more && last && all.size > found.size
+    ? lessonsIn({ from: last.startsAt, to, student }, signal, all)
+    : { ok: true, value: [...all.values()] };
+}
+
+async function everyStudent(
+  signal: AbortSignal,
+  found: readonly StudentSummary[] = [],
+  cursor?: string,
+): Promise<Result<StudentSummary[]>> {
+  const page = await adminClient.students(signal, cursor);
+  if (!page.ok) return page;
+  const all = [...found, ...page.value.items];
+  const { next } = page.value;
+  return next === null || page.value.items.length === 0
+    ? { ok: true, value: all }
+    : everyStudent(signal, all, next);
+}
+
 export const adminClient = {
+  today: (signal: AbortSignal) => call("/api/v1/admin/today", readToday, { signal }),
+  lessons: lessonsIn,
+  lesson: (id: string, signal: AbortSignal) => call(oneLesson(id), readAdminLesson, { signal }),
+  times: (timed: Timed, range: Range, signal: AbortSignal) =>
+    callTimes("/api/v1/admin/times", timed, range, signal),
+  bookLesson: (studentId: string, booking: AdminBooking, key: string) =>
+    send(one(studentId) + "/lessons", booking, readFirstLesson, { key }),
+  moveLesson: (id: string, move: AdminMove, key: string) =>
+    send(oneLesson(id) + "/move", move, readAdminLesson, { key }),
+  cancelLesson: (id: string, cancellation: AdminCancellation, key: string) =>
+    send(oneLesson(id) + "/cancel", cancellation, readAdminLesson, { key }),
+  markLesson: (id: string, outcome: Attendance, key: string) =>
+    send(oneLesson(id) + "/mark", { outcome }, readAdminLesson, { key }),
+  settleLesson: (id: string, settlement: Settlement, key: string) =>
+    send(oneLesson(id) + "/settle", settlement, readAdminLesson, { key }),
+  resolve: (id: string, resolution: Resolution, key: string) =>
+    send(
+      "/api/v1/admin/attention/" + encodeURIComponent(id) + "/resolve",
+      resolution,
+      ({ resolved }) => (typeof resolved === "boolean" ? { resolved } : null),
+      { key },
+    ),
+  everyStudent: (signal: AbortSignal) => everyStudent(signal),
   students: (signal?: AbortSignal, cursor?: string) =>
     call(
       students + (cursor === undefined ? "" : "?cursor=" + encodeURIComponent(cursor)),
@@ -218,7 +379,8 @@ export const adminClient = {
     call(lessonPackage(id) + "/lessons-beyond?lastDay=" + encodeURIComponent(lastDay), (body) =>
       readAll(body, readLessonTime),
     ),
-  settings: (signal: AbortSignal) => call("/api/v1/admin/academy", readSettings, { signal }),
+  settings: (signal?: AbortSignal) =>
+    call("/api/v1/admin/academy", readSettings, signal ? { signal } : {}),
   saveSettings: (settings: AcademySettings) =>
     send("/api/v1/admin/academy", settings, readSettings, { method: "PATCH" }),
   hours: (signal: AbortSignal) => call("/api/v1/admin/hours", readRules, { signal }),

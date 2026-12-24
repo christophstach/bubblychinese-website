@@ -1,4 +1,4 @@
-import { OFFERS, totalCents, type Offer } from "@bubblychinese/contracts/offers";
+import { OFFERS, totalCents, TRIAL_CENTS, type Offer } from "@bubblychinese/contracts/offers";
 import {
   businessChineseJpgUrl,
   businessChineseWebpUrl,
@@ -273,7 +273,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
   {
     id: "trial",
     name: "Trial Class",
-    priceUsd: 20,
+    priceUsd: TRIAL_CENTS / 100,
     duration: "50 mins",
     summary: "Try one full 1-on-1 Zoom lesson tailored to your level with shared notes.",
     highlighted: false,

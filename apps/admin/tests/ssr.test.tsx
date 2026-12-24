@@ -7,8 +7,12 @@ import { renderPage } from "./render";
 
 const PAGES = [
   "/",
+  "/students",
   "/students/new",
   "/students/some-id",
+  "/lessons",
+  "/lessons/new?student=s-lena",
+  "/lessons/some-id",
   "/login",
   "/activate",
   "/recover",
@@ -25,6 +29,7 @@ describe("server-rendered pages", () => {
     const html = await renderPage(path);
     expect(fetch).not.toHaveBeenCalled();
     expect(html).toContain('content="noindex, nofollow"');
+    expect(html).not.toContain("s-lena");
     const dom = new JSDOM(html, { url: ORIGIN + path, runScripts: "outside-only" });
     runInContext(axe.source, dom.getInternalVMContext());
     const report: unknown = await runInContext(

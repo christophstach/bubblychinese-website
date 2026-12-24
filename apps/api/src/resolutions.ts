@@ -2,6 +2,7 @@ import type { Attention, Me, Resolution } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { settleUnclear } from "./attention";
 import { openCalendar } from "./calendar/connection";
+import { hasTimes } from "./calendar/events";
 import { CalendarError } from "./calendar/google";
 import type { Job } from "./calendar/jobs";
 import { answered, eventOf, placeOf, type Answer, type Progress } from "./calendar/writes";
@@ -31,8 +32,11 @@ async function differs(env: ApiEnv, lessonId: string): Promise<boolean> {
   const calendar = await openCalendar(env);
   if (!calendar) throw new Failure("TemporaryFailure");
   const event = await calendar.get(eventOf(await placeOf(env, lessonId)));
-  const time = Date.parse(event?.start?.dateTime ?? "");
-  return event?.status === "cancelled" || time !== startsAt;
+  return (
+    event === null ||
+    event.status === "cancelled" ||
+    !hasTimes(event, { from: startsAt, to: endsAt })
+  );
 }
 
 async function reachable(env: ApiEnv): Promise<boolean> {

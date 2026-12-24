@@ -4,6 +4,7 @@ import {
   dayAt,
   detectTimezone,
   hoursOn,
+  momentsAt,
   monthRange,
   placeOf,
   requestsFor,
@@ -187,4 +188,27 @@ it("writes a lesson's day and time", () => {
   expect(whenText(start + 13 * HOUR + 30 * 60_000, start + 14.5 * HOUR, "Europe/Berlin")).toBe(
     "Tuesday 12 January 2027, 23:30–00:30",
   );
+});
+
+it.each([
+  ["2027-01-12", "10:05", "Asia/Taipei", ["2027-01-12T02:05Z"]],
+  ["2027-01-12", "00:00", "America/New_York", ["2027-01-12T05:00Z"]],
+  // The clocks jump from 02:00 to 03:00, and later show 02:30 twice.
+  ["2027-03-28", "02:30", "Europe/Berlin", []],
+  ["2027-03-28", "03:00", "Europe/Berlin", ["2027-03-28T01:00Z"]],
+  ["2027-10-31", "02:30", "Europe/Berlin", ["2027-10-31T00:30Z", "2027-10-31T01:30Z"]],
+  ["2027-10-31", "03:00", "Europe/Berlin", ["2027-10-31T02:00Z"]],
+  ["", "10:00", "UTC", []],
+  ["2027-01-12", "", "UTC", []],
+])("%s %s in %s happens at %j", (day, clock, timezone, moments) => {
+  expect(momentsAt(day, clock, timezone)).toEqual(moments.map((moment) => Date.parse(moment)));
+});
+
+it.each([
+  ["", ""],
+  ["2027-01-12", ""],
+  ["", "10:00"],
+  ["2027-02-31", "10:00"],
+])("day “%s” with time “%s” is no moment", (day, clock) => {
+  expect(momentsAt(day, clock, "Asia/Taipei")).toEqual([]);
 });

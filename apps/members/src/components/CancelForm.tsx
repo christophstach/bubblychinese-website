@@ -1,10 +1,9 @@
 import type { Lesson } from "@bubblychinese/contracts";
-import { failureMessage, Notice } from "@bubblychinese/portal-ui";
+import { failureMessage, leaveIfEnded, Notice } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import { buttonClasses, momentText, timezoneText } from "@bubblychinese/ui";
 import { createSignal, onSettled, Show, untrack } from "solid-js";
 import type { CancelFormProps } from "./MoveForm";
-import { leaveIfEnded } from "./session";
 
 // What a free cancellation does, depending on what pays for the lesson.
 const BACK: Record<NonNullable<Lesson["covered"]>, string> = {

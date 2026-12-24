@@ -11,15 +11,21 @@ import type {
   Methods,
   Range,
   Role,
+  Warning,
 } from "@bubblychinese/contracts";
+import { WARNINGS } from "@bubblychinese/contracts/booking";
 import { FAILURE_STATUS } from "@bubblychinese/contracts/constants";
 
-export type Result<T> = { ok: true; value: T } | { ok: false; failure: FailureTag };
+export type Result<T> =
+  | { ok: true; value: T }
+  // The warnings are what Ines can confirm. Without them, a conflict can't be confirmed away.
+  | { ok: false; failure: FailureTag; warnings?: readonly Warning[] };
 
 export type Fields = Record<string, unknown>;
-const failed = (failure: FailureTag): { ok: false; failure: FailureTag } => ({
+const failed = (failure: FailureTag, warnings?: readonly Warning[]): Result<never> => ({
   ok: false,
   failure,
+  ...(warnings === undefined ? {} : { warnings }),
 });
 const TAGS: FailureTag[] = [
   "Validation",
@@ -45,6 +51,20 @@ export function readAll<T>(value: unknown, read: (entry: Fields) => T | null): T
   return entries.length === value.length ? entries : null;
 }
 
+// Undefined if one of them has no words here, because nobody can confirm what they can't read.
+async function readWarnings(response: Response): Promise<Warning[] | undefined> {
+  if (response.status !== FAILURE_STATUS.Conflict) return undefined;
+  try {
+    const body: unknown = await response.json();
+    if (!isFields(body) || !Array.isArray(body.warnings)) return undefined;
+    const names: unknown[] = body.warnings;
+    const known = names.flatMap((name) => oneOf(WARNINGS, name) ?? []);
+    return known.length > 0 && known.length === names.length ? known : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // Anything unexpected counts as a temporary failure and never reaches the page.
 export async function call<T>(
   path: string,
@@ -53,7 +73,7 @@ export async function call<T>(
 ): Promise<Result<T>> {
   try {
     const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...init });
-    if (!response.ok) return failed(tagFor(response.status));
+    if (!response.ok) return failed(tagFor(response.status), await readWarnings(response));
     const body: unknown = response.status === 204 ? {} : await response.json();
     const value = isFields(body) ? read(body) : null;
     return value === null ? failed("TemporaryFailure") : { ok: true, value };
@@ -141,7 +161,6 @@ export function readLesson(body: Fields): Lesson | null {
 export const readLessons = (body: Fields) => readAll(body, readLesson);
 const readRange = ({ from, to }: Fields): Range | null =>
   typeof from === "number" && typeof to === "number" ? { from, to } : null;
-export const readTimes = (body: Fields) => readAll(body, readRange);
 
 // The next page must be Google's own sign-in and nothing else.
 export function readGoogleUrl(body: Fields): string | null {
@@ -156,6 +175,31 @@ function readTerms({ needsPackage, timezone, lastStart }: Fields): BookingTerms 
     : null;
 }
 
+// What the times are for: a new lesson, or one that moves and doesn't count as taken.
+export interface Timed {
+  kind: LessonKind;
+  moving?: string;
+}
+// Possible starts within the range.
+export const callTimes = (
+  path: string,
+  { kind, moving }: Timed,
+  { from, to }: Range,
+  signal: AbortSignal,
+) =>
+  call(
+    path +
+      "?" +
+      new URLSearchParams({
+        kind,
+        from: String(from),
+        to: String(to),
+        ...(moving === undefined ? {} : { moving }),
+      }).toString(),
+    (body) => readAll(body, readRange),
+    { signal },
+  );
+
 const lessons = "/api/v1/member/lessons";
 const oneLesson = (id: string) => lessons + "/" + encodeURIComponent(id);
 
@@ -167,23 +211,8 @@ export const portalClient = {
   packages: (signal: AbortSignal) => call("/api/v1/member/packages", readPackages, { signal }),
   lessons: (signal: AbortSignal) => call(lessons, readLessons, { signal }),
   terms: (signal: AbortSignal) => call("/api/v1/member/terms", readTerms, { signal }),
-  // Possible starts within the range. A lesson that moves doesn't count as taken.
-  times: (
-    { kind, moving }: { kind: LessonKind; moving?: string },
-    { from, to }: Range,
-    signal: AbortSignal,
-  ) =>
-    call(
-      "/api/v1/member/times?" +
-        new URLSearchParams({
-          kind,
-          from: String(from),
-          to: String(to),
-          ...(moving === undefined ? {} : { moving }),
-        }).toString(),
-      readTimes,
-      { signal },
-    ),
+  times: (timed: Timed, range: Range, signal: AbortSignal) =>
+    callTimes("/api/v1/member/times", timed, range, signal),
   bookLesson: (booking: Booking, key: string) =>
     send(lessons, booking, (body) => readLessons(body)?.[0] ?? null, { key }),
   moveLesson: (id: string, startsAt: number, key: string) =>

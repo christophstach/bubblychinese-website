@@ -1,6 +1,12 @@
 import { WARNINGS, type Me } from "@bubblychinese/contracts";
 import { expect, test } from "vitest";
-import { adminLesson, bookForStudent, lessonsBetween, today } from "../src/adminLessons";
+import {
+  adminLesson,
+  adminTimes,
+  bookForStudent,
+  lessonsBetween,
+  today,
+} from "../src/adminLessons";
 import { markLesson, settleLesson } from "../src/attendance";
 import { cancelLesson, moveLesson } from "../src/lessonChanges";
 import { resolveAttention } from "../src/resolutions";
@@ -472,6 +478,39 @@ test("lessons between two moments come in order, whatever became of them", async
   expect((await c.get("/lessons/nothing")).status).toBe(404);
 });
 
+test("the lessons of one student leave out everyone else's", async () => {
+  const c = await office();
+  await c.put("mine", c.at(3, "10:00"));
+  await c.put("theirs", c.at(4, "10:00"), { who: "s-tom" });
+  const list = async (student: string): Promise<unknown> =>
+    (await c.get(`/lessons?from=0&to=${c.at(9, "10:00")}&student=${student}`)).json();
+  expect(await list("s-tom")).toMatchObject({ items: [{ id: "theirs" }], more: false });
+  expect(await list("s-nobody")).toEqual({ items: [], more: false });
+});
+
+test("Ines sees the same free times as students, also for a lesson that moves", async () => {
+  const c = await office();
+  await c.f.seedContact("c-lena");
+  await c.put("trial", c.at(3, "10:00"), { kind: "trial", who: "c-lena" });
+  c.appointment("eventtrial", c.at(3, "10:00"), c.at(3, "10:50"));
+  c.appointment("dentist", c.at(3, "15:00"), c.at(3, "20:00"));
+  const range = `&from=${c.at(3, "00:00")}&to=${c.at(3, "23:55")}`;
+  const times = (query: string) => c.get("/times?" + query + range);
+  expect(await (await times("kind=lesson")).json()).toEqual([
+    { from: c.at(3, "08:00"), to: c.at(3, "08:55") },
+    { from: c.at(3, "11:05"), to: c.at(3, "13:55") },
+  ]);
+  expect(await (await times("kind=trial&moving=trial")).json()).toEqual([
+    { from: c.at(3, "08:00"), to: c.at(3, "13:55") },
+  ]);
+  // The kind decides the length, so it has to be the lesson's own.
+  expect((await times("kind=call&moving=trial")).status).toBe(400);
+  expect((await times("kind=lesson&moving=nothing")).status).toBe(404);
+  expect((await c.get(`/times?kind=lesson&from=0&to=${32 * DAY}`)).status).toBe(400);
+  c.google.failNext(DOWN);
+  expect((await times("kind=lesson")).status).toBe(503);
+});
+
 test("only Ines, in her own portal, reaches any of this", async () => {
   const c = await withLesson();
   await c.run("INSERT INTO attention (id,kind,details,seen_at) VALUES ('a','overlap','',0)");
@@ -481,6 +520,7 @@ test("only Ines, in her own portal, reaches any of this", async () => {
     ["GET", "/admin/today"],
     ["GET", "/admin/lessons?from=0&to=1"],
     ["GET", "/admin/lessons/" + id],
+    ["GET", "/admin/times?kind=lesson&from=0&to=1"],
     [
       "POST",
       "/admin/students/s-mei/lessons",
@@ -550,6 +590,7 @@ test.each<[string, Me["portal"], Me["roles"], string | null]>([
     today(env, me),
     lessonsBetween(env, me, { from: 0, to: 1 }),
     adminLesson(env, me, id),
+    adminTimes(env, me, { kind: "lesson", from: 0, to: 1 }),
     bookForStudent(env, me, "s-mei", booking, key),
     moveLesson(env, move, id, c.at(5, "10:00"), key),
     cancelLesson(env, cancel, id, key),

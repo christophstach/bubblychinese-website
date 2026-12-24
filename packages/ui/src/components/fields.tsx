@@ -44,7 +44,8 @@ export function TextField(props: FieldProps) {
         spellcheck={props.type === "email" ? "false" : undefined}
         aria-invalid={props.error ? "true" : undefined}
         aria-describedby={describedBy() || undefined}
-        value={props.value}
+        // Only the first value. Afterwards, the field holds what was typed.
+        defaultValue={props.value}
         class="bc-field__input"
       />
       <Show when={props.hint}>
@@ -63,6 +64,7 @@ interface ChoiceFieldProps {
   options: readonly { value: string; label: string; detail?: string }[];
   // Chosen at first. After that, the form holds the answer.
   value?: string;
+  onChoose?: (value: string) => void;
 }
 
 // A few options that people can compare at a glance.
@@ -78,6 +80,9 @@ export function ChoiceField(props: ChoiceFieldProps) {
               name={props.name}
               value={option.value}
               checked={option.value === props.value}
+              onChange={() => {
+                props.onChoose?.(option.value);
+              }}
             />
             <span>
               {option.label}

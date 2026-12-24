@@ -1,6 +1,7 @@
 import type { Lesson } from "@bubblychinese/contracts";
 import {
   failureMessage,
+  leaveIfEnded,
   Notice,
   SubmitButton,
   type createRetryKey,
@@ -10,7 +11,7 @@ import { portalClient } from "@bubblychinese/portal-ui/client";
 import { createTimeChoice, goneText, TimePicker, timezoneText, whenText } from "@bubblychinese/ui";
 import { onSettled, Show, untrack } from "solid-js";
 import { createProblem } from "./createProblem";
-import { leaveIfEnded, loadTimes } from "./session";
+import { loadTimes } from "./session";
 
 interface ChangeFormProps {
   lesson: Lesson;

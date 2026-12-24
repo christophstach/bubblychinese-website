@@ -370,6 +370,7 @@ Accessible `3rem`-tall (`48px`) form controls used on `/buy/$id` and shared with
 - **Choice Field (`.bc-choice__option`):** `3rem` selectable radio cards with `0.75rem` radius; checked state draws an inset `1px` `#d8392b` ring.
 - **Notices (`notice-problem`, `notice-success`, `notice-waiting`):** `0.75rem` banners (`#ffe7e3` / `#8c1c15` for alerts; `#dff5e8` / `#1b603a` for confirmations; `#fff2c2` / `#7a4800` for what isn't settled yet).
 - **Time Picker (`.bc-picker`):** Timezone, day, hour and start. Every choice is a `2.75rem` radio box with a `0.75rem` radius. The checked state adds a `#fff2c2` fill to the inset coral ring.
+- **Confirmation (`.bc-confirm`):** A `#fff2c2` panel with a `0.75rem` radius that takes the place of the form button. It lists what to check in plain words and puts the way back first.
 
 ```yaml
 components:

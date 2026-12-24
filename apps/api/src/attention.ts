@@ -38,7 +38,8 @@ export const raisePaidCancellation = (
 
 // Closes the entry about an unclear event of this lesson, or of all lessons in the event whose Zoom
 // link was just written. It stays open while another job of the lesson is unclear, or its link was
-// refused and no later one was written.
+// refused and still matters: no later one was written, Ines hasn't closed the entry about it, and
+// the event has a lesson ahead.
 export const settleUnclear = (
   env: ApiEnv,
   lessonId: string | null,
@@ -52,5 +53,11 @@ export const settleUnclear = (
          AND (j.state='unclear' OR (j.kind='zoom' AND j.state='failed' AND NOT EXISTS (
            SELECT 1 FROM calendar_jobs later JOIN lessons a ON a.id=later.lesson_id
              JOIN lessons b ON b.id=j.lesson_id AND b.event_id=a.event_id
-           WHERE later.kind='zoom' AND later.state='done' AND later.rowid>j.rowid))))`,
+           WHERE later.kind='zoom' AND later.state='done' AND later.rowid>j.rowid)
+           -- Once a job is over, next_attempt says since when.
+           AND NOT EXISTS (SELECT 1 FROM attention closed WHERE closed.kind='unclear-event'
+             AND closed.lesson_id IS j.lesson_id AND closed.resolved_at>=j.next_attempt)
+           AND EXISTS (SELECT 1 FROM lessons a JOIN lessons b ON b.id=j.lesson_id
+             AND b.event_id=a.event_id
+             WHERE a.state IN ('holding','booked') AND a.ends_at>?1))))`,
   ).bind(env.now(), lessonId, zoomEventId);

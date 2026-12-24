@@ -133,6 +133,20 @@ export const BookingTermsSchema = Schema.Struct({
 export type BookingTerms = typeof BookingTermsSchema.Type;
 
 const lessonId = Schema.Struct({ id: Schema.String });
+const between = {
+  from: Schema.FiniteFromString.check(Schema.isInt()),
+  to: Schema.FiniteFromString.check(Schema.isInt()),
+};
+const possibleStarts = {
+  query: Schema.Struct({
+    kind: lessonKind,
+    ...between,
+    // The lesson to move, whose own time doesn't count as taken.
+    moving: Schema.optionalKey(Schema.String),
+  }),
+  success: Schema.Array(Schema.Struct({ from: Schema.Finite, to: Schema.Finite })),
+  error: ApiErrors,
+};
 
 export const LessonGroup = HttpApiGroup.make("lessons").add(
   // Upcoming ones in the order of their time, then the others with the newest first.
@@ -146,17 +160,7 @@ export const LessonGroup = HttpApiGroup.make("lessons").add(
   }),
   // Possible starts between two moments. Both ends of each range are one, and so is every
   // five-minute step in between.
-  HttpApiEndpoint.get("times", "/api/v1/member/times", {
-    query: Schema.Struct({
-      kind: lessonKind,
-      from: Schema.FiniteFromString.check(Schema.isInt()),
-      to: Schema.FiniteFromString.check(Schema.isInt()),
-      // The lesson to move, whose own time doesn't count as taken.
-      moving: Schema.optionalKey(Schema.String),
-    }),
-    success: Schema.Array(Schema.Struct({ from: Schema.Finite, to: Schema.Finite })),
-    error: ApiErrors,
-  }),
+  HttpApiEndpoint.get("times", "/api/v1/member/times", possibleStarts),
   HttpApiEndpoint.post("bookLessons", "/api/v1/member/lessons", {
     headers: IdempotencyHeaders,
     payload: BookingSchema,
@@ -299,10 +303,8 @@ export const AdminLessonGroup = HttpApiGroup.make("adminLessons").add(
   HttpApiEndpoint.get("today", "/api/v1/admin/today", { success: TodaySchema, error: ApiErrors }),
   // Every lesson that starts between two moments, in the order of time.
   HttpApiEndpoint.get("lessons", "/api/v1/admin/lessons", {
-    query: Schema.Struct({
-      from: Schema.FiniteFromString.check(Schema.isInt()),
-      to: Schema.FiniteFromString.check(Schema.isInt()),
-    }),
+    // Of everyone, or of one student.
+    query: Schema.Struct({ ...between, student: Schema.optionalKey(Schema.String) }),
     success: lessonsShown,
     error: ApiErrors,
   }),
@@ -311,6 +313,8 @@ export const AdminLessonGroup = HttpApiGroup.make("adminLessons").add(
     success: AdminLessonSchema,
     error: ApiErrors,
   }),
+  // The same free times as a student gets, for a new lesson or for one that moves.
+  HttpApiEndpoint.get("timesForAdmin", "/api/v1/admin/times", possibleStarts),
   HttpApiEndpoint.post("bookForStudent", "/api/v1/admin/students/:id/lessons", {
     ...change,
     payload: AdminBookingSchema,

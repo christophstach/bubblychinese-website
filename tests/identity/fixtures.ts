@@ -69,7 +69,7 @@ export async function signInWithGoogle(page: Page, portal: Portal) {
 // The first person to sign in with the configured address becomes the administrator.
 export async function signInAsInes(page: Page) {
   await signInWithGoogle(page, "admin");
-  await expect(page.getByText("No students yet")).toBeVisible();
+  await expect(page.getByText("All times are in")).toBeVisible();
 }
 
 export async function signInWithPassword(

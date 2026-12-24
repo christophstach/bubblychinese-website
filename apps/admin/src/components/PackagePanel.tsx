@@ -1,4 +1,4 @@
-import type { FailureTag, LessonPackage, LessonTime } from "@bubblychinese/contracts";
+import type { FailureTag, LessonPackage } from "@bubblychinese/contracts";
 import {
   createPrivate,
   createRetryKey,
@@ -11,7 +11,7 @@ import {
   TextField,
   Unavailable,
 } from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+import { buttonClasses, momentText, timezoneText } from "@bubblychinese/ui";
 import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
 import { today } from "./money";
@@ -25,8 +25,8 @@ const problemText = (failure: FailureTag) =>
     Conflict: "That would leave less than zero lessons. Check the balance and try again.",
   });
 
-const dateAndTime = (time: number) =>
-  new Intl.DateTimeFormat("en-GB", { dateStyle: "full", timeStyle: "short" }).format(time);
+const EITHER =
+  "Either lessons are booked after that day, or less than zero lessons would be left. Check both and try again.";
 
 // An empty or odd number becomes one the API refuses.
 const whole = (text: string) => (/^[+-]?\d{1,3}$/u.test(text.trim()) ? Number(text) : 0.5);
@@ -35,12 +35,12 @@ export function PackagePanel(props: { studentId: string }) {
   const packages = createPrivate((signal) => adminClient.packages(props.studentId, signal));
   const [open, setOpen] = createSignal<string>();
   const [problem, setProblem] = createSignal<string>();
-  const [inTheWay, setInTheWay] = createSignal<readonly LessonTime[]>([]);
+  const [inTheWay, setInTheWay] = createSignal<{ times: string[]; timezone: string }>();
   const { busy, run } = createTask();
   const retry = createRetryKey();
   const clear = () => {
     setProblem(undefined);
-    setInTheWay([]);
+    setInTheWay(undefined);
   };
   const show = (id?: string) => {
     clear();
@@ -77,9 +77,19 @@ export function PackagePanel(props: { studentId: string }) {
       };
       const result = await adminClient.changePackage(id, input, retry.keyFor({ id, ...input }));
       if (!result.ok && result.failure === "Conflict" && input.lastDay < lastDay) {
-        const beyond = await adminClient.lessonsBeyond(id, input.lastDay);
-        if (beyond.ok && beyond.value.length > 0) {
-          setInTheWay(beyond.value);
+        const [beyond, settings] = await Promise.all([
+          adminClient.lessonsBeyond(id, input.lastDay),
+          adminClient.settings(),
+        ]);
+        if (!beyond.ok || !settings.ok) {
+          setProblem(EITHER);
+          return;
+        }
+        if (beyond.value.length > 0) {
+          // The last day is a day there too.
+          const { timezone } = settings.value;
+          const times = beyond.value.map(({ startsAt }) => momentText(startsAt, timezone));
+          setInTheWay({ times, timezone });
           return;
         }
       }
@@ -89,13 +99,18 @@ export function PackagePanel(props: { studentId: string }) {
   const Close = () => (
     <>
       <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
-      <Show when={inTheWay().length > 0}>
-        <Notice tone="problem">
-          <p>These lessons are booked after that day. Move or cancel them first.</p>
-          <ul aria-label="Lessons in the way">
-            <For each={inTheWay()}>{(lesson) => <li>{dateAndTime(lesson.startsAt)}</li>}</For>
-          </ul>
-        </Notice>
+      <Show when={inTheWay()}>
+        {(lessons) => (
+          <Notice tone="problem">
+            <p>
+              These lessons are booked after that day ({timezoneText(lessons().timezone)}). Move or
+              cancel them first.
+            </p>
+            <ul aria-label="Lessons in the way">
+              <For each={lessons().times}>{(time) => <li>{time}</li>}</For>
+            </ul>
+          </Notice>
+        )}
       </Show>
       <SubmitButton busy={busy() && "Saving…"}>Save lessons</SubmitButton>
       <button
@@ -138,7 +153,7 @@ export function PackagePanel(props: { studentId: string }) {
   );
   return (
     <section class="bc-portal-section" aria-labelledby="student-packages">
-      <h2 id="student-packages">Lessons</h2>
+      <h2 id="student-packages">Packages</h2>
       <Show
         when={packages.value()}
         fallback={<Unavailable status={packages.status()} retry={packages.refresh} />}

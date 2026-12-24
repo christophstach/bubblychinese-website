@@ -23,6 +23,11 @@ export const eventTimes = (
   end: { dateTime: new Date(to).toISOString(), timeZone },
 });
 
+// Whether an event still begins and ends as the platform wrote it. Never true for one that lasts
+// whole days.
+export const hasTimes = ({ start, end }: GoogleEvent, { from, to }: Range): boolean =>
+  Date.parse(start?.dateTime ?? "") === from && Date.parse(end?.dateTime ?? "") === to;
+
 // Keeps these codes apart from every other use of the secret.
 const LINK_CONTEXT = "booking link:";
 const bytes = (value: string) => new TextEncoder().encode(value);

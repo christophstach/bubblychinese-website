@@ -14,9 +14,19 @@ export {
   TextField,
 } from "@bubblychinese/ui";
 export { PackageList, usable } from "./PackageList";
-export { LessonList } from "./LessonList";
+export { LessonList, LessonState } from "./LessonList";
+export { FocusNotice } from "./FocusNotice";
+export { ChangeNotice, type Change, type Outcome, type Told } from "./ChangeNotice";
 export { LessonsPaused } from "./LessonsPaused";
-export { createLessons, isSettling, isUpcoming, type Lessons } from "./lessons";
+export {
+  createLessons,
+  createWatch,
+  isSettling,
+  isUpcoming,
+  type Lessons,
+  type Watch,
+} from "./lessons";
+export { createLeft, leaveIfEnded, timesFrom } from "./session";
 export { failureMessage } from "./messages";
 export { createPrivate } from "./private";
 export { usePageSeo } from "./seo";

@@ -48,6 +48,11 @@ beforeEach(() => {
   routes.set("GET " + STUDENT, json(tom));
   routes.set("GET " + STUDENT + "/invitations", json([]));
   routes.set("GET " + STUDENT + "/packages", json([]));
+  routes.set("GET /api/v1/admin/lessons", json({ items: [], more: false }));
+  routes.set(
+    "GET /api/v1/admin/academy",
+    json({ timezone: "Asia/Taipei", wise: "", paypal: "", bank: "" }),
+  );
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     const route = (init?.method ?? "GET") + " " + path;
     requests.push({
@@ -55,7 +60,8 @@ beforeEach(() => {
       body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
       key: new Headers(init?.headers).get("idempotency-key"),
     });
-    return Promise.resolve(routes.get(route)?.() ?? new Response(null, { status: 500 }));
+    const answer = routes.get(route) ?? routes.get(route.replace(/\?.*$/u, ""));
+    return Promise.resolve(answer?.() ?? new Response(null, { status: 500 }));
   });
 });
 afterEach(() => vi.unstubAllGlobals());

@@ -9,8 +9,9 @@ import {
   Unavailable,
 } from "@bubblychinese/portal-ui";
 import { buttonClasses } from "@bubblychinese/ui";
-import { createSignal, createStore, For, Show } from "solid-js";
+import { createSignal, createStore, flush, For, Show } from "solid-js";
 import { adminClient } from "../client";
+import { TimeInput } from "./TimeInput";
 
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const NUMBERS = [
@@ -42,31 +43,15 @@ const stored = (hours: readonly Hours[]) =>
 // An empty or odd number becomes one the API refuses.
 const whole = (text: string) => (/^\d{1,3}$/u.test(text.trim()) ? Number(text) : -1);
 
-interface InputProps {
-  id: string;
-  label: string;
-  type: "time" | "date";
-  value: string;
-  onInput: (value: string) => void;
-}
-
-function Input(props: InputProps) {
-  return (
-    <div class="bc-field">
-      <label for={props.id} class="bc-field__label">
-        {props.label}
-      </label>
-      <input
-        id={props.id}
-        type={props.type}
-        value={props.value}
-        class="bc-field__input"
-        onInput={(event) => {
-          props.onInput(event.currentTarget.value);
-        }}
-      />
-    </div>
-  );
+// After an entry is gone, the next one takes over its place and IDs. Otherwise the one before it
+// gets the focus, or else the button that adds one.
+function focusNear(idAt: (index: number) => string, index: number, fallback: string) {
+  flush();
+  const next =
+    document.getElementById(idAt(index)) ??
+    document.getElementById(idAt(index - 1)) ??
+    document.getElementById(fallback);
+  next?.focus();
 }
 
 interface RangesProps {
@@ -89,7 +74,7 @@ function Ranges(props: RangesProps) {
       <For each={props.hours}>
         {(range, index) => (
           <div class="bc-hours__range">
-            <Input
+            <TimeInput
               id={props.id + "-from-" + index()}
               label="From"
               type="time"
@@ -98,7 +83,7 @@ function Ranges(props: RangesProps) {
                 set(index(), "from", value);
               }}
             />
-            <Input
+            <TimeInput
               id={props.id + "-to-" + index()}
               label="Until"
               type="time"
@@ -112,9 +97,11 @@ function Ranges(props: RangesProps) {
               type="button"
               class="bc-text-button"
               onClick={() => {
+                const removed = index();
                 props.change((hours) => {
-                  hours.splice(index(), 1);
+                  hours.splice(removed, 1);
                 });
+                focusNear((at) => props.id + "-from-" + at, removed, props.id + "-add");
               }}
             >
               Remove{" "}
@@ -210,7 +197,7 @@ function Editor(props: { initial: BookingRules }) {
           {(exception, index) => (
             <fieldset class="bc-hours__day">
               <legend class="bc-field__label">Special day {index() + 1}</legend>
-              <Input
+              <TimeInput
                 id={"exception-" + index() + "-day"}
                 label="Date"
                 type="date"
@@ -237,9 +224,11 @@ function Editor(props: { initial: BookingRules }) {
                 type="button"
                 class="bc-text-button"
                 onClick={() => {
+                  const removed = index();
                   setDraft((next) => {
-                    next.exceptions.splice(index(), 1);
+                    next.exceptions.splice(removed, 1);
                   });
+                  focusNear((at) => "exception-" + at + "-day", removed, "exception-add");
                 }}
               >
                 Remove special day <span class="bc-visually-hidden">{index() + 1}</span>

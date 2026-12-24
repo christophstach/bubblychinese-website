@@ -17,8 +17,12 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as LessonsIndexRouteImport } from './routes/lessons.index'
+import { Route as LessonsIdRouteImport } from './routes/lessons.$id'
+import { Route as LessonsNewRouteImport } from './routes/lessons.new'
 import { Route as OrdersIndexRouteImport } from './routes/orders.index'
 import { Route as OrdersIdRouteImport } from './routes/orders.$id'
+import { Route as StudentsIndexRouteImport } from './routes/students.index'
 import { Route as StudentsIdRouteImport } from './routes/students.$id'
 import { Route as StudentsNewRouteImport } from './routes/students.new'
 
@@ -62,6 +66,21 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LessonsIndexRoute = LessonsIndexRouteImport.update({
+  id: '/lessons/',
+  path: '/lessons/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LessonsIdRoute = LessonsIdRouteImport.update({
+  id: '/lessons/$id',
+  path: '/lessons/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LessonsNewRoute = LessonsNewRouteImport.update({
+  id: '/lessons/new',
+  path: '/lessons/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrdersIndexRoute = OrdersIndexRouteImport.update({
   id: '/orders/',
   path: '/orders/',
@@ -70,6 +89,11 @@ const OrdersIndexRoute = OrdersIndexRouteImport.update({
 const OrdersIdRoute = OrdersIdRouteImport.update({
   id: '/orders/$id',
   path: '/orders/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudentsIndexRoute = StudentsIndexRouteImport.update({
+  id: '/students/',
+  path: '/students/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudentsIdRoute = StudentsIdRouteImport.update({
@@ -92,10 +116,14 @@ export interface FileRoutesByFullPath {
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
   '/settings': typeof SettingsRoute
+  '/lessons/$id': typeof LessonsIdRoute
+  '/lessons/new': typeof LessonsNewRoute
   '/orders/$id': typeof OrdersIdRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
+  '/lessons/': typeof LessonsIndexRoute
   '/orders/': typeof OrdersIndexRoute
+  '/students/': typeof StudentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -106,10 +134,14 @@ export interface FileRoutesByTo {
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
   '/settings': typeof SettingsRoute
+  '/lessons/$id': typeof LessonsIdRoute
+  '/lessons/new': typeof LessonsNewRoute
   '/orders/$id': typeof OrdersIdRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
+  '/lessons': typeof LessonsIndexRoute
   '/orders': typeof OrdersIndexRoute
+  '/students': typeof StudentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -121,10 +153,14 @@ export interface FileRoutesById {
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
   '/settings': typeof SettingsRoute
+  '/lessons/$id': typeof LessonsIdRoute
+  '/lessons/new': typeof LessonsNewRoute
   '/orders/$id': typeof OrdersIdRoute
   '/students/$id': typeof StudentsIdRoute
   '/students/new': typeof StudentsNewRoute
+  '/lessons/': typeof LessonsIndexRoute
   '/orders/': typeof OrdersIndexRoute
+  '/students/': typeof StudentsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -137,10 +173,14 @@ export interface FileRouteTypes {
     | '/recover'
     | '/reset'
     | '/settings'
+    | '/lessons/$id'
+    | '/lessons/new'
     | '/orders/$id'
     | '/students/$id'
     | '/students/new'
+    | '/lessons/'
     | '/orders/'
+    | '/students/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -151,10 +191,14 @@ export interface FileRouteTypes {
     | '/recover'
     | '/reset'
     | '/settings'
+    | '/lessons/$id'
+    | '/lessons/new'
     | '/orders/$id'
     | '/students/$id'
     | '/students/new'
+    | '/lessons'
     | '/orders'
+    | '/students'
   id:
     | '__root__'
     | '/'
@@ -165,10 +209,14 @@ export interface FileRouteTypes {
     | '/recover'
     | '/reset'
     | '/settings'
+    | '/lessons/$id'
+    | '/lessons/new'
     | '/orders/$id'
     | '/students/$id'
     | '/students/new'
+    | '/lessons/'
     | '/orders/'
+    | '/students/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -180,10 +228,14 @@ export interface RootRouteChildren {
   RecoverRoute: typeof RecoverRoute
   ResetRoute: typeof ResetRoute
   SettingsRoute: typeof SettingsRoute
+  LessonsIdRoute: typeof LessonsIdRoute
+  LessonsNewRoute: typeof LessonsNewRoute
   OrdersIdRoute: typeof OrdersIdRoute
   StudentsIdRoute: typeof StudentsIdRoute
   StudentsNewRoute: typeof StudentsNewRoute
+  LessonsIndexRoute: typeof LessonsIndexRoute
   OrdersIndexRoute: typeof OrdersIndexRoute
+  StudentsIndexRoute: typeof StudentsIndexRoute
 }
 
 declare module '@tanstack/solid-router' {
@@ -244,6 +296,27 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lessons/': {
+      id: '/lessons/'
+      path: '/lessons'
+      fullPath: '/lessons/'
+      preLoaderRoute: typeof LessonsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lessons/$id': {
+      id: '/lessons/$id'
+      path: '/lessons/$id'
+      fullPath: '/lessons/$id'
+      preLoaderRoute: typeof LessonsIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lessons/new': {
+      id: '/lessons/new'
+      path: '/lessons/new'
+      fullPath: '/lessons/new'
+      preLoaderRoute: typeof LessonsNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/orders/': {
       id: '/orders/'
       path: '/orders'
@@ -256,6 +329,13 @@ declare module '@tanstack/solid-router' {
       path: '/orders/$id'
       fullPath: '/orders/$id'
       preLoaderRoute: typeof OrdersIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/students/': {
+      id: '/students/'
+      path: '/students'
+      fullPath: '/students/'
+      preLoaderRoute: typeof StudentsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/students/$id': {
@@ -284,10 +364,14 @@ const rootRouteChildren: RootRouteChildren = {
   RecoverRoute: RecoverRoute,
   ResetRoute: ResetRoute,
   SettingsRoute: SettingsRoute,
+  LessonsIdRoute: LessonsIdRoute,
+  LessonsNewRoute: LessonsNewRoute,
   OrdersIdRoute: OrdersIdRoute,
   StudentsIdRoute: StudentsIdRoute,
   StudentsNewRoute: StudentsNewRoute,
+  LessonsIndexRoute: LessonsIndexRoute,
   OrdersIndexRoute: OrdersIndexRoute,
+  StudentsIndexRoute: StudentsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

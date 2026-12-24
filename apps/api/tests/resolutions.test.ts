@@ -125,7 +125,8 @@ test("Ines doesn't find it, so everything is released", async () => {
   const c = await unclearBooking();
   await c.run("INSERT INTO introductions (email_key,kind,lesson_id) VALUES ('x','trial',?)", c.id);
   expect(await answer(c, "undone")).toEqual([200, { resolved: true }]);
-  expect(await c.lessonOf(c.id)).toMatchObject({ state: "failed" });
+  // Its lesson is back in the package, so nothing covers it any more.
+  expect(await c.lessonOf(c.id)).toMatchObject({ state: "failed", covered: null });
   expect(await slots(c)).toEqual([]);
   expect(await c.balances()).toEqual({ p: 5 });
   expect(await c.rows("SELECT * FROM introductions")).toEqual([]);
@@ -287,6 +288,54 @@ test("an entry with two doubts closes with the second answer", async () => {
   expect(await answer(c, "done")).toEqual([200, { resolved: true }]);
 });
 
+// A Zoom link that Google refused some time ago, with the entry it left.
+async function refusedLink(c: Office, id: string, closedAfter: number | null) {
+  const then = c.f.env.now() - MINUTE;
+  await c.run(
+    `INSERT INTO calendar_jobs (id,kind,lesson_id,payload,state,next_attempt,deadline,created_at)
+     VALUES ('zoom','zoom',?,'{}','failed',?,0,0)`,
+    id,
+    then,
+  );
+  if (closedAfter !== null)
+    await c.run(
+      `INSERT INTO attention (id,kind,lesson_id,details,seen_at,resolved_at)
+       VALUES ('old','unclear-event',?,'',0,?)`,
+      id,
+      then + closedAfter,
+    );
+}
+
+test("a refused Zoom link that Ines has dealt with doesn't keep a later entry open", async () => {
+  const c = await unclearMove();
+  await refusedLink(c, c.id, 0);
+  expect(await answer(c, "done")).toEqual([200, { resolved: true }]);
+  expect(await c.concerns()).toEqual([]);
+  // What she closed before the link was refused says nothing about it.
+  const open = await unclearMove();
+  await refusedLink(open, open.id, -1);
+  expect(await answer(open, "done")).toEqual([200, { resolved: false }]);
+});
+
+test("a refused Zoom link no longer matters once its lesson is cancelled or over", async () => {
+  const cancelled = await unclearCancellation();
+  await refusedLink(cancelled, cancelled.id, null);
+  expect(await answer(cancelled, "done")).toEqual([200, { resolved: true }]);
+
+  const over = await unclearMove();
+  await refusedLink(over, over.id, null);
+  await over.until(over.at(9, "10:00"));
+  expect(await answer(over, "done")).toEqual([200, { resolved: true }]);
+
+  // Another date of the same event still needs the link.
+  const series = await unclearMove();
+  await refusedLink(series, series.id, null);
+  await series.put("next", series.at(20, "10:00"));
+  await series.run("UPDATE lessons SET event_id=(SELECT event_id FROM lessons WHERE id<>'next')");
+  await series.until(series.at(9, "10:00"));
+  expect(await answer(series, "done")).toEqual([200, { resolved: false }]);
+});
+
 test("without an answer, an unclear entry stays, and a wrong job answers nothing", async () => {
   const c = await unclearBooking();
   const { entry, doubt } = await doubtOf(c);
@@ -389,6 +438,13 @@ test.each(["moved-in-google", "deleted-in-google"])(
     await list(c, kind, "l");
     expect((await c.resolve("a")).status).toBe(409);
     c.google.put(event("eventl", c.at(3, "11:00")));
+    expect((await c.resolve("a")).status).toBe(409);
+    // The start alone isn't enough.
+    c.google.put(
+      event("eventl", c.at(3, "10:00"), {
+        end: { dateTime: new Date(c.at(3, "11:30")).toISOString() },
+      }),
+    );
     expect((await c.resolve("a")).status).toBe(409);
     c.google.failNext({ status: 503 });
     expect((await c.resolve("a")).status).toBe(503);

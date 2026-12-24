@@ -13,6 +13,7 @@ import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { adminClient, type StudentUpdate } from "../client";
 import { InvitationPanel } from "./InvitationPanel";
+import { LessonOverview } from "./LessonOverview";
 import { PackagePanel } from "./PackagePanel";
 import { ResetPanel } from "./ResetPanel";
 import { StudentStatus } from "./StudentStatus";
@@ -127,7 +128,7 @@ export function StudentDetail(props: { id: string }) {
   return (
     <>
       <p class="bc-portal-form__links">
-        <a id="student-back" href="/">
+        <a id="student-back" href="/students">
           All students
         </a>
       </p>
@@ -156,6 +157,9 @@ export function StudentDetail(props: { id: string }) {
                 </dd>
               </div>
             </dl>
+            <LessonOverview
+              student={{ id: props.id, suspended: current().status === "suspended" }}
+            />
             <PackagePanel studentId={props.id} />
             <Show when={current().status === "pending"}>
               <InvitationPanel studentId={props.id} email={current().email} />
