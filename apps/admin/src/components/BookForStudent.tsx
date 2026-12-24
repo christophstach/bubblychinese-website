@@ -29,6 +29,9 @@ import { createTimeEntry, TimeEntry } from "./TimeEntry";
 const YEAR_MS = 366 * 86_400_000;
 const LENGTH_MS = LESSON_MINUTES.lesson * 60_000;
 
+const CHANGED =
+  "You changed your choice in the meantime, so nothing was booked. Press Book lesson again.";
+
 interface Sought {
   student: string;
   start: number;
@@ -93,7 +96,9 @@ function BookingForm(props: BookingFormProps) {
     timezone: own,
     ...(near === undefined ? {} : { near }),
   });
-  const reply = createReply(() => [student(), theirs.value(), entry.chosen()].join(" "));
+  // Who and when. The timezone belongs to the student.
+  const choice = () => student() + " " + entry.chosen();
+  const reply = createReply(() => choice() + " " + theirs.value());
   // A booking without an answer, while it can't be looked up either.
   const [unsure, setUnsure] = createSignal<Sought>();
   // The last booking without an answer. It may have been made all the same.
@@ -144,9 +149,15 @@ function BookingForm(props: BookingFormProps) {
         reply.setProblem(complaint);
         return;
       }
+      // The timezone may still arrive by itself. The rest must stay as it was.
+      const picked = choice();
       await theirs.settled();
       flush();
       if (left()) return;
+      if (choice() !== picked) {
+        reply.setProblem(CHANGED);
+        return;
+      }
       const about = reply.chosen();
       const booking = {
         timezone: theirs.value(),
@@ -156,7 +167,13 @@ function BookingForm(props: BookingFormProps) {
       };
       // Another booking must not follow one that may have been made.
       const isOther = lost && (lost.student !== id || lost.start !== start);
-      if (lost && isOther && (await lookUp(lost)) !== "absent") return;
+      if (lost && isOther) {
+        if ((await lookUp(lost)) !== "absent") return;
+        if (reply.chosen() !== about) {
+          reply.setProblem(CHANGED);
+          return;
+        }
+      }
       const result = await adminClient.bookLesson(id, booking, retry.keyFor({ id, booking }));
       if (left()) return;
       if (result.ok) {
@@ -169,7 +186,9 @@ function BookingForm(props: BookingFormProps) {
         lost = { student: id, start };
         if ((await lookUp(lost)) === "absent")
           reply.setProblem(
-            "This lesson isn’t booked so far. Press the button again. It can’t be booked twice. If this keeps happening, check your calendar and your Zoom link under Hours.",
+            reply.chosen() !== about
+              ? momentText(start, own) + " isn’t booked so far."
+              : "This lesson isn’t booked so far. Press the button again. It can’t be booked twice. If this keeps happening, check your calendar and your Zoom link under Hours.",
           );
         return;
       }
@@ -187,7 +206,7 @@ function BookingForm(props: BookingFormProps) {
         return;
       }
       const time = await entry.choice.reload();
-      if (left() || (time === "gone" && !entry.byHand())) return;
+      if (left() || (time === "gone" && !entry.byHand()) || reply.chosen() !== about) return;
       reply.setProblem(
         "This time can’t be booked. There is another lesson less than 15 minutes away, or something about the student has changed. Choose another time.",
       );

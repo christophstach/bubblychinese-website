@@ -10,10 +10,10 @@ import {
   type createRetryKey,
   type createTask,
 } from "@bubblychinese/portal-ui";
-import { timezoneText, whenText } from "@bubblychinese/ui";
+import { momentText, timezoneText, whenText } from "@bubblychinese/ui";
 import { createSignal, onSettled, Show, untrack, type ParentProps } from "solid-js";
 import { adminClient } from "../client";
-import { ConfirmedSubmit, createReply, NO_REASON, ReasonField } from "./confirmation";
+import { ConfirmedSubmit, createReply, ReasonField, reasonProblem } from "./confirmation";
 import { createTimeEntry, TimeEntry } from "./TimeEntry";
 
 type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
@@ -101,8 +101,9 @@ export function MoveForm(props: MoveFormProps) {
         reply.setProblem(complaint);
         return;
       }
-      if (late() && reason === "") {
-        setReasonError(NO_REASON);
+      const missing = late() ? reasonProblem(reason) : undefined;
+      if (missing !== undefined) {
+        setReasonError(missing);
         return;
       }
       const about = reply.chosen();
@@ -121,7 +122,21 @@ export function MoveForm(props: MoveFormProps) {
       const { failure, warnings } = result;
       if (leaveIfEnded(failure)) return;
       if (failure === "Throttled" || failure === "TemporaryFailure") {
-        reply.setProblem(lostText(failure));
+        if (reply.chosen() === about) {
+          reply.setProblem(lostText(failure));
+          return;
+        }
+        // Another press would ask for something else now.
+        if ((await props.recheck()) && !left())
+          reply.setProblem(
+            "We didn’t get an answer. The lesson may have moved to " +
+              momentText(start, teaching) +
+              ". Check its time above before you go on.",
+          );
+        return;
+      }
+      if (failure === "Validation") {
+        reply.setProblem(failureMessage(failure));
         return;
       }
       if (warnings) {
@@ -234,8 +249,9 @@ export function CancelForm(props: CancelFormProps) {
     void run(async () => {
       setProblem(undefined);
       const reason = field("reason").trim();
-      setReasonError(reason === "" ? NO_REASON : undefined);
-      if (reason === "") return;
+      const missing = reasonProblem(reason);
+      setReasonError(missing);
+      if (missing !== undefined) return;
       const input = { reason, useLesson: field("use") === USE };
       const key = props.retry.keyFor({ cancel: id, input });
       const result = await adminClient.cancelLesson(id, input, key);
@@ -280,7 +296,7 @@ export function CancelForm(props: CancelFormProps) {
           ]}
         />
         <Show when={covered === "payment"}>
-          <p>Either way, a note under Today reminds you to settle the money with the student.</p>
+          <p>Either way, you find a note about the payment under Today.</p>
         </Show>
       </Show>
       <ReasonField error={reasonError()} />

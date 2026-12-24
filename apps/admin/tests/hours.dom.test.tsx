@@ -152,3 +152,19 @@ test("removing hours or a special day moves the focus to what is next", async ()
   remove("Remove special day 1");
   expect(addDay).toHaveFocus();
 });
+
+test("what was typed stays with its row when another one is removed", async () => {
+  render(() => <HoursForm />);
+  const monday = await screen.findByRole("group", { name: "Monday" });
+  const add = within(monday).getByRole("button", { name: /Add hours/u });
+  fireEvent.click(add);
+  fireEvent.click(add);
+  await rows("From", 2);
+  const second = within(monday).getAllByLabelText("From")[1];
+  if (!second) throw new Error("There is no second row");
+  fireEvent.input(second, { target: { value: "15:00" } });
+  flush();
+  remove("Remove Monday hours 1");
+  expect(within(monday).getAllByLabelText("From")).toHaveLength(1);
+  expect(within(monday).getByLabelText("From")).toHaveValue("15:00");
+});

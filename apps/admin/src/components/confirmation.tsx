@@ -98,14 +98,20 @@ export function ConfirmedSubmit(props: ConfirmedSubmitProps) {
   );
 }
 
-export const NO_REASON = "Write a short reason.";
+const LONGEST_REASON = 500;
+export function reasonProblem(reason: string): string | undefined {
+  if (reason === "") return "Write a short reason.";
+  return reason.length > LONGEST_REASON
+    ? "Use at most " + LONGEST_REASON + " characters."
+    : undefined;
+}
 // Reasons go into the records only. No page or message for students contains them.
 export const ReasonField = (props: { error: string | undefined }) => (
   <TextField
     name="reason"
     label="Reason, for your records"
     autocomplete="off"
-    hint="Only you see this."
+    hint={"Only you see this. Up to " + LONGEST_REASON + " characters."}
     error={props.error}
   />
 );

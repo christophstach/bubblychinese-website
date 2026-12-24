@@ -17,7 +17,16 @@ import {
   whenText,
 } from "@bubblychinese/ui";
 import type { JSX } from "@solidjs/web";
-import { createSignal, flush, For, Show, type Accessor, type ParentProps } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  flush,
+  For,
+  onSettled,
+  Show,
+  type Accessor,
+  type ParentProps,
+} from "solid-js";
 import { adminClient } from "../client";
 import { AttentionList, attentionId } from "./AttentionList";
 import { PaymentMessage } from "./CopyMessage";
@@ -27,6 +36,61 @@ import { trialMessage } from "./messages";
 const focusPage = () => {
   document.getElementById("main-content")?.focus();
 };
+
+const CHANGED = "This changed in the meantime. The page shows how it stands now.";
+const NOTICE_ID = "today-notice";
+const NOT_SAVED = "Your last press wasn’t saved. ";
+
+// Stands outside the lists, because the row it is about is gone.
+function LostRow(props: { text: string }) {
+  let box: HTMLDivElement | undefined;
+  onSettled(() => {
+    // Whoever went on somewhere else stays there.
+    if (document.activeElement === document.body) box?.focus();
+  });
+  return (
+    <div
+      id={NOTICE_ID}
+      tabindex={-1}
+      ref={(element) => {
+        box = element;
+      }}
+    >
+      <Notice tone="problem">{props.text}</Notice>
+    </div>
+  );
+}
+
+// The part of a row that stays as long as the row does: its heading or the link in it.
+const anchorOf = (row: Element) => row.querySelector("h3[id], h3 a")?.id ?? "";
+interface Place {
+  focused: Element;
+  // Empty outside a row.
+  row: string;
+  // The rows after it, then those before it, the nearest first.
+  others: string[];
+}
+// Where the focus is. Safari doesn't focus a button that is clicked, so the answered entry counts
+// as focused if nothing else is.
+function placeOf(answered: string | undefined): Place | undefined {
+  const { activeElement: focused, body } = document;
+  if (focused === null) return undefined;
+  // A press that takes this message away happens somewhere else.
+  const isFree = focused === body || focused.id === NOTICE_ID;
+  const heading = answered === undefined ? null : document.getElementById(answered);
+  const row = (isFree ? heading : focused)?.closest(".bc-lesson-list > li") ?? null;
+  if (row === null)
+    return isFree || !focused.closest("#main-content")
+      ? undefined
+      : { focused, row: "", others: [] };
+  const rows = [...(row.parentElement?.children ?? [])].map((entry) => anchorOf(entry));
+  const index = rows.indexOf(anchorOf(row));
+  return {
+    focused,
+    row: anchorOf(row),
+    others: [...rows.slice(index + 1), ...rows.slice(0, index).toReversed()],
+  };
+}
 
 function Group(props: ParentProps<{ id: string; title: string; hint?: string }>) {
   return (
@@ -179,27 +243,55 @@ export function Today() {
     current.attention.items.length === 0 &&
     marked().size === 0;
 
-  // An answered entry goes, and the focus with it. It continues with the next one.
-  const answered = async (id: string, resolved: boolean) => {
+  const [notice, setNotice] = createSignal<{ text: string }>();
+  // The entry whose answer has just arrived, and whether a press has just been refused.
+  let answered: string | undefined;
+  let refused = false;
+  // Every change of the page comes through here. If it takes the focused element away, the focus
+  // stays in the row, goes on after an answered entry, or moves to a message that explains it.
+  createEffect(
+    () => {
+      today.value();
+      orders.value();
+      marked();
+      // Runs before the page changes.
+      return placeOf(answered);
+    },
+    (place) => {
+      if (!place || (place.focused.isConnected && place.focused !== document.body)) return;
+      const own = document.getElementById(place.row);
+      if (own) own.focus();
+      else if (place.row !== "" && place.row === answered) {
+        const next = place.others.map((id) => document.getElementById(id)).find(Boolean);
+        if (next) next.focus();
+        else focusPage();
+      } else setNotice({ text: refused ? NOT_SAVED + CHANGED : CHANGED });
+    },
+  );
+  const onAnswered = async (id: string, resolved: boolean) => {
+    setNotice(undefined);
+    answered = attentionId(id);
     const current = today.value();
-    const own = document.getElementById(attentionId(id))?.closest("li");
-    const focused = document.activeElement;
-    const holds = focused === document.body || own?.contains(focused) === true;
-    const index = current?.attention.items.findIndex((entry) => entry.id === id) ?? -1;
-    const next = resolved
-      ? (current?.attention.items[index + 1] ?? current?.attention.items[index - 1])?.id
-      : id;
     if (resolved && current) {
       const items = current.attention.items.filter((entry) => entry.id !== id);
       today.put({ ...current, attention: { ...current.attention, items } });
     } else await today.reload();
     flush();
-    if (holds) {
-      const heading = next === undefined ? null : document.getElementById(attentionId(next));
-      if (heading) heading.focus();
-      else focusPage();
-    }
-    if (resolved) void today.reload();
+    answered = undefined;
+    if (resolved) await today.reload();
+  };
+  // The row explains itself as long as it is there.
+  const onRefused = async (row: string, lessonId?: string) => {
+    setNotice(undefined);
+    refused = true;
+    const arrived = await today.reload();
+    // What was marked here before doesn't count any more.
+    if (arrived && lessonId !== undefined && marked().has(lessonId))
+      setMarked((before) => new Map([...before].filter(([id]) => id !== lessonId)));
+    flush();
+    refused = false;
+    const isGone = arrived && document.getElementById(row) === null;
+    if (isGone && notice() === undefined) setNotice({ text: NOT_SAVED + CHANGED });
   };
 
   return (
@@ -214,6 +306,9 @@ export function Today() {
             {timezoneText(current().timezone)}.
           </p>
           <LessonsPaused lessons={watch} />
+          <Show keyed when={notice()}>
+            {({ text }) => <LostRow text={text} />}
+          </Show>
           <Show when={isEmpty(current()) && orders.status() === "ready" && orders.waiting() === 0}>
             <div class="bc-today__empty">
               <BobaMascot mood="happy" size={120} />
@@ -225,8 +320,8 @@ export function Today() {
               <AttentionList
                 entries={current().attention.items}
                 timezone={current().timezone}
-                onAnswered={(id, resolved) => void answered(id, resolved)}
-                onRefused={() => void today.reload()}
+                onAnswered={(id, resolved) => void onAnswered(id, resolved)}
+                onRefused={(id) => void onRefused(attentionId(id))}
               />
               <Show when={current().attention.more}>
                 <p>There are more. They appear here once these are done.</p>
@@ -282,10 +377,11 @@ export function Today() {
                   dayText(dayAt(lesson().startsAt, current().timezone))
                 }
                 onMarked={(next) => {
+                  setNotice(undefined);
                   setMarked((before) => new Map(before).set(next.id, next));
                   void today.reload();
                 }}
-                onRefused={() => void today.reload()}
+                onRefused={() => void onRefused("today-mark-" + lesson().id, lesson().id)}
               />
             )}
           </LessonGroup>

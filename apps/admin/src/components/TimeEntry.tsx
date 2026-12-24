@@ -46,6 +46,7 @@ export function createTimeEntry({ timed, timezone, near, present }: TimeEntryOpt
     if (!byHand())
       return choice.start() === undefined ? "Choose a day and a time first." : undefined;
     if (day() === "" || clock() === "") return "Enter a date and a time.";
+    if (!/^\d{4}-/u.test(day())) return "Check the year. It should have four digits.";
     if (moments().length === 0)
       return "That time doesn’t exist on that day, because the clocks change then. Enter another one.";
     const start = entered();

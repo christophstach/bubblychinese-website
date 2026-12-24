@@ -1,9 +1,11 @@
 import { METHOD_NAMES, type PaymentMethod } from "@bubblychinese/contracts/offers";
 import { buttonClasses } from "@bubblychinese/ui";
-import { createSignal, createUniqueId, flush, Show } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import { createCopy } from "./copy";
 
 interface CopyMessageProps {
+  // Begins the IDs of the controls.
+  id: string;
   text: string;
   email: string;
   label: string;
@@ -15,7 +17,6 @@ interface CopyMessageProps {
 
 // A text that Ines sends by herself, for example by email.
 export function CopyMessage(props: CopyMessageProps) {
-  const id = createUniqueId();
   const { copy, message } = createCopy();
   const [pressed, setPressed] = createSignal(false);
   let field: HTMLTextAreaElement | undefined;
@@ -29,14 +30,14 @@ export function CopyMessage(props: CopyMessageProps) {
     <div class={isOpen() ? "bc-link-box" : undefined}>
       <Show when={isOpen()}>
         <div class="bc-field">
-          <label for={id} class="bc-field__label">
+          <label for={props.id + "-text"} class="bc-field__label">
             Message for {props.email}
           </label>
           <textarea
             ref={(element) => {
               field = element;
             }}
-            id={id}
+            id={props.id + "-text"}
             readonly
             class="bc-field__input bc-text-area bc-text-area--message"
           >
@@ -45,6 +46,7 @@ export function CopyMessage(props: CopyMessageProps) {
         </div>
       </Show>
       <button
+        id={props.id + "-copy"}
         type="button"
         class={
           props.open
@@ -64,7 +66,6 @@ export function CopyMessage(props: CopyMessageProps) {
 }
 
 interface PaymentMessageProps extends Omit<CopyMessageProps, "text" | "label"> {
-  id: string;
   method: PaymentMethod | null;
   // What Ines entered for the method.
   instructions: string;
@@ -86,6 +87,7 @@ export function PaymentMessage(props: PaymentMessageProps) {
     >
       {(method) => (
         <CopyMessage
+          id={props.id}
           text={props.text(method())}
           email={props.email}
           label="Copy payment message"

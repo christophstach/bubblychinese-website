@@ -15,7 +15,7 @@ import { buttonClasses, dayAt, dayText } from "@bubblychinese/ui";
 import { createSignal, flush, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { adminClient } from "../client";
 import { CloseButton, FormTitle, lostText, type ChangeFormProps } from "./ChangeForms";
-import { NO_REASON, ReasonField } from "./confirmation";
+import { ReasonField, reasonProblem } from "./confirmation";
 import { dollars, readAmount } from "./money";
 import { ReceiptFields } from "./ReceiptFields";
 
@@ -75,7 +75,8 @@ export function SettleForm(props: SettleFormProps) {
         return undefined;
       }
       const receivedOn = field("receivedOn");
-      if (receivedOn === "" || receivedOn > today) {
+      // A year can have more than four digits in a date field.
+      if (!/^\d{4}-/u.test(receivedOn) || receivedOn > today) {
         setProblem("Enter the day on which the money arrived. It can’t be in the future.");
         return undefined;
       }
@@ -90,8 +91,9 @@ export function SettleForm(props: SettleFormProps) {
     }
     if (way() === WAIVER) {
       const reason = field("reason").trim();
-      if (reason === "") {
-        setReasonError(NO_REASON);
+      const missing = reasonProblem(reason);
+      if (missing !== undefined) {
+        setReasonError(missing);
         return undefined;
       }
       return {

@@ -30,6 +30,7 @@ import {
   PACKAGES,
   pick,
   press,
+  requests,
   returnToTab,
   routes,
   sent,
@@ -752,4 +753,133 @@ test("a session that ends during a change leads to sign-in and nothing else", as
   expect(screen.queryByText("lena@example.test")).toBeNull();
   expect(problems).toEqual([]);
   process.off("unhandledRejection", note);
+});
+
+/* Answers that arrive late */
+
+const slow = (route: string) => {
+  const waiting: ((answer: Response) => void)[] = [];
+  routes.set(
+    route,
+    () =>
+      new Promise<Response>((resolve) => {
+        waiting.push(resolve);
+      }),
+  );
+  return (answer: Response) => {
+    for (const resolve of waiting.splice(0)) resolve(answer);
+  };
+};
+const chooseStudent = (value: string) => {
+  fireEvent.change(screen.getByLabelText("Student"), { target: { value } });
+  flush();
+};
+
+test.each(["time", "student"])(
+  "a %s changed during the timezone lookup isn't booked",
+  async (what) => {
+    const answer = slow(LESSONS);
+    routes.set(BOOK, () => warn("appointment"));
+    showBooking();
+    await chooseTime();
+    await press("Book lesson");
+    if (what === "time") await pick("17:05");
+    else chooseStudent("s-ana");
+    answer(Response.json(shown(lesson({ timezone: "America/New_York" }))));
+    expect(await alertText()).toMatch(/changed your choice/u);
+    expect(requests.filter(({ route }) => route.startsWith("POST"))).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Book anyway" })).toBeNull();
+  },
+);
+
+test("a time changed while a lost booking is looked up isn't booked", async () => {
+  routes.set(BOOK, status(503));
+  showBooking();
+  await chooseTime();
+  await press("Book lesson");
+  await screen.findByText(/isn’t booked so far/u);
+  await pick("17:05");
+  const answer = slow(LESSONS);
+  await press("Book lesson");
+  await pick("17:10");
+  answer(Response.json(shown()));
+  expect(await alertText()).toMatch(/changed your choice/u);
+  expect(sentTo(BOOK)).toHaveLength(1);
+});
+
+test("a lost move whose time was changed meanwhile isn't said to be repeatable", async () => {
+  const answer = slow(change("move"));
+  showLesson();
+  await press("Move");
+  await chooseTime("17:05");
+  await press("Move lesson");
+  await pick("17:10");
+  answer(new Response(null, { status: 503 }));
+  expect(await alertText()).toMatch(/may have moved to .*17:05/u);
+});
+
+test("a move that is refused for what was entered doesn't blame the time", async () => {
+  routes.set(change("move"), status(400));
+  showLesson(lesson({ startsAt: NOW + 3 * HOUR }));
+  await press("Move");
+  await chooseTime();
+  type(/^Reason/u, "x".repeat(501));
+  await press("Move lesson");
+  expect(await alertText()).toMatch(/500 characters/u);
+  expect(sentTo(change("move"))).toEqual([]);
+  type(/^Reason/u, "Ill");
+  await press("Move lesson");
+  await waitFor(() => {
+    expect(screen.getByRole("alert")).toHaveTextContent(/Check what you entered/u);
+  });
+  expect(screen.getByRole("alert")).not.toHaveTextContent(/15 minutes/u);
+});
+
+test("a paid lesson that is used up has no contradictory texts", async () => {
+  const paid = lesson({ covered: "payment" });
+  answersWith("cancel", { ...paid, state: "cancelled", outcome: "late", zoomUrl: null });
+  showLesson(paid);
+  await press("Cancel lesson");
+  expect(screen.queryByText(/settle the money/u)).toBeNull();
+  await pick(/used up/u);
+  type(/^Reason/u, "Too late");
+  await press("Cancel the lesson");
+  const told = await screen.findByText(/^Lesson cancelled/u);
+  expect(told).toHaveTextContent(/payment usually stays with you/u);
+  expect(told).not.toHaveTextContent(/agree/u);
+});
+
+test("a year with five digits is called what it is", async () => {
+  showBooking();
+  await enterTime("2027-01-12", "17:00");
+  const date = screen.getByLabelText("Date");
+  // jsdom refuses such a date, browsers don't.
+  Object.defineProperty(date, "value", {
+    configurable: true,
+    writable: true,
+    value: "12027-01-12",
+  });
+  fireEvent.input(date);
+  flush();
+  await press("Book lesson");
+  expect(await alertText()).toMatch(/Check the year/u);
+});
+
+const pressed = (value: string) =>
+  waitFor(() => {
+    expect(screen.getByRole("button", { name: "Attended" })).toHaveAttribute("aria-pressed", value);
+  });
+test("the same mark again after someone else changed it is a new request", async () => {
+  const begun = lesson({ startsAt: NOW - HOUR });
+  answersWith("mark", { ...begun, outcome: "attended" });
+  showLesson(begun);
+  await press("Attended");
+  await pressed("true");
+  routes.set(LESSON, json({ ...begun, outcome: "missed" }));
+  await returnToTab();
+  await pressed("false");
+  await press("Attended");
+  await pressed("true");
+  expect(sentTo(change("mark"))).toHaveLength(2);
+  expect(sent(change("mark"), 1).key).not.toBe(sent(change("mark")).key);
 });

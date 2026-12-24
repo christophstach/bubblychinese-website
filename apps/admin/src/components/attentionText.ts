@@ -34,6 +34,11 @@ export function storyOf({ kind, lesson }: Attention): string {
     case "unclear-event":
       return "This event doesn’t have your current Zoom link. Enter the link there yourself.";
     case "paid-cancellation":
+      if (lesson?.outcome === "late")
+        return (
+          name +
+          " paid for this lesson separately, and it counts as used up. So the payment usually stays with you."
+        );
       return (
         name +
         " paid for this lesson separately. Settle the money together. Nothing is paid back here."
@@ -94,16 +99,21 @@ export interface Question {
 const HALF = "put your calendar in order first and answer afterwards.";
 
 // Asks what the calendar shows. The rest follows from the answer.
-export function questionOf({ kind, movingTo, answers }: Doubt, lesson: AdminLesson, zone: string) {
-  const when = momentText(lesson.startsAt, zone);
-  const theirs = lesson.name + "’s " + KINDS[lesson.kind];
+export function questionOf(
+  { kind, movingTo, answers }: Doubt,
+  lesson: AdminLesson | null,
+  zone: string,
+) {
+  const theirs = lesson ? lesson.name + "’s " + KINDS[lesson.kind] : "this lesson";
+  const oldTime = lesson && momentText(lesson.startsAt, zone);
+  const dated = theirs + (oldTime === null ? "" : " on " + oldTime);
   const lookup: Record<Doubt["kind"], () => Question> = {
     create: () => ({
       // Once some of it has been removed, the booking can't come back.
       text: answers.includes("done")
-        ? `Is ${theirs} on ${when} in your Google Calendar?`
-        : `The booking of ${theirs} on ${when} didn’t work. If you still see it in your Google Calendar, delete it there first.`,
-      ...(lesson.seriesId === null || !answers.includes("done")
+        ? `Is ${dated} in your Google Calendar?`
+        : `The booking of ${dated} didn’t work. If you still see it in your Google Calendar, delete it there first.`,
+      ...(!lesson || lesson.seriesId === null || !answers.includes("done")
         ? {}
         : { first: "It’s part of a series. If only some of the lessons are there, " + HALF }),
       done: { label: "Yes, it’s there", effect: "Then it’s booked." },
@@ -115,27 +125,27 @@ export function questionOf({ kind, movingTo, answers }: Doubt, lesson: AdminLess
     move: () => ({
       text: `Which time does your Google Calendar show for ${theirs}?`,
       done: {
-        label: "The new one: " + momentText(movingTo ?? lesson.startsAt, zone),
+        label: "The new one" + (movingTo === null ? "" : ": " + momentText(movingTo, zone)),
         effect: "Then the lesson has moved.",
       },
       undone: {
-        label: "The old one: " + when,
+        label: "The old one" + (oldTime === null ? "" : ": " + oldTime),
         effect: "Then it stays there, and you get a message to send.",
       },
     }),
     cancel: () => ({
-      text: `Is ${theirs} on ${when} gone from your Google Calendar? It stays cancelled. If you still see it there, delete it first.`,
+      text: `Is ${dated} gone from your Google Calendar? It stays cancelled. If you still see it there, delete it first.`,
       done: { label: "Yes, it’s gone", effect: "Then this is done." },
       undone: { label: "No, it’s still there", effect: "Then nothing changes." },
     }),
     rest: () => ({
-      text: `Does your Google Calendar show only the new times of ${lesson.name}’s series?`,
+      text: `Does your Google Calendar show only the new times of ${lesson ? lesson.name + "’s" : "the"} series?`,
       first: "If you see some old and some new times, " + HALF,
       done: { label: "Only the new times", effect: "Then all these lessons have moved." },
       undone: { label: "Only the old times", effect: "Then all these lessons stay as they were." },
     }),
     zoom: () => ({
-      text: `Does ${theirs} on ${when} have your current Zoom link in Google Calendar?`,
+      text: `Does ${dated} have your current Zoom link in Google Calendar?`,
       done: { label: "Yes, it’s there", effect: "Then this is done." },
       undone: {
         label: "No, it isn’t",

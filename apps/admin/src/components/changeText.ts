@@ -7,9 +7,10 @@ function moneyText({ covered, outcome, outstanding }: AdminLesson): string {
   if (outstanding) return " It still has to be paid.";
   if (covered === "package")
     return outcome === "late" ? " It’s used up." : " It’s back in the package.";
-  return covered === "payment"
-    ? " It was paid separately, so agree with the student on the money. You also find a note under Today."
-    : "";
+  if (covered !== "payment") return "";
+  return outcome === "late"
+    ? " It counts as used up, and the payment usually stays with you. You find a note under Today."
+    : " It was paid separately, so agree with the student on the money. You also find a note under Today.";
 }
 
 // What Ines reads after a change.

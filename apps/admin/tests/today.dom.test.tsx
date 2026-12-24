@@ -431,3 +431,134 @@ test("the end of the session leads to the sign-in page", async () => {
     expect(go).toHaveBeenCalledWith("/login");
   });
 });
+
+const changed = async () => {
+  const told = await screen.findByText(/page shows how it stands now/u);
+  expect(told.closest("li")).toBeNull();
+  await waitFor(() => {
+    expect(told.closest("[tabindex]")).toHaveFocus();
+  });
+  return told;
+};
+
+test("a refused answer whose entry is gone says so and keeps the focus", async () => {
+  const other = entry({ id: "a-2", kind: "overlap", lesson: lesson({ id: "l-2" }) });
+  routes.set(TODAY, json(today({ attention: shown(unclear(doubt("create")), other) })));
+  routes.set(resolve(), () => {
+    routes.set(TODAY, json(today({ attention: shown(other) })));
+    return new Response(null, { status: 409 });
+  });
+  const { container } = show();
+  (await screen.findByRole("button", { name: "Yes, it’s there" })).focus();
+  await press("Yes, it’s there");
+  expect(await changed()).toHaveTextContent(/wasn’t saved/u);
+  await expectAccessible(container);
+  // The message goes with the next answer.
+  routes.set(resolve("a-2"), json({ resolved: true }));
+  await press("I’ve seen it");
+  await waitFor(() => {
+    expect(screen.queryByText(/page shows how it stands now/u)).toBeNull();
+  });
+});
+
+test("a refused mark whose row is gone says so and keeps the focus", async () => {
+  routes.set(TODAY, json(today({ toMark: shown(begun("a", 26, "Ana Silva")) })));
+  routes.set(change("mark", "a"), () => {
+    routes.set(TODAY, json(today()));
+    return new Response(null, { status: 409 });
+  });
+  show();
+  (await screen.findByRole("button", { name: /^Attended/u })).focus();
+  await press(/^Attended/u);
+  expect(await changed()).toHaveTextContent(/wasn’t saved/u);
+});
+
+test("a refusal is explained even if the focus isn't in the row", async () => {
+  routes.set(TODAY, json(today({ toMark: shown(begun("a", 26, "Ana Silva")) })));
+  routes.set(change("mark", "a"), () => {
+    routes.set(TODAY, json(today()));
+    return new Response(null, { status: 409 });
+  });
+  show();
+  // Safari doesn't focus a button that is clicked.
+  await press(/^Attended/u);
+  expect(await changed()).toBeVisible();
+});
+
+test("a returning tab that takes the focused row or link away says so", async () => {
+  routes.set(TODAY, json(today({ outstanding: shown(owed()) })));
+  routes.set(ORDERS, json([order]));
+  show();
+  (await screen.findByRole("link", { name: /Lena Vogt/u })).focus();
+  const link = await screen.findByRole("link", { name: "1 order is waiting for payment" });
+  routes.set(TODAY, json(today()));
+  await returnToTab();
+  expect(await changed()).not.toHaveTextContent(/wasn’t saved/u);
+  link.focus();
+  // The orders arrive after everything else.
+  routes.set(
+    ORDERS,
+    () =>
+      new Promise<Response>((answer) => {
+        setTimeout(() => {
+          answer(Response.json([]));
+        }, 10);
+      }),
+  );
+  await returnToTab();
+  await changed();
+});
+
+test("a row that only loses its focused part keeps the focus", async () => {
+  const now = lesson({ startsAt: NOW + HOUR });
+  routes.set(TODAY, json(today({ lessons: shown(now) })));
+  show();
+  (await screen.findByRole("link", { name: /Open Zoom/u })).focus();
+  routes.set(TODAY, json(today({ lessons: shown({ ...now, zoomUrl: null }) })));
+  await returnToTab();
+  await waitFor(() => {
+    expect(screen.getByRole("link", { name: /Lena Vogt/u })).toHaveFocus();
+  });
+  expect(screen.queryByText(/page shows how it stands now/u)).toBeNull();
+});
+
+test("a used up lesson that was paid isn't said to need an agreement", async () => {
+  const about = lesson({ state: "cancelled", outcome: "late", covered: "payment" });
+  routes.set(
+    TODAY,
+    json(today({ attention: shown(entry({ kind: "paid-cancellation", lesson: about })) })),
+  );
+  show();
+  expect(await screen.findByText(/payment usually stays with you/u)).toBeVisible();
+  expect(screen.queryByText(/Settle the money together/u)).toBeNull();
+});
+
+test.each(["create", "move", "cancel", "rest", "zoom"] as const)(
+  "an unclear %s without a known lesson can still be answered",
+  async (kind) => {
+    routes.set(TODAY, json(today({ attention: shown({ ...unclear(doubt(kind)), lesson: null }) })));
+    routes.set(resolve(), json({ resolved: true }));
+    const { container } = show();
+    expect(await screen.findByText(/don’t know which lesson/u)).toBeVisible();
+    await expectAccessible(container);
+    const [first] = (await group("Needs your attention")).getAllByRole("button");
+    await press(first?.textContent ?? "");
+    await waitFor(() => {
+      expect(sent(resolve()).body).toEqual({ doubt: { job: "j-1", answer: "done" } });
+    });
+  },
+);
+
+test("every control has an ID of its own", async () => {
+  const items = shown(
+    unclear(doubt("create"), { ...doubt("zoom"), job: "j-2" }),
+    entry({ id: "a-2" }),
+  );
+  routes.set(TODAY, json(today({ attention: items, unpaidTrials: shown(trial()) })));
+  const { container } = show();
+  await screen.findByRole("button", { name: "Copy message" });
+  const ids = [...container.querySelectorAll("a, button")].map(({ id }) => id);
+  expect(ids).not.toContain("");
+  const all = [...container.querySelectorAll("[id]")].map(({ id }) => id);
+  expect(new Set(all).size).toBe(all.length);
+});

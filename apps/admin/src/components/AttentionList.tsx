@@ -64,8 +64,14 @@ function Entry(props: EntryProps) {
       props.onRefused();
     });
   // A button that repeats the heading for screen readers, or says what it does.
-  const Action = (button: { label: string; describedBy: string; press: () => void }) => (
+  const Action = (button: {
+    id: string;
+    label: string;
+    describedBy: string;
+    press: () => void;
+  }) => (
     <button
+      id={button.id}
       type="button"
       class={buttonClasses({ variant: "secondary", size: "sm" })}
       aria-describedby={button.describedBy}
@@ -79,38 +85,32 @@ function Entry(props: EntryProps) {
   );
   const Question = (row: { doubt: Accessor<Doubt> }) => {
     const begins = () => heading + "-" + row.doubt().job;
-    const question = () => {
-      const { lesson } = props.entry;
-      return lesson && questionOf(row.doubt(), lesson, props.timezone);
-    };
+    const shown = () => questionOf(row.doubt(), props.entry.lesson, props.timezone);
     const answer = (given: Answer) => {
       void resolve({ job: row.doubt().job, answer: given });
     };
     return (
-      <Show when={question()}>
-        {(shown) => (
-          <div class="bc-attention__question">
-            <p>{shown().text}</p>
-            <Show when={shown().first}>{(first) => <p>{first()}</p>}</Show>
-            <For each={row.doubt().answers}>
-              {(given) => (
-                <div class="bc-attention__answer">
-                  <Action
-                    label={shown()[given].label}
-                    describedBy={begins() + "-" + given}
-                    press={() => {
-                      answer(given);
-                    }}
-                  />
-                  <p id={begins() + "-" + given} class="bc-field__hint">
-                    {shown()[given].effect}
-                  </p>
-                </div>
-              )}
-            </For>
-          </div>
-        )}
-      </Show>
+      <div class="bc-attention__question">
+        <p>{shown().text}</p>
+        <Show when={shown().first}>{(first) => <p>{first()}</p>}</Show>
+        <For each={row.doubt().answers}>
+          {(given) => (
+            <div class="bc-attention__answer">
+              <Action
+                id={begins() + "-" + given}
+                label={shown()[given].label}
+                describedBy={begins() + "-" + given + "-effect"}
+                press={() => {
+                  answer(given);
+                }}
+              />
+              <p id={begins() + "-" + given + "-effect"} class="bc-field__hint">
+                {shown()[given].effect}
+              </p>
+            </div>
+          )}
+        </For>
+      </div>
     );
   };
   const message = () => {
@@ -146,10 +146,16 @@ function Entry(props: EntryProps) {
             <p>{storyOf(props.entry)}</p>
             <Show when={message()}>
               {(shown) => (
-                <CopyMessage text={shown().text} email={shown().to} label="Copy message" />
+                <CopyMessage
+                  id={heading}
+                  text={shown().text}
+                  email={shown().to}
+                  label="Copy message"
+                />
               )}
             </Show>
             <Action
+              id={heading + "-close"}
               label={closingOf(props.entry)}
               describedBy={heading}
               press={() => void resolve(null)}
@@ -157,6 +163,12 @@ function Entry(props: EntryProps) {
           </>
         }
       >
+        <Show when={props.entry.lesson === null}>
+          <p>
+            We don’t know which lesson this is about. Look at what changed last in your Google
+            Calendar.
+          </p>
+        </Show>
         <For each={props.entry.doubts} keyed={(doubt) => doubt.job}>
           {(doubt) => <Question doubt={doubt} />}
         </For>
@@ -170,7 +182,7 @@ interface AttentionListProps {
   entries: readonly Attention[];
   timezone: string;
   onAnswered: (id: string, resolved: boolean) => void;
-  onRefused: () => void;
+  onRefused: (id: string) => void;
 }
 export function AttentionList(props: AttentionListProps) {
   return (
@@ -183,7 +195,9 @@ export function AttentionList(props: AttentionListProps) {
             onAnswered={(resolved) => {
               props.onAnswered(entry().id, resolved);
             }}
-            onRefused={props.onRefused}
+            onRefused={() => {
+              props.onRefused(entry().id);
+            }}
           />
         )}
       </For>
