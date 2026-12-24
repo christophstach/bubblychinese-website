@@ -20,7 +20,7 @@ type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
 const plural = (count: number, word: string) => `${count} ${word}`;
 
 interface RestChangeFormProps extends ChangeFormProps {
-  onChanged: (lessons: AdminLesson[]) => void;
+  onChanged: (lessons: readonly AdminLesson[]) => void;
 }
 
 export function RestChangeForm(props: RestChangeFormProps) {

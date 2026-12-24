@@ -28,3 +28,7 @@ export type RouteInput<R extends Route> = Part<
   Part<"body", HttpApiEndpoint.Payload<EndpointFor<R>>["Type"]> &
   // For requests that change something, so a repeated one counts once.
   Part<"key", [HttpApiEndpoint.Headers<EndpointFor<R>>["Type"]] extends [never] ? never : string>;
+
+// What the endpoint answers.
+export type RouteOutput<R extends Route> =
+  EndpointFor<R> extends infer E ? HttpApiEndpoint.Success<E>["Type"] : never;

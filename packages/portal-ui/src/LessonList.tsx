@@ -2,6 +2,7 @@ import type { Lesson } from "@bubblychinese/contracts";
 import { Badge, dayAt, dayText, timezoneText, type BadgeTone } from "@bubblychinese/ui";
 import type { JSX } from "@solidjs/web";
 import { For, Show, type Accessor } from "solid-js";
+import { webAddress } from "./client";
 import { DayLeaf, LessonTime } from "./DayLeaf";
 import { isUpcoming } from "./lessons";
 
@@ -98,7 +99,7 @@ export function LessonList<T extends Lesson>(props: LessonListProps<T>) {
       </div>
       <div class="bc-lesson-list__more">
         <div class="bc-lesson-list__buttons">
-          <Show when={props.link === undefined && row.lesson.zoomUrl}>
+          <Show when={props.link === undefined && webAddress(row.lesson.zoomUrl)}>
             {(url) => (
               <a
                 id={"lesson-zoom-" + row.lesson.id}

@@ -14,6 +14,7 @@ import {
   type Change,
 } from "@bubblychinese/portal-ui";
 import { buttonClasses, timezoneText, whenText } from "@bubblychinese/ui";
+import { webAddress } from "@bubblychinese/portal-ui/client";
 import { createEffect, createSignal, flush, For, Match, Show, Switch } from "solid-js";
 import { adminClient } from "../client";
 import { CancelForm, MoveForm } from "./ChangeForms";
@@ -52,7 +53,11 @@ function paymentText({ kind, covered, outstanding }: AdminLesson): string {
   return covered === "waiver" || kind === "call" ? "Nothing to pay" : "None";
 }
 
-type Shown = Change<AdminLesson> | "changed" | "settled" | { kind: "rest"; lessons: AdminLesson[] };
+type Shown =
+  | Change<AdminLesson>
+  | "changed"
+  | "settled"
+  | { kind: "rest"; lessons: readonly AdminLesson[] };
 
 function Lesson(props: {
   lessons: ReturnType<typeof createLessons<AdminLesson>>;
@@ -163,7 +168,7 @@ function Lesson(props: {
             <Match when={typeof entry === "object" && entry.kind === "rest" ? entry : undefined}>
               {(rest) => {
                 const updated = () =>
-                  rest().kind === "rest" ? rest().lessons : ([] as AdminLesson[]);
+                  rest().kind === "rest" ? rest().lessons : ([] as readonly AdminLesson[]);
                 const waiting = () =>
                   updated().some(({ state, changing }) => state === "holding" || changing !== null);
                 return (
@@ -228,7 +233,7 @@ function Lesson(props: {
                 <dt>Payment</dt>
                 <dd>{paymentText(props.lesson)}</dd>
               </div>
-              <Show when={props.lesson.zoomUrl}>
+              <Show when={webAddress(props.lesson.zoomUrl)}>
                 {(url) => (
                   <div>
                     <dt>Zoom</dt>

@@ -90,7 +90,7 @@ export function createWatch(source: Source, lessons: () => readonly Settling[]) 
 export type Watch = ReturnType<typeof createWatch>;
 
 export function createLessons<T extends Lesson>(
-  load: (signal: AbortSignal) => Promise<Result<T[]>>,
+  load: (signal: AbortSignal) => Promise<Result<readonly T[]>>,
 ) {
   const lessons = createPrivate(load);
   return {

@@ -12,7 +12,7 @@ export function leaveIfEnded(failure: FailureTag): boolean {
 
 // Reads free times for a picker.
 export const timesFrom =
-  (read: (range: Range, signal: AbortSignal) => Promise<Result<Range[]>>) =>
+  (read: (range: Range, signal: AbortSignal) => Promise<Result<readonly Range[]>>) =>
   async (range: Range, signal: AbortSignal) => {
     const answer = await read(range, signal);
     if (!answer.ok && !signal.aborted) leaveIfEnded(answer.failure);

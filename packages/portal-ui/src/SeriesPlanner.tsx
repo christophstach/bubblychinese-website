@@ -123,7 +123,7 @@ function describeRule(weekly: Weekly): string {
 }
 
 export type SeriesMode = "member" | "admin" | "rest";
-export type SeriesAnswer<T = PlannedDate[]> =
+export type SeriesAnswer<T = readonly PlannedDate[]> =
   | { ok: true; dates: readonly PlannedDate[]; data: T }
   | { ok: false; failure: FailureTag; warnings?: readonly Warning[] };
 
@@ -142,7 +142,7 @@ export interface SeriesPlannerInitial {
   count?: number;
 }
 
-export interface SeriesPlannerOptions<T = PlannedDate[]> {
+export interface SeriesPlannerOptions<T = readonly PlannedDate[]> {
   timezone: () => string;
   mode: SeriesMode;
   enabled?: () => boolean;
@@ -251,7 +251,7 @@ function validateRule(state: RuleState): RuleResult {
   return { ok: true, weekly, ruleDays };
 }
 
-export function createSeriesPlanner<T = PlannedDate[]>(options: SeriesPlannerOptions<T>) {
+export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesPlannerOptions<T>) {
   const initialZone = untrack(options.timezone);
   const initialDay = options.initial?.firstDay ?? defaultFirstDay(initialZone);
   const initialWeekdays = options.initial?.weekdays
@@ -654,7 +654,9 @@ export function createSeriesPlanner<T = PlannedDate[]>(options: SeriesPlannerOpt
   };
 }
 
-export type SeriesPlannerState<T = PlannedDate[]> = ReturnType<typeof createSeriesPlanner<T>>;
+export type SeriesPlannerState<T = readonly PlannedDate[]> = ReturnType<
+  typeof createSeriesPlanner<T>
+>;
 
 function detailText(date: PlannedDate, mode: SeriesMode): string | undefined {
   if (date.status === "clock-change")
@@ -714,7 +716,7 @@ function focusElement(elementId: string) {
   document.getElementById(elementId)?.focus();
 }
 
-export function SeriesPlanner<T = PlannedDate[]>(props: {
+export function SeriesPlanner<T = readonly PlannedDate[]>(props: {
   id: string;
   planner: SeriesPlannerState<T>;
   // Shown alongside student times when they differ.

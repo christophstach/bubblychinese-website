@@ -1,5 +1,5 @@
 import type { FailureTag, NewOrder } from "@bubblychinese/contracts";
-import { request, text } from "@bubblychinese/portal-ui/client";
+import { request } from "./request";
 
 export type OrderResult = { reference: string } | { problem: string };
 
@@ -12,8 +12,8 @@ const UNCLEAR =
 
 // The same key makes a repeated try count as one order.
 export async function placeOrder(details: NewOrder, key: string): Promise<OrderResult> {
-  const result = await request("POST /api/v1/guest/orders", { body: details, key }, (body) =>
-    text(body.reference),
-  );
-  return result.ok ? { reference: result.value } : { problem: PROBLEMS[result.failure] ?? UNCLEAR };
+  const result = await request("POST /api/v1/guest/orders", { body: details, key });
+  return result.ok
+    ? { reference: result.value.reference }
+    : { problem: PROBLEMS[result.failure] ?? UNCLEAR };
 }

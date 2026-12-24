@@ -1,10 +1,4 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
-  "ignorePatterns": [
-    "dist/**",
-    ".alchemy/**",
-    ".worktrees/**",
-    "pnpm-lock.yaml",
-    "**/routeTree.gen.ts"
-  ]
+  "ignorePatterns": ["dist/**", ".alchemy/**", ".worktrees/**", "pnpm-lock.yaml", "**/*.gen.ts"]
 }

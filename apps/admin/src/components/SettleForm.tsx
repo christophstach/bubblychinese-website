@@ -43,7 +43,7 @@ export function SettleForm(props: SettleFormProps) {
   const day = dayAt(startsAt, timezone);
   const today = dayAt(Date.now(), timezone);
   // A trial can't come from a package.
-  const packages = createPrivate<LessonPackage[]>((signal) =>
+  const packages = createPrivate<readonly LessonPackage[]>((signal) =>
     studentId === null || kind !== "lesson"
       ? Promise.resolve({ ok: true, value: [] })
       : adminClient.packages(studentId, signal),

@@ -10,6 +10,7 @@ import {
   Notice,
   Unavailable,
 } from "@bubblychinese/portal-ui";
+import { webAddress } from "@bubblychinese/portal-ui/client";
 import { BobaMascot, buttonClasses, dayAt, dayText, timezoneText } from "@bubblychinese/ui";
 import type { JSX } from "@solidjs/web";
 import {
@@ -353,7 +354,7 @@ export function Today() {
                 more={current().lessons.more && <AllLessons id="today-lessons" />}
               >
                 {(lesson) => (
-                  <Show when={lesson().zoomUrl}>
+                  <Show when={webAddress(lesson().zoomUrl)}>
                     {(url) => (
                       <a
                         id={"today-zoom-" + lesson().id}

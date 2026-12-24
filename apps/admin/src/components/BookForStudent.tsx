@@ -109,7 +109,7 @@ interface BookingFormProps {
   timezone: string;
   near: number | undefined;
   onBooked: (lesson: AdminLesson) => void;
-  onBookedSeries: (lessons: AdminLesson[]) => void;
+  onBookedSeries: (lessons: readonly AdminLesson[]) => void;
 }
 function BookingForm(props: BookingFormProps) {
   // The form begins with what it is given and then goes its own way.
@@ -179,7 +179,7 @@ function BookingForm(props: BookingFormProps) {
     retry.done();
     props.onBooked(lesson);
   };
-  const showSeries = (created: AdminLesson[]) => {
+  const showSeries = (created: readonly AdminLesson[]) => {
     retry.done();
     props.onBookedSeries(created);
   };
@@ -624,7 +624,7 @@ function SeriesBooked(props: {
 
 type BookedResult =
   | { kind: "single"; lesson: AdminLesson }
-  | { kind: "series"; lessons: AdminLesson[] };
+  | { kind: "series"; lessons: readonly AdminLesson[] };
 
 interface BookingProps {
   students: readonly StudentSummary[];

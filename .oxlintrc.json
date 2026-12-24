@@ -46,5 +46,5 @@
     "unicorn/no-negated-condition": "off",
     "unicorn/prefer-query-selector": "off"
   },
-  "ignorePatterns": ["dist/**", ".alchemy/**", ".worktrees/**", "**/routeTree.gen.ts"]
+  "ignorePatterns": ["dist/**", ".alchemy/**", ".worktrees/**", "**/*.gen.ts"]
 }

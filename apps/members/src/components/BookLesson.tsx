@@ -73,7 +73,7 @@ interface BookingFormProps {
   timezone: string;
   near: number | undefined;
   onBooked: (lesson: Lesson, timezone: string) => void;
-  onBookedSeries: (lessons: Lesson[], timezone: string) => void;
+  onBookedSeries: (lessons: readonly Lesson[], timezone: string) => void;
 }
 
 function SeriesBookingForm(props: {
@@ -82,7 +82,7 @@ function SeriesBookingForm(props: {
   lessons: Lessons;
   timezone: string;
   onTimezone: (timezone: string) => void;
-  onBooked: (lessons: Lesson[], timezone: string) => void;
+  onBooked: (lessons: readonly Lesson[], timezone: string) => void;
 }) {
   const [problem, setProblem] = createSignal<string>();
   const [unsure, setUnsure] = createSignal<readonly number[]>();
@@ -105,7 +105,7 @@ function SeriesBookingForm(props: {
     },
   });
 
-  const show = (created: Lesson[]) => {
+  const show = (created: readonly Lesson[]) => {
     retry.done();
     for (const entry of created) props.lessons.update(entry);
     props.onBooked(created, props.timezone);
@@ -540,7 +540,7 @@ function BookingForm(props: BookingFormProps) {
 
 type BookedResult =
   | { kind: "single"; lesson: Lesson; timezone: string }
-  | { kind: "series"; lessons: Lesson[]; timezone: string };
+  | { kind: "series"; lessons: readonly Lesson[]; timezone: string };
 
 function Booking(props: {
   terms: BookingTerms;
@@ -591,7 +591,7 @@ function Booking(props: {
     void lessons.reload();
     void props.reloadPackages();
   };
-  const finishSeries = (created: Lesson[], timezone: string) => {
+  const finishSeries = (created: readonly Lesson[], timezone: string) => {
     before = { near: created[0]?.startsAt, timezone };
     setBooked({ kind: "series", lessons: created, timezone });
     void lessons.reload();
