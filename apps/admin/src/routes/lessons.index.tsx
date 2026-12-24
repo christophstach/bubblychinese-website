@@ -4,7 +4,12 @@ import { LessonOverview } from "../components/LessonOverview";
 
 export const Route = createFileRoute("/lessons/")({
   component: () => (
-    <SignedInPage portal="admin" title="Lessons" path="/lessons">
+    <SignedInPage
+      portal="admin"
+      title="Lessons"
+      path="/lessons"
+      action={{ id: "lessons-new", href: "/lessons/new", label: "Book a lesson" }}
+    >
       {() => <LessonOverview />}
     </SignedInPage>
   ),

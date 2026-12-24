@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import { EMAIL_PATTERN } from "./constants";
 import { ApiErrors } from "./errors";
 
@@ -93,6 +93,13 @@ export const DirectoryGroup = HttpApiGroup.make("directory").add(
     headers: IdempotencyHeaders,
     payload: StudentChangeSchema,
     success: StudentSchema,
+    error: ApiErrors,
+  }),
+  // Only for students without orders, packages and lessons. Anyone else is a conflict.
+  HttpApiEndpoint.post("deleteStudent", "/api/v1/admin/students/:id/delete", {
+    params: id,
+    headers: IdempotencyHeaders,
+    success: HttpApiSchema.NoContent,
     error: ApiErrors,
   }),
 );

@@ -71,47 +71,51 @@ function Ranges(props: RangesProps) {
   };
   return (
     <>
-      <For each={props.hours}>
-        {(range, index) => (
-          <div class="bc-hours__range">
-            <TimeInput
-              id={props.id + "-from-" + index()}
-              label="From"
-              type="time"
-              value={range.from}
-              onInput={(value) => {
-                set(index(), "from", value);
-              }}
-            />
-            <TimeInput
-              id={props.id + "-to-" + index()}
-              label="Until"
-              type="time"
-              value={range.to}
-              onInput={(value) => {
-                set(index(), "to", value);
-              }}
-            />
-            <button
-              id={props.id + "-remove-" + index()}
-              type="button"
-              class="bc-text-button"
-              onClick={() => {
-                const removed = index();
-                props.change((hours) => {
-                  hours.splice(removed, 1);
-                });
-                focusNear((at) => props.id + "-from-" + at, removed, props.id + "-add");
-              }}
-            >
-              Remove{" "}
-              <span class="bc-visually-hidden">
-                {props.name} hours {index() + 1}
-              </span>
-            </button>
-          </div>
-        )}
-      </For>
+      <div class="bc-hours__spans">
+        <For each={props.hours} fallback={<p class="bc-hours__off">Day off</p>}>
+          {(range, index) => (
+            <div class="bc-hours__span">
+              <TimeInput
+                id={props.id + "-from-" + index()}
+                label="From"
+                type="time"
+                value={range.from}
+                onInput={(value) => {
+                  set(index(), "from", value);
+                }}
+              />
+              <span aria-hidden="true">–</span>
+              <TimeInput
+                id={props.id + "-to-" + index()}
+                label="Until"
+                type="time"
+                value={range.to}
+                onInput={(value) => {
+                  set(index(), "to", value);
+                }}
+              />
+              <button
+                id={props.id + "-remove-" + index()}
+                type="button"
+                class="bc-icon-button"
+                title="Remove"
+                onClick={() => {
+                  const removed = index();
+                  props.change((hours) => {
+                    hours.splice(removed, 1);
+                  });
+                  focusNear((at) => props.id + "-from-" + at, removed, props.id + "-add");
+                }}
+              >
+                <span aria-hidden="true">×</span>
+                <span class="bc-visually-hidden">
+                  Remove {props.name} hours {index() + 1}
+                </span>
+              </button>
+            </div>
+          )}
+        </For>
+      </div>
       <button
         id={props.id + "-add"}
         type="button"
@@ -163,135 +167,148 @@ function Editor(props: { initial: BookingRules }) {
   };
   return (
     <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields">
-      <section class="bc-portal-section" aria-labelledby="hours-weekly">
-        <h2 id="hours-weekly">Every week</h2>
-        <p>
-          Times are in your timezone, which you set under{" "}
-          <a id="hours-timezone" href="/academy">
-            Payment details
-          </a>
-          . Until 00:00 means until midnight.
-        </p>
-        <For each={WEEKDAYS}>
-          {(name, day) => (
-            <fieldset class="bc-hours__day">
-              <legend class="bc-field__label">{name}</legend>
-              <Ranges
-                id={"hours-" + name.toLowerCase()}
-                name={name}
-                hours={draft.weekly[day()] ?? []}
-                change={(edit) => {
-                  setDraft((next) => {
-                    edit(next.weekly[day()] ?? []);
-                  });
-                }}
-              />
-            </fieldset>
-          )}
-        </For>
-      </section>
-      <section class="bc-portal-section" aria-labelledby="hours-special">
-        <h2 id="hours-special">Days off and special hours</h2>
-        <p>A day listed here ignores your weekly hours. Without hours, it is a day off.</p>
-        <For each={draft.exceptions}>
-          {(exception, index) => (
-            <fieldset class="bc-hours__day">
-              <legend class="bc-field__label">Special day {index() + 1}</legend>
-              <TimeInput
-                id={"exception-" + index() + "-day"}
-                label="Date"
-                type="date"
-                value={exception.day}
-                onInput={(value) => {
-                  setDraft((next) => {
-                    const entry = next.exceptions[index()];
-                    if (entry) entry.day = value;
-                  });
-                }}
-              />
-              <Ranges
-                id={"exception-" + index()}
-                name={"special day " + (index() + 1)}
-                hours={exception.hours}
-                change={(edit) => {
-                  setDraft((next) => {
-                    edit(next.exceptions[index()]?.hours ?? []);
-                  });
-                }}
-              />
-              <button
-                id={"exception-" + index() + "-delete"}
-                type="button"
-                class="bc-text-button"
-                onClick={() => {
-                  const removed = index();
-                  setDraft((next) => {
-                    next.exceptions.splice(removed, 1);
-                  });
-                  focusNear((at) => "exception-" + at + "-day", removed, "exception-add");
-                }}
-              >
-                Remove special day <span class="bc-visually-hidden">{index() + 1}</span>
-              </button>
-            </fieldset>
-          )}
-        </For>
-        <button
-          id="exception-add"
-          type="button"
-          class={buttonClasses({ variant: "secondary", size: "sm" })}
-          onClick={() => {
-            setDraft((next) => {
-              next.exceptions.push({ day: "", hours: [] });
-            });
-          }}
-        >
-          Add a day
-        </button>
-      </section>
+      <div class="bc-columns">
+        <div class="bc-column bc-column--wide">
+          <section class="bc-portal-section" aria-labelledby="hours-weekly">
+            <h2 id="hours-weekly">Every week</h2>
+            <p>
+              Times are in your timezone, which you set under{" "}
+              <a id="hours-timezone" href="/academy">
+                Payment details
+              </a>
+              . Until 00:00 means until midnight.
+            </p>
+            <div class="bc-hours__days">
+              <For each={WEEKDAYS}>
+                {(name, day) => (
+                  <fieldset class="bc-hours__day">
+                    <legend class="bc-field__label">{name}</legend>
+                    <Ranges
+                      id={"hours-" + name.toLowerCase()}
+                      name={name}
+                      hours={draft.weekly[day()] ?? []}
+                      change={(edit) => {
+                        setDraft((next) => {
+                          edit(next.weekly[day()] ?? []);
+                        });
+                      }}
+                    />
+                  </fieldset>
+                )}
+              </For>
+            </div>
+          </section>
+        </div>
+        <div class="bc-column">
+          <section class="bc-portal-section" aria-labelledby="hours-special">
+            <h2 id="hours-special">Days off and special hours</h2>
+            <p>A day listed here ignores your weekly hours. Without hours, it is a day off.</p>
+            <For each={draft.exceptions}>
+              {(exception, index) => (
+                <fieldset class="bc-hours__special">
+                  <legend class="bc-field__label">Special day {index() + 1}</legend>
+                  <TimeInput
+                    id={"exception-" + index() + "-day"}
+                    label="Date"
+                    type="date"
+                    value={exception.day}
+                    onInput={(value) => {
+                      setDraft((next) => {
+                        const entry = next.exceptions[index()];
+                        if (entry) entry.day = value;
+                      });
+                    }}
+                  />
+                  <Ranges
+                    id={"exception-" + index()}
+                    name={"special day " + (index() + 1)}
+                    hours={exception.hours}
+                    change={(edit) => {
+                      setDraft((next) => {
+                        edit(next.exceptions[index()]?.hours ?? []);
+                      });
+                    }}
+                  />
+                  <button
+                    id={"exception-" + index() + "-delete"}
+                    type="button"
+                    class="bc-text-button"
+                    onClick={() => {
+                      const removed = index();
+                      setDraft((next) => {
+                        next.exceptions.splice(removed, 1);
+                      });
+                      focusNear((at) => "exception-" + at + "-day", removed, "exception-add");
+                    }}
+                  >
+                    Remove special day <span class="bc-visually-hidden">{index() + 1}</span>
+                  </button>
+                </fieldset>
+              )}
+            </For>
+            <button
+              id="exception-add"
+              type="button"
+              class={buttonClasses({ variant: "secondary", size: "sm" })}
+              onClick={() => {
+                setDraft((next) => {
+                  next.exceptions.push({ day: "", hours: [] });
+                });
+              }}
+            >
+              Add a day
+            </button>
+          </section>
+        </div>
+      </div>
       <section class="bc-portal-section" aria-labelledby="hours-rules">
         <h2 id="hours-rules">Booking rules</h2>
-        <For each={NUMBERS}>
-          {(number) => (
-            <div class="bc-field">
-              <label for={"rules-" + number.name} class="bc-field__label">
-                {number.label}
-              </label>
-              <input
-                id={"rules-" + number.name}
-                name={number.name}
-                inputmode="numeric"
-                autocomplete="off"
-                value={props.initial[number.name]}
-                aria-describedby={"rules-" + number.name + "-hint"}
-                class="bc-field__input"
-              />
-              <p id={"rules-" + number.name + "-hint"} class="bc-field__hint">
-                {number.hint}
-              </p>
-            </div>
-          )}
-        </For>
-        <div class="bc-field">
-          <label for="rules-zoomUrl" class="bc-field__label">
-            Zoom link
-          </label>
-          <input
-            id="rules-zoomUrl"
-            name="zoomUrl"
-            type="url"
-            autocomplete="off"
-            value={props.initial.zoomUrl}
-            class="bc-field__input"
-          />
+        <div class="bc-card-grid bc-card-grid--fields">
+          <For each={NUMBERS}>
+            {(number) => (
+              <div class="bc-field">
+                <label for={"rules-" + number.name} class="bc-field__label">
+                  {number.label}
+                </label>
+                <input
+                  id={"rules-" + number.name}
+                  name={number.name}
+                  inputmode="numeric"
+                  autocomplete="off"
+                  value={props.initial[number.name]}
+                  aria-describedby={"rules-" + number.name + "-hint"}
+                  class="bc-field__input"
+                />
+                <p id={"rules-" + number.name + "-hint"} class="bc-field__hint">
+                  {number.hint}
+                </p>
+              </div>
+            )}
+          </For>
+          <div class="bc-field">
+            <label for="rules-zoomUrl" class="bc-field__label">
+              Zoom link
+            </label>
+            <input
+              id="rules-zoomUrl"
+              name="zoomUrl"
+              type="url"
+              autocomplete="off"
+              value={props.initial.zoomUrl}
+              class="bc-field__input"
+            />
+          </div>
         </div>
+      </section>
+      <div class="bc-save-bar">
         <Show when={notice()}>
           {(message) => <Notice tone={message().tone}>{message().text}</Notice>}
         </Show>
+        <p>Saves your weekly hours, special days and booking rules together.</p>
         <SubmitButton id="hours-save" busy={busy() && "Saving…"}>
-          Save
+          Save hours and rules
         </SubmitButton>
-      </section>
+      </div>
     </form>
   );
 }

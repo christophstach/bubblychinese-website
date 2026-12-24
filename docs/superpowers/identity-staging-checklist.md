@@ -71,6 +71,18 @@ production deployment. An empty box means "not checked yet". Any failed item blo
 Deploy the previous commit with the Deploy workflow and `staging_branch`. Keep the database as it is:
 migrations only add, so the earlier Workers keep working. Never delete D1 to go back.
 
+## Switching from Calendly to the academy's own booking
+
+In this order, so that nobody books twice or loses a lesson:
+
+- [ ] Ines closes new bookings in Calendly. Appointments that exist there stay in her Google Calendar,
+      so nobody can book over them.
+- [ ] Ines adds each student and enters lessons that aren't booked yet as an opening balance with
+      **Add lessons without an order**.
+- [ ] Ines marks free calls and trial lessons that people already had as used, under **Students**.
+- [ ] The user approves the production deployment. Afterwards, book one free call on the website and
+      cancel it again.
+
 ## Before production
 
 - [ ] The `production` GitHub environment has its own secrets, not copies from staging. The password

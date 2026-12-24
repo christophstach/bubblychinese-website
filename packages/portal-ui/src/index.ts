@@ -15,6 +15,7 @@ export {
 } from "@bubblychinese/ui";
 export { PackageList, usable } from "./PackageList";
 export { LessonList, LessonState } from "./LessonList";
+export { DayLeaf, LessonTime } from "./DayLeaf";
 export { FocusNotice } from "./FocusNotice";
 export { ChangeNotice, type Change, type Outcome, type Told } from "./ChangeNotice";
 export { LessonsPaused } from "./LessonsPaused";

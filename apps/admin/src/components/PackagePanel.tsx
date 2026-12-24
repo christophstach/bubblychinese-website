@@ -207,14 +207,16 @@ export function PackagePanel(props: { studentId: string }) {
                   inputmode="numeric"
                   autocomplete="off"
                 />
-                <TextField
-                  name="startsOn"
-                  label="First day"
-                  type="date"
-                  autocomplete="off"
-                  value={today()}
-                />
-                <TextField name="lastDay" label="Last valid day" type="date" autocomplete="off" />
+                <div class="bc-field-row bc-field-row--short">
+                  <TextField
+                    name="startsOn"
+                    label="First day"
+                    type="date"
+                    autocomplete="off"
+                    value={today()}
+                  />
+                  <TextField name="lastDay" label="Last valid day" type="date" autocomplete="off" />
+                </div>
                 <TextField name="reason" label="Reason, for your records" autocomplete="off" />
                 <Close />
               </form>

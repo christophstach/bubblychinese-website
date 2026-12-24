@@ -382,129 +382,141 @@ function BookingForm(props: BookingFormProps) {
     });
 
   return (
-    <form method="post" novalidate aria-label="Book a lesson" onSubmit={submit} class="bc-booking">
-      <div class="bc-field">
-        <label for="book-student" class="bc-field__label">
-          Student
-        </label>
-        <select
-          id="book-student"
-          class="bc-field__input"
-          onChange={(event) => {
-            const { value } = event.currentTarget;
-            setStudent(value);
-            theirs.lookUp(value);
+    <form method="post" novalidate aria-label="Book a lesson" onSubmit={submit} class="bc-checkout">
+      <div class="bc-checkout__main">
+        <div class="bc-field-row">
+          <div class="bc-field">
+            <label for="book-student" class="bc-field__label">
+              Student
+            </label>
+            <select
+              id="book-student"
+              class="bc-field__input"
+              onChange={(event) => {
+                const { value } = event.currentTarget;
+                setStudent(value);
+                theirs.lookUp(value);
+              }}
+            >
+              <option value="">Choose a student</option>
+              <For each={props.students}>
+                {({ id, name }) => (
+                  <option value={id} selected={id === student()}>
+                    {name}
+                  </option>
+                )}
+              </For>
+            </select>
+          </div>
+          <TimezoneField
+            id="book-timezone"
+            label="The student’s timezone"
+            value={theirs.value()}
+            known={[props.timezone, theirs.value()]}
+            hint={timezoneHint()}
+            onChoose={(timezone) => {
+              theirs.choose(timezone);
+            }}
+          />
+        </div>
+        <ChoiceField
+          id="book-mode"
+          name="book-mode"
+          legend="How often?"
+          value={mode()}
+          options={[
+            { value: "once", label: "Once" },
+            { value: "weekly", label: "Every week" },
+          ]}
+          onChoose={(value) => {
+            setMode(value === "weekly" ? "weekly" : "once");
           }}
+        />
+        <Show
+          when={mode() === "once"}
+          fallback={
+            <Show
+              when={student() !== ""}
+              fallback={<p class="bc-field__hint">Choose a student first to check their dates.</p>}
+            >
+              <SeriesPlanner id="book" planner={planner} teachingTimezone={props.timezone} />
+            </Show>
+          }
         >
-          <option value="">Choose a student</option>
-          <For each={props.students}>
-            {({ id, name }) => (
-              <option value={id} selected={id === student()}>
-                {name}
-              </option>
-            )}
-          </For>
-        </select>
+          <TimeEntry id="book" entry={entry} />
+        </Show>
       </div>
-      <TimezoneField
-        id="book-timezone"
-        label="The student’s timezone"
-        value={theirs.value()}
-        known={[props.timezone, theirs.value()]}
-        hint={timezoneHint()}
-        onChoose={(timezone) => {
-          theirs.choose(timezone);
-        }}
-      />
-      <ChoiceField
-        id="book-mode"
-        name="book-mode"
-        legend="How often?"
-        value={mode()}
-        options={[
-          { value: "once", label: "Once" },
-          { value: "weekly", label: "Every week" },
-        ]}
-        onChoose={(value) => {
-          setMode(value === "weekly" ? "weekly" : "once");
-        }}
-      />
-      <Show
-        when={mode() === "once"}
-        fallback={
+      <div class="bc-checkout__side">
+        <h2>Your booking</h2>
+        <Show when={mode() === "once"}>
           <Show
-            when={student() !== ""}
-            fallback={<p class="bc-field__hint">Choose a student first to check their dates.</p>}
+            when={entry.start()}
+            fallback={<p class="bc-field__hint">Choose a student, a day and a time.</p>}
           >
-            <SeriesPlanner id="book" planner={planner} teachingTimezone={props.timezone} />
-          </Show>
-        }
-      >
-        <TimeEntry id="book" entry={entry} />
-        <Show when={entry.start()}>
-          {(start) => (
-            <div class="bc-booking__chosen">
-              <p>
-                <strong>{whenText(start(), start() + LENGTH_MS, props.timezone)}</strong>
-              </p>
-              <p>{timezoneText(props.timezone)}</p>
-              <Show when={theirs.value() !== props.timezone}>
+            {(start) => (
+              <div class="bc-booking__chosen">
                 <p>
-                  For the student: {whenText(start(), start() + LENGTH_MS, theirs.value())},{" "}
-                  {timezoneText(theirs.value())}
+                  <strong>{whenText(start(), start() + LENGTH_MS, props.timezone)}</strong>
                 </p>
-              </Show>
-            </div>
+                <p>{timezoneText(props.timezone)}</p>
+                <Show when={theirs.value() !== props.timezone}>
+                  <p>
+                    For the student: {whenText(start(), start() + LENGTH_MS, theirs.value())},{" "}
+                    {timezoneText(theirs.value())}
+                  </p>
+                </Show>
+              </div>
+            )}
+          </Show>
+        </Show>
+        <Show when={mode() === "once" ? unsure() : undefined}>
+          {(sought) => (
+            <Notice tone="problem">
+              <p>
+                We didn’t get an answer, so we can’t tell whether{" "}
+                {momentText(sought().start, props.timezone)} is booked.
+              </p>
+              <button
+                id="book-check"
+                type="button"
+                class={buttonClasses({ variant: "secondary", size: "sm" })}
+                aria-disabled={busy() ? "true" : undefined}
+                onClick={() => void check(sought())}
+              >
+                Check again
+              </button>
+            </Notice>
           )}
         </Show>
-      </Show>
-      <Show when={mode() === "once" ? unsure() : undefined}>
-        {(sought) => (
-          <Notice tone="problem">
-            <p>
-              We didn’t get an answer, so we can’t tell whether{" "}
-              {momentText(sought().start, props.timezone)} is booked.
-            </p>
-            <button
-              id="book-check"
-              type="button"
-              class={buttonClasses({ variant: "secondary", size: "sm" })}
-              aria-disabled={busy() ? "true" : undefined}
-              onClick={() => void check(sought())}
-            >
-              Check again
-            </button>
-          </Notice>
-        )}
-      </Show>
-      <Show when={mode() === "weekly" ? unsureSeries() : undefined}>
-        {(sought) => (
-          <Notice tone="problem">
-            <p>We didn’t get an answer, so we can’t tell whether these lessons are booked.</p>
-            <button
-              id="book-check"
-              type="button"
-              class={buttonClasses({ variant: "secondary", size: "sm" })}
-              aria-disabled={busy() ? "true" : undefined}
-              onClick={() => void checkSeries(sought())}
-            >
-              Check again
-            </button>
-          </Notice>
-        )}
-      </Show>
-      <Show when={reply.problem() ?? (mode() === "once" ? entry.gone() : undefined)}>
-        {(message) => <Notice tone="problem">{message()}</Notice>}
-      </Show>
-      <ConfirmedSubmit
-        id="book"
-        reply={reply}
-        submit={mode() === "weekly" ? seriesButtonLabel(planner.bookableCount()) : "Book lesson"}
-        anyway="Book anyway"
-        busy={busy() && "Booking…"}
-        disabled={mode() === "weekly" && !planner.canSubmit()}
-        back="book"
-      />
+        <Show when={mode() === "weekly" ? unsureSeries() : undefined}>
+          {(sought) => (
+            <Notice tone="problem">
+              <p>We didn’t get an answer, so we can’t tell whether these lessons are booked.</p>
+              <button
+                id="book-check"
+                type="button"
+                class={buttonClasses({ variant: "secondary", size: "sm" })}
+                aria-disabled={busy() ? "true" : undefined}
+                onClick={() => void checkSeries(sought())}
+              >
+                Check again
+              </button>
+            </Notice>
+          )}
+        </Show>
+        <Show when={reply.problem() ?? (mode() === "once" ? entry.gone() : undefined)}>
+          {(message) => <Notice tone="problem">{message()}</Notice>}
+        </Show>
+        <ConfirmedSubmit
+          id="book"
+          reply={reply}
+          submit={mode() === "weekly" ? seriesButtonLabel(planner.bookableCount()) : "Book lesson"}
+          anyway="Book anyway"
+          busy={busy() && "Booking…"}
+          disabled={mode() === "weekly" && !planner.canSubmit()}
+          back="book"
+        />
+      </div>
     </form>
   );
 }
@@ -517,7 +529,7 @@ function Booked(props: { lesson: AdminLesson; timezone: string; again: () => voi
   });
   const lesson = () => lessons.byId(id) ?? props.lesson;
   return (
-    <div class="bc-booking">
+    <div class="bc-portal-card">
       <ChangeNotice
         text={changeText}
         change={{ kind: "book", lesson: props.lesson }}
@@ -580,7 +592,7 @@ function SeriesBooked(props: {
     return `Booked ${lessonsWord(count)}. The student gets invitations by email.`;
   };
   return (
-    <div class="bc-booking">
+    <div class="bc-portal-card">
       <FocusNotice tone={tone()}>{heading()}</FocusNotice>
       <LessonsPaused lessons={lessons} />
       <ul class="bc-series__list" aria-label="Booked lessons">

@@ -1,6 +1,7 @@
 import type { Student } from "@bubblychinese/contracts";
 import {
   createPrivate,
+  createRetryKey,
   createTask,
   failureMessage,
   Notice,
@@ -9,6 +10,7 @@ import {
   TextField,
   Unavailable,
 } from "@bubblychinese/portal-ui";
+import { go } from "@bubblychinese/portal-ui/navigation";
 import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { adminClient, type StudentUpdate } from "../client";
@@ -17,7 +19,7 @@ import { InvitationPanel } from "./InvitationPanel";
 import { LessonOverview } from "./LessonOverview";
 import { PackagePanel } from "./PackagePanel";
 import { ResetPanel } from "./ResetPanel";
-import { StudentStatus } from "./StudentStatus";
+import { Initial, StudentStatus } from "./StudentStatus";
 
 type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
 
@@ -98,6 +100,72 @@ function Access(props: {
   );
 }
 
+function Removal(props: { student: Student }) {
+  const [confirming, setConfirming] = createSignal(false);
+  const [problem, setProblem] = createSignal<string>();
+  const { busy, run } = createTask();
+  const { keyFor } = createRetryKey();
+  const remove = (event: Submit) => {
+    event.preventDefault();
+    void run(async () => {
+      setProblem(undefined);
+      const { id } = props.student;
+      const result = await adminClient.deleteStudent(id, keyFor({ id }));
+      if (result.ok) go("/students");
+      else
+        setProblem(
+          failureMessage(result.failure, {
+            Conflict:
+              "This student has orders, packages or lessons, so they can’t be deleted. You can suspend their access instead.",
+          }),
+        );
+    });
+  };
+  return (
+    <section class="bc-portal-section" aria-labelledby="student-removal">
+      <h2 id="student-removal">Delete student</h2>
+      <p>
+        You can delete a student who has no orders, packages or lessons. Anyone else can only be
+        suspended, so your records stay complete.
+      </p>
+      <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+      <Show
+        when={confirming()}
+        fallback={
+          <button
+            id="student-delete"
+            type="button"
+            class="bc-text-button"
+            onClick={() => {
+              setConfirming(true);
+            }}
+          >
+            Delete student…
+          </button>
+        }
+      >
+        <form method="post" novalidate onSubmit={remove} class="bc-portal-form__fields">
+          <p>
+            This deletes {props.student.name}, their sign-in and their invitations for good. You
+            can’t undo it.
+          </p>
+          <SubmitButton busy={busy() && "Deleting…"}>Delete for good</SubmitButton>
+          <button
+            type="button"
+            class="bc-text-button"
+            onClick={() => {
+              setConfirming(false);
+              setProblem(undefined);
+            }}
+          >
+            Keep student
+          </button>
+        </form>
+      </Show>
+    </section>
+  );
+}
+
 export function StudentDetail(props: { id: string }) {
   const student = createPrivate((signal) => adminClient.student(props.id, signal));
   const [notice, setNotice] = createSignal<{ tone: "problem" | "success"; text: string }>();
@@ -128,11 +196,6 @@ export function StudentDetail(props: { id: string }) {
   };
   return (
     <>
-      <p class="bc-portal-form__links">
-        <a id="student-back" href="/students">
-          All students
-        </a>
-      </p>
       <Show when={notice()}>
         {(current) => <Notice tone={current().tone}>{current().text}</Notice>}
       </Show>
@@ -142,52 +205,64 @@ export function StudentDetail(props: { id: string }) {
       >
         {(current) => (
           <>
-            <dl class="bc-portal-facts">
-              <div>
-                <dt>Name</dt>
-                <dd>{current().name}</dd>
-              </div>
-              <div>
-                <dt>Email</dt>
-                <dd>{current().email}</dd>
-              </div>
-              <div>
-                <dt>Account</dt>
-                <dd>
-                  <StudentStatus status={current().status} />
-                </dd>
-              </div>
-            </dl>
-            <LessonOverview
-              student={{ id: props.id, suspended: current().status === "suspended" }}
-            />
-            <PackagePanel studentId={props.id} />
-            {/* Another address can have used something else. */}
-            <Show keyed when={current().email}>
-              {(email) => <IntroductionPanel email={email} />}
-            </Show>
-            <Show when={current().status === "pending"}>
-              <InvitationPanel studentId={props.id} email={current().email} />
-            </Show>
-            <Show when={current().status === "active"}>
-              <ResetPanel studentId={props.id} />
-            </Show>
-            <section class="bc-portal-section" aria-labelledby="student-details">
-              <h2 id="student-details">Details</h2>
-              <form method="post" novalidate onSubmit={save} class="bc-portal-form__fields">
-                <TextField name="name" label="Name" autocomplete="off" value={current().name} />
-                <TextField
-                  name="email"
-                  label="Email"
-                  type="email"
-                  autocomplete="off"
-                  value={current().email}
-                  hint="This is where you reach the student. It doesn’t change how they sign in."
+            <div class="bc-portal-card bc-person">
+              <Initial name={current().name} />
+              <dl class="bc-portal-facts">
+                <div>
+                  <dt>Name</dt>
+                  <dd>{current().name}</dd>
+                </div>
+                <div>
+                  <dt>Email</dt>
+                  <dd>{current().email}</dd>
+                </div>
+                <div>
+                  <dt>Account</dt>
+                  <dd>
+                    <StudentStatus status={current().status} />
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div class="bc-columns">
+              <div class="bc-column bc-column--wide">
+                <LessonOverview
+                  student={{ id: props.id, suspended: current().status === "suspended" }}
                 />
-                <SubmitButton busy={busy() && "Saving…"}>Save details</SubmitButton>
-              </form>
-            </section>
-            <Access student={current()} busy={busy()} change={change} />
+              </div>
+              <div class="bc-column">
+                <PackagePanel studentId={props.id} />
+                {/* Another address can have used something else. */}
+                <Show keyed when={current().email}>
+                  {(email) => <IntroductionPanel email={email} />}
+                </Show>
+                <Show when={current().status === "pending"}>
+                  <InvitationPanel studentId={props.id} email={current().email} />
+                </Show>
+                <Show when={current().status === "active"}>
+                  <ResetPanel studentId={props.id} />
+                </Show>
+              </div>
+            </div>
+            <div class="bc-card-grid">
+              <section class="bc-portal-section" aria-labelledby="student-details">
+                <h2 id="student-details">Details</h2>
+                <form method="post" novalidate onSubmit={save} class="bc-portal-form__fields">
+                  <TextField name="name" label="Name" autocomplete="off" value={current().name} />
+                  <TextField
+                    name="email"
+                    label="Email"
+                    type="email"
+                    autocomplete="off"
+                    value={current().email}
+                    hint="This is where you reach the student. It doesn’t change how they sign in."
+                  />
+                  <SubmitButton busy={busy() && "Saving…"}>Save details</SubmitButton>
+                </form>
+              </section>
+              <Access student={current()} busy={busy()} change={change} />
+              <Removal student={current()} />
+            </div>
           </>
         )}
       </Show>

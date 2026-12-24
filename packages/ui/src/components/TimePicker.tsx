@@ -325,142 +325,149 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
           }}
         />
       </Show>
-      <fieldset
-        class="bc-picker__group"
-        aria-busy={choice().status() === "loading" ? "true" : undefined}
-      >
-        <legend class="bc-field__label">Day</legend>
-        <div class="bc-picker__month">
-          <MonthButton id="-previous" months={-1} label="Previous month" arrow="←" />
-          <p aria-live="polite">{monthText(choice().month())}</p>
-          <MonthButton id="-next" months={1} label="Next month" arrow="→" />
-        </div>
-        <Switch>
-          <Match when={choice().status() === "failed"}>
-            <Notice tone="waiting">
-              <p>We can’t show free times right now. Please try again in a little while.</p>
-              <button
-                id={props.id + "-retry"}
-                type="button"
-                class={buttonClasses({ variant: "secondary", size: "sm" })}
-                onClick={() => {
-                  void choice().reload();
-                  keepFocus();
-                }}
-              >
-                Try again
-              </button>
-            </Notice>
-          </Match>
-          <Match when={choice().starts() === undefined}>
-            <output class="bc-picker__note">Loading free times…</output>
-          </Match>
-          <Match when={byDay().size === 0}>
-            <output class="bc-picker__note">No free times in {monthText(choice().month())}.</output>
-            <Show when={canGo(1)}>
-              <button
-                id={props.id + "-show-next"}
-                type="button"
-                class={buttonClasses({ variant: "secondary", size: "sm" })}
-                onClick={() => {
-                  go(1);
-                  keepFocus();
-                }}
-              >
-                Show {monthText(addMonths(choice().month(), 1))}
-              </button>
+      <div class="bc-picker__board">
+        <fieldset
+          class="bc-picker__group"
+          aria-busy={choice().status() === "loading" ? "true" : undefined}
+        >
+          <legend class="bc-field__label">Day</legend>
+          <div class="bc-picker__month">
+            <MonthButton id="-previous" months={-1} label="Previous month" arrow="←" />
+            <p aria-live="polite">{monthText(choice().month())}</p>
+            <MonthButton id="-next" months={1} label="Next month" arrow="→" />
+          </div>
+          <Switch>
+            <Match when={choice().status() === "failed"}>
+              <Notice tone="waiting">
+                <p>We can’t show free times right now. Please try again in a little while.</p>
+                <button
+                  id={props.id + "-retry"}
+                  type="button"
+                  class={buttonClasses({ variant: "secondary", size: "sm" })}
+                  onClick={() => {
+                    void choice().reload();
+                    keepFocus();
+                  }}
+                >
+                  Try again
+                </button>
+              </Notice>
+            </Match>
+            <Match when={choice().starts() === undefined}>
+              <output class="bc-picker__note">Loading free times…</output>
+            </Match>
+            <Match when={byDay().size === 0}>
+              <output class="bc-picker__note">
+                No free times in {monthText(choice().month())}.
+              </output>
+              <Show when={canGo(1)}>
+                <button
+                  id={props.id + "-show-next"}
+                  type="button"
+                  class={buttonClasses({ variant: "secondary", size: "sm" })}
+                  onClick={() => {
+                    go(1);
+                    keepFocus();
+                  }}
+                >
+                  Show {monthText(addMonths(choice().month(), 1))}
+                </button>
+              </Show>
+            </Match>
+            <Match when={byDay().size > 0}>
+              <div class="bc-picker__days">
+                <For each={WEEKDAYS}>
+                  {(weekday) => (
+                    <span class="bc-picker__weekday" aria-hidden="true">
+                      {weekday}
+                    </span>
+                  )}
+                </For>
+                <Repeat count={blanks()}>{() => <span aria-hidden="true" />}</Repeat>
+                <For each={days()}>
+                  {(day) => (
+                    <Show
+                      when={byDay().has(day)}
+                      fallback={
+                        <span class="bc-picker__none" aria-hidden="true">
+                          {Number(day.slice(8))}
+                        </span>
+                      }
+                    >
+                      <Option
+                        id={props.id + "-day-" + day}
+                        name={props.id + "-day"}
+                        label={dayText(day)}
+                        text={String(Number(day.slice(8)))}
+                        checked={choice().day() === day}
+                        onChoose={() => {
+                          choice().chooseDay(day);
+                        }}
+                      />
+                    </Show>
+                  )}
+                </For>
+              </div>
+            </Match>
+          </Switch>
+        </fieldset>
+        <Show when={choice().starts() !== undefined && choice().day()}>
+          {(day) => (
+            <Show
+              when={hours().length > 0}
+              fallback={
+                <output class="bc-picker__note">No free times left on {dayText(day())}.</output>
+              }
+            >
+              <fieldset class="bc-picker__group">
+                <legend class="bc-field__label">Hour on {dayText(day())}</legend>
+                <div class="bc-picker__times">
+                  <For each={hours()} keyed={(entry) => entry.label}>
+                    {(entry) => (
+                      <Option
+                        id={props.id + "-hour-" + entry().label.replaceAll(/\W+/gu, "-")}
+                        name={props.id + "-hour"}
+                        label={entry().label + " o’clock"}
+                        text={entry().label}
+                        checked={hour()?.label === entry().label}
+                        onChoose={() => {
+                          choice().chooseHour(entry().label);
+                        }}
+                      />
+                    )}
+                  </For>
+                </div>
+              </fieldset>
             </Show>
-          </Match>
-          <Match when={byDay().size > 0}>
-            <div class="bc-picker__days">
-              <For each={WEEKDAYS}>
-                {(weekday) => (
-                  <span class="bc-picker__weekday" aria-hidden="true">
-                    {weekday}
-                  </span>
-                )}
-              </For>
-              <Repeat count={blanks()}>{() => <span aria-hidden="true" />}</Repeat>
-              <For each={days()}>
-                {(day) => (
-                  <Show
-                    when={byDay().has(day)}
-                    fallback={
-                      <span class="bc-picker__none" aria-hidden="true">
-                        {Number(day.slice(8))}
-                      </span>
-                    }
-                  >
-                    <Option
-                      id={props.id + "-day-" + day}
-                      name={props.id + "-day"}
-                      label={dayText(day)}
-                      text={String(Number(day.slice(8)))}
-                      checked={choice().day() === day}
-                      onChoose={() => {
-                        choice().chooseDay(day);
-                      }}
-                    />
-                  </Show>
-                )}
-              </For>
-            </div>
-          </Match>
-        </Switch>
-      </fieldset>
-      <Show when={choice().starts() !== undefined && choice().day()}>
-        {(day) => (
-          <Show
-            when={hours().length > 0}
-            fallback={
-              <output class="bc-picker__note">No free times left on {dayText(day())}.</output>
-            }
-          >
+          )}
+        </Show>
+        <Show when={hour()}>
+          {(chosen) => (
             <fieldset class="bc-picker__group">
-              <legend class="bc-field__label">Hour on {dayText(day())}</legend>
+              <legend class="bc-field__label">Start</legend>
               <div class="bc-picker__times">
-                <For each={hours()} keyed={(entry) => entry.label}>
-                  {(entry) => (
+                <For each={chosen().starts}>
+                  {(start) => (
                     <Option
-                      id={props.id + "-hour-" + entry().label.replaceAll(/\W+/gu, "-")}
-                      name={props.id + "-hour"}
-                      label={entry().label + " o’clock"}
-                      text={entry().label}
-                      checked={hour()?.label === entry().label}
+                      id={props.id + "-start-" + start}
+                      name={props.id + "-start"}
+                      label={clockAt(start, choice().timezone())}
+                      text={clockAt(start, choice().timezone())}
+                      checked={choice().start() === start}
                       onChoose={() => {
-                        choice().chooseHour(entry().label);
+                        choice().chooseStart(start);
                       }}
                     />
                   )}
                 </For>
               </div>
             </fieldset>
-          </Show>
-        )}
-      </Show>
-      <Show when={hour()}>
-        {(chosen) => (
-          <fieldset class="bc-picker__group">
-            <legend class="bc-field__label">Start</legend>
-            <div class="bc-picker__times">
-              <For each={chosen().starts}>
-                {(start) => (
-                  <Option
-                    id={props.id + "-start-" + start}
-                    name={props.id + "-start"}
-                    label={clockAt(start, choice().timezone())}
-                    text={clockAt(start, choice().timezone())}
-                    checked={choice().start() === start}
-                    onChoose={() => {
-                      choice().chooseStart(start);
-                    }}
-                  />
-                )}
-              </For>
-            </div>
-          </fieldset>
-        )}
-      </Show>
+          )}
+        </Show>
+        <Show when={byDay().size > 0 && choice().day() === undefined}>
+          <p class="bc-picker__hint">Choose a day to see its times.</p>
+        </Show>
+      </div>
     </div>
   );
 }

@@ -44,6 +44,7 @@ import { bookLessons, myLessons, myTerms, myTimes, planLessons } from "./lessons
 import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
 import { addPackage, changePackage, lessonsBeyond, myPackages, studentPackages } from "./packages";
 import { createResetLink } from "./recovery";
+import { deleteStudent } from "./removal";
 import { report } from "./report";
 import { resolveAttention } from "./resolutions";
 import { readRules, saveRules } from "./rules";
@@ -112,6 +113,9 @@ const directory = HttpApiBuilder.group(AcademyApi, "directory", (handlers) =>
     .handle("student", ({ params }) => signedIn((env, me) => readStudent(env.DB, me, params.id)))
     .handle("changeStudent", ({ params, payload, headers }) =>
       signedIn((env, me) => changeStudent(env, me, params.id, payload, headers["idempotency-key"])),
+    )
+    .handle("deleteStudent", ({ params, headers }) =>
+      signedIn((env, me) => deleteStudent(env, me, params.id, headers["idempotency-key"])),
     ),
 );
 

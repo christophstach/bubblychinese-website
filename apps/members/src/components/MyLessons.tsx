@@ -13,7 +13,7 @@ import {
   type Change,
 } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
-import { buttonClasses, dayAt, dayText, detectTimezone, momentText } from "@bubblychinese/ui";
+import { dayAt, dayText, detectTimezone, momentText } from "@bubblychinese/ui";
 import { createEffect, createSignal, flush, Match, Show, Switch } from "solid-js";
 import { CancelForm } from "./CancelForm";
 import { changeText } from "./changeText";
@@ -212,11 +212,6 @@ export function MyLessons() {
             }
           </Show>
           <LessonsPaused lessons={lessons} />
-          <div class="bc-portal-actions">
-            <a id="lessons-book-link" href="/book" class={buttonClasses()}>
-              Book a lesson
-            </a>
-          </div>
           <Show when={current().some(({ outstanding }) => outstanding)}>
             <p class="bc-lessons__note">
               A lesson marked “Payment open” isn’t part of a package. Ines will arrange the payment

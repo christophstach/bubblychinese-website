@@ -8,19 +8,26 @@ export const Route = createFileRoute("/")({
   component: () => (
     <SignedInPage portal="members" title="Your profile" path="/">
       {() => (
-        <>
-          <ProfileView />
-          <section class="bc-portal-section" aria-labelledby="profile-lessons">
-            <h2 id="profile-lessons">Lessons</h2>
-            <MyPackages />
-            <div class="bc-portal-actions">
-              <a id="profile-book-link" href="/book" class={buttonClasses()}>
-                Book a lesson
-              </a>
-              <PackagesLink id="profile-packages-link" />
-            </div>
-          </section>
-        </>
+        <div class="bc-columns">
+          <div class="bc-column bc-column--wide">
+            <section class="bc-portal-section" aria-labelledby="profile-lessons">
+              <h2 id="profile-lessons">Lessons</h2>
+              <MyPackages />
+              <div class="bc-portal-actions">
+                <a id="profile-book-link" href="/book" class={buttonClasses()}>
+                  Book a lesson
+                </a>
+                <PackagesLink id="profile-packages-link" />
+              </div>
+            </section>
+          </div>
+          <div class="bc-column">
+            <section class="bc-portal-section" aria-labelledby="profile-details">
+              <h2 id="profile-details">Your details</h2>
+              <ProfileView />
+            </section>
+          </div>
+        </div>
       )}
     </SignedInPage>
   ),

@@ -60,8 +60,6 @@ export function LessonOverview(props: LessonOverviewProps) {
       {button.label}
     </button>
   );
-  const hrefToBook = () =>
-    "/lessons/new" + (props.student ? "?student=" + encodeURIComponent(props.student.id) : "");
   return (
     <Show
       when={loaded()}
@@ -77,15 +75,24 @@ export function LessonOverview(props: LessonOverviewProps) {
       {(current) => (
         <>
           <LessonsPaused lessons={lessons} />
-          <Show
-            when={props.student?.suspended !== true}
-            fallback={<p>Restore access to book new lessons for this student.</p>}
-          >
-            <div class="bc-portal-actions">
-              <a id="lessons-new" href={hrefToBook()} class={buttonClasses({ size: "md" })}>
-                Book a lesson
-              </a>
-            </div>
+          {/* The page with everyone's lessons has this button beside its title. */}
+          <Show when={props.student}>
+            {(student) => (
+              <Show
+                when={!student().suspended}
+                fallback={<p>Restore access to book new lessons for this student.</p>}
+              >
+                <div class="bc-portal-actions">
+                  <a
+                    id="lessons-new"
+                    href={"/lessons/new?student=" + encodeURIComponent(student().id)}
+                    class={buttonClasses({ size: "md" })}
+                  >
+                    Book a lesson
+                  </a>
+                </div>
+              </Show>
+            )}
           </Show>
           <LessonList
             lessons={current().list}
@@ -97,7 +104,7 @@ export function LessonOverview(props: LessonOverviewProps) {
               name: props.student ? null : lesson.name,
             })}
           />
-          <div class="bc-lessons">
+          <div class="bc-reach">
             <output>
               {busy()
                 ? "Loading…"

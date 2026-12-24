@@ -678,10 +678,6 @@ test("the overview names everyone, divides and reaches further back and ahead", 
   );
   const past = within(screen.getByRole("region", { name: "Past and cancelled lessons" }));
   expect(past.getByRole("link", { name: /Ana Silva/u })).toBeVisible();
-  expect(screen.getByRole("link", { name: "Book a lesson" })).toHaveAttribute(
-    "href",
-    "/lessons/new",
-  );
   await expectAccessible(container);
   const earlier = screen.getByRole("button", { name: "Show earlier lessons" });
   earlier.focus();
@@ -723,7 +719,6 @@ test("a student's page has their lessons and a way to book", async () => {
     await screen.findByRole("link", { name: /^Tuesday 12 January 2027, 17:00/u }),
   ).toHaveAttribute("href", "/lessons/l-1");
   expect(sent(LESSONS).query.get("student")).toBe("s-lena");
-  expect(screen.getByRole("link", { name: "All students" })).toHaveAttribute("href", "/students");
   await expectAccessible(container);
   unmount();
   routes.set(path, json({ ...student, status: "suspended" }));

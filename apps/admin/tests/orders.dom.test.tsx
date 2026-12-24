@@ -72,9 +72,10 @@ test("orders show who ordered what", async () => {
   const paid = { ...order, id: "o-2", name: "Bo", state: "paid" };
   routes.set("GET /api/v1/admin/orders", json([order, paid]));
   render(() => <OrderList />);
-  expect(
-    await screen.findByRole("link", { name: "Lena Vogt, 10 classes, US$400" }),
-  ).toHaveAttribute("href", "/orders/o-1");
+  expect(await screen.findByRole("link", { name: "Lena Vogt 10 classes, US$400" })).toHaveAttribute(
+    "href",
+    "/orders/o-1",
+  );
   expect(screen.getByText("Waiting for payment")).toBeVisible();
   expect(screen.getByText("Paid")).toBeVisible();
 });

@@ -4,7 +4,12 @@ import { MyLessons } from "../components/MyLessons";
 
 export const Route = createFileRoute("/lessons")({
   component: () => (
-    <SignedInPage portal="members" title="Your lessons" path="/lessons">
+    <SignedInPage
+      portal="members"
+      title="Your lessons"
+      path="/lessons"
+      action={{ id: "lessons-book-link", href: "/book", label: "Book a lesson" }}
+    >
       {() => <MyLessons />}
     </SignedInPage>
   ),

@@ -980,17 +980,38 @@
     gap: var(--space-3);
   }
 
-  /* Buy a package */
+  /* Buy a package, book a call or a trial lesson */
+  .bc-buy__header {
+    position: relative;
+    isolation: isolate;
+    padding-block: var(--space-10) var(--space-8);
+    background: none;
+  }
+
+  /* The light fades out instead of ending in an edge, because the form follows without a gap. */
+  .bc-buy__header::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    mask-image: linear-gradient(#000 50%, transparent);
+    background:
+      radial-gradient(circle at 84% 26%, rgba(255, 216, 107, 0.34) 0%, transparent 48%),
+      radial-gradient(circle at 12% 78%, rgba(255, 180, 168, 0.24) 0%, transparent 45%);
+    content: "";
+  }
+
   .bc-buy {
-    display: grid;
-    gap: var(--space-10);
+    padding-bottom: var(--space-16);
   }
 
   .bc-buy__terms {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-4) var(--space-10);
-    margin-block: var(--space-5);
+  }
+
+  .bc-buy__header .bc-buy__terms {
+    margin-top: var(--space-5);
   }
 
   .bc-buy__terms dt {
@@ -999,25 +1020,57 @@
   }
 
   .bc-buy__terms dd {
-    margin: 0;
     font-size: 1.125rem;
     font-weight: 600;
   }
 
-  .bc-buy__form {
+  .bc-buy__back {
+    margin-top: var(--space-4);
+  }
+
+  .bc-summary {
     display: grid;
-    gap: var(--space-6);
-    max-width: 30rem;
+    gap: var(--space-3);
+  }
+
+  .bc-summary > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-1) var(--space-4);
+  }
+
+  .bc-summary dt {
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-summary dd {
+    font-weight: 600;
+  }
+
+  .bc-summary .bc-summary__total {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-summary__total dd {
+    font-family: var(--font-serif);
+    font-size: 1.625rem;
+    font-weight: 700;
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .bc-buy > .bc-notice {
+    max-width: 44rem;
+    padding: var(--space-6);
+    border-radius: var(--radius-xl);
   }
 
   .bc-buy__done {
     display: grid;
     gap: var(--space-3);
     overflow-wrap: anywhere;
-  }
-
-  .bc-booking .bc-buy__terms {
-    margin-block: 0;
   }
 
   /* Move or cancel a booked call or trial lesson */

@@ -201,39 +201,53 @@ function SeriesBookingForm(props: {
       novalidate
       aria-label="Book weekly lessons"
       onSubmit={submit}
-      class="bc-booking"
+      class="bc-checkout"
     >
-      <TimezoneField
-        id="book-timezone"
-        label="Timezone"
-        value={props.timezone}
-        known={[detectTimezone(), props.timezone]}
-        hint={"All times below are in " + timezoneText(props.timezone) + "."}
-        onChoose={(next) => {
-          props.onTimezone(next);
-        }}
-      />
-      <SeriesPlanner id="book-series" planner={planner} suppressNotice={problem() !== undefined} />
-      <Show when={unsure()}>
-        {(starts) => (
-          <Notice tone="problem">
-            <p>We didn’t get an answer, so we can’t tell whether these lessons are booked.</p>
-            <button
-              id="book-check"
-              type="button"
-              class={buttonClasses({ variant: "secondary", size: "sm" })}
-              aria-disabled={busy() ? "true" : undefined}
-              onClick={() => void check(starts())}
-            >
-              Check again
-            </button>
-          </Notice>
-        )}
-      </Show>
-      <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
-      <SubmitButton id="book-submit" busy={busy() && "Booking…"} disabled={!planner.canSubmit()}>
-        {seriesButtonLabel(planner.bookableCount())}
-      </SubmitButton>
+      <div class="bc-checkout__main">
+        <TimezoneField
+          id="book-timezone"
+          label="Timezone"
+          value={props.timezone}
+          known={[detectTimezone(), props.timezone]}
+          hint={"All times below are in " + timezoneText(props.timezone) + "."}
+          onChoose={(next) => {
+            props.onTimezone(next);
+          }}
+        />
+        <SeriesPlanner
+          id="book-series"
+          planner={planner}
+          suppressNotice={problem() !== undefined}
+        />
+      </div>
+      <div class="bc-checkout__side">
+        <h2>Your booking</h2>
+        <p class="bc-field__hint">
+          {planner.bookableCount() === 0
+            ? "Choose the days and a time to see your dates."
+            : "Check the dates before you book."}
+        </p>
+        <Show when={unsure()}>
+          {(starts) => (
+            <Notice tone="problem">
+              <p>We didn’t get an answer, so we can’t tell whether these lessons are booked.</p>
+              <button
+                id="book-check"
+                type="button"
+                class={buttonClasses({ variant: "secondary", size: "sm" })}
+                aria-disabled={busy() ? "true" : undefined}
+                onClick={() => void check(starts())}
+              >
+                Check again
+              </button>
+            </Notice>
+          )}
+        </Show>
+        <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+        <SubmitButton id="book-submit" busy={busy() && "Booking…"} disabled={!planner.canSubmit()}>
+          {seriesButtonLabel(planner.bookableCount())}
+        </SubmitButton>
+      </div>
     </form>
   );
 }
@@ -262,7 +276,7 @@ function SeriesBooked(props: {
     return `Booked ${lessonsWord(count)}. You get invitations by email.`;
   };
   return (
-    <div class="bc-booking">
+    <div class="bc-portal-card">
       <FocusNotice tone={tone()}>{heading()}</FocusNotice>
       <LessonsPaused lessons={props.lessons} />
       <ul class="bc-series__list" aria-label="Booked lessons">
@@ -400,50 +414,58 @@ function SingleBookingForm(props: {
     });
 
   return (
-    <form method="post" novalidate aria-label="Book a lesson" onSubmit={submit} class="bc-booking">
-      <TimePicker id="book" choice={choice} />
-      <Show when={choice.start()}>
-        {(start) => (
-          <div class="bc-booking__chosen">
-            <p>
-              <strong>
-                {whenText(start(), start() + LESSON_MINUTES.lesson * 60_000, choice.timezone())}
-              </strong>
-            </p>
-            <p>
-              {timezoneText(choice.timezone())}, {LESSON_MINUTES.lesson} minutes with Ines on Zoom
-            </p>
-            <Show when={!covered(start()) && problem() === undefined}>
-              <p>{props.terms.needsPackage ? NO_LESSON : PAY_LATER}</p>
-            </Show>
-          </div>
-        )}
-      </Show>
-      <Show when={unsure()}>
-        {(start) => (
-          <Notice tone="problem">
-            <p>
-              We didn’t get an answer, so we can’t tell whether{" "}
-              {momentText(start(), choice.timezone())} is booked.
-            </p>
-            <button
-              id="book-check"
-              type="button"
-              class={buttonClasses({ variant: "secondary", size: "sm" })}
-              aria-disabled={busy() ? "true" : undefined}
-              onClick={() => void check(start())}
-            >
-              Check again
-            </button>
-          </Notice>
-        )}
-      </Show>
-      <Show when={problem() ?? goneText(choice)}>
-        {(message) => <Notice tone="problem">{message()}</Notice>}
-      </Show>
-      <SubmitButton id="book-submit" busy={busy() && "Booking…"}>
-        Book lesson
-      </SubmitButton>
+    <form method="post" novalidate aria-label="Book a lesson" onSubmit={submit} class="bc-checkout">
+      <div class="bc-checkout__main">
+        <TimePicker id="book" choice={choice} />
+      </div>
+      <div class="bc-checkout__side">
+        <h2>Your booking</h2>
+        <Show
+          when={choice.start()}
+          fallback={<p class="bc-field__hint">Choose a day and a time.</p>}
+        >
+          {(start) => (
+            <div class="bc-booking__chosen">
+              <p>
+                <strong>
+                  {whenText(start(), start() + LESSON_MINUTES.lesson * 60_000, choice.timezone())}
+                </strong>
+              </p>
+              <p>
+                {timezoneText(choice.timezone())}, {LESSON_MINUTES.lesson} minutes with Ines on Zoom
+              </p>
+              <Show when={!covered(start()) && problem() === undefined}>
+                <p>{props.terms.needsPackage ? NO_LESSON : PAY_LATER}</p>
+              </Show>
+            </div>
+          )}
+        </Show>
+        <Show when={unsure()}>
+          {(start) => (
+            <Notice tone="problem">
+              <p>
+                We didn’t get an answer, so we can’t tell whether{" "}
+                {momentText(start(), choice.timezone())} is booked.
+              </p>
+              <button
+                id="book-check"
+                type="button"
+                class={buttonClasses({ variant: "secondary", size: "sm" })}
+                aria-disabled={busy() ? "true" : undefined}
+                onClick={() => void check(start())}
+              >
+                Check again
+              </button>
+            </Notice>
+          )}
+        </Show>
+        <Show when={problem() ?? goneText(choice)}>
+          {(message) => <Notice tone="problem">{message()}</Notice>}
+        </Show>
+        <SubmitButton id="book-submit" busy={busy() && "Booking…"}>
+          Book lesson
+        </SubmitButton>
+      </div>
     </form>
   );
 }
@@ -452,36 +474,38 @@ function BookingForm(props: BookingFormProps) {
   const [mode, setMode] = createSignal<"once" | "weekly">("once");
   const [timezone, setTimezone] = createSignal(props.timezone);
   return (
-    <div class="bc-booking">
-      <Show
-        when={usable(props.packages) > 0}
-        fallback={
-          <Notice tone="waiting">
-            You have no lessons left. As agreed with Ines, you can still book and pay later.
-          </Notice>
-        }
-      >
-        <p>
-          You have{" "}
-          <strong>
-            {usable(props.packages)} {usable(props.packages) === 1 ? "lesson" : "lessons"}
-          </strong>{" "}
-          left.
-        </p>
-      </Show>
-      <ChoiceField
-        id="book-mode"
-        name="book-mode"
-        legend="How often?"
-        value={mode()}
-        options={[
-          { value: "once", label: "Once" },
-          { value: "weekly", label: "Every week" },
-        ]}
-        onChoose={(value) => {
-          setMode(value === "weekly" ? "weekly" : "once");
-        }}
-      />
+    <div class="bc-stack">
+      <div class="bc-portal-card bc-split">
+        <Show
+          when={usable(props.packages) > 0}
+          fallback={
+            <Notice tone="waiting">
+              You have no lessons left. As agreed with Ines, you can still book and pay later.
+            </Notice>
+          }
+        >
+          <p>
+            You have{" "}
+            <strong>
+              {usable(props.packages)} {usable(props.packages) === 1 ? "lesson" : "lessons"}
+            </strong>{" "}
+            left.
+          </p>
+        </Show>
+        <ChoiceField
+          id="book-mode"
+          name="book-mode"
+          legend="How often?"
+          value={mode()}
+          options={[
+            { value: "once", label: "Once" },
+            { value: "weekly", label: "Every week" },
+          ]}
+          onChoose={(value) => {
+            setMode(value === "weekly" ? "weekly" : "once");
+          }}
+        />
+      </div>
       <Show
         when={mode() === "once"}
         fallback={
@@ -634,7 +658,7 @@ function Booking(props: {
                   return (
                     <Show when={currentSingle()}>
                       {(view) => (
-                        <div class="bc-booking">
+                        <div class="bc-portal-card">
                           <ChangeNotice
                             text={changeText}
                             change={{ kind: "book", lesson: view().first }}

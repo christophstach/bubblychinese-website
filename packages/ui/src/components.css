@@ -400,6 +400,7 @@
 
   .bc-field__input {
     width: 100%;
+    min-width: 0;
     min-height: 3rem;
     padding-inline: var(--space-4);
     border: 1px solid #a37f5c;
@@ -459,11 +460,26 @@
 
   .bc-choice {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     gap: var(--space-3);
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  /* Two or three words stay beside each other on a phone too. */
+  .bc-choice--short {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  }
+
+  .bc-choice--short .bc-choice__option {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .bc-choice > .bc-field__error {
+    grid-column: 1 / -1;
   }
 
   .bc-choice legend {
@@ -482,10 +498,16 @@
     background-color: var(--color-surface);
     font-weight: 600;
     cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-choice__option:hover {
+    background-color: var(--color-mango-tint);
   }
 
   .bc-choice__option:has(input:checked) {
     border-color: var(--color-coral-dark);
+    background-color: var(--color-mango-soft);
     box-shadow: inset 0 0 0 1px var(--color-coral-dark);
   }
 
@@ -508,13 +530,46 @@
      Time Picker (.bc-picker)
      ========================================================================== */
   .bc-picker {
+    container-type: inline-size;
     display: grid;
     gap: var(--space-6);
     min-width: 0;
   }
 
+  .bc-picker__board {
+    display: grid;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .bc-picker__hint {
+    display: none;
+  }
+
+  /* The month beside its times */
+  @container (min-width: 36rem) {
+    .bc-picker__board {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      grid-template-rows: auto auto 1fr;
+      column-gap: var(--space-8);
+    }
+
+    .bc-picker__board > .bc-picker__group:first-child {
+      grid-row: 1 / span 3;
+    }
+
+    .bc-picker__hint {
+      display: block;
+      padding: var(--space-5);
+      border: 1px dashed var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      color: var(--color-ink-secondary);
+    }
+  }
+
   .bc-picker__group {
     display: grid;
+    align-content: start;
     gap: var(--space-3);
     justify-items: start;
     min-width: 0;
@@ -633,7 +688,15 @@
     display: grid;
     gap: var(--space-6);
     width: 100%;
-    max-width: 30rem;
+    max-width: 34rem;
+  }
+
+  .bc-booking:has(.bc-picker) {
+    max-width: 52rem;
+  }
+
+  .bc-checkout .bc-booking {
+    max-width: none;
   }
 
   fieldset.bc-booking {
@@ -654,6 +717,78 @@
     padding: var(--space-4);
     border-radius: 0.75rem;
     background-color: var(--color-cream-muted);
+  }
+
+  /* A form with its summary beside it, which stays in view while the form is filled in */
+  .bc-checkout {
+    display: grid;
+    align-items: start;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .bc-checkout__main,
+  .bc-checkout__side {
+    display: grid;
+    gap: var(--space-6);
+    min-width: 0;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .bc-checkout__side {
+    gap: var(--space-5);
+  }
+
+  /* Around a box that already has its own colour */
+  .bc-checkout__side--plain {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .bc-checkout__side--plain > .bc-link-box {
+    border-radius: var(--radius-2xl);
+  }
+
+  .bc-checkout__side > h2 {
+    font-size: 1.25rem;
+    line-height: var(--leading-snug);
+  }
+
+  @media (min-width: 640px) {
+    .bc-checkout__main,
+    .bc-checkout__side:not(.bc-checkout__side--plain) {
+      padding: var(--space-7);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .bc-checkout {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      gap: var(--space-6);
+    }
+
+    .bc-checkout__side {
+      position: sticky;
+      top: 6rem;
+    }
+  }
+
+  /* Short fields beside each other where there is room */
+  .bc-field-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    align-items: start;
+    gap: var(--space-5);
+  }
+
+  .bc-field-row--short {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
   }
 
   .bc-lessons__paused {

@@ -107,15 +107,15 @@ async function setupAcademy(ines: Page, options: { checkHoursA11y?: boolean } = 
     /* oxlint-enable no-await-in-loop */
   }
   await ines.getByLabel("Zoom link").fill(ZOOM_URL);
-  const rulesSection = ines.locator('section[aria-labelledby="hours-rules"]');
+  const saveBar = ines.locator(".bc-save-bar");
   const savedHours = ines.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === "/api/v1/admin/hours" &&
       response.request().method() === "PATCH",
   );
-  await button(ines, "Save").click();
+  await button(ines, "Save hours and rules").click();
   expect((await savedHours).status()).toBe(200);
-  await expect(rulesSection.getByText("Saved.")).toBeVisible();
+  await expect(saveBar.getByText("Saved.")).toBeVisible();
   if (options.checkHoursA11y) await checkPage(ines, "admin /hours (connected)");
 }
 

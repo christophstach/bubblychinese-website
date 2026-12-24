@@ -2,7 +2,6 @@ import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { Link, useLocation } from "@tanstack/solid-router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { SITE_META } from "../data/content";
-import { getCalendlyIntroUrl } from "../lib/env";
 
 interface NavItem {
   readonly id: string;
@@ -19,7 +18,6 @@ const NAV_ITEMS: readonly NavItem[] = [
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = createSignal(false);
   const location = useLocation();
-  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   let headerRef: HTMLElement | undefined;
   let menuButtonRef: HTMLButtonElement | undefined;
@@ -98,11 +96,10 @@ export function SiteHeader() {
 
         <div class="bc-header__actions">
           <span class="bc-header__desktop-cta">
-            <a
+            <Link
               id="header-cta-book"
-              href={calendlyIntroUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              to="/book/$kind"
+              params={{ kind: "call" }}
               class={buttonClasses({
                 variant: "coral",
                 size: "sm",
@@ -110,7 +107,7 @@ export function SiteHeader() {
               })}
             >
               Book Free Call
-            </a>
+            </Link>
           </span>
 
           <button
@@ -177,11 +174,10 @@ export function SiteHeader() {
             </For>
 
             <div class="bc-header__drawer-cta">
-              <a
+              <Link
                 id="mobile-nav-cta-book"
-                href={calendlyIntroUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                to="/book/$kind"
+                params={{ kind: "call" }}
                 onClick={closeMobile}
                 class={buttonClasses({
                   variant: "coral",
@@ -190,7 +186,7 @@ export function SiteHeader() {
                 })}
               >
                 Book Free 30-Min Call
-              </a>
+              </Link>
             </div>
           </nav>
         </div>

@@ -43,7 +43,7 @@ const rows = (label: string, count: number) =>
   });
 const save = () => {
   flush();
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save hours and rules" }));
 };
 
 test("Ines sets two ranges and a day off, and a failed save keeps them", async () => {

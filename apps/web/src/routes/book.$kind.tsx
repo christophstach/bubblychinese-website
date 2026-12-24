@@ -49,37 +49,41 @@ function Book(props: { kind: Introduction }) {
     document.getElementById("main-content")?.focus();
   };
   return (
-    <div class="bc-container bc-container--narrow bc-page-shell bc-buy">
-      <header>
-        <p class="bc-eyebrow">1-on-1 with Ines</p>
-        <h1 class="bc-page-title">{visit().book}</h1>
-        <dl class="bc-buy__terms">
-          <div>
-            <dt>Length</dt>
-            <dd>{visit().minutes} minutes on Zoom</dd>
-          </div>
-          <div>
-            <dt>Price</dt>
-            <dd>{visit().price}</dd>
-          </div>
-        </dl>
-      </header>
-      <Show
-        when={ready()}
-        fallback={
-          <p>
-            Free times appear here in a moment. If they don’t,{" "}
-            <AskInes id="visit-ask" text="write to Ines on Instagram" />.
-          </p>
-        }
-      >
-        <BookingForm
-          kind={props.kind}
-          onBooked={(token) => {
-            void finish(token);
-          }}
-        />
-      </Show>
-    </div>
+    <>
+      <div class="bc-page-header-wrap bc-buy__header">
+        <header class="bc-container">
+          <p class="bc-eyebrow">1-on-1 with Ines</p>
+          <h1 class="bc-page-title">{visit().book}</h1>
+          <dl class="bc-buy__terms">
+            <div>
+              <dt>Length</dt>
+              <dd>{visit().minutes} minutes on Zoom</dd>
+            </div>
+            <div>
+              <dt>Price</dt>
+              <dd>{visit().price}</dd>
+            </div>
+          </dl>
+        </header>
+      </div>
+      <div class="bc-container bc-buy">
+        <Show
+          when={ready()}
+          fallback={
+            <p>
+              Free times appear here in a moment. If they don’t,{" "}
+              <AskInes id="visit-ask" text="write to Ines on Instagram" />.
+            </p>
+          }
+        >
+          <BookingForm
+            kind={props.kind}
+            onBooked={(token) => {
+              void finish(token);
+            }}
+          />
+        </Show>
+      </div>
+    </>
   );
 }

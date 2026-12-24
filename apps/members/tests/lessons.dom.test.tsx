@@ -874,10 +874,9 @@ test("while something is open the list reloads quietly, and stops when the page 
   expect(sentTo(LESSONS)).toHaveLength(4);
 });
 
-test("a student without lessons is shown the way to book", async () => {
+test("a student without lessons sees no empty lists", async () => {
   render(() => <MyLessons />);
   expect(await screen.findByText("No upcoming lessons.")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Book a lesson" })).toHaveAttribute("href", "/book");
   expect(screen.queryByRole("list")).toBeNull();
 });
 

@@ -181,166 +181,174 @@ function Lesson(props: {
         )}
       </Show>
       <LessonsPaused lessons={props.lessons} />
-      <LessonState
-        lesson={props.lesson}
-        upcoming={isUpcoming(props.lesson, now())}
-        past="Not marked yet"
-      />
-      <dl class="bc-portal-facts">
-        <div>
-          <dt>Time</dt>
-          <dd>{time(props.timezone)}</dd>
-        </div>
-        <Show when={props.lesson.timezone !== props.timezone}>
-          <div>
-            <dt>For the student</dt>
-            <dd>{time(props.lesson.timezone)}</dd>
-          </div>
-        </Show>
-        <div>
-          <dt>Name</dt>
-          <dd>
-            <Show when={props.lesson.studentId} fallback={props.lesson.name}>
-              {(id) => (
-                <a id="lesson-student" href={"/students/" + encodeURIComponent(id())}>
-                  {props.lesson.name}
-                </a>
-              )}
-            </Show>
-          </dd>
-        </div>
-        <div>
-          <dt>Email</dt>
-          <dd>{props.lesson.email}</dd>
-        </div>
-        <Show when={props.lesson.goals}>
-          {(goals) => (
-            <div>
-              <dt>Wants to learn</dt>
-              <dd class="bc-portal-facts__text">{goals()}</dd>
-            </div>
-          )}
-        </Show>
-        <div>
-          <dt>Payment</dt>
-          <dd>{paymentText(props.lesson)}</dd>
-        </div>
-        <Show when={props.lesson.zoomUrl}>
-          {(url) => (
-            <div>
-              <dt>Zoom</dt>
-              <dd>
-                <a id="lesson-zoom" href={url()} target="_blank" rel="noopener noreferrer">
-                  Open Zoom <span aria-hidden="true">↗</span>
-                </a>
-              </dd>
-            </div>
-          )}
-        </Show>
-      </dl>
-      <Switch
-        fallback={
-          <Show when={possible().length > 0 || canMark(props.lesson, now())}>
-            <div class="bc-lesson-actions">
-              <Show when={canMark(props.lesson, now())}>
-                <MarkButtons
-                  lesson={props.lesson}
-                  onMarked={(lesson) => {
-                    props.lessons.update(lesson);
-                    void props.lessons.reload();
-                  }}
-                  onRefused={() => void props.lessons.reload()}
-                />
-              </Show>
-              <Show when={possible().length > 0}>
-                <div class="bc-portal-actions">
-                  <For each={possible()}>
-                    {(form) => (
-                      <button
-                        id={"lesson-open-" + form}
-                        type="button"
-                        class={buttonClasses({ variant: "secondary", size: "sm" })}
-                        onClick={() => {
-                          start(form);
-                        }}
-                      >
-                        {LABELS[form]}
-                      </button>
-                    )}
-                  </For>
+      <div class="bc-columns">
+        <div class="bc-column bc-column--wide">
+          <div class="bc-portal-card">
+            <LessonState
+              lesson={props.lesson}
+              upcoming={isUpcoming(props.lesson, now())}
+              past="Not marked yet"
+            />
+            <dl class="bc-portal-facts">
+              <div>
+                <dt>Time</dt>
+                <dd>{time(props.timezone)}</dd>
+              </div>
+              <Show when={props.lesson.timezone !== props.timezone}>
+                <div>
+                  <dt>For the student</dt>
+                  <dd>{time(props.lesson.timezone)}</dd>
                 </div>
               </Show>
-            </div>
+              <div>
+                <dt>Name</dt>
+                <dd>
+                  <Show when={props.lesson.studentId} fallback={props.lesson.name}>
+                    {(id) => (
+                      <a id="lesson-student" href={"/students/" + encodeURIComponent(id())}>
+                        {props.lesson.name}
+                      </a>
+                    )}
+                  </Show>
+                </dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd>{props.lesson.email}</dd>
+              </div>
+              <Show when={props.lesson.goals}>
+                {(goals) => (
+                  <div>
+                    <dt>Wants to learn</dt>
+                    <dd class="bc-portal-facts__text">{goals()}</dd>
+                  </div>
+                )}
+              </Show>
+              <div>
+                <dt>Payment</dt>
+                <dd>{paymentText(props.lesson)}</dd>
+              </div>
+              <Show when={props.lesson.zoomUrl}>
+                {(url) => (
+                  <div>
+                    <dt>Zoom</dt>
+                    <dd>
+                      <a id="lesson-zoom" href={url()} target="_blank" rel="noopener noreferrer">
+                        Open Zoom <span aria-hidden="true">↗</span>
+                      </a>
+                    </dd>
+                  </div>
+                )}
+              </Show>
+            </dl>
+            <Switch
+              fallback={
+                <Show when={possible().length > 0 || canMark(props.lesson, now())}>
+                  <div class="bc-lesson-actions">
+                    <Show when={canMark(props.lesson, now())}>
+                      <MarkButtons
+                        lesson={props.lesson}
+                        onMarked={(lesson) => {
+                          props.lessons.update(lesson);
+                          void props.lessons.reload();
+                        }}
+                        onRefused={() => void props.lessons.reload()}
+                      />
+                    </Show>
+                    <Show when={possible().length > 0}>
+                      <div class="bc-portal-actions">
+                        <For each={possible()}>
+                          {(form) => (
+                            <button
+                              id={"lesson-open-" + form}
+                              type="button"
+                              class={buttonClasses({ variant: "secondary", size: "sm" })}
+                              onClick={() => {
+                                start(form);
+                              }}
+                            >
+                              {LABELS[form]}
+                            </button>
+                          )}
+                        </For>
+                      </div>
+                    </Show>
+                  </div>
+                </Show>
+              }
+            >
+              <Match when={open() === "move"}>
+                <MoveForm
+                  lesson={props.lesson}
+                  timezone={props.timezone}
+                  {...common("move")}
+                  onMoved={(lesson, to) => {
+                    finish(lesson, { kind: "move", lesson, to });
+                  }}
+                />
+              </Match>
+              <Match when={open() === "cancel"}>
+                <CancelForm
+                  lesson={props.lesson}
+                  timezone={props.timezone}
+                  {...common("cancel")}
+                  onCancelled={(lesson) => {
+                    finish(lesson, { kind: "cancel", lesson });
+                  }}
+                />
+              </Match>
+              <Match when={open() === "rest"}>
+                <RestChangeForm
+                  lesson={props.lesson}
+                  timezone={props.timezone}
+                  {...common("rest")}
+                  onChanged={(updated) => {
+                    const current = updated.find((item) => item.id === props.lesson.id);
+                    if (current) props.lessons.update(current);
+                    setOpen(undefined);
+                    setShown({ kind: "rest", lessons: updated });
+                    void props.lessons.reload();
+                  }}
+                />
+              </Match>
+              <Match when={open() === "settle"}>
+                <SettleForm
+                  lesson={props.lesson}
+                  timezone={props.timezone}
+                  {...common("settle")}
+                  onSettled={(lesson) => {
+                    finish(lesson, "settled");
+                  }}
+                />
+              </Match>
+            </Switch>
+          </div>
+        </div>
+        <div class="bc-column">
+          <Show
+            when={props.lesson.kind === "trial" && props.lesson.outstanding && open() === undefined}
+          >
+            <section class="bc-portal-section" aria-labelledby="lesson-message">
+              <h2 id="lesson-message">Send the payment details</h2>
+              <PaymentMessage
+                id="lesson"
+                method={props.lesson.paymentMethod}
+                instructions={props.lesson.instructions}
+                email={props.lesson.email}
+                text={(method) => trialMessage(props.lesson, method)}
+                open
+              />
+            </section>
           </Show>
-        }
-      >
-        <Match when={open() === "move"}>
-          <MoveForm
-            lesson={props.lesson}
-            timezone={props.timezone}
-            {...common("move")}
-            onMoved={(lesson, to) => {
-              finish(lesson, { kind: "move", lesson, to });
-            }}
-          />
-        </Match>
-        <Match when={open() === "cancel"}>
-          <CancelForm
-            lesson={props.lesson}
-            timezone={props.timezone}
-            {...common("cancel")}
-            onCancelled={(lesson) => {
-              finish(lesson, { kind: "cancel", lesson });
-            }}
-          />
-        </Match>
-        <Match when={open() === "rest"}>
-          <RestChangeForm
-            lesson={props.lesson}
-            timezone={props.timezone}
-            {...common("rest")}
-            onChanged={(updated) => {
-              const current = updated.find((item) => item.id === props.lesson.id);
-              if (current) props.lessons.update(current);
-              setOpen(undefined);
-              setShown({ kind: "rest", lessons: updated });
-              void props.lessons.reload();
-            }}
-          />
-        </Match>
-        <Match when={open() === "settle"}>
-          <SettleForm
-            lesson={props.lesson}
-            timezone={props.timezone}
-            {...common("settle")}
-            onSettled={(lesson) => {
-              finish(lesson, "settled");
-            }}
-          />
-        </Match>
-      </Switch>
-      <Show
-        when={props.lesson.kind === "trial" && props.lesson.outstanding && open() === undefined}
-      >
-        <section class="bc-portal-section" aria-labelledby="lesson-message">
-          <h2 id="lesson-message">Send the payment details</h2>
-          <PaymentMessage
-            id="lesson"
-            method={props.lesson.paymentMethod}
-            instructions={props.lesson.instructions}
-            email={props.lesson.email}
-            text={(method) => trialMessage(props.lesson, method)}
-            open
-          />
-        </section>
-      </Show>
-      <Show when={props.lesson.contactId}>
-        <IntroductionPanel
-          email={props.lesson.email}
-          version={version()}
-          lessonId={props.lesson.id}
-        />
-      </Show>
+          <Show when={props.lesson.contactId}>
+            <IntroductionPanel
+              email={props.lesson.email}
+              version={version()}
+              lessonId={props.lesson.id}
+            />
+          </Show>
+        </div>
+      </div>
     </>
   );
 }
@@ -357,11 +365,6 @@ export function LessonDetail(props: { id: string }) {
   };
   return (
     <>
-      <p class="bc-portal-form__links">
-        <a id="lesson-back" href="/lessons">
-          All lessons
-        </a>
-      </p>
       <Show
         when={loaded()}
         fallback={

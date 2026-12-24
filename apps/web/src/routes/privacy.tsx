@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/solid-router";
 import { SITE_META } from "../data/content";
-import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
+import { getAppUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -11,12 +11,11 @@ export const Route = createFileRoute("/privacy")({
 function PrivacyPage() {
   const origin = useSiteOrigin();
   const appUrl = getAppUrl();
-  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
     title: "Privacy Policy",
     description:
-      "How Bubbly Chinese handles hosting, package orders, session scheduling via Calendly and Zoom, embedded videos, and your privacy rights.",
+      "How Bubbly Chinese handles hosting, package orders, session scheduling with Google Calendar and Zoom, embedded videos, and your privacy rights.",
     path: "/privacy",
     jsonLdKey: "jsonld:privacy",
     jsonLd: createBreadcrumbJsonLd(origin, [
@@ -77,24 +76,32 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">4. Scheduling, Lessons &amp; Third-Party Services</h2>
+          <h2 class="bc-legal__heading">4. Booking Calls &amp; Lessons</h2>
+          <p class="bc-legal__text">
+            When you{" "}
+            <Link
+              id="privacy-book-link"
+              to="/book/$kind"
+              params={{ kind: "call" }}
+              class="bc-inline-link"
+            >
+              book a call or lesson
+            </Link>
+            , we store your name, email address, timezone, chosen time and what you tell us about
+            your goals in our database at Cloudflare. Your name, email address and lesson times also
+            go to Ines’s Google Calendar. Google sends you the invitation and any changes by email.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="bc-legal__heading">5. Lessons &amp; Third-Party Services</h2>
           <p class="bc-legal__text">
             Embedded introduction videos use YouTube’s privacy-enhanced mode (
             <code>youtube-nocookie.com</code>) behind a static preview card—no YouTube scripts or
             cookies load unless you explicitly click Play.
           </p>
           <p class="bc-legal__text">
-            If you choose to{" "}
-            <a
-              id="privacy-calendly-link"
-              href={calendlyIntroUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-inline-link"
-            >
-              schedule a session via Calendly
-            </a>
-            , join live 1-on-1 classes on Zoom, or visit the{" "}
+            If you join live 1-on-1 classes on Zoom, or visit the{" "}
             <a
               id="privacy-app-link"
               href={appUrl}
@@ -110,7 +117,7 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">5. Data Retention &amp; Your Rights</h2>
+          <h2 class="bc-legal__heading">6. Data Retention &amp; Your Rights</h2>
           <p class="bc-legal__text">
             Information shared when scheduling or attending lessons is kept only as long as
             necessary to coordinate your coaching or meet legal obligations. You may request access

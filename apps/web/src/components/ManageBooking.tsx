@@ -514,75 +514,81 @@ function Booking(props: { token: string }) {
 
   const isMoving = () => booking()?.changing === "move" && moved() !== undefined;
   const Details = (row: { booking: GuestBooking }) => (
-    <div class="bc-booking">
-      <Show
-        keyed
-        when={moved()}
-        fallback={<StateNotice booking={row.booking} paused={watch.paused()} />}
-      >
-        {(entry) => (
-          <ChangeNotice
-            text={movedText}
-            change={entry.change}
-            lesson={row.booking}
-            timezone={entry.timezone}
-            paused={watch.paused()}
-          />
-        )}
-      </Show>
-      <LessonsPaused lessons={watch} />
-      <Show when={row.booking.state !== "failed"}>
-        {/* The notice names only the new time, which isn't certain yet. */}
-        <Show when={isMoving()}>
-          <p>
-            <strong>{spanText(row.booking)}</strong>, {timezoneText(row.booking.timezone)}
-          </p>
-        </Show>
-        <Facts booking={row.booking} />
-        <Switch fallback={<Actions booking={row.booking} />}>
-          <Match when={open() === "move"}>
-            <MoveForm
-              token={token}
-              booking={row.booking}
-              retry={retry}
-              task={task}
-              last={() => terms.value()?.lastStart}
-              recheck={() => recheck("move")}
-              onClose={() => {
-                close("move");
-              }}
-              onMoved={(lesson, to, timezone) => {
-                source.put(lesson);
-                setOpen(undefined);
-                setMoved({ change: { kind: "move", lesson, to }, timezone });
-              }}
-            />
-          </Match>
-          <Match when={open() === "cancel"}>
-            <CancelForm
-              token={token}
-              booking={row.booking}
-              retry={retry}
-              task={task}
-              recheck={() => recheck("cancel")}
-              onClose={() => {
-                close("cancel");
-              }}
-              onCancelled={(lesson) => {
-                setEnded(lesson);
-              }}
-            />
-          </Match>
-        </Switch>
-        <LinkBox
-          id="booking-link"
-          label="Your private link"
-          link={window.location.origin + "/booking#" + token}
-          copied="Copied."
+    <div class="bc-checkout">
+      <div class="bc-checkout__main">
+        <Show
+          keyed
+          when={moved()}
+          fallback={<StateNotice booking={row.booking} paused={watch.paused()} />}
         >
-          Google sends you an invitation by email with the Zoom link. This link is also in it. Keep
-          it to yourself, because anyone who has it can move or cancel your booking.
-        </LinkBox>
+          {(entry) => (
+            <ChangeNotice
+              text={movedText}
+              change={entry.change}
+              lesson={row.booking}
+              timezone={entry.timezone}
+              paused={watch.paused()}
+            />
+          )}
+        </Show>
+        <LessonsPaused lessons={watch} />
+        <Show when={row.booking.state !== "failed"}>
+          {/* The notice names only the new time, which isn't certain yet. */}
+          <Show when={isMoving()}>
+            <p>
+              <strong>{spanText(row.booking)}</strong>, {timezoneText(row.booking.timezone)}
+            </p>
+          </Show>
+          <Facts booking={row.booking} />
+          <Switch fallback={<Actions booking={row.booking} />}>
+            <Match when={open() === "move"}>
+              <MoveForm
+                token={token}
+                booking={row.booking}
+                retry={retry}
+                task={task}
+                last={() => terms.value()?.lastStart}
+                recheck={() => recheck("move")}
+                onClose={() => {
+                  close("move");
+                }}
+                onMoved={(lesson, to, timezone) => {
+                  source.put(lesson);
+                  setOpen(undefined);
+                  setMoved({ change: { kind: "move", lesson, to }, timezone });
+                }}
+              />
+            </Match>
+            <Match when={open() === "cancel"}>
+              <CancelForm
+                token={token}
+                booking={row.booking}
+                retry={retry}
+                task={task}
+                recheck={() => recheck("cancel")}
+                onClose={() => {
+                  close("cancel");
+                }}
+                onCancelled={(lesson) => {
+                  setEnded(lesson);
+                }}
+              />
+            </Match>
+          </Switch>
+        </Show>
+      </div>
+      <Show when={row.booking.state !== "failed"}>
+        <div class="bc-checkout__side bc-checkout__side--plain">
+          <LinkBox
+            id="booking-link"
+            label="Your private link"
+            link={window.location.origin + "/booking#" + token}
+            copied="Copied."
+          >
+            Google sends you an invitation by email with the Zoom link. This link is also in it.
+            Keep it to yourself, because anyone who has it can move or cancel your booking.
+          </LinkBox>
+        </div>
       </Show>
     </div>
   );

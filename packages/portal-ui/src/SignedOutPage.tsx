@@ -10,7 +10,9 @@ export const SkipLink = () => (
 
 export const Brand = () => (
   <a id="header-brand-link" href="/" class="bc-portal-brand">
-    <BobaMascot mood="waving" size={32} />
+    <span class="bc-portal-brand__avatar">
+      <BobaMascot mood="waving" size={32} />
+    </span>
     <span>Bubbly Chinese Academy</span>
   </a>
 );

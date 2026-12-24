@@ -1,7 +1,7 @@
 import { Badge, type BadgeTone, buttonClasses, Card } from "@bubblychinese/ui";
+import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { PRICING_TIERS, type PricingTier } from "../data/content";
-import { getCalendlyUrl } from "../lib/env";
 
 interface PricingGridProps {
   idPrefix?: string;
@@ -65,20 +65,18 @@ export function PricingGrid(props: PricingGridProps) {
       </div>
 
       <div class="bc-pricing__cta">
-        <a
-          id={`${prefix()}-calendly-${tier.id}`}
-          href={getCalendlyUrl(tier.id)}
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          id={`${prefix()}-book-${tier.id}`}
+          to="/book/$kind"
+          params={{ kind: tier.id === "trial" ? "trial" : "call" }}
           class={buttonClasses({
             variant: tier.id === "consultation" ? "coral" : "secondary",
             size: "md",
             class: "bc-btn--full",
           })}
         >
-          <span>{ctaLabel(tier)}</span>
-          <span aria-hidden="true">↗</span>
-        </a>
+          {ctaLabel(tier)}
+        </Link>
       </div>
     </Card>
   );

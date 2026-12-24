@@ -311,7 +311,7 @@ All site copy is warm, personal English (`<html lang="en">`) punctuated by appro
 - **Tone of voice:** Upbeat, encouraging, and genuinely conversational—speaking directly from Ines as a tutor, coach, and friend. Avoid corporate ed-tech buzzwords, pressure tactics, or unrealistic fluency claims.
 - **Capitalization:** Title case on navigation links (`Classes`, `Pricing`, `About`) and marketing CTA buttons (`Book Free 30-Min Call`, `Explore Classes`, `Buy 10-Class Pack`, `See All 5 Focus Areas`); sentence case on page headlines, descriptions, testimonials, FAQs, and form labels.
 - **Terminology:** Always refer to the teacher by name as **Ines** (never "our tutors" or "teaching team"—Ines is the sole teacher and administrator). Call the core offering **1-on-1 Mandarin classes** and **lesson packages**, and name scripts explicitly as **Traditional** and **Simplified Chinese**.
-- **Action labels & external indicators:** Use specific verb-object CTA labels naming the outcome (`Book Free Call`, `Book Trial Class`, `Play Video`) rather than generic labels (`Submit`, `Learn More`). Append `↗` (`aria-hidden="true"`) to external links (Calendly, YouTube, Instagram, LinkedIn, Learning App) and `→` to internal pathway links.
+- **Action labels & external indicators:** Use specific verb-object CTA labels naming the outcome (`Book Free Call`, `Book Trial Class`, `Play Video`) rather than generic labels (`Submit`, `Learn More`). Append `↗` (`aria-hidden="true"`) to external links (YouTube, Instagram, LinkedIn, Learning App) and `→` to internal pathway links.
 - **Numbers, pricing & Chinese phrases:** Express transparent USD pricing (`Free`, `$20`, `$35`, `$300 total · Valid 6 months`) and hyphenated durations (`30-minute`, `50-minute`). Always wrap inline Chinese text with `lang="zh-Hant"` or `lang="zh-Hans"` and `.bc-font-cjk`.
 
 ## Components
@@ -372,6 +372,15 @@ Accessible `3rem`-tall (`48px`) form controls used on `/buy/$id`, `/book/$kind` 
 - **Time Picker (`.bc-picker`):** Timezone, day, hour and start. Every choice is a `2.75rem` radio box with a `0.75rem` radius. The checked state adds a `#fff2c2` fill to the inset coral ring.
 - **Confirmation (`.bc-confirm`):** A `#fff2c2` panel with a `0.75rem` radius that takes the place of the form button. It lists what to check in plain words and puts the way back first.
 - **Link Box (`.bc-link-box`):** A `#fff2c2` panel for a private link: a read-only field that selects itself, a copy button and a short hint. Used for one-time links in the admin portal and for a visitor's booking on `/booking`.
+- **Checkout (`.bc-checkout`):** A form card beside a `21rem` summary card that stays in view from `1024px` and follows the form below that. Used wherever someone books or orders.
+
+### Portal Pages (`apps/members`, `apps/admin`)
+
+- **Shell:** The website's brand, sticky header and mango navigation pill, in the same `72rem` container. On phones the navigation is one line below the brand and scrolls sideways if needed. Each page begins with a sunny header (`.bc-portal-head`) that fades out, with the title, a link back and the main action.
+- **Cards and columns:** Content sits in white cards (`.bc-portal-section`, `.bc-lessons`, `.bc-portal-card`). `.bc-columns` puts a wide and a narrow column beside each other and stacks them where they don't fit. An empty column leaves its room to the other one.
+- **Lesson rows (`.bc-lesson-list`):** A calendar page (`.bc-leaf`) shows the day, followed by the time, state and actions. Screen readers get the full date in words.
+- **Boba pearls (`.bc-pearls`):** One pearl for each lesson that is left in a package and a ring for each used one. Always beside the number in words.
+- **Save bar (`.bc-save-bar`):** Stays at the bottom of long forms so that saving is never out of sight.
 
 ```yaml
 components:

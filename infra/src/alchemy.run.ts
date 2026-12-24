@@ -16,9 +16,6 @@ const siteUrlConfig = Config.NonEmptyString("SITE_URL").pipe(Config.option);
 const appUrlConfig = Config.NonEmptyString("VITE_APP_URL").pipe(
   Config.withDefault(DEFAULT_APP_URL),
 );
-const calendlyUrlConfig = Config.NonEmptyString("VITE_CALENDLY_URL").pipe(Config.option);
-const calendlyIntroUrlConfig = Config.NonEmptyString("VITE_CALENDLY_INTRO_URL").pipe(Config.option);
-const calendlyClassUrlConfig = Config.NonEmptyString("VITE_CALENDLY_CLASS_URL").pipe(Config.option);
 
 const inquiryToEmailConfig = Config.NonEmptyString("INQUIRY_TO_EMAIL").pipe(Config.option);
 const inquiryFromEmailConfig = Config.NonEmptyString("INQUIRY_FROM_EMAIL").pipe(Config.option);
@@ -56,9 +53,6 @@ export const stack = Alchemy.Stack(
     const baseDomain = Option.getOrUndefined(yield* customDomainConfig);
     const configuredSiteUrl = Option.getOrUndefined(yield* siteUrlConfig);
     const configuredAppUrl = yield* appUrlConfig;
-    const calendlyUrl = Option.getOrUndefined(yield* calendlyUrlConfig);
-    const calendlyIntroUrl = Option.getOrUndefined(yield* calendlyIntroUrlConfig);
-    const calendlyClassUrl = Option.getOrUndefined(yield* calendlyClassUrlConfig);
 
     const inquiryToEmail = Option.getOrUndefined(yield* inquiryToEmailConfig);
     const inquiryFromEmail = Option.getOrUndefined(yield* inquiryFromEmailConfig);
@@ -124,9 +118,7 @@ export const stack = Alchemy.Stack(
         SITE_URL: academy.origins.public,
         VITE_SITE_URL: academy.origins.public,
         VITE_APP_URL: appUrl,
-        ...(calendlyUrl ? { VITE_CALENDLY_URL: calendlyUrl } : {}),
-        ...(calendlyIntroUrl ? { VITE_CALENDLY_INTRO_URL: calendlyIntroUrl } : {}),
-        ...(calendlyClassUrl ? { VITE_CALENDLY_CLASS_URL: calendlyClassUrl } : {}),
+        VITE_MEMBERS_URL: academy.origins.members,
         ...(inquiryEmail ? { INQUIRY_EMAIL: inquiryEmail } : {}),
         ...(inquiryToEmail ? { INQUIRY_TO_EMAIL: inquiryToEmail } : {}),
         ...(inquiryFromEmail ? { INQUIRY_FROM_EMAIL: inquiryFromEmail } : {}),

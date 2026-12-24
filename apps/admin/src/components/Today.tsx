@@ -2,20 +2,15 @@ import type { AdminLesson, Today as TodayData } from "@bubblychinese/contracts";
 import {
   createPrivate,
   createWatch,
+  DayLeaf,
   isUpcoming,
   LessonsPaused,
   LessonState,
+  LessonTime,
   Notice,
   Unavailable,
 } from "@bubblychinese/portal-ui";
-import {
-  BobaMascot,
-  buttonClasses,
-  dayAt,
-  dayText,
-  timezoneText,
-  whenText,
-} from "@bubblychinese/ui";
+import { BobaMascot, buttonClasses, dayAt, dayText, timezoneText } from "@bubblychinese/ui";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,
@@ -135,21 +130,34 @@ function LessonGroup(props: LessonGroupProps) {
           <For each={props.lessons} keyed={(lesson) => lesson.id}>
             {(lesson) => (
               <li>
-                <h3>
-                  <a
-                    id={props.id + "-" + lesson().id}
-                    href={"/lessons/" + encodeURIComponent(lesson().id)}
-                  >
-                    <span>{lesson().name}</span>{" "}
-                    {whenText(lesson().startsAt, lesson().endsAt, props.timezone)}
-                  </a>
-                </h3>
-                <LessonState
-                  lesson={lesson()}
-                  upcoming={isUpcoming(lesson(), props.now)}
-                  past="Not marked yet"
+                <DayLeaf
+                  startsAt={lesson().startsAt}
+                  timezone={props.timezone}
+                  past={!isUpcoming(lesson(), props.now)}
                 />
-                {props.children?.(lesson)}
+                <div class="bc-lesson-list__text">
+                  <h3>
+                    <a
+                      id={props.id + "-" + lesson().id}
+                      href={"/lessons/" + encodeURIComponent(lesson().id)}
+                    >
+                      {lesson().name}{" "}
+                      <LessonTime
+                        startsAt={lesson().startsAt}
+                        endsAt={lesson().endsAt}
+                        timezone={props.timezone}
+                      />
+                    </a>
+                  </h3>
+                  <LessonState
+                    lesson={lesson()}
+                    upcoming={isUpcoming(lesson(), props.now)}
+                    past="Not marked yet"
+                  />
+                </div>
+                <div class="bc-lesson-list__more">
+                  <div class="bc-lesson-list__buttons">{props.children?.(lesson)}</div>
+                </div>
               </li>
             )}
           </For>
@@ -166,13 +174,14 @@ function Orders(props: { orders: ReturnType<typeof createOrders> }) {
   return (
     <>
       <Show when={props.orders.waiting() > 0}>
-        <p class="bc-portal-form__links">
-          <a id="students-orders" href="/orders">
+        <section class="bc-portal-section" aria-labelledby="today-orders">
+          <h2 id="today-orders">Orders</h2>
+          <a id="students-orders" href="/orders" class="bc-text-button">
             {props.orders.waiting() === 1
               ? "1 order is waiting for payment"
               : props.orders.waiting() + " orders are waiting for payment"}
           </a>
-        </p>
+        </section>
       </Show>
       <Show when={props.orders.status() === "failed"}>
         <Notice tone="problem">
@@ -315,128 +324,134 @@ export function Today() {
             {({ text }) => <LostRow text={text} />}
           </Show>
           <Show when={isEmpty(current()) && orders.status() === "ready" && orders.waiting() === 0}>
-            <div class="bc-today__empty">
+            <div class="bc-portal-card bc-today__empty">
               <BobaMascot mood="happy" size={120} />
               <p>You have no lessons today, and nothing is waiting for you. Enjoy your day!</p>
             </div>
           </Show>
-          <Show when={current().attention.items.length > 0}>
-            <Group id="today-attention" title="Needs your attention">
-              <AttentionList
-                entries={current().attention.items}
+          <div class="bc-columns">
+            <div class="bc-column bc-column--wide">
+              <Show when={current().attention.items.length > 0}>
+                <Group id="today-attention" title="Needs your attention">
+                  <AttentionList
+                    entries={current().attention.items}
+                    timezone={current().timezone}
+                    onAnswered={(id, resolved) => void onAnswered(id, resolved)}
+                    onRefused={(id) => void onRefused(attentionId(id))}
+                  />
+                  <Show when={current().attention.more}>
+                    <p>There are more. They appear here once these are done.</p>
+                  </Show>
+                </Group>
+              </Show>
+              <LessonGroup
+                id="today-lessons"
+                title="Today’s lessons"
+                lessons={current().lessons.items}
                 timezone={current().timezone}
-                onAnswered={(id, resolved) => void onAnswered(id, resolved)}
-                onRefused={(id) => void onRefused(attentionId(id))}
-              />
-              <Show when={current().attention.more}>
-                <p>There are more. They appear here once these are done.</p>
-              </Show>
-            </Group>
-          </Show>
-          <LessonGroup
-            id="today-lessons"
-            title="Today’s lessons"
-            lessons={current().lessons.items}
-            timezone={current().timezone}
-            now={now()}
-            more={current().lessons.more && <AllLessons id="today-lessons" />}
-          >
-            {(lesson) => (
-              <Show when={lesson().zoomUrl}>
-                {(url) => (
-                  <a
-                    id={"today-zoom-" + lesson().id}
-                    href={url()}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="bc-lesson-list__zoom"
-                  >
-                    Open Zoom <span aria-hidden="true">↗</span>
-                    {/* A name alone would make two lessons sound alike. */}
-                    <span class="bc-visually-hidden">for the lesson with {lesson().name}</span>
-                  </a>
+                now={now()}
+                more={current().lessons.more && <AllLessons id="today-lessons" />}
+              >
+                {(lesson) => (
+                  <Show when={lesson().zoomUrl}>
+                    {(url) => (
+                      <a
+                        id={"today-zoom-" + lesson().id}
+                        href={url()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="bc-lesson-list__zoom"
+                      >
+                        Open Zoom <span aria-hidden="true">↗</span>
+                        {/* A name alone would make two lessons sound alike. */}
+                        <span class="bc-visually-hidden">for the lesson with {lesson().name}</span>
+                      </a>
+                    )}
+                  </Show>
                 )}
-              </Show>
-            )}
-          </LessonGroup>
-          <LessonGroup
-            id="today-mark"
-            title="Lessons to mark"
-            hint="Did they take place? You can correct it at any time."
-            lessons={toMark(current())}
-            timezone={current().timezone}
-            now={now()}
-            more={
-              current().toMark.more && (
-                <p>There are more. They appear here once these are marked.</p>
-              )
-            }
-          >
-            {(lesson) => (
-              <MarkButtons
-                lesson={lesson()}
-                about={
-                  "for " +
-                  lesson().name +
-                  " on " +
-                  dayText(dayAt(lesson().startsAt, current().timezone))
+              </LessonGroup>
+              <LessonGroup
+                id="today-mark"
+                title="Lessons to mark"
+                hint="Did they take place? You can correct it at any time."
+                lessons={toMark(current())}
+                timezone={current().timezone}
+                now={now()}
+                more={
+                  current().toMark.more && (
+                    <p>There are more. They appear here once these are marked.</p>
+                  )
                 }
-                onMarked={(next) => {
-                  setNotice(undefined);
-                  setMarked((before) => new Map(before).set(next.id, next));
-                  void today.reload();
-                }}
-                onRefused={() => void onRefused("today-mark-" + lesson().id, lesson().id)}
+              >
+                {(lesson) => (
+                  <MarkButtons
+                    lesson={lesson()}
+                    about={
+                      "for " +
+                      lesson().name +
+                      " on " +
+                      dayText(dayAt(lesson().startsAt, current().timezone))
+                    }
+                    onMarked={(next) => {
+                      setNotice(undefined);
+                      setMarked((before) => new Map(before).set(next.id, next));
+                      void today.reload();
+                    }}
+                    onRefused={() => void onRefused("today-mark-" + lesson().id, lesson().id)}
+                  />
+                )}
+              </LessonGroup>
+            </div>
+            <div class="bc-column">
+              <LessonGroup
+                id="today-trials"
+                title="Unpaid trial lessons"
+                hint="Once the money has arrived, open the lesson to record it."
+                lessons={current().unpaidTrials.items}
+                timezone={current().timezone}
+                now={now()}
+                more={
+                  current().unpaidTrials.more && (
+                    <p>There are more. They appear here once these are settled.</p>
+                  )
+                }
+              >
+                {(lesson) => (
+                  <PaymentMessage
+                    id={"today-trial-" + lesson().id}
+                    method={lesson().paymentMethod}
+                    instructions={lesson().instructions}
+                    email={lesson().email}
+                    about={"for " + lesson().name}
+                    text={(method) => trialMessage(lesson(), method)}
+                  />
+                )}
+              </LessonGroup>
+              <LessonGroup
+                id="today-outstanding"
+                title="Lessons without payment"
+                hint="No package pays for these. Open a lesson to settle its payment."
+                lessons={current().outstanding.items}
+                timezone={current().timezone}
+                now={now()}
+                more={
+                  current().outstanding.more && (
+                    <p>There are more. They appear here once these are settled.</p>
+                  )
+                }
               />
-            )}
-          </LessonGroup>
-          <LessonGroup
-            id="today-trials"
-            title="Unpaid trial lessons"
-            hint="Once the money has arrived, open the lesson to record it."
-            lessons={current().unpaidTrials.items}
-            timezone={current().timezone}
-            now={now()}
-            more={
-              current().unpaidTrials.more && (
-                <p>There are more. They appear here once these are settled.</p>
-              )
-            }
-          >
-            {(lesson) => (
-              <PaymentMessage
-                id={"today-trial-" + lesson().id}
-                method={lesson().paymentMethod}
-                instructions={lesson().instructions}
-                email={lesson().email}
-                about={"for " + lesson().name}
-                text={(method) => trialMessage(lesson(), method)}
+              <LessonGroup
+                id="today-suspended"
+                title="Lessons of suspended students"
+                hint="They can’t sign in, but these lessons are still booked. Open a lesson to cancel it."
+                lessons={current().suspended.items}
+                timezone={current().timezone}
+                now={now()}
+                more={current().suspended.more && <AllLessons id="today-suspended" />}
               />
-            )}
-          </LessonGroup>
-          <LessonGroup
-            id="today-outstanding"
-            title="Lessons without payment"
-            hint="No package pays for these. Open a lesson to settle its payment."
-            lessons={current().outstanding.items}
-            timezone={current().timezone}
-            now={now()}
-            more={
-              current().outstanding.more && (
-                <p>There are more. They appear here once these are settled.</p>
-              )
-            }
-          />
-          <LessonGroup
-            id="today-suspended"
-            title="Lessons of suspended students"
-            hint="They can’t sign in, but these lessons are still booked. Open a lesson to cancel it."
-            lessons={current().suspended.items}
-            timezone={current().timezone}
-            now={now()}
-            more={current().suspended.more && <AllLessons id="today-suspended" />}
-          />
-          <Orders orders={orders} />
+              <Orders orders={orders} />
+            </div>
+          </div>
         </>
       )}
     </Show>

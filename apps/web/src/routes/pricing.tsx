@@ -6,7 +6,6 @@ import { PricingGrid } from "../components/PricingGrid";
 import { WaveDivider } from "../components/WaveDivider";
 import { FAQS, PRICING_TIERS } from "../data/content";
 import { ogPricingUrl } from "../lib/assets";
-import { getCalendlyUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -47,7 +46,9 @@ function PricingPage() {
               `1-on-1 online Mandarin lesson package (${tier.validity ?? "flexible scheduling"}).`,
             price: String(tier.totalUsd ?? tier.priceUsd),
             priceCurrency: "USD",
-            url: findOffer(tier.id) ? `${origin}/buy/${tier.id}` : getCalendlyUrl(tier.id),
+            url: findOffer(tier.id)
+              ? `${origin}/buy/${tier.id}`
+              : `${origin}/book/${tier.id === "trial" ? "trial" : "call"}`,
           })),
         },
       },

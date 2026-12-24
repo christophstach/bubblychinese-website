@@ -1,7 +1,8 @@
 import type { Lesson } from "@bubblychinese/contracts";
-import { Badge, dayAt, dayText, timezoneText, whenText, type BadgeTone } from "@bubblychinese/ui";
+import { Badge, dayAt, dayText, timezoneText, type BadgeTone } from "@bubblychinese/ui";
 import type { JSX } from "@solidjs/web";
 import { For, Show, type Accessor } from "solid-js";
+import { DayLeaf, LessonTime } from "./DayLeaf";
 import { isUpcoming } from "./lessons";
 
 const NAMES: Record<Lesson["kind"], string> = {
@@ -68,71 +69,90 @@ export function LessonList<T extends Lesson>(props: LessonListProps<T>) {
     props.lessons
       .filter((lesson) => !isUpcoming(lesson, props.now))
       .toSorted((a, b) => b.startsAt - a.startsAt);
-  const when = (lesson: T) => whenText(lesson.startsAt, lesson.endsAt, props.timezone);
+  const Time = (row: { lesson: T }) => (
+    <LessonTime
+      startsAt={row.lesson.startsAt}
+      endsAt={row.lesson.endsAt}
+      timezone={props.timezone}
+    />
+  );
   const Row = (row: { lesson: T; upcoming: boolean; children?: JSX.Element }) => (
     <li>
-      <h3>
-        <Show when={props.link?.(row.lesson)} fallback={when(row.lesson)}>
-          {(link) => (
-            <a id={"lesson-link-" + row.lesson.id} href={link().href}>
-              <Show when={link().name}>{(name) => <span>{name()}</span>}</Show> {when(row.lesson)}
-            </a>
-          )}
-        </Show>
-      </h3>
-      <LessonState
-        lesson={row.lesson}
-        upcoming={row.upcoming}
-        {...(props.past === undefined ? {} : { past: props.past })}
-      />
-      <Show when={props.link === undefined && row.lesson.zoomUrl}>
-        {(url) => (
-          <a
-            id={"lesson-zoom-" + row.lesson.id}
-            href={url()}
-            target="_blank"
-            rel="noopener noreferrer"
-            class="bc-lesson-list__zoom"
-          >
-            Open Zoom <span aria-hidden="true">↗</span>
-            <span class="bc-visually-hidden">
-              for {dayText(dayAt(row.lesson.startsAt, props.timezone))}
-            </span>
-          </a>
-        )}
-      </Show>
-      {row.children}
+      <DayLeaf startsAt={row.lesson.startsAt} timezone={props.timezone} past={!row.upcoming} />
+      <div class="bc-lesson-list__text">
+        <h3>
+          <Show when={props.link?.(row.lesson)} fallback={<Time lesson={row.lesson} />}>
+            {(link) => (
+              <a id={"lesson-link-" + row.lesson.id} href={link().href}>
+                <Show when={link().name}>{(name) => <>{name()} </>}</Show>
+                <Time lesson={row.lesson} />
+              </a>
+            )}
+          </Show>
+        </h3>
+        <LessonState
+          lesson={row.lesson}
+          upcoming={row.upcoming}
+          {...(props.past === undefined ? {} : { past: props.past })}
+        />
+      </div>
+      <div class="bc-lesson-list__more">
+        <div class="bc-lesson-list__buttons">
+          <Show when={props.link === undefined && row.lesson.zoomUrl}>
+            {(url) => (
+              <a
+                id={"lesson-zoom-" + row.lesson.id}
+                href={url()}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="bc-lesson-list__zoom"
+              >
+                Open Zoom <span aria-hidden="true">↗</span>
+                <span class="bc-visually-hidden">
+                  for {dayText(dayAt(row.lesson.startsAt, props.timezone))}
+                </span>
+              </a>
+            )}
+          </Show>
+          {row.children}
+        </div>
+      </div>
     </li>
   );
   return (
-    <>
-      <Show when={props.lessons.length > 0}>
-        <p class="bc-lessons__note">Times are shown in {timezoneText(props.timezone)}.</p>
-      </Show>
-      <section class="bc-lessons" aria-labelledby="lessons-upcoming">
-        <h2 id="lessons-upcoming">Upcoming lessons</h2>
-        <Show when={upcoming().length > 0} fallback={<p>No upcoming lessons.</p>}>
-          <ul class="bc-lesson-list" aria-label="Upcoming lessons">
-            <For each={upcoming()} keyed={(lesson) => lesson.id}>
-              {(lesson) => (
-                <Row lesson={lesson()} upcoming>
-                  {props.children?.(lesson)}
-                </Row>
-              )}
-            </For>
-          </ul>
-        </Show>
-      </section>
-      <Show when={past().length > 0}>
-        <section class="bc-lessons" aria-labelledby="lessons-past">
-          <h2 id="lessons-past">Past and cancelled lessons</h2>
-          <ul class="bc-lesson-list" aria-label="Past and cancelled lessons">
-            <For each={past()} keyed={(lesson) => lesson.id}>
-              {(lesson) => <Row lesson={lesson()} upcoming={false} />}
-            </For>
-          </ul>
+    <div class="bc-columns">
+      <div class="bc-column bc-column--wide">
+        {" "}
+        <section class="bc-lessons" aria-labelledby="lessons-upcoming">
+          <h2 id="lessons-upcoming">Upcoming lessons</h2>
+          <Show when={props.lessons.length > 0}>
+            <p>Times are shown in {timezoneText(props.timezone)}.</p>
+          </Show>
+          <Show when={upcoming().length > 0} fallback={<p>No upcoming lessons.</p>}>
+            <ul class="bc-lesson-list" aria-label="Upcoming lessons">
+              <For each={upcoming()} keyed={(lesson) => lesson.id}>
+                {(lesson) => (
+                  <Row lesson={lesson()} upcoming>
+                    {props.children?.(lesson)}
+                  </Row>
+                )}
+              </For>
+            </ul>
+          </Show>
         </section>
-      </Show>
-    </>
+      </div>
+      <div class="bc-column">
+        <Show when={past().length > 0}>
+          <section class="bc-lessons" aria-labelledby="lessons-past">
+            <h2 id="lessons-past">Past and cancelled lessons</h2>
+            <ul class="bc-lesson-list" aria-label="Past and cancelled lessons">
+              <For each={past()} keyed={(lesson) => lesson.id}>
+                {(lesson) => <Row lesson={lesson()} upcoming={false} />}
+              </For>
+            </ul>
+          </section>
+        </Show>
+      </div>
+    </div>
   );
 }

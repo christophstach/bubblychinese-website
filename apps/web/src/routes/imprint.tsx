@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/solid-router";
+import { createFileRoute, Link } from "@tanstack/solid-router";
 import { SITE_META } from "../data/content";
-import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
+import { getAppUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -11,7 +11,6 @@ export const Route = createFileRoute("/imprint")({
 function ImprintPage() {
   const origin = useSiteOrigin();
   const appUrl = getAppUrl();
-  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
     title: "Imprint",
@@ -43,15 +42,14 @@ function ImprintPage() {
           <h2 class="bc-legal__heading">Contact</h2>
           <p class="bc-legal__text">
             For class inquiries, scheduling, or legal questions, you can{" "}
-            <a
-              id="imprint-calendly-link"
-              href={calendlyIntroUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              id="imprint-book-link"
+              to="/book/$kind"
+              params={{ kind: "call" }}
               class="bc-inline-link"
             >
-              book a free intro call on Calendly
-            </a>{" "}
+              book a free intro call
+            </Link>{" "}
             or reach out via Instagram at{" "}
             <a
               id="imprint-instagram-link"

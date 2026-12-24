@@ -1,4 +1,9 @@
-import { METHOD_NAMES, PAYMENT_METHODS, type Offer } from "@bubblychinese/contracts/offers";
+import {
+  METHOD_NAMES,
+  PAYMENT_METHODS,
+  totalCents,
+  type Offer,
+} from "@bubblychinese/contracts/offers";
 import {
   ChoiceField,
   createRetryKey,
@@ -37,33 +42,54 @@ export function OrderForm(props: { offer: Offer }) {
     <Show
       when={placed()}
       fallback={
-        <form method="post" novalidate onSubmit={submit} class="bc-buy__form">
-          <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
-          <TextField name="name" label="Your name" autocomplete="name" />
-          <TextField
-            name="email"
-            label="Email"
-            type="email"
-            autocomplete="email"
-            hint="Ines writes to you here, and you use it to sign in later."
-          />
-          <ChoiceField
-            name="method"
-            legend="How would you like to pay?"
-            options={OPTIONS}
-            value="wise"
-          />
-          <SubmitButton busy={busy() && "Sending your order…"}>
-            Order {props.offer.lessons} classes
-          </SubmitButton>
-          <p class="bc-field__hint">
-            You don’t pay on this page. By ordering, you agree that we store these details as
-            described in the{" "}
-            <a id="buy-privacy-link" href="/privacy" class="bc-inline-link">
-              privacy policy
-            </a>
-            .
-          </p>
+        <form method="post" novalidate onSubmit={submit} class="bc-checkout">
+          <div class="bc-checkout__main">
+            <div class="bc-field-row">
+              <TextField name="name" label="Your name" autocomplete="name" />
+              <TextField
+                name="email"
+                label="Email"
+                type="email"
+                autocomplete="email"
+                hint="Ines writes to you here, and you use it to sign in later."
+              />
+            </div>
+            <ChoiceField
+              name="method"
+              legend="How would you like to pay?"
+              options={OPTIONS}
+              value="wise"
+            />
+          </div>
+          <div class="bc-checkout__side">
+            <h2>Your package</h2>
+            <dl class="bc-summary">
+              <div>
+                <dt>Per class</dt>
+                <dd>${props.offer.lessonCents / 100} for 50 minutes</dd>
+              </div>
+              <div>
+                <dt>Valid for</dt>
+                <dd>{props.offer.weeks} weeks from your start date</dd>
+              </div>
+              <div class="bc-summary__total">
+                <dt>Total</dt>
+                <dd>${totalCents(props.offer) / 100} USD</dd>
+              </div>
+            </dl>
+            <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+            <SubmitButton busy={busy() && "Sending your order…"}>
+              Order {props.offer.lessons} classes
+            </SubmitButton>
+            <p class="bc-field__hint">
+              You don’t pay on this page. By ordering, you agree that we store these details as
+              described in the{" "}
+              <a id="buy-privacy-link" href="/privacy" class="bc-inline-link">
+                privacy policy
+              </a>
+              .
+            </p>
+          </div>
         </form>
       }
     >

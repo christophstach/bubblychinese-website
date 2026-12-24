@@ -31,8 +31,6 @@ interface SiteMeta {
   readonly youtubeHandle: string;
   readonly youtubeUrl: string;
   readonly linkedinRecommendationsUrl: string;
-  readonly calendlyIntroUrl: string;
-  readonly calendlyClassUrl: string;
   readonly introVideoId: string;
   readonly introVideoPoster: string;
   readonly teachingFormat: string;
@@ -123,8 +121,6 @@ export const SITE_META: SiteMeta = {
   youtubeUrl: "https://www.youtube.com/@bubblychinese",
   linkedinRecommendationsUrl:
     "https://www.linkedin.com/in/ineslin/details/recommendations/?detailScreenTabIndex=0",
-  calendlyIntroUrl: "https://calendly.com/bubblychinese/bubbly-chinese-intro-session",
-  calendlyClassUrl: "https://calendly.com/bubblychinese/1-1-customized-chinese-class",
   introVideoId: "wNXbzgdjqE8",
   introVideoPoster: videoIntroPosterUrl,
   teachingFormat: "1-on-1 live classes on Zoom",

@@ -372,6 +372,7 @@ export const adminClient = {
       method: "PATCH",
       key: crypto.randomUUID(),
     }),
+  deleteStudent: (id: string, key: string) => send(one(id) + "/delete", {}, done, { key }),
   invitations: (id: string, signal: AbortSignal) =>
     call(one(id) + "/invitations", (body) => readAll(body, readInvitation), { signal }),
   invite: (id: string, email: string) =>

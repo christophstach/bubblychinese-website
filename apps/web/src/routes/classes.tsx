@@ -5,7 +5,7 @@ import { BookingCta } from "../components/BookingCta";
 import { WaveDivider } from "../components/WaveDivider";
 import { APP_MENTION, CLASS_TOPICS } from "../data/content";
 import { ogClassesUrl, taipeiTeaStory480WebpUrl, taipeiTeaStoryJpgUrl } from "../lib/assets";
-import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
+import { getAppUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -22,7 +22,6 @@ function topicBadgeTone(index: number): BadgeTone {
 function ClassesPage() {
   const origin = useSiteOrigin();
   const appUrl = getAppUrl();
-  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
     title: "1-on-1 Mandarin Classes",
@@ -72,16 +71,14 @@ function ClassesPage() {
               mix any focus areas as your Mandarin grows.
             </p>
             <div class="bc-page-actions">
-              <a
+              <Link
                 id="classes-header-book"
-                href={calendlyIntroUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                to="/book/$kind"
+                params={{ kind: "call" }}
                 class={buttonClasses({ variant: "coral", size: "md" })}
               >
-                <span>Book Free 30-Min Call</span>
-                <span aria-hidden="true">↗</span>
-              </a>
+                Book Free 30-Min Call
+              </Link>
               <Link
                 id="classes-header-pricing"
                 to="/pricing"

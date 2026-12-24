@@ -172,27 +172,29 @@ function Form(props: FormProps & { terms: VisitTerms }) {
     </div>
   );
   return (
-    <form method="post" novalidate onSubmit={submit} class="bc-booking" aria-label={visit.book}>
-      <fieldset class="bc-booking" disabled={unsure() !== undefined}>
+    <form method="post" novalidate onSubmit={submit} class="bc-checkout" aria-label={visit.book}>
+      <fieldset class="bc-checkout__main" disabled={unsure() !== undefined}>
         <TimePicker id="visit" choice={choice} />
-        <TextField
-          id="visit-name"
-          name="name"
-          label="Your name"
-          autocomplete="name"
-          maxlength={VISITOR_NAME_LENGTH}
-          error={errors().name}
-        />
-        <TextField
-          id="visit-email"
-          name="email"
-          label="Email"
-          type="email"
-          autocomplete="email"
-          maxlength={254}
-          hint="Google sends the invitation with the Zoom link here."
-          error={errors().email}
-        />
+        <div class="bc-field-row">
+          <TextField
+            id="visit-name"
+            name="name"
+            label="Your name"
+            autocomplete="name"
+            maxlength={VISITOR_NAME_LENGTH}
+            error={errors().name}
+          />
+          <TextField
+            id="visit-email"
+            name="email"
+            label="Email"
+            type="email"
+            autocomplete="email"
+            maxlength={254}
+            hint="Google sends the invitation with the Zoom link here."
+            error={errors().email}
+          />
+        </div>
         <TextArea
           id="visit-goals"
           name="goals"
@@ -209,61 +211,70 @@ function Form(props: FormProps & { terms: VisitTerms }) {
           />
         </Show>
       </fieldset>
-      <Show when={choice.start()}>{(start) => <Chosen start={start()} />}</Show>
-      <p>
-        <Show when={kind === "trial"}>{PAYMENT_NOTE} </Show>
-        You can move or cancel for free {deadline(props.terms.cutoffHours)}. If you cancel later,{" "}
-        {visit.late}.
-      </p>
-      <Show
-        when={unsure()}
-        fallback={
-          <Show when={complaint()}>
-            {(message) => (
-              <Notice tone="problem">
-                <p>
-                  {message().text}
-                  <Show when={message().or}>
-                    {(advice) => (
-                      <>
-                        {" "}
-                        {advice()}, or <AskInes id="visit-ask" text="write to Ines on Instagram" />.
-                      </>
-                    )}
+      <div class="bc-checkout__side">
+        <h2>Your booking</h2>
+        <Show
+          when={choice.start()}
+          fallback={<p class="bc-field__hint">Choose a day and a time.</p>}
+        >
+          {(start) => <Chosen start={start()} />}
+        </Show>
+        <p>
+          <Show when={kind === "trial"}>{PAYMENT_NOTE} </Show>
+          You can move or cancel for free {deadline(props.terms.cutoffHours)}. If you cancel later,{" "}
+          {visit.late}.
+        </p>
+        <Show
+          when={unsure()}
+          fallback={
+            <Show when={complaint()}>
+              {(message) => (
+                <Notice tone="problem">
+                  <p>
+                    {message().text}
+                    <Show when={message().or}>
+                      {(advice) => (
+                        <>
+                          {" "}
+                          {advice()}, or{" "}
+                          <AskInes id="visit-ask" text="write to Ines on Instagram" />.
+                        </>
+                      )}
+                    </Show>
+                  </p>
+                  <Show when={message().refused}>
+                    <p>If you booked before, look for Google’s invitation in your email.</p>
                   </Show>
-                </p>
-                <Show when={message().refused}>
-                  <p>If you booked before, look for Google’s invitation in your email.</p>
-                </Show>
-              </Notice>
-            )}
-          </Show>
-        }
-      >
-        {(sent) => (
-          <Notice tone="problem">
-            <p>
-              We didn’t get an answer, so we can’t tell whether your {visit.name} on{" "}
-              {momentText(sent().startsAt, sent().timezone)} is booked. Try again. It can’t be
-              booked twice.
-            </p>
-            <p>
-              If it keeps failing, look for an invitation from Google in your email, or{" "}
-              <AskInes id="visit-ask" text="ask Ines on Instagram" />.
-            </p>
-          </Notice>
-        )}
-      </Show>
-      <SubmitButton id="visit-submit" busy={busy() && "Booking…"}>
-        {unsure() ? "Try again" : "Book " + visit.title.toLowerCase()}
-      </SubmitButton>
-      <p class="bc-field__hint">
-        By booking, you agree that we store these details as described in the{" "}
-        <a id="visit-privacy-link" href="/privacy" class="bc-inline-link">
-          privacy policy
-        </a>
-        .
-      </p>
+                </Notice>
+              )}
+            </Show>
+          }
+        >
+          {(sent) => (
+            <Notice tone="problem">
+              <p>
+                We didn’t get an answer, so we can’t tell whether your {visit.name} on{" "}
+                {momentText(sent().startsAt, sent().timezone)} is booked. Try again. It can’t be
+                booked twice.
+              </p>
+              <p>
+                If it keeps failing, look for an invitation from Google in your email, or{" "}
+                <AskInes id="visit-ask" text="ask Ines on Instagram" />.
+              </p>
+            </Notice>
+          )}
+        </Show>
+        <SubmitButton id="visit-submit" busy={busy() && "Booking…"}>
+          {unsure() ? "Try again" : "Book " + visit.title.toLowerCase()}
+        </SubmitButton>
+        <p class="bc-field__hint">
+          By booking, you agree that we store these details as described in the{" "}
+          <a id="visit-privacy-link" href="/privacy" class="bc-inline-link">
+            privacy policy
+          </a>
+          .
+        </p>
+      </div>
     </form>
   );
 }

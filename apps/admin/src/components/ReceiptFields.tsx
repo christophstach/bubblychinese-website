@@ -14,14 +14,16 @@ interface ReceiptFieldsProps {
 export function ReceiptFields(props: ReceiptFieldsProps) {
   return (
     <>
-      <TextField
-        name="amount"
-        label="Amount received"
-        inputmode="decimal"
-        autocomplete="off"
-        value={props.amountCents === null ? "" : String(props.amountCents / 100)}
-      />
-      <TextField name="currency" label="Currency" autocomplete="off" value="USD" />
+      <div class="bc-field-row bc-field-row--short">
+        <TextField
+          name="amount"
+          label="Amount received"
+          inputmode="decimal"
+          autocomplete="off"
+          value={props.amountCents === null ? "" : String(props.amountCents / 100)}
+        />
+        <TextField name="currency" label="Currency" autocomplete="off" value="USD" />
+      </div>
       <ChoiceField
         name="method"
         legend="Paid with"

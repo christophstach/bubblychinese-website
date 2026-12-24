@@ -75,6 +75,15 @@ test("Ines and her students stay apart", async ({ open }) => {
   await ana.reload();
   await expect(ana.getByText("Ana Silva")).toBeVisible();
 
+  // Neither has ordered or booked anything, so Ines can delete Tom. Then his password is gone too.
+  await button(ines, "Delete student…").click();
+  await button(ines, "Delete for good").click();
+  await ines.waitForURL("**/students");
+  await expect(ines.getByRole("link", { name: "Ana Silva" })).toBeVisible();
+  await expect(ines.getByRole("link", { name: "Tom Weber" })).toHaveCount(0);
+  await signInWithPassword(tom, "members", "tom@example.test");
+  await expect(tom.getByRole("alert")).toBeVisible();
+
   await button(ana, "Sign out").click();
   await ana.waitForURL("**/login");
   await ana.goBack();

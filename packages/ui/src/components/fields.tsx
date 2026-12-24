@@ -92,12 +92,18 @@ interface ChoiceFieldProps {
   error?: string | undefined;
 }
 
+const SHORT = 11;
 // A few options that people can compare at a glance.
 export function ChoiceField(props: ChoiceFieldProps) {
   const unique = createUniqueId();
   const id = () => props.id ?? unique;
+  const isShort = () =>
+    props.options.every(({ label, detail }) => label.length <= SHORT && !detail);
   return (
-    <fieldset class="bc-choice" aria-describedby={props.error ? id() + "-error" : undefined}>
+    <fieldset
+      class={isShort() ? "bc-choice bc-choice--short" : "bc-choice"}
+      aria-describedby={props.error ? id() + "-error" : undefined}
+    >
       <legend class="bc-field__label">{props.legend}</legend>
       <For each={props.options}>
         {(option) => (

@@ -1,5 +1,6 @@
 import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
-import { getCalendlyClassUrl, getCalendlyIntroUrl } from "../lib/env";
+import { Link } from "@tanstack/solid-router";
+import { getMembersUrl } from "../lib/env";
 
 interface BookingCtaProps {
   idPrefix: string;
@@ -9,8 +10,7 @@ interface BookingCtaProps {
 }
 
 export function BookingCta(props: BookingCtaProps) {
-  const calendlyIntroUrl = getCalendlyIntroUrl();
-  const calendlyClassUrl = getCalendlyClassUrl();
+  const membersUrl = getMembersUrl();
 
   const eyebrow = () => props.eyebrow ?? "Get Started";
   const title = () => props.title ?? "Ready to start speaking Chinese with a smile?";
@@ -34,24 +34,16 @@ export function BookingCta(props: BookingCtaProps) {
           </div>
 
           <div class="bc-final-cta__action">
-            <a
+            <Link
               id={`${props.idPrefix}-book`}
-              href={calendlyIntroUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+              to="/book/$kind"
+              params={{ kind: "call" }}
               class={buttonClasses({ variant: "coral", size: "lg" })}
             >
-              <span>Book Free 30-Min Call</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-            <a
-              id={`${props.idPrefix}-class`}
-              href={calendlyClassUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="bc-final-cta__secondary"
-            >
-              Already had an intro call? Book a 1-on-1 class ↗
+              Book Free 30-Min Call
+            </Link>
+            <a id={`${props.idPrefix}-class`} href={membersUrl} class="bc-final-cta__secondary">
+              Already a student? Sign in to book your lessons
             </a>
           </div>
         </div>

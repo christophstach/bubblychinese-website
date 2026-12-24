@@ -247,3 +247,33 @@ test("a session without access shows nothing and opens the sign-in page", async 
   expect(sent("GET " + STUDENT)).toEqual([]);
   expect(screen.queryByText("Tom Li")).toBeNull();
 });
+
+test("deleting a student asks first and returns to the list", async () => {
+  routes.set("POST " + STUDENT + "/delete", status(503));
+  render(() => <Detail />);
+  await press("Delete student…");
+  expect(await screen.findByText(/This deletes Tom Li/u)).toBeVisible();
+  expect(sent("POST " + STUDENT + "/delete")).toEqual([]);
+  await press("Delete for good");
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(go).not.toHaveBeenCalled();
+  routes.set("POST " + STUDENT + "/delete", status(204));
+  await press("Delete for good");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/students");
+  });
+  const [first, second] = sent("POST " + STUDENT + "/delete");
+  expect(second?.key).toBe(first?.key);
+});
+
+test("a student with history stays, and the page says why", async () => {
+  routes.set("POST " + STUDENT + "/delete", status(409));
+  render(() => <Detail />);
+  await press("Delete student…");
+  await press("Delete for good");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/orders, packages or lessons/u);
+  expect(go).not.toHaveBeenCalled();
+  await press("Keep student");
+  expect(await screen.findByRole("button", { name: "Delete student…" })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});

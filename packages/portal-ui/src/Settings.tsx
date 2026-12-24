@@ -77,7 +77,7 @@ export function Settings(props: { portal: Portal }) {
     </button>
   );
   return (
-    <div class="bc-portal-settings">
+    <>
       <Show when={notice()}>
         {(current) => <Notice tone={current().tone}>{current().text}</Notice>}
       </Show>
@@ -86,7 +86,7 @@ export function Settings(props: { portal: Portal }) {
         fallback={<Unavailable status={methods.status()} retry={methods.refresh} />}
       >
         {(current) => (
-          <>
+          <div class="bc-card-grid">
             <section class="bc-portal-section" aria-labelledby="settings-google">
               <h2 id="settings-google">Google</h2>
               <Show
@@ -127,9 +127,9 @@ export function Settings(props: { portal: Portal }) {
                 <RemoveButton method="password" label="Remove password" />
               </Show>
             </section>
-          </>
+          </div>
         )}
       </Show>
-    </div>
+    </>
   );
 }

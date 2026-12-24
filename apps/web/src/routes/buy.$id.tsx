@@ -1,4 +1,4 @@
-import { findOffer, totalCents, type Offer } from "@bubblychinese/contracts/offers";
+import { findOffer, type Offer } from "@bubblychinese/contracts/offers";
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
 import { Show } from "solid-js";
 import { OrderForm } from "../components/OrderForm";
@@ -33,29 +33,22 @@ function Buy(props: { offer: Offer }) {
     noindex: true,
   });
   return (
-    <div class="bc-container bc-container--narrow bc-page-shell bc-buy">
-      <header>
-        <p class="bc-eyebrow">Your package</p>
-        <h1 class="bc-page-title">{name()}</h1>
-        <dl class="bc-buy__terms">
-          <div>
-            <dt>Total</dt>
-            <dd>${totalCents(props.offer) / 100} USD</dd>
-          </div>
-          <div>
-            <dt>Per class</dt>
-            <dd>${props.offer.lessonCents / 100} for 50 minutes</dd>
-          </div>
-          <div>
-            <dt>Valid for</dt>
-            <dd>{props.offer.weeks} weeks from your start date</dd>
-          </div>
-        </dl>
-        <Link id="buy-back" to="/pricing" class="bc-inline-link">
-          Choose another package
-        </Link>
-      </header>
-      <OrderForm offer={props.offer} />
-    </div>
+    <>
+      <div class="bc-page-header-wrap bc-buy__header">
+        <header class="bc-container">
+          <p class="bc-eyebrow">Your package</p>
+          <h1 class="bc-page-title">{name()}</h1>
+          <p class="bc-page-lead">1-on-1 Mandarin with Ines, on Zoom.</p>
+          <p class="bc-buy__back">
+            <Link id="buy-back" to="/pricing" class="bc-inline-link">
+              Choose another package
+            </Link>
+          </p>
+        </header>
+      </div>
+      <div class="bc-container bc-buy">
+        <OrderForm offer={props.offer} />
+      </div>
+    </>
   );
 }

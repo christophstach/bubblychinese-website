@@ -9,7 +9,12 @@ export const Route = createFileRoute("/lessons/$id")({
 function LessonPage() {
   const params = Route.useParams();
   return (
-    <SignedInPage portal="admin" title="Lesson" path="/lessons">
+    <SignedInPage
+      portal="admin"
+      title="Lesson"
+      path="/lessons"
+      back={{ id: "lesson-back", href: "/lessons", label: "All lessons" }}
+    >
       {() => <LessonDetail id={params().id} />}
     </SignedInPage>
   );

@@ -7,7 +7,12 @@ const chosenStudent = () => new URLSearchParams(window.location.search).get("stu
 
 export const Route = createFileRoute("/lessons/new")({
   component: () => (
-    <SignedInPage portal="admin" title="Book a lesson" path="/lessons">
+    <SignedInPage
+      portal="admin"
+      title="Book a lesson"
+      path="/lessons"
+      back={{ id: "book-back", href: "/lessons", label: "All lessons" }}
+    >
       {() => <BookForStudent student={chosenStudent()} />}
     </SignedInPage>
   ),

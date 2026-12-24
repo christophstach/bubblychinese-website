@@ -49,13 +49,22 @@ test("the page behind the private link holds nothing about a booking", async () 
   expect(await statusOf("/booking")).toBe(200);
 });
 
-test("search engines and other pages don't lead to the booking pages", async () => {
+test("pages lead to the booking pages in the same tab, and search engines don't", async () => {
   const sitemap = await buildSitemapXmlResponse(new URL(ORIGIN), {}).text();
   expect(sitemap).not.toContain("/book");
   const pages = await Promise.all(
     ["/", "/classes", "/pricing", "/about"].map((path) => read(path)),
   );
-  expect(pages.filter((page) => page.querySelector('a[href^="/book"]'))).toEqual([]);
+  for (const page of pages) {
+    const links = [...page.querySelectorAll('a[href^="/book"]')];
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) {
+      expect(["/book/call", "/book/trial"]).toContain(link.getAttribute("href"));
+      expect(link.getAttribute("target")).toBeNull();
+      expect(link.textContent).not.toContain("↗");
+    }
+    expect(page.documentElement.outerHTML).not.toContain("calendly.com");
+  }
 });
 
 const redirect = (path: string) => buildLegacyRouteRedirect(new URL(ORIGIN + path));

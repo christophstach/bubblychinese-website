@@ -19,19 +19,25 @@ function BookingPage() {
     setReady(true);
   });
   return (
-    <div class="bc-container bc-container--narrow bc-page-shell bc-buy">
-      <h1 class="bc-page-title">Your booking</h1>
-      <Show
-        when={ready()}
-        fallback={
-          <p>
-            Your booking appears here in a moment. If it doesn’t,{" "}
-            <AskInes id="booking-ask" text="write to Ines on Instagram" />.
-          </p>
-        }
-      >
-        <ManageBooking />
-      </Show>
-    </div>
+    <>
+      <div class="bc-page-header-wrap bc-buy__header">
+        <div class="bc-container">
+          <h1 class="bc-page-title">Your booking</h1>
+        </div>
+      </div>
+      <div class="bc-container bc-buy">
+        <Show
+          when={ready()}
+          fallback={
+            <p>
+              Your booking appears here in a moment. If it doesn’t,{" "}
+              <AskInes id="booking-ask" text="write to Ines on Instagram" />.
+            </p>
+          }
+        >
+          <ManageBooking />
+        </Show>
+      </div>
+    </>
   );
 }
