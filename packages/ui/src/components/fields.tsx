@@ -133,6 +133,7 @@ export function SubmitButton(
     <button
       id={props.id}
       type="submit"
+      disabled={props.disabled ? true : undefined}
       aria-disabled={props.busy === false ? undefined : "true"}
       class={buttonClasses({ size: "md", class: "bc-btn--full" })}
     >

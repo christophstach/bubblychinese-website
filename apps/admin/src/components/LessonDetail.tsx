@@ -22,22 +22,27 @@ import { PaymentMessage } from "./CopyMessage";
 import { IntroductionPanel } from "./Introductions";
 import { MarkButtons } from "./MarkButtons";
 import { trialMessage } from "./messages";
+import { RestChangeForm } from "./RestChangeForm";
 import { SettleForm } from "./SettleForm";
 
-type Form = "move" | "cancel" | "settle";
+type Form = "move" | "cancel" | "rest" | "settle";
 const LABELS: Record<Form, string> = {
   move: "Move",
   cancel: "Cancel lesson",
+  rest: "Change remaining lessons",
   settle: "Settle the payment",
 };
-const FORMS: Form[] = ["move", "cancel", "settle"];
+const FORMS: Form[] = ["move", "cancel", "rest", "settle"];
 const ACTION = /^lesson-(?:open|attended|missed)-/u;
 
 const isStanding = ({ state, changing }: AdminLesson) => state === "booked" && changing === null;
 const canMark = (lesson: AdminLesson, now: number) => isStanding(lesson) && lesson.startsAt <= now;
 function canOpen(lesson: AdminLesson, form: Form, now: number): boolean {
-  if (form !== "settle") return isStanding(lesson) && lesson.startsAt > now;
-  return lesson.outstanding && lesson.changing === null && lesson.state !== "holding";
+  if (form === "settle")
+    return lesson.outstanding && lesson.changing === null && lesson.state !== "holding";
+  if (form === "rest")
+    return isStanding(lesson) && lesson.startsAt > now && lesson.seriesId !== null;
+  return isStanding(lesson) && lesson.startsAt > now;
 }
 
 function paymentText({ kind, covered, outstanding }: AdminLesson): string {
@@ -47,7 +52,7 @@ function paymentText({ kind, covered, outstanding }: AdminLesson): string {
   return covered === "waiver" || kind === "call" ? "Nothing to pay" : "None";
 }
 
-type Shown = Change<AdminLesson> | "changed" | "settled";
+type Shown = Change<AdminLesson> | "changed" | "settled" | { kind: "rest"; lessons: AdminLesson[] };
 
 function Lesson(props: {
   lessons: ReturnType<typeof createLessons<AdminLesson>>;
@@ -136,7 +141,7 @@ function Lesson(props: {
         {(entry) => (
           <Switch
             fallback={
-              typeof entry === "string" ? undefined : (
+              typeof entry === "string" || entry.kind === "rest" ? undefined : (
                 <ChangeNotice
                   text={changeText}
                   change={entry}
@@ -154,6 +159,23 @@ function Lesson(props: {
             </Match>
             <Match when={entry === "settled"}>
               <FocusNotice tone="success">Recorded. This lesson is settled.</FocusNotice>
+            </Match>
+            <Match when={typeof entry === "object" && entry.kind === "rest" ? entry : undefined}>
+              {(rest) => {
+                const updated = () =>
+                  rest().kind === "rest" ? rest().lessons : ([] as AdminLesson[]);
+                const waiting = () =>
+                  updated().some(({ state, changing }) => state === "holding" || changing !== null);
+                return (
+                  <FocusNotice tone={waiting() ? "waiting" : "success"}>
+                    {waiting()
+                      ? `Remaining lessons are being confirmed (${updated().length} affected).${
+                          props.lessons.paused() ? "" : " This page updates by itself."
+                        }`
+                      : `Remaining lessons updated (${updated().length} affected). The student gets invitations by email.`}
+                  </FocusNotice>
+                );
+              }}
             </Match>
           </Switch>
         )}
@@ -269,6 +291,20 @@ function Lesson(props: {
             {...common("cancel")}
             onCancelled={(lesson) => {
               finish(lesson, { kind: "cancel", lesson });
+            }}
+          />
+        </Match>
+        <Match when={open() === "rest"}>
+          <RestChangeForm
+            lesson={props.lesson}
+            timezone={props.timezone}
+            {...common("rest")}
+            onChanged={(updated) => {
+              const current = updated.find((item) => item.id === props.lesson.id);
+              if (current) props.lessons.update(current);
+              setOpen(undefined);
+              setShown({ kind: "rest", lessons: updated });
+              void props.lessons.reload();
             }}
           />
         </Match>

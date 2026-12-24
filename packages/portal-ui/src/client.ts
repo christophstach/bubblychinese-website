@@ -2,6 +2,7 @@ import type {
   Booking,
   BookingTerms,
   Contact,
+  DateStatus,
   Exchange,
   FailureTag,
   Lesson,
@@ -9,8 +10,11 @@ import type {
   LessonPackage,
   Me,
   Methods,
+  PlannedDate,
   Range,
+  RestPlan,
   Role,
+  SeriesDraft,
   Warning,
 } from "@bubblychinese/contracts";
 import { WARNINGS } from "@bubblychinese/contracts/booking";
@@ -169,6 +173,48 @@ const readRange = ({ from, to }: Fields): Range | null =>
   typeof from === "number" && typeof to === "number" ? { from, to } : null;
 export const readTimes = (body: Fields) => readAll(body, readRange);
 
+const DATE_STATUSES: readonly DateStatus[] = [
+  "free",
+  "taken",
+  "lesson",
+  "outside",
+  "clock-change",
+  "no-lesson",
+  "skipped",
+];
+function readWarningList(value: unknown): Warning[] | null {
+  if (!Array.isArray(value)) return null;
+  const names: unknown[] = value;
+  const known = names.flatMap((name) => oneOf(WARNINGS, name) ?? []);
+  return known.length === names.length ? known : null;
+}
+function readPlannedDate(body: Fields): PlannedDate | null {
+  const day = text(body.day);
+  const status = oneOf(DATE_STATUSES, body.status);
+  const warnings = readWarningList(body.warnings);
+  const { startsAt, choices, outstanding } = body;
+  if (day === null || status === undefined || warnings === null) return null;
+  if (startsAt !== null && typeof startsAt !== "number") return null;
+  if (typeof outstanding !== "boolean" || !Array.isArray(choices)) return null;
+  if (!choices.every((entry): entry is number => typeof entry === "number")) return null;
+  return { day, startsAt, status, choices, outstanding, warnings };
+}
+export const readPlan = (body: Fields) => readAll(body, readPlannedDate);
+
+function readRestLesson(body: Fields): RestPlan["lessons"][number] | null {
+  const id = text(body.id);
+  const { startsAt, originalAt, moved, becomes } = body;
+  if (id === null || typeof startsAt !== "number" || typeof moved !== "boolean") return null;
+  if (originalAt !== null && typeof originalAt !== "number") return null;
+  if (becomes !== null && typeof becomes !== "number") return null;
+  return { id, startsAt, originalAt, moved, becomes };
+}
+export function readRestPlan(body: Fields): RestPlan | null {
+  const items = readAll(body.lessons, readRestLesson);
+  const dates = isFields(body.dates) ? readPlan(body.dates) : null;
+  return items === null || dates === null ? null : { lessons: items, dates };
+}
+
 // The next page must be Google's own sign-in and nothing else.
 export function readGoogleUrl(body: Fields): string | null {
   const url = text(body.url);
@@ -222,6 +268,9 @@ export const portalClient = {
     callTimes("/api/v1/member/times", timed, range, signal),
   bookLesson: (booking: Booking, key: string) =>
     send(lessons, booking, (body) => readLessons(body)?.[0] ?? null, { key }),
+  bookLessons: (booking: Booking, key: string) => send(lessons, booking, readLessons, { key }),
+  planLessons: (draft: SeriesDraft, signal?: AbortSignal) =>
+    send(lessons + "/plan", draft, readPlan, signal ? { signal } : {}),
   moveLesson: (id: string, startsAt: number, key: string) =>
     send(oneLesson(id) + "/move", { startsAt }, readLesson, { key }),
   cancelLesson: (id: string, acceptLate: boolean, key: string) =>

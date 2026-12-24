@@ -23,6 +23,8 @@ import type {
   Range,
   Receipt,
   Resolution,
+  RestChange,
+  SeriesDraft,
   Settlement,
   InvitationStatus,
   IssuedInvitation,
@@ -44,6 +46,8 @@ import {
   readGoogleUrl,
   readLesson,
   readPackages,
+  readPlan,
+  readRestPlan,
   send,
   text,
   isFields,
@@ -199,7 +203,8 @@ function readAdminLesson(body: Fields): AdminLesson | null {
     instructions,
   };
 }
-const readFirstLesson = (body: Fields) => readAll(body, readAdminLesson)?.[0] ?? null;
+const readAdminLessons = (body: Fields) => readAll(body, readAdminLesson);
+const readFirstLesson = (body: Fields) => readAdminLessons(body)?.[0] ?? null;
 
 function readShown<T>(
   value: unknown,
@@ -330,6 +335,14 @@ export const adminClient = {
     callTimes("/api/v1/admin/times", timed, range, signal),
   bookLesson: (studentId: string, booking: AdminBooking, key: string) =>
     send(one(studentId) + "/lessons", booking, readFirstLesson, { key }),
+  bookLessons: (studentId: string, booking: AdminBooking, key: string) =>
+    send(one(studentId) + "/lessons", booking, readAdminLessons, { key }),
+  planForStudent: (studentId: string, draft: SeriesDraft, signal?: AbortSignal) =>
+    send(one(studentId) + "/lessons/plan", draft, readPlan, signal ? { signal } : {}),
+  planRest: (id: string, draft: SeriesDraft, signal?: AbortSignal) =>
+    send(oneLesson(id) + "/rest/plan", draft, readRestPlan, signal ? { signal } : {}),
+  changeRest: (id: string, change: RestChange, key: string) =>
+    send(oneLesson(id) + "/rest", change, readAdminLessons, { key }),
   moveLesson: (id: string, move: AdminMove, key: string) =>
     send(oneLesson(id) + "/move", move, readAdminLesson, { key }),
   cancelLesson: (id: string, cancellation: AdminCancellation, key: string) =>

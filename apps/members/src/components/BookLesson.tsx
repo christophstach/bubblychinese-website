@@ -1,16 +1,21 @@
-import type { BookingTerms, Lesson, LessonPackage } from "@bubblychinese/contracts";
+import type { BookingTerms, Lesson, LessonPackage, Weekly } from "@bubblychinese/contracts";
 import { LESSON_MINUTES } from "@bubblychinese/contracts/booking";
 import {
   ChangeNotice,
+  ChoiceField,
   createLeft,
   createLessons,
   createPrivate,
   createRetryKey,
+  createSeriesPlanner,
   createTask,
   failureMessage,
+  FocusNotice,
   leaveIfEnded,
   LessonsPaused,
+  LessonState,
   Notice,
+  SeriesPlanner,
   SubmitButton,
   Unavailable,
   usable,
@@ -26,10 +31,21 @@ import {
   goneText,
   momentText,
   TimePicker,
+  TimezoneField,
   timezoneText,
   whenText,
 } from "@bubblychinese/ui";
-import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  flush,
+  For,
+  Match,
+  onSettled,
+  Show,
+  Switch,
+  untrack,
+} from "solid-js";
 import { changeText } from "./changeText";
 import { PackagesLink } from "./PackagesLink";
 import { loadTimes } from "./session";
@@ -41,6 +57,11 @@ const PAY_LATER = "This lesson isn’t part of a package. Ines will arrange the 
 const covers = ({ startsOn, lastDay, available }: LessonPackage, day: string) =>
   available > 0 && startsOn <= day && day <= lastDay;
 
+const seriesButtonLabel = (count: number) =>
+  count === 0 ? "Book lessons" : count === 1 ? "Book 1 lesson" : `Book ${count} lessons`;
+
+const lessonsWord = (count: number) => (count === 1 ? "1 lesson" : `${count} lessons`);
+
 interface BookingFormProps {
   terms: BookingTerms;
   packages: readonly LessonPackage[];
@@ -50,15 +71,227 @@ interface BookingFormProps {
   timezone: string;
   near: number | undefined;
   onBooked: (lesson: Lesson, timezone: string) => void;
+  onBookedSeries: (lessons: Lesson[], timezone: string) => void;
 }
 
-function BookingForm(props: BookingFormProps) {
+function SeriesBookingForm(props: {
+  terms: BookingTerms;
+  reloadPackages: () => Promise<boolean>;
+  lessons: Lessons;
+  timezone: string;
+  onTimezone: (timezone: string) => void;
+  onBooked: (lessons: Lesson[], timezone: string) => void;
+}) {
+  const [problem, setProblem] = createSignal<string>();
+  const [unsure, setUnsure] = createSignal<readonly number[]>();
+  let lost: { details: string; starts: readonly number[] } | undefined;
+  const { busy, run } = createTask();
+  const retry = createRetryKey();
+  const left = createLeft();
+
+  const planner = createSeriesPlanner({
+    timezone: () => props.timezone,
+    mode: "member",
+    load: async (draft, signal) => {
+      const result = await portalClient.planLessons(draft, signal);
+      return result.ok
+        ? { ok: true, dates: result.value, data: result.value }
+        : { ok: false, failure: result.failure };
+    },
+    onUserChange: () => {
+      setProblem(undefined);
+    },
+  });
+
+  const show = (created: Lesson[]) => {
+    retry.done();
+    for (const entry of created) props.lessons.update(entry);
+    props.onBooked(created, props.timezone);
+  };
+
+  const lookUp = async (starts: readonly number[]): Promise<"booked" | "absent" | "unknown"> => {
+    const arrived = await props.lessons.reload();
+    flush();
+    if (left()) return "unknown";
+    setUnsure(arrived ? undefined : starts);
+    if (!arrived) return "unknown";
+    const found = (props.lessons.value() ?? []).filter(
+      ({ startsAt, state }) =>
+        starts.includes(startsAt) && (state === "booked" || state === "holding"),
+    );
+    if (found.length < starts.length) return "absent";
+    show(found);
+    return "booked";
+  };
+
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      setProblem(undefined);
+      const draft = planner.currentDraft();
+      const weekly: Weekly | undefined = planner.currentRule();
+      if (!planner.canSubmit() || !draft || !weekly || !draft.starts || draft.starts.length === 0)
+        return;
+      const starts = draft.starts;
+      const booking = { timezone: props.timezone, weekly, starts };
+      const details = JSON.stringify(booking);
+      const about = planner.draftKey();
+      if (lost && lost.details !== details && (await lookUp(lost.starts)) !== "absent") return;
+      const result = await portalClient.bookLessons(booking, retry.keyFor(booking));
+      if (left()) return;
+      if (result.ok) {
+        show(result.value);
+        return;
+      }
+      const { failure } = result;
+      if (leaveIfEnded(failure)) return;
+      if (failure === "TemporaryFailure") {
+        lost = { details, starts };
+        if ((await lookUp(starts)) === "absent")
+          setProblem(
+            "These lessons aren’t booked so far. Press the button again. They can’t be booked twice.",
+          );
+        return;
+      }
+      if (failure === "Throttled") {
+        setProblem(failureMessage(failure));
+        return;
+      }
+      lost = undefined;
+      setUnsure(undefined);
+      const [planState] = await Promise.all([planner.reload(), props.reloadPackages()]);
+      flush();
+      if (left() || planner.draftKey() !== about || planState === "failed") return;
+      setProblem(
+        "One of the chosen times is no longer available, or your lessons changed. Review the marked dates below and try again.",
+      );
+    });
+  };
+
+  const check = (starts: readonly number[]) =>
+    run(async () => {
+      if ((await lookUp(starts)) === "absent")
+        setProblem("These lessons aren’t booked so far. Press the button again.");
+    });
+
+  return (
+    <form
+      method="post"
+      novalidate
+      aria-label="Book weekly lessons"
+      onSubmit={submit}
+      class="bc-booking"
+    >
+      <TimezoneField
+        id="book-timezone"
+        label="Timezone"
+        value={props.timezone}
+        known={[detectTimezone(), props.timezone]}
+        hint={"All times below are in " + timezoneText(props.timezone) + "."}
+        onChoose={(next) => {
+          props.onTimezone(next);
+        }}
+      />
+      <SeriesPlanner id="book-series" planner={planner} />
+      <Show when={unsure()}>
+        {(starts) => (
+          <Notice tone="problem">
+            <p>We didn’t get an answer, so we can’t tell whether these lessons are booked.</p>
+            <button
+              id="book-check"
+              type="button"
+              class={buttonClasses({ variant: "secondary", size: "sm" })}
+              aria-disabled={busy() ? "true" : undefined}
+              onClick={() => void check(starts())}
+            >
+              Check again
+            </button>
+          </Notice>
+        )}
+      </Show>
+      <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+      <SubmitButton id="book-submit" busy={busy() && "Booking…"} disabled={!planner.canSubmit()}>
+        {seriesButtonLabel(planner.bookableCount())}
+      </SubmitButton>
+    </form>
+  );
+}
+
+function SeriesBooked(props: {
+  created: readonly Lesson[];
+  lessons: Lessons;
+  timezone: string;
+  again: () => void;
+}) {
+  const current = () =>
+    props.created
+      .map((entry) => props.lessons.byId(entry.id) ?? entry)
+      .toSorted((a, b) => a.startsAt - b.startsAt);
+  const allFailed = () => current().every(({ state }) => state === "failed");
+  const anyWaiting = () => current().some(({ state }) => state === "holding");
+  const anyOutstanding = () => current().some(({ outstanding }) => outstanding);
+  const tone = () => (allFailed() ? "problem" : anyWaiting() ? "waiting" : "success");
+  const heading = () => {
+    const count = current().length;
+    if (allFailed()) return `Your ${lessonsWord(count)} couldn’t be confirmed and used no lesson.`;
+    if (anyWaiting())
+      return `Being confirmed: ${lessonsWord(count)}. These times are held for you.${
+        props.lessons.paused() ? "" : " This page updates by itself."
+      }`;
+    return `Booked ${lessonsWord(count)}. You get invitations by email.`;
+  };
+  return (
+    <div class="bc-booking">
+      <FocusNotice tone={tone()}>{heading()}</FocusNotice>
+      <LessonsPaused lessons={props.lessons} />
+      <ul class="bc-series__list" aria-label="Booked lessons">
+        <For each={current()}>
+          {(entry) => (
+            <li class="bc-series__row">
+              <strong>{whenText(entry.startsAt, entry.endsAt, props.timezone)}</strong>
+              <LessonState lesson={entry} upcoming />
+            </li>
+          )}
+        </For>
+      </ul>
+      <Show when={anyOutstanding()}>
+        <p>{PAY_LATER}</p>
+      </Show>
+      <div class="bc-portal-actions">
+        <a id="book-lessons-link" href="/lessons" class={buttonClasses({ variant: "secondary" })}>
+          See your lessons
+        </a>
+        <button id="book-again" type="button" class="bc-text-button" onClick={props.again}>
+          {allFailed() ? "Choose another time" : "Book another lesson"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function SingleBookingForm(props: {
+  terms: BookingTerms;
+  packages: readonly LessonPackage[];
+  reloadPackages: () => Promise<boolean>;
+  lessons: Lessons;
+  timezone: string;
+  near: number | undefined;
+  onTimezone: (timezone: string) => void;
+  onBooked: (lesson: Lesson, timezone: string) => void;
+}) {
   const choice = createTimeChoice({
     load: loadTimes({ kind: "lesson" }),
-    timezone: props.timezone,
+    timezone: untrack(() => props.timezone),
     last: () => props.terms.lastStart,
     ...(props.near === undefined ? {} : { near: props.near }),
   });
+  createEffect(
+    () => choice.timezone(),
+    (next) => {
+      props.onTimezone(next);
+    },
+    { defer: true },
+  );
   const [problem, setProblem] = createProblem(choice);
   // The start of a booking without an answer, while it can't be looked up either.
   const [unsure, setUnsure] = createSignal<number>();
@@ -147,22 +380,6 @@ function BookingForm(props: BookingFormProps) {
 
   return (
     <form method="post" novalidate aria-label="Book a lesson" onSubmit={submit} class="bc-booking">
-      <Show
-        when={usable(props.packages) > 0}
-        fallback={
-          <Notice tone="waiting">
-            You have no lessons left. As agreed with Ines, you can still book and pay later.
-          </Notice>
-        }
-      >
-        <p>
-          You have{" "}
-          <strong>
-            {usable(props.packages)} {usable(props.packages) === 1 ? "lesson" : "lessons"}
-          </strong>{" "}
-          left.
-        </p>
-      </Show>
       <TimePicker id="book" choice={choice} />
       <Show when={choice.start()}>
         {(start) => (
@@ -210,6 +427,76 @@ function BookingForm(props: BookingFormProps) {
   );
 }
 
+function BookingForm(props: BookingFormProps) {
+  const [mode, setMode] = createSignal<"once" | "weekly">("once");
+  const [timezone, setTimezone] = createSignal(props.timezone);
+  return (
+    <div class="bc-booking">
+      <Show
+        when={usable(props.packages) > 0}
+        fallback={
+          <Notice tone="waiting">
+            You have no lessons left. As agreed with Ines, you can still book and pay later.
+          </Notice>
+        }
+      >
+        <p>
+          You have{" "}
+          <strong>
+            {usable(props.packages)} {usable(props.packages) === 1 ? "lesson" : "lessons"}
+          </strong>{" "}
+          left.
+        </p>
+      </Show>
+      <ChoiceField
+        id="book-mode"
+        name="book-mode"
+        legend="How often?"
+        value={mode()}
+        options={[
+          { value: "once", label: "Once" },
+          { value: "weekly", label: "Every week" },
+        ]}
+        onChoose={(value) => {
+          setMode(value === "weekly" ? "weekly" : "once");
+        }}
+      />
+      <Show
+        when={mode() === "once"}
+        fallback={
+          <SeriesBookingForm
+            terms={props.terms}
+            reloadPackages={props.reloadPackages}
+            lessons={props.lessons}
+            timezone={timezone()}
+            onTimezone={(next) => {
+              setTimezone(next);
+            }}
+            onBooked={props.onBookedSeries}
+          />
+        }
+      >
+        <SingleBookingForm
+          terms={props.terms}
+          packages={props.packages}
+          reloadPackages={props.reloadPackages}
+          lessons={props.lessons}
+          timezone={timezone()}
+          near={props.near}
+          onTimezone={(next) => {
+            setTimezone(next);
+          }}
+          onBooked={props.onBooked}
+        />
+      </Show>
+    </div>
+  );
+}
+
+type BookedResult =
+  | { kind: "single"; lesson: Lesson; timezone: string }
+  | { kind: "series"; lessons: Lesson[]; timezone: string };
+
 function Booking(props: {
   terms: BookingTerms;
   packages: readonly LessonPackage[];
@@ -217,7 +504,7 @@ function Booking(props: {
   reloadTerms: () => Promise<boolean>;
 }) {
   const lessons = createLessons(portalClient.lessons);
-  const [booked, setBooked] = createSignal<{ lesson: Lesson; timezone: string }>();
+  const [booked, setBooked] = createSignal<BookedResult>();
   let before: { near: number | undefined; timezone: string } = {
     near: undefined,
     timezone: detectTimezone(),
@@ -255,7 +542,13 @@ function Booking(props: {
   });
   const finish = (lesson: Lesson, timezone: string) => {
     before = { near: lesson.startsAt, timezone };
-    setBooked({ lesson, timezone });
+    setBooked({ kind: "single", lesson, timezone });
+    void lessons.reload();
+    void props.reloadPackages();
+  };
+  const finishSeries = (created: Lesson[], timezone: string) => {
+    before = { near: created[0]?.startsAt, timezone };
+    setBooked({ kind: "series", lessons: created, timezone });
     void lessons.reload();
     void props.reloadPackages();
   };
@@ -280,40 +573,85 @@ function Booking(props: {
             timezone={before.timezone}
             near={before.near}
             onBooked={finish}
+            onBookedSeries={finishSeries}
           />
         }
       >
         <Match when={booked()}>
-          {(entry) => {
-            const lesson = () => lessons.byId(entry().lesson.id) ?? entry().lesson;
-            return (
-              <div class="bc-booking">
-                <ChangeNotice
-                  text={changeText}
-                  change={{ kind: "book", lesson: entry().lesson }}
-                  lesson={lesson()}
-                  timezone={entry().timezone}
-                  paused={lessons.paused()}
-                />
-                <LessonsPaused lessons={lessons} />
-                <Show when={lesson().outstanding}>
-                  <p>{PAY_LATER}</p>
-                </Show>
-                <div class="bc-portal-actions">
-                  <a
-                    id="book-lessons-link"
-                    href="/lessons"
-                    class={buttonClasses({ variant: "secondary" })}
-                  >
-                    See your lessons
-                  </a>
-                  <button id="book-again" type="button" class="bc-text-button" onClick={again}>
-                    {lesson().state === "failed" ? "Choose another time" : "Book another lesson"}
-                  </button>
-                </div>
-              </div>
-            );
-          }}
+          {(entry) => (
+            <Switch>
+              <Match
+                when={(() => {
+                  const value = entry();
+                  return value.kind === "series" ? value : null;
+                })()}
+              >
+                {(series) => (
+                  <SeriesBooked
+                    created={series().lessons}
+                    lessons={lessons}
+                    timezone={series().timezone}
+                    again={again}
+                  />
+                )}
+              </Match>
+              <Match
+                when={(() => {
+                  const value = entry();
+                  return value.kind === "single" ? value : null;
+                })()}
+              >
+                {(single) => {
+                  const currentSingle = () => {
+                    const value = single();
+                    return {
+                      first: value.lesson,
+                      lesson: lessons.byId(value.lesson.id) ?? value.lesson,
+                      timezone: value.timezone,
+                    };
+                  };
+                  return (
+                    <Show when={currentSingle()}>
+                      {(view) => (
+                        <div class="bc-booking">
+                          <ChangeNotice
+                            text={changeText}
+                            change={{ kind: "book", lesson: view().first }}
+                            lesson={view().lesson}
+                            timezone={view().timezone}
+                            paused={lessons.paused()}
+                          />
+                          <LessonsPaused lessons={lessons} />
+                          <Show when={view().lesson.outstanding}>
+                            <p>{PAY_LATER}</p>
+                          </Show>
+                          <div class="bc-portal-actions">
+                            <a
+                              id="book-lessons-link"
+                              href="/lessons"
+                              class={buttonClasses({ variant: "secondary" })}
+                            >
+                              See your lessons
+                            </a>
+                            <button
+                              id="book-again"
+                              type="button"
+                              class="bc-text-button"
+                              onClick={again}
+                            >
+                              {view().lesson.state === "failed"
+                                ? "Choose another time"
+                                : "Book another lesson"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </Show>
+                  );
+                }}
+              </Match>
+            </Switch>
+          )}
         </Match>
         <Match when={blocked()}>
           <div class="bc-booking">

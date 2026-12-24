@@ -34,6 +34,7 @@ interface ConfirmedSubmitProps {
   submit: string;
   anyway: string;
   busy: string | false;
+  disabled?: boolean;
   // The way back, where the focus goes when the box closes.
   back: string;
 }
@@ -88,7 +89,11 @@ export function ConfirmedSubmit(props: ConfirmedSubmitProps) {
       keyed
       when={props.reply.warnings().length > 0 && props.reply.warnings()}
       fallback={
-        <SubmitButton id={props.id + "-submit"} busy={props.busy}>
+        <SubmitButton
+          id={props.id + "-submit"}
+          busy={props.busy}
+          disabled={props.disabled === true}
+        >
           {props.submit}
         </SubmitButton>
       }
