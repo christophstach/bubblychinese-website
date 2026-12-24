@@ -14,6 +14,8 @@ import type {
   Range,
   RestPlan,
   Role,
+  Route,
+  RouteInput,
   SeriesDraft,
   Warning,
 } from "@bubblychinese/contracts";
@@ -103,6 +105,39 @@ export const send = <T>(
     body: JSON.stringify(body),
   });
 export const done = () => true as const;
+
+interface AnyInput {
+  params?: Readonly<Record<string, string>>;
+  query?: Readonly<Record<string, string | number | undefined>>;
+  body?: object;
+  key?: string;
+  signal?: AbortSignal | undefined;
+}
+// A request to an endpoint of the contracts. The type check compares the route and all that is
+// sent with them. Only the answer is read by hand.
+export function request<R extends Route, T>(
+  route: R,
+  input: RouteInput<R> & AnyInput,
+  read: (body: Fields) => T | null,
+): Promise<Result<T>> {
+  const { params = {}, query = {}, body = {}, key, signal }: AnyInput = input;
+  const [method = "", template = ""] = route.split(" ");
+  const path = template.replaceAll(/:(\w+)/gu, (_, name: string) =>
+    encodeURIComponent(params[name] ?? ""),
+  );
+  if (method === "POST" || method === "PATCH")
+    return send(path, body, read, {
+      method,
+      ...(key === undefined ? {} : { key }),
+      ...(signal === undefined ? {} : { signal }),
+    });
+  const search = new URLSearchParams(
+    Object.entries(query).flatMap(([name, value]) =>
+      value === undefined ? [] : [[name, String(value)]],
+    ),
+  ).toString();
+  return call(path + (search === "" ? "" : "?" + search), read, signal ? { signal } : {});
+}
 
 const isRole = (value: unknown): value is Role => value === "member" || value === "admin";
 function readMe(body: Fields): Me | null {
@@ -233,54 +268,47 @@ export interface Timed {
   kind: LessonKind;
   moving?: string;
 }
-// Possible starts within the range.
-export const callTimes = (
-  path: string,
-  { kind, moving }: Timed,
-  { from, to }: Range,
-  signal: AbortSignal,
-) =>
-  call(
-    path +
-      "?" +
-      new URLSearchParams({
-        kind,
-        from: String(from),
-        to: String(to),
-        ...(moving === undefined ? {} : { moving }),
-      }).toString(),
-    readTimes,
-    { signal },
-  );
-
-const lessons = "/api/v1/member/lessons";
-const oneLesson = (id: string) => lessons + "/" + encodeURIComponent(id);
-
 export type GoogleStart = "sign-in" | "enroll" | "methods";
 
 export const portalClient = {
-  me: (signal: AbortSignal) => call("/api/v1/me", readMe, { signal }),
-  profile: (signal: AbortSignal) => call("/api/v1/member/profile", readContact, { signal }),
-  packages: (signal: AbortSignal) => call("/api/v1/member/packages", readPackages, { signal }),
-  lessons: (signal: AbortSignal) => call(lessons, readLessons, { signal }),
-  terms: (signal: AbortSignal) => call("/api/v1/member/terms", readTerms, { signal }),
+  me: (signal: AbortSignal) => request("GET /api/v1/me", { signal }, readMe),
+  profile: (signal: AbortSignal) => request("GET /api/v1/member/profile", { signal }, readContact),
+  packages: (signal: AbortSignal) =>
+    request("GET /api/v1/member/packages", { signal }, readPackages),
+  lessons: (signal: AbortSignal) => request("GET /api/v1/member/lessons", { signal }, readLessons),
+  terms: (signal: AbortSignal) => request("GET /api/v1/member/terms", { signal }, readTerms),
   times: (timed: Timed, range: Range, signal: AbortSignal) =>
-    callTimes("/api/v1/member/times", timed, range, signal),
+    request("GET /api/v1/member/times", { query: { ...timed, ...range }, signal }, readTimes),
   bookLesson: (booking: Booking, key: string) =>
-    send(lessons, booking, (body) => readLessons(body)?.[0] ?? null, { key }),
-  bookLessons: (booking: Booking, key: string) => send(lessons, booking, readLessons, { key }),
+    request(
+      "POST /api/v1/member/lessons",
+      { body: booking, key },
+      (body) => readLessons(body)?.[0] ?? null,
+    ),
+  bookLessons: (booking: Booking, key: string) =>
+    request("POST /api/v1/member/lessons", { body: booking, key }, readLessons),
   planLessons: (draft: SeriesDraft, signal?: AbortSignal) =>
-    send(lessons + "/plan", draft, readPlan, signal ? { signal } : {}),
+    request("POST /api/v1/member/lessons/plan", { body: draft, signal }, readPlan),
   moveLesson: (id: string, startsAt: number, key: string) =>
-    send(oneLesson(id) + "/move", { startsAt }, readLesson, { key }),
+    request(
+      "POST /api/v1/member/lessons/:id/move",
+      { params: { id }, body: { startsAt }, key },
+      readLesson,
+    ),
   cancelLesson: (id: string, acceptLate: boolean, key: string) =>
-    send(oneLesson(id) + "/cancel", { acceptLate }, readLesson, { key }),
+    request(
+      "POST /api/v1/member/lessons/:id/cancel",
+      { params: { id }, body: { acceptLate }, key },
+      readLesson,
+    ),
+  exchange: (token: string) =>
+    request("POST /api/v1/invitations/exchange", { body: { token } }, readExchange),
+  // Signing in isn't part of the contracts, so nothing checks these paths.
   methods: (signal: AbortSignal) => call("/api/auth/methods", readMethods, { signal }),
   signIn: (email: string, password: string) =>
     send("/api/auth/sign-in/email", { email, password }, done),
   signOut: () => send("/api/auth/sign-out", {}, done),
   startGoogle: (start: GoogleStart) => send("/api/auth/" + start + "/google", {}, readGoogleUrl),
-  exchange: (token: string) => send("/api/v1/invitations/exchange", { token }, readExchange),
   enroll: (password: string, name?: string) =>
     send("/api/auth/enroll/password", name === undefined ? { password } : { password, name }, done),
   requestRecovery: (email: string) => send("/api/auth/recovery/request", { email }, done),

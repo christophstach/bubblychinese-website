@@ -1,3 +1,4 @@
+import type { NewOrder } from "@bubblychinese/contracts";
 import {
   METHOD_NAMES,
   PAYMENT_METHODS,
@@ -14,13 +15,13 @@ import {
   TextField,
 } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
-import { placeOrder, type OrderDetails } from "../lib/order";
+import { placeOrder } from "../lib/order";
 
 const OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_NAMES[value] }));
 
 export function OrderForm(props: { offer: Offer }) {
   const [problem, setProblem] = createSignal<string>();
-  const [placed, setPlaced] = createSignal<{ reference: string; order: OrderDetails }>();
+  const [placed, setPlaced] = createSignal<{ reference: string; order: NewOrder }>();
   const { busy, run } = createTask();
   const { keyFor } = createRetryKey();
   const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {

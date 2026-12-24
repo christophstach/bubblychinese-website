@@ -37,8 +37,6 @@ import type {
 } from "@bubblychinese/contracts";
 import { PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import {
-  call,
-  callTimes,
   done,
   oneOf,
   readAll,
@@ -48,7 +46,8 @@ import {
   readPackages,
   readPlan,
   readRestPlan,
-  send,
+  readTimes,
+  request,
   text,
   isFields,
   type Fields,
@@ -276,14 +275,6 @@ function readIntroductions(body: Fields): Introductions | null {
 
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
-const students = "/api/v1/admin/students";
-const order = (id: string) => "/api/v1/admin/orders/" + encodeURIComponent(id);
-const lessonPackage = (id: string) => "/api/v1/admin/packages/" + encodeURIComponent(id);
-const one = (id: string) => students + "/" + encodeURIComponent(id);
-
-const lessons = "/api/v1/admin/lessons";
-const oneLesson = (id: string) => lessons + "/" + encodeURIComponent(id);
-
 export interface LessonSearch extends Range {
   // Everyone's if missing.
   student?: string | undefined;
@@ -295,15 +286,10 @@ async function lessonsIn(
   signal?: AbortSignal,
   found: ReadonlyMap<string, AdminLesson> = new Map(),
 ): Promise<Result<AdminLesson[]>> {
-  const query = new URLSearchParams({
-    from: String(from),
-    to: String(to),
-    ...(student === undefined ? {} : { student }),
-  });
-  const page = await call(
-    lessons + "?" + query.toString(),
+  const page = await request(
+    "GET /api/v1/admin/lessons",
+    { query: { from, to, ...(student === undefined ? {} : { student }) }, signal },
     readLessonsShown,
-    signal ? { signal } : {},
   );
   if (!page.ok) return page;
   const { items, more } = page.value;
@@ -329,100 +315,169 @@ async function everyStudent(
 }
 
 export const adminClient = {
-  today: (signal: AbortSignal) => call("/api/v1/admin/today", readToday, { signal }),
+  today: (signal: AbortSignal) => request("GET /api/v1/admin/today", { signal }, readToday),
   lessons: lessonsIn,
-  lesson: (id: string, signal: AbortSignal) => call(oneLesson(id), readAdminLesson, { signal }),
+  lesson: (id: string, signal: AbortSignal) =>
+    request("GET /api/v1/admin/lessons/:id", { params: { id }, signal }, readAdminLesson),
   times: (timed: Timed, range: Range, signal: AbortSignal) =>
-    callTimes("/api/v1/admin/times", timed, range, signal),
-  bookLesson: (studentId: string, booking: AdminBooking, key: string) =>
-    send(one(studentId) + "/lessons", booking, readFirstLesson, { key }),
-  bookLessons: (studentId: string, booking: AdminBooking, key: string) =>
-    send(one(studentId) + "/lessons", booking, readAdminLessons, { key }),
-  planForStudent: (studentId: string, draft: SeriesDraft, signal?: AbortSignal) =>
-    send(one(studentId) + "/lessons/plan", draft, readPlan, signal ? { signal } : {}),
+    request("GET /api/v1/admin/times", { query: { ...timed, ...range }, signal }, readTimes),
+  bookLesson: (id: string, booking: AdminBooking, key: string) =>
+    request(
+      "POST /api/v1/admin/students/:id/lessons",
+      { params: { id }, body: booking, key },
+      readFirstLesson,
+    ),
+  bookLessons: (id: string, booking: AdminBooking, key: string) =>
+    request(
+      "POST /api/v1/admin/students/:id/lessons",
+      { params: { id }, body: booking, key },
+      readAdminLessons,
+    ),
+  planForStudent: (id: string, draft: SeriesDraft, signal?: AbortSignal) =>
+    request(
+      "POST /api/v1/admin/students/:id/lessons/plan",
+      { params: { id }, body: draft, signal },
+      readPlan,
+    ),
   planRest: (id: string, draft: SeriesDraft, signal?: AbortSignal) =>
-    send(oneLesson(id) + "/rest/plan", draft, readRestPlan, signal ? { signal } : {}),
+    request(
+      "POST /api/v1/admin/lessons/:id/rest/plan",
+      { params: { id }, body: draft, signal },
+      readRestPlan,
+    ),
   changeRest: (id: string, change: RestChange, key: string) =>
-    send(oneLesson(id) + "/rest", change, readAdminLessons, { key }),
+    request(
+      "POST /api/v1/admin/lessons/:id/rest",
+      { params: { id }, body: change, key },
+      readAdminLessons,
+    ),
   moveLesson: (id: string, move: AdminMove, key: string) =>
-    send(oneLesson(id) + "/move", move, readAdminLesson, { key }),
+    request(
+      "POST /api/v1/admin/lessons/:id/move",
+      { params: { id }, body: move, key },
+      readAdminLesson,
+    ),
   cancelLesson: (id: string, cancellation: AdminCancellation, key: string) =>
-    send(oneLesson(id) + "/cancel", cancellation, readAdminLesson, { key }),
+    request(
+      "POST /api/v1/admin/lessons/:id/cancel",
+      { params: { id }, body: cancellation, key },
+      readAdminLesson,
+    ),
   markLesson: (id: string, outcome: Attendance, key: string) =>
-    send(oneLesson(id) + "/mark", { outcome }, readAdminLesson, { key }),
+    request(
+      "POST /api/v1/admin/lessons/:id/mark",
+      { params: { id }, body: { outcome }, key },
+      readAdminLesson,
+    ),
   settleLesson: (id: string, settlement: Settlement, key: string) =>
-    send(oneLesson(id) + "/settle", settlement, readAdminLesson, { key }),
+    request(
+      "POST /api/v1/admin/lessons/:id/settle",
+      { params: { id }, body: settlement, key },
+      readAdminLesson,
+    ),
   resolve: (id: string, resolution: Resolution, key: string) =>
-    send(
-      "/api/v1/admin/attention/" + encodeURIComponent(id) + "/resolve",
-      resolution,
+    request(
+      "POST /api/v1/admin/attention/:id/resolve",
+      { params: { id }, body: resolution, key },
       ({ resolved }) => (typeof resolved === "boolean" ? { resolved } : null),
-      { key },
     ),
   everyStudent: (signal: AbortSignal) => everyStudent(signal),
   students: (signal?: AbortSignal, cursor?: string) =>
-    call(
-      students + (cursor === undefined ? "" : "?cursor=" + encodeURIComponent(cursor)),
+    request(
+      "GET /api/v1/admin/students",
+      { query: cursor === undefined ? {} : { cursor }, signal },
       readPage,
-      signal ? { signal } : {},
     ),
-  student: (id: string, signal: AbortSignal) => call(one(id), readStudent, { signal }),
-  createStudent: (person: NewPerson, key: string) => send(students, person, readStudent, { key }),
+  student: (id: string, signal: AbortSignal) =>
+    request("GET /api/v1/admin/students/:id", { params: { id }, signal }, readStudent),
+  createStudent: (person: NewPerson, key: string) =>
+    request("POST /api/v1/admin/students", { body: person, key }, readStudent),
   changeStudent: (id: string, change: StudentUpdate, reason: string) =>
-    send(one(id), { ...change, reason }, readStudent, {
-      method: "PATCH",
-      key: crypto.randomUUID(),
-    }),
-  deleteStudent: (id: string, key: string) => send(one(id) + "/delete", {}, done, { key }),
+    request(
+      "PATCH /api/v1/admin/students/:id",
+      { params: { id }, body: { ...change, reason }, key: crypto.randomUUID() },
+      readStudent,
+    ),
+  deleteStudent: (id: string, key: string) =>
+    request("POST /api/v1/admin/students/:id/delete", { params: { id }, key }, done),
   invitations: (id: string, signal: AbortSignal) =>
-    call(one(id) + "/invitations", (body) => readAll(body, readInvitation), { signal }),
+    request("GET /api/v1/admin/students/:id/invitations", { params: { id }, signal }, (body) =>
+      readAll(body, readInvitation),
+    ),
   invite: (id: string, email: string) =>
-    send(
-      one(id) + "/invitations",
-      { email, contactIds: [], reason: "Link created in the admin portal" },
+    request(
+      "POST /api/v1/admin/students/:id/invitations",
+      {
+        params: { id },
+        body: { email, contactIds: [], reason: "Link created in the admin portal" },
+        key: crypto.randomUUID(),
+      },
       readIssued,
-      { key: crypto.randomUUID() },
     ),
   cancelInvitation: (id: string) =>
-    send(
-      "/api/v1/admin/invitations/" + encodeURIComponent(id) + "/revoke",
-      { reason: "Cancelled in the admin portal" },
+    request(
+      "POST /api/v1/admin/invitations/:id/revoke",
+      {
+        params: { id },
+        body: { reason: "Cancelled in the admin portal" },
+        key: crypto.randomUUID(),
+      },
       done,
-      { key: crypto.randomUUID() },
     ),
-  resetLink: (id: string) => send(one(id) + "/reset-link", {}, readResetLink),
+  resetLink: (id: string) =>
+    request("POST /api/v1/admin/students/:id/reset-link", { params: { id } }, readResetLink),
   // Sent in the body, so the address doesn't end up in logs.
   introductions: (email: string, signal: AbortSignal) =>
-    send("/api/v1/admin/introductions", { email }, readIntroductions, { signal }),
+    request("POST /api/v1/admin/introductions", { body: { email }, signal }, readIntroductions),
   setIntroduction: (change: IntroductionChange, key: string) =>
-    send("/api/v1/admin/introductions", change, readIntroductions, { method: "PATCH", key }),
+    request("PATCH /api/v1/admin/introductions", { body: change, key }, readIntroductions),
   orders: (signal: AbortSignal) =>
-    call("/api/v1/admin/orders", (body) => readAll(body, readOrderSummary), { signal }),
-  order: (id: string, signal: AbortSignal) => call(order(id), readOrder, { signal }),
+    request("GET /api/v1/admin/orders", { signal }, (body) => readAll(body, readOrderSummary)),
+  order: (id: string, signal: AbortSignal) =>
+    request("GET /api/v1/admin/orders/:id", { params: { id }, signal }, readOrder),
   confirmOrder: (id: string, receipt: Receipt, key: string) =>
-    send(order(id) + "/confirm", receipt, (body) => text(body.studentId), { key }),
+    request(
+      "POST /api/v1/admin/orders/:id/confirm",
+      { params: { id }, body: receipt, key },
+      (body) => text(body.studentId),
+    ),
   cancelOrder: (id: string, reason: string) =>
-    send(order(id) + "/cancel", { reason }, readOrder, { key: crypto.randomUUID() }),
+    request(
+      "POST /api/v1/admin/orders/:id/cancel",
+      { params: { id }, body: { reason }, key: crypto.randomUUID() },
+      readOrder,
+    ),
   packages: (id: string, signal: AbortSignal) =>
-    call(one(id) + "/packages", readPackages, { signal }),
+    request("GET /api/v1/admin/students/:id/packages", { params: { id }, signal }, readPackages),
   addPackage: (id: string, input: NewPackage, key: string) =>
-    send(one(id) + "/packages", input, readPackages, { key }),
+    request(
+      "POST /api/v1/admin/students/:id/packages",
+      { params: { id }, body: input, key },
+      readPackages,
+    ),
   changePackage: (id: string, input: PackageChange, key: string) =>
-    send(lessonPackage(id) + "/change", input, readPackages, { key }),
+    request(
+      "POST /api/v1/admin/packages/:id/change",
+      { params: { id }, body: input, key },
+      readPackages,
+    ),
   // The booked lessons that this last day would leave out.
   lessonsBeyond: (id: string, lastDay: string) =>
-    call(lessonPackage(id) + "/lessons-beyond?lastDay=" + encodeURIComponent(lastDay), (body) =>
-      readAll(body, readLessonTime),
+    request(
+      "GET /api/v1/admin/packages/:id/lessons-beyond",
+      { params: { id }, query: { lastDay } },
+      (body) => readAll(body, readLessonTime),
     ),
   settings: (signal?: AbortSignal) =>
-    call("/api/v1/admin/academy", readSettings, signal ? { signal } : {}),
+    request("GET /api/v1/admin/academy", { signal }, readSettings),
   saveSettings: (settings: AcademySettings) =>
-    send("/api/v1/admin/academy", settings, readSettings, { method: "PATCH" }),
-  hours: (signal: AbortSignal) => call("/api/v1/admin/hours", readRules, { signal }),
+    request("PATCH /api/v1/admin/academy", { body: settings }, readSettings),
+  hours: (signal: AbortSignal) => request("GET /api/v1/admin/hours", { signal }, readRules),
   saveHours: (rules: BookingRules) =>
-    send("/api/v1/admin/hours", rules, readRules, { method: "PATCH" }),
-  calendar: (signal: AbortSignal) => call("/api/v1/admin/calendar", readCalendar, { signal }),
-  connectCalendar: () => send("/api/v1/admin/calendar/connect", {}, readGoogleUrl),
+    request("PATCH /api/v1/admin/hours", { body: rules }, readRules),
+  calendar: (signal: AbortSignal) =>
+    request("GET /api/v1/admin/calendar", { signal }, readCalendar),
+  connectCalendar: () => request("POST /api/v1/admin/calendar/connect", {}, readGoogleUrl),
   chooseCalendar: (calendarId: string) =>
-    send("/api/v1/admin/calendar", { calendarId }, readCalendar, { method: "PATCH" }),
+    request("PATCH /api/v1/admin/calendar", { body: { calendarId } }, readCalendar),
 };
