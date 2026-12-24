@@ -76,8 +76,30 @@ export async function dailyLimit(
   };
 }
 
+const groupsIn = (text = "") => (text === "" ? [] : text.split(":"));
+// One connection can use every address of its IPv6 network, so all of them count as one.
+function networkOf(address: string): string {
+  if (!/^[\da-f:.]*:[\da-f:.]*$/iu.test(address)) return address;
+  // Shortened, in lower case, and without an IPv4 address in it.
+  const short = URL.parse(`http://[${address}]`)?.hostname.slice(1, -1);
+  if (short === undefined) return address;
+  const [head = "", tail] = short.split("::");
+  const [before, after] = [groupsIn(head), groupsIn(tail)];
+  const zeros = Array.from({ length: 8 - before.length - after.length }, () => "0");
+  const groups = [...before, ...zeros, ...after];
+  if (groups.slice(0, 6).join(":") !== "0:0:0:0:0:ffff")
+    return groups.slice(0, 4).join(":") + "::/64";
+  return groups
+    .slice(6)
+    .flatMap((group) => {
+      const value = Number.parseInt(group, 16);
+      return [Math.floor(value / 256), value % 256];
+    })
+    .join(".");
+}
+
 export const sourceOf = (request: Request): string =>
-  request.headers.get("x-academy-source") ?? "unknown";
+  networkOf(request.headers.get("x-academy-source") ?? "unknown");
 export const limitSource = (
   request: Request,
   env: ApiEnv,

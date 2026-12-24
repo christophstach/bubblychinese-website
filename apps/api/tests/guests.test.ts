@@ -2,9 +2,10 @@ import { LESSON_MINUTES, type Me } from "@bubblychinese/contracts";
 import { expect, test, vi } from "vitest";
 import { lessonLink } from "../src/calendar/events";
 import { queueJob, runJob } from "../src/calendar/jobs";
+import { mailboxKey } from "../src/db";
 import { readIntroductions } from "../src/guests";
 import { DAY, DOWN, holdCommits, HOUR, MINUTE, NO, PAYMENT, statuses, WAIVER } from "./classroom";
-import { CALL, plain, TRIAL, website, type Booked, type Website } from "./visitors";
+import { CALL, plain, sorted, TRIAL, website, type Booked, type Website } from "./visitors";
 
 const ADDRESS = "lena@example.test";
 const REFUSED = { status: 409 };
@@ -612,14 +613,6 @@ test("a trial cancelled late still has to be paid", async () => {
 
 /* Limits and the way in */
 
-const sorted = async (requests: number, next: (index: number) => Promise<Response>) => {
-  const answers = [];
-  for (let index = 0; index < requests; index += 1)
-    // oxlint-disable-next-line no-await-in-loop -- in the order in which they are counted
-    answers.push((await next(index)).status);
-  return answers;
-};
-
 test("the eleventh attempt to book in ten minutes from one source has to wait", async () => {
   const c = await website();
   await c.booked(c.at(3, "10:00"), { email: "bo@example.test" });
@@ -664,6 +657,51 @@ test("one address gets three bookings a day, however often they are cancelled", 
   // The next day works again.
   c.f.advance(DAY);
   expect(await round(c.at(5, "10:00"))).toEqual({ status: 200 });
+});
+
+const spelled = (part: string) => ({ email: `Lena${part}@example.test` });
+test("what follows a plus in an address doesn't make another one", async () => {
+  const c = await website();
+  c.f.env.STAGE = "production";
+  for (const part of ["+1", "+two+2", ""]) {
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
+    const { token, id } = await c.booked(c.at(3, "10:00"), spelled(part));
+    // Typed addresses stay as they are, for the invitation too.
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await c.lessonOf(id)).toMatchObject(spelled(part));
+    // oxlint-disable-next-line no-await-in-loop
+    expect((await eventOf(c, id))?.attendees).toEqual([spelled(part)]);
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await c.used()).toMatchObject([{ email_key: ADDRESS }]);
+    // oxlint-disable-next-line no-await-in-loop
+    expect((await c.book(c.at(4, "10:00"), spelled("+other"))).status).toBe(409);
+    // oxlint-disable-next-line no-await-in-loop
+    expect((await c.cancelIt(token)).status).toBe(200);
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await c.used()).toEqual([]);
+  }
+  expect((await c.rows("SELECT email_key FROM contacts")).map((row) => row.email_key)).toEqual([
+    "lena+1@example.test",
+    "lena+two+2@example.test",
+    ADDRESS,
+  ]);
+  // The three of this day are used up.
+  expect((await c.book(c.at(3, "10:00"), spelled("+4"))).status).toBe(409);
+  c.f.advance(DAY);
+  expect((await c.book(c.at(5, "10:00"), spelled("+4"))).status).toBe(200);
+});
+
+test.each([
+  ["Lena+1@Example.test", "lena@example.test"],
+  ["lena+a+b@example.test", "lena@example.test"],
+  ["lena@example.test", "lena@example.test"],
+  // Nothing would be left of these.
+  ["+1@example.test", "+1@example.test"],
+  ["+a+1@example.test", "+a@example.test"],
+  // Only in front of the @.
+  ["lena@ex+ample.test", "lena@ex+ample.test"],
+])("%s has the mailbox %s", (email, mailbox) => {
+  expect(mailboxKey(email)).toBe(mailbox);
 });
 
 test("a refused attempt doesn't count against the address", async () => {
@@ -873,6 +911,22 @@ test("a visitor who books at that moment isn't given another one", async () => {
   expect(await c.used()).toMatchObject([
     { kind: "call", lesson_id: expect.any(String) as unknown },
   ]);
+});
+
+test("Ines sees and decides about a mailbox, however its address is written", async () => {
+  const c = await website();
+  await setUsed(c, "call", true, "lena+old@example.test");
+  expect(await c.used()).toMatchObject([{ email_key: ADDRESS }]);
+  expect(await (await uses(c, "Lena+new@example.test")).json()).toMatchObject({
+    call: { state: "used" },
+  });
+  expect((await c.book(c.at(3, "10:00"))).status).toBe(409);
+  await setUsed(c, "call", false, ADDRESS);
+  const { startsAt, id } = await c.booked(c.at(3, "10:00"), { email: "lena+3@example.test" });
+  expect(await (await uses(c, ADDRESS)).json()).toMatchObject({
+    call: { state: "booked", lesson: { id, startsAt } },
+  });
+  expect((await setUsed(c, "call", false, "lena+4@example.test")).status).toBe(409);
 });
 
 test("a repeated decision isn't made again", async () => {

@@ -15,7 +15,7 @@ import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { isTimezone } from "./academyTime";
 import { lessonEvent, lessonLink, newEventId, readLink } from "./calendar/events";
 import { queueJob, runJob } from "./calendar/jobs";
-import { normalizeEmail } from "./db";
+import { mailboxKey, normalizeEmail } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import { lastStart, openAcademy, requireFree } from "./freeTimes";
@@ -100,7 +100,7 @@ const holdVisit = (env: ApiEnv, visit: Visit, hold: Hold): D1PreparedStatement[]
     ),
     // One call and one trial per address.
     env.DB.prepare("INSERT INTO introductions (email_key,kind,lesson_id) VALUES (?,?,?)").bind(
-      emailKey,
+      mailboxKey(visit.email),
       kind,
       id,
     ),
@@ -128,12 +128,7 @@ export async function bookVisit(
     await limitSource(request, env, "guest-book");
     const bySource = await dailyLimit(env, "guest-book:source", sourceOf(request), DAILY.source);
     // Without a word of its own, because it would tell that the address has booked.
-    const byAddress = await dailyLimit(
-      env,
-      "guest-book:target",
-      normalizeEmail(email),
-      DAILY.address,
-    );
+    const byAddress = await dailyLimit(env, "guest-book:target", mailboxKey(email), DAILY.address);
     const [id, eventId, jobId] = [crypto.randomUUID(), newEventId(), crypto.randomUUID()];
     const result = await bySource.guard(async () => {
       const academy = await openAcademy(env);
@@ -263,7 +258,7 @@ export async function readIntroductions(
     `SELECT i.kind,l.id,l.starts_at AS startsAt,coalesce(${AHEAD},0) AS ahead
      FROM introductions i LEFT JOIN lessons l ON l.id=i.lesson_id WHERE i.email_key=?2`,
   )
-    .bind(env.now(), normalizeEmail(email))
+    .bind(env.now(), mailboxKey(email))
     .all<{ kind: Introduction; id: string | null; startsAt: number | null; ahead: number }>();
   const use = (kind: Introduction): IntroductionUse => {
     const row = results.find((found) => found.kind === kind);
@@ -288,7 +283,7 @@ export async function setIntroduction(
 ): Promise<Introductions> {
   const { email, kind, used } = input;
   const { state } = (await readIntroductions(env, actor, email))[kind];
-  const emailKey = normalizeEmail(email);
+  const emailKey = mailboxKey(email);
   const write = used
     ? env.DB.prepare(
         `INSERT INTO introductions (email_key,kind) VALUES (?,?)

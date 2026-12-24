@@ -1,7 +1,7 @@
 import type { Exchange, Portal } from "@bubblychinese/contracts";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { digest, limit } from "./limits";
+import { digest, limitSource } from "./limits";
 import { randomToken } from "./secrets";
 
 const ATTEMPT_MS = 10 * 60_000;
@@ -29,7 +29,7 @@ export async function exchange(
   token: string,
 ): Promise<{ exchange: Exchange; cookie: string }> {
   const now = env.now();
-  await limit(env.DB, "exchange:source", request.headers.get("x-academy-source") ?? "unknown", now);
+  await limitSource(request, env, "exchange");
   const secret = randomToken();
   // One statement, so a link replaced at the same moment cannot produce an attempt.
   const created = await env.DB.prepare(

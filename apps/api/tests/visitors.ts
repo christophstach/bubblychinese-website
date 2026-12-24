@@ -89,3 +89,11 @@ export async function plain(answer: Response) {
   const text = (await answer.text()).replace(/"requestId":"[\w-]+"/u, '"requestId":""');
   return { status: answer.status, text, headers: JSON.stringify([...answer.headers]) };
 }
+
+export const sorted = async (requests: number, next: (index: number) => Promise<Response>) => {
+  const answers = [];
+  for (let index = 0; index < requests; index += 1)
+    // oxlint-disable-next-line no-await-in-loop -- in the order in which they are counted
+    answers.push((await next(index)).status);
+  return answers;
+};
