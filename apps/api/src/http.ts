@@ -344,6 +344,19 @@ const routes = HttpApiBuilder.layer(AcademyApi).pipe(
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
 
+// The library builds the routes with the first request. This one matches none of them.
+export async function warmUpRoutes(): Promise<void> {
+  const nobody: CallerInfo = {
+    request: new Request("https://start.invalid/"),
+    // Never read, because no operation runs.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    env: {} as ApiEnv,
+    site: "public",
+    cookies: [],
+  };
+  await effectHandler(nobody.request, Context.make(Caller, nobody));
+}
+
 export async function handler(request: Request, env: ApiEnv, site: Site): Promise<Response> {
   const cookies: string[] = [];
   const response = await effectHandler(

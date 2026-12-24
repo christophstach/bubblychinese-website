@@ -4,11 +4,11 @@ export default defineConfig({
   test: { testTimeout: 30_000 },
   ssr: { noExternal: true },
   build: {
-    ssr: "src/index.ts",
+    ssr: "src/worker.ts",
     rolldownOptions: {
       external: [/^node:/u, /^cloudflare:/u],
       // Shared chunks add exports to the entry, and workerd accepts only handlers there.
-      output: { codeSplitting: false },
+      output: { codeSplitting: false, entryFileNames: "index.js" },
     },
   },
 });

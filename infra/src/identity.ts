@@ -107,7 +107,7 @@ export const platform = (stage: string, publicUrl: string, domain: string | unde
     const api = yield* Cloudflare.Worker("Api", {
       ...layout.api,
       dev: { port: LOCAL_API_PORT },
-      main: "../apps/api/src/index.ts",
+      main: "../apps/api/src/worker.ts",
       compatibility: { flags: ["nodejs_compat"] },
       crons: ["* * * * *"],
       env: { ...env, DB: database },

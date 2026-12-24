@@ -170,3 +170,18 @@ export function authFor(env: ApiEnv, portal: Portal) {
   cached.set(key, auth);
   return auth;
 }
+
+// Runs the set-up once with placeholders, which makes the real one ten times faster. Nothing of it
+// is kept, and without a cookie the library doesn't ask the database, so there is none.
+export async function warmUpAuth(): Promise<void> {
+  const origin = "https://start.invalid";
+  const placeholder = "placeholder-placeholder-placeholder";
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const env = {
+    ORIGINS: { public: origin, members: origin, admin: origin },
+    MEMBERS_AUTH_SECRET: placeholder,
+    GOOGLE_CLIENT_ID: placeholder,
+    GOOGLE_CLIENT_SECRET: placeholder,
+  } as ApiEnv;
+  await createAuth(env, "members").api.getSession({ headers: new Headers() });
+}
