@@ -4,7 +4,7 @@ import { raise, resolve, type AttentionKind } from "../attention";
 import type { ApiEnv } from "../index";
 import { report } from "../report";
 import { openCalendar } from "./connection";
-import { eventRange, hasTimes } from "./events";
+import { eventRange, hasTimes, isValidDay } from "./events";
 import { CalendarError, type Calendar, type GoogleEvent } from "./google";
 import { eventOf } from "./writes";
 
@@ -125,12 +125,6 @@ function addPendingRestEvents(
       else lessonEventIds.add(entry.id);
     }
   }
-}
-
-function isValidDay(day: string): boolean {
-  if (!/^\d{4}-\d\d-\d\d$/u.test(day)) return false;
-  const parsed = Date.parse(day + "T00:00:00Z");
-  return !Number.isNaN(parsed) && new Date(parsed).toISOString().slice(0, 10) === day;
 }
 
 const dayBefore = (day: string): string =>

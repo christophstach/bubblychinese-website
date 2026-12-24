@@ -30,11 +30,20 @@ export const eventTimes = (
 export const hasTimes = ({ start, end }: GoogleEvent, { from, to }: Range): boolean =>
   Date.parse(start?.dateTime ?? "") === from && Date.parse(end?.dateTime ?? "") === to;
 
+// Checks strict YYYY-MM-DD syntax and rejects calendar rollovers such as 2027-02-30.
+export function isValidDay(day: string): boolean {
+  if (!/^\d{4}-\d\d-\d\d$/u.test(day)) return false;
+  const parsed = Date.parse(day + "T00:00:00Z");
+  return !Number.isNaN(parsed) && new Date(parsed).toISOString().slice(0, 10) === day;
+}
+
 // An event's start and end as UTC moments. Whole-day events run midnight to midnight in the
 // calendar's timezone.
 export function eventRange({ start, end }: GoogleEvent, timezone: string): Range {
   const moment = (times: GoogleEvent["start"]) => {
     const { date, dateTime = "" } = times ?? {};
+    if (date !== undefined && !isValidDay(date))
+      throw new CalendarError("unclear", "bad_event_time");
     const time =
       date === undefined ? Date.parse(dateTime) : spanOf(date, "00:00", "24:00", timezone).from;
     if (Number.isNaN(time)) throw new CalendarError("unclear", "bad_event_time");

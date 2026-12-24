@@ -807,6 +807,18 @@ test("malformed all-day end.date and bad personal event times never crash or rai
                 end: { dateTime: "not-a-date" },
               },
               {
+                id: "bad-all-day-1",
+                status: "confirmed",
+                start: { date: "not-a-date" },
+                end: { date: "2027-01-06" },
+              },
+              {
+                id: "bad-all-day-2",
+                status: "confirmed",
+                start: { date: "2027-02-30" },
+                end: { date: "2027-03-01" },
+              },
+              {
                 id: "eventl2",
                 status: "cancelled",
                 start: { dateTime: new Date(t2).toISOString() },
@@ -832,6 +844,18 @@ test("malformed all-day end.date and bad personal event times never crash or rai
                 status: "confirmed",
                 start: { dateTime: "not-a-date" },
                 end: { dateTime: "not-a-date" },
+              },
+              {
+                id: "bad-all-day-3",
+                status: "confirmed",
+                start: { date: "not-a-date" },
+                end: { date: "2027-01-06" },
+              },
+              {
+                id: "bad-all-day-4",
+                status: "confirmed",
+                start: { date: "2027-02-30" },
+                end: { date: "2027-03-01" },
               },
               {
                 id: "valid-personal",

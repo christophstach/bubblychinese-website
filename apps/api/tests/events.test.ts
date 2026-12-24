@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import {
+  eventRange,
   instanceId,
   lessonEvent,
   lessonLink,
@@ -130,4 +131,24 @@ test("a visitor's link names one lesson and can't be changed", async () => {
 
 test("a member's link leads to the lessons page", async () => {
   expect(await lessonLink(env(), "lesson-1", false)).toBe("https://members.example.test/lessons");
+});
+
+test("eventRange converts valid all-day dates in the calendar timezone and rejects malformed dates", () => {
+  expect(
+    eventRange(
+      { id: "ok", start: { date: "2027-01-07" }, end: { date: "2027-01-08" } },
+      "Asia/Taipei",
+    ),
+  ).toEqual({
+    from: Date.parse("2027-01-06T16:00:00Z"),
+    to: Date.parse("2027-01-07T16:00:00Z"),
+  });
+  for (const event of [
+    { id: "bad-start", start: { date: "not-a-date" }, end: { date: "2027-01-06" } },
+    { id: "rollover", start: { date: "2027-02-30" }, end: { date: "2027-03-01" } },
+    { id: "bad-end", start: { date: "2027-01-06" }, end: { date: "2027-02-29" } },
+  ])
+    expect(() => eventRange(event, "UTC")).toThrow(
+      expect.objectContaining({ name: "CalendarError", kind: "unclear", code: "bad_event_time" }),
+    );
 });
