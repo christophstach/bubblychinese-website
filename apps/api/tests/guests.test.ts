@@ -912,9 +912,17 @@ const setUsed = (c: Website, kind: string, used: boolean, email = ADDRESS, key?:
 
 test("Ines marks an address as used before it has ever booked", async () => {
   const c = await website();
-  expect(await (await uses(c, "Lena@example.test")).json()).toEqual({ call: FREE, trial: FREE });
+  expect(await (await uses(c, "Lena@example.test")).json()).toEqual({
+    call: FREE,
+    trial: FREE,
+    matches: [],
+  });
   const answer = await setUsed(c, "call", true, "LENA@example.test");
-  expect(await answer.json()).toEqual({ call: { state: "used", lesson: null }, trial: FREE });
+  expect(await answer.json()).toEqual({
+    call: { state: "used", lesson: null },
+    trial: FREE,
+    matches: [],
+  });
   // Once more changes nothing.
   expect((await setUsed(c, "call", true)).status).toBe(200);
   expect(await c.used()).toEqual([{ email_key: ADDRESS, kind: "call", lesson_id: null }]);
@@ -934,9 +942,10 @@ test("Ines allows another one after the first", async () => {
   expect(await (await uses(c, ADDRESS)).json()).toEqual({
     call: { state: "used", lesson },
     trial: FREE,
+    matches: [],
   });
   const answer = await setUsed(c, "call", false);
-  expect(await answer.json()).toEqual({ call: FREE, trial: FREE });
+  expect(await answer.json()).toEqual({ call: FREE, trial: FREE, matches: [] });
   expect((await setUsed(c, "call", false)).status).toBe(200);
   expect((await c.book(c.at(6, "10:00"))).status).toBe(200);
 });
@@ -944,7 +953,7 @@ test("Ines allows another one after the first", async () => {
 test("while a booking is ahead, another one has to wait for its cancellation", async () => {
   const c = await website();
   const { id, startsAt } = await c.booked(c.at(3, "10:00"));
-  const booked = { call: { state: "booked", lesson: { id, startsAt } }, trial: FREE };
+  const booked = { call: { state: "booked", lesson: { id, startsAt } }, trial: FREE, matches: [] };
   expect(await (await uses(c, ADDRESS)).json()).toEqual(booked);
   expect((await setUsed(c, "call", false)).status).toBe(409);
   // It is used already, so that changes nothing.
@@ -983,6 +992,20 @@ test("Ines sees and decides about a mailbox, however its address is written", as
     call: { state: "booked", lesson: { id, startsAt } },
   });
   expect((await setUsed(c, "call", false, "lena+4@example.test")).status).toBe(409);
+});
+
+test("a booking with a student's address stays apart, and Ines sees whose it is", async () => {
+  const c = await website();
+  const before = await count(c, "students");
+  const { id } = await c.booked(c.at(3, "10:00"), { email: "S-Mei@example.test" });
+  expect(await c.rows(`SELECT student_id FROM lessons WHERE id='${id}'`)).toEqual([
+    { student_id: null },
+  ]);
+  expect(await count(c, "students")).toBe(before);
+  expect(await (await uses(c, "S-Mei@example.test")).json()).toMatchObject({
+    call: { state: "booked" },
+    matches: [{ id: "s-mei", status: "active" }],
+  });
 });
 
 test("a repeated decision isn't made again", async () => {

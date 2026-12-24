@@ -3,6 +3,7 @@ import { createFileRoute, notFound } from "@tanstack/solid-router";
 import { createSignal, onSettled, Show } from "solid-js";
 import { AskInes } from "../components/AskInes";
 import { BookingForm } from "../components/BookingForm";
+import { getMembersUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { VISITS } from "../lib/visit-text";
 
@@ -64,6 +65,12 @@ function Book(props: { kind: Introduction }) {
               <dd>{visit().price}</dd>
             </div>
           </dl>
+          <p class="bc-buy__back">
+            Already a student?{" "}
+            <a id="visit-members" href={getMembersUrl()} class="bc-inline-link">
+              Book your lessons in the student portal
+            </a>
+          </p>
         </header>
       </div>
       <div class="bc-container bc-buy">

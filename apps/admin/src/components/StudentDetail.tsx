@@ -234,7 +234,7 @@ export function StudentDetail(props: { id: string }) {
                 <PackagePanel studentId={props.id} />
                 {/* Another address can have used something else. */}
                 <Show keyed when={current().email}>
-                  {(email) => <IntroductionPanel email={email} />}
+                  {(email) => <IntroductionPanel email={email} studentId={props.id} />}
                 </Show>
                 <Show when={current().status === "pending"}>
                   <InvitationPanel studentId={props.id} email={current().email} />

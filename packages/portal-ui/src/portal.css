@@ -452,6 +452,11 @@
     min-width: 0;
   }
 
+  /* While a new time is chosen, it gets the whole width. */
+  .bc-columns:has(.bc-move) > .bc-column {
+    flex-basis: 100%;
+  }
+
   .bc-column--wide {
     flex: 3 1 29rem;
   }
@@ -965,7 +970,16 @@
     display: contents;
   }
 
-  .bc-lesson-list__buttons > p,
+  .bc-lesson-list__more:has(form, section, textarea) {
+    justify-items: stretch;
+  }
+
+  /* The open form is about one thing. */
+  .bc-lesson-list__buttons:has(form, section) > .bc-lesson-list__zoom {
+    display: none;
+  }
+
+  .bc-lesson-list__buttons > :is(p, form, section),
   .bc-lesson-list__buttons > :has(form, section, textarea) {
     flex: 1 1 100%;
   }

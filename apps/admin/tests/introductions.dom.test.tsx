@@ -35,6 +35,7 @@ const ahead = { state: "booked", lesson: { id: "l-7", startsAt: TUESDAY } } as c
 const uses = (more: Partial<Introductions> = {}): Introductions => ({
   call: free,
   trial: free,
+  matches: [],
   ...more,
 });
 beforeEach(() => {
@@ -146,12 +147,27 @@ test("a student's page and the list of students show it", async () => {
       enforceCredits: true,
     }),
   );
+  // Her own page doesn't point to herself.
+  const matches = [{ id: "s-lena", name: "Lena Vogt", status: "active" as const }];
+  routes.set(LOOK, json(uses({ matches })));
   const { unmount } = render(() => <StudentDetail id="s-lena" />);
   await row("Free call");
   expect(sentTo(LOOK)[0]?.body).toEqual({ email: "lena@example.test" });
+  expect(screen.queryByText(/uses this email address/u)).toBeNull();
   unmount();
   render(() => <StudentList />);
   expect(await screen.findByRole("region", { name: "Free calls and trial lessons" })).toBeVisible();
+});
+
+test("Ines sees which student uses the address of a visitor", async () => {
+  const matches = [{ id: "s-tom", name: "Tom Weber", status: "active" as const }];
+  routes.set(LESSON, json(trial({ id: "l-1" })));
+  routes.set(LOOK, json(uses({ matches })));
+  const { container } = render(() => <LessonDetail id="l-1" />);
+  const link = await screen.findByRole("link", { name: "Tom Weber" });
+  expect(link).toHaveAttribute("href", "/students/s-tom");
+  expect(link.closest("p")).toHaveTextContent("Your student Tom Weber uses this email address.");
+  await expectAccessible(container);
 });
 
 test("a visitor's lesson shows it, also after a cancellation, and a student's doesn't", async () => {

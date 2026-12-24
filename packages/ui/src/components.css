@@ -719,6 +719,55 @@
     background-color: var(--color-cream-muted);
   }
 
+  /* A form that opens inside a card */
+  .bc-inset {
+    max-width: none;
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-inset:has(.bc-picker) {
+    max-width: none;
+  }
+
+  @media (min-width: 640px) {
+    .bc-inset {
+      padding: var(--space-6);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      background-color: var(--color-cream);
+    }
+  }
+
+  .bc-inset .bc-booking {
+    max-width: none;
+  }
+
+  /* What to choose, and beside it what was chosen with its buttons. They stack in a narrow card. */
+  .bc-move {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-6) var(--space-8);
+    min-width: 0;
+  }
+
+  .bc-move__main {
+    flex: 3 1 min(100%, 36rem);
+    min-width: 0;
+  }
+
+  .bc-move__main,
+  .bc-move__side {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .bc-move__side {
+    flex: 1 1 15rem;
+    min-width: 0;
+  }
+
   /* A form with its summary beside it, which stays in view while the form is filled in */
   .bc-checkout {
     display: grid;
@@ -777,6 +826,11 @@
       position: sticky;
       top: 6rem;
     }
+  }
+
+  /* While a new time is chosen, it gets the whole width. */
+  .bc-checkout:has(.bc-move) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Short fields beside each other where there is room */

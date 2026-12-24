@@ -95,7 +95,7 @@ export function MoveForm(props: MoveFormProps) {
       method="post"
       novalidate
       onSubmit={submit}
-      class="bc-booking"
+      class="bc-booking bc-inset"
       aria-labelledby="move-title"
     >
       <h4
@@ -107,34 +107,45 @@ export function MoveForm(props: MoveFormProps) {
       >
         Choose a new time
       </h4>
-      <TimePicker id="move" choice={choice} />
-      <Show when={choice.start()}>
-        {(start) => (
-          <div class="bc-booking__chosen">
-            <p>
-              <strong>{whenText(start(), start() + endsAt - startsAt, choice.timezone())}</strong>
-            </p>
-            <p>{timezoneText(choice.timezone())}</p>
-          </div>
-        )}
-      </Show>
-      <Show when={problem() ?? goneText(choice)}>
-        {(message) => <Notice tone="problem">{message()}</Notice>}
-      </Show>
-      <SubmitButton id="move-submit" busy={busy() && "Moving…"}>
-        Move lesson
-      </SubmitButton>
-      <button
-        id="move-close"
-        type="button"
-        class="bc-text-button"
-        aria-disabled={busy() ? "true" : undefined}
-        onClick={() => {
-          props.onClose();
-        }}
-      >
-        Keep this time
-      </button>
+      <div class="bc-move">
+        <div class="bc-move__main">
+          <TimePicker id="move" choice={choice} />
+        </div>
+        <div class="bc-move__side">
+          <Show
+            when={choice.start()}
+            fallback={<p class="bc-field__hint">Choose a day and a time.</p>}
+          >
+            {(start) => (
+              <div class="bc-booking__chosen">
+                <p>
+                  <strong>
+                    {whenText(start(), start() + endsAt - startsAt, choice.timezone())}
+                  </strong>
+                </p>
+                <p>{timezoneText(choice.timezone())}</p>
+              </div>
+            )}
+          </Show>
+          <Show when={problem() ?? goneText(choice)}>
+            {(message) => <Notice tone="problem">{message()}</Notice>}
+          </Show>
+          <SubmitButton id="move-submit" busy={busy() && "Moving…"}>
+            Move lesson
+          </SubmitButton>
+          <button
+            id="move-close"
+            type="button"
+            class="bc-text-button"
+            aria-disabled={busy() ? "true" : undefined}
+            onClick={() => {
+              props.onClose();
+            }}
+          >
+            Keep this time
+          </button>
+        </div>
+      </div>
     </form>
   );
 }

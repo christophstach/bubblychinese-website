@@ -29,6 +29,10 @@ test.each([
   expect(main?.textContent).toContain(price);
   expect(robots(page)).toContain("noindex");
   expect(await statusOf(path)).toBe(200);
+  // Students would book outside their account here.
+  expect(main?.querySelector("#visit-members")?.getAttribute("href")).toBe(
+    "https://members.bubblychinese.academy",
+  );
   // The times depend on the visitor's device. Until they load, there is another way to Ines.
   expect(main?.querySelector("form,input,select")).toBeNull();
   expect(main?.querySelector('a[href="https://instagram.com/bubbly.chinese"]')).not.toBeNull();

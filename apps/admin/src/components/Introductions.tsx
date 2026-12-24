@@ -34,6 +34,8 @@ interface IntroductionsProps {
   version?: string;
   // The lesson whose page this is on, which needs no link to itself.
   lessonId?: string;
+  // The student whose page this is on, who needs no hint about their own address.
+  studentId?: string;
 }
 // Whether an address can still book a free call and a trial lesson on the website.
 function Introductions(props: IntroductionsProps) {
@@ -80,6 +82,22 @@ function Introductions(props: IntroductionsProps) {
             <FocusNotice tone="problem">{CHANGED}</FocusNotice>
           </Show>
           <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+          <For each={current().matches.filter(({ id }) => id !== props.studentId)}>
+            {(student) => (
+              <Notice tone="waiting">
+                <p>
+                  Your student{" "}
+                  <a
+                    id={"introduction-student-" + student.id}
+                    href={"/students/" + encodeURIComponent(student.id)}
+                  >
+                    {student.name}
+                  </a>{" "}
+                  uses this email address. Bookings on the website aren’t added to their account.
+                </p>
+              </Notice>
+            )}
+          </For>
           <For each={KINDS}>
             {({ kind, name }) => {
               const use = () => current()[kind];

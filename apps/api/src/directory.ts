@@ -76,6 +76,18 @@ export async function createContact(
   return row;
 }
 
+// Students who use this address, for contact or to sign in.
+export async function studentsUsing(db: D1Database, email: string): Promise<StudentSummary[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT s.id,s.name,s.status FROM students s LEFT JOIN user u ON u.id=s.user_id
+       WHERE lower(trim(s.email))=?1 OR u.email=?1 ORDER BY s.name,s.id`,
+    )
+    .bind(normalizeEmail(email))
+    .all<StudentSummary>();
+  return results;
+}
+
 function parseCursor(cursor: string): [string, string] {
   try {
     const value: unknown = JSON.parse(cursor);

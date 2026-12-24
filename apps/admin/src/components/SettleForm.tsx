@@ -212,7 +212,7 @@ export function SettleForm(props: SettleFormProps) {
     { value: WAIVER, label: "Nothing to pay", detail: "For example as a gift" },
   ];
   return (
-    <section class="bc-booking" aria-labelledby="settle-title">
+    <section class="bc-booking bc-inset" aria-labelledby="settle-title">
       <FormTitle id="settle-title">How is this settled?</FormTitle>
       <Show
         when={packages.value()}

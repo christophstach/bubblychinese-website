@@ -161,115 +161,125 @@ export function RestChangeForm(props: RestChangeFormProps) {
       method="post"
       novalidate
       onSubmit={submit}
-      class="bc-booking"
+      class="bc-booking bc-inset"
       aria-labelledby="rest-title"
     >
       <FormTitle id="rest-title">Change remaining lessons</FormTitle>
-      <TimezoneField
-        id="rest-timezone"
-        label="The student’s timezone"
-        value={studentTimezone()}
-        known={[teaching, initialLesson.timezone, studentTimezone()]}
-        hint={
-          studentTimezone() === teaching
-            ? "Days and times below are in your timezone."
-            : "Days and times below are in the student’s timezone. Your " +
-              timezoneText(teaching) +
-              " is shown beside them."
-        }
-        onChoose={(zone) => {
-          setStudentTimezone(zone);
-        }}
-      />
-      <SeriesPlanner id="rest" planner={planner} teachingTimezone={teaching} />
+      <div class="bc-move">
+        <div class="bc-move__main">
+          <TimezoneField
+            id="rest-timezone"
+            label="The student’s timezone"
+            value={studentTimezone()}
+            known={[teaching, initialLesson.timezone, studentTimezone()]}
+            hint={
+              studentTimezone() === teaching
+                ? "Days and times below are in your timezone."
+                : "Days and times below are in the student’s timezone. Your " +
+                  timezoneText(teaching) +
+                  " is shown beside them."
+            }
+            onChoose={(zone) => {
+              setStudentTimezone(zone);
+            }}
+          />
+          <SeriesPlanner id="rest" planner={planner} teachingTimezone={teaching} />
+        </div>
+        <div class="bc-move__side">
+          <Show when={summary()}>
+            {(current) => (
+              <>
+                <Show when={current().movedBefore.length > 0}>
+                  <section
+                    class="bc-series__panel bc-series__panel--warn"
+                    aria-labelledby="rest-moved-before"
+                  >
+                    <h3 id="rest-moved-before">Moved individually before</h3>
+                    <ul>
+                      <For each={current().movedBefore}>
+                        {(entry) => (
+                          <li>
+                            <strong>{formatMoment(entry.startsAt)}</strong>{" "}
+                            <Show
+                              when={entry.originalAt !== null}
+                              fallback="had its own time from the start."
+                            >
+                              (was {formatMoment(entry.originalAt ?? entry.startsAt)}).
+                            </Show>
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </section>
+                </Show>
 
-      <Show when={summary()}>
-        {(current) => (
-          <>
-            <Show when={current().movedBefore.length > 0}>
-              <section
-                class="bc-series__panel bc-series__panel--warn"
-                aria-labelledby="rest-moved-before"
-              >
-                <h3 id="rest-moved-before">Moved individually before</h3>
-                <ul>
-                  <For each={current().movedBefore}>
-                    {(entry) => (
-                      <li>
-                        <strong>{formatMoment(entry.startsAt)}</strong>{" "}
-                        <Show
-                          when={entry.originalAt !== null}
-                          fallback="had its own time from the start."
-                        >
-                          (was {formatMoment(entry.originalAt ?? entry.startsAt)}).
-                        </Show>
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </section>
-            </Show>
+                <section class="bc-series__panel" aria-labelledby="rest-summary">
+                  <h3 id="rest-summary">What will change</h3>
+                  <p>
+                    {plural(current().kept.length, "kept")},{" "}
+                    {plural(current().moved.length, "moved")},{" "}
+                    {plural(current().added.length, "added")},{" "}
+                    {plural(current().cancelled.length, "cancelled")}.
+                  </p>
+                  <Show when={current().nothingChanges}>
+                    <p class="bc-field__hint">
+                      These are the same times as the current series. Change a day, time, or number
+                      of lessons first.
+                    </p>
+                  </Show>
+                  <Show when={current().moved.length > 0}>
+                    <ul>
+                      <For each={current().moved}>
+                        {(entry) => (
+                          <li>
+                            Move {formatMoment(entry.startsAt)} to{" "}
+                            {entry.becomes === null ? "" : formatMoment(entry.becomes)}
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+                  <Show when={current().cancelled.length > 0}>
+                    <ul>
+                      <For each={current().cancelled}>
+                        {(entry) => <li>Cancel {formatMoment(entry.startsAt)}</li>}
+                      </For>
+                    </ul>
+                  </Show>
+                  <Show when={current().added.length > 0}>
+                    <ul>
+                      <For each={current().added}>
+                        {(date) => (
+                          <li>
+                            Add {date.startsAt === null ? date.day : formatMoment(date.startsAt)}
+                          </li>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+                </section>
+              </>
+            )}
+          </Show>
 
-            <section class="bc-series__panel" aria-labelledby="rest-summary">
-              <h3 id="rest-summary">What will change</h3>
-              <p>
-                {plural(current().kept.length, "kept")}, {plural(current().moved.length, "moved")},{" "}
-                {plural(current().added.length, "added")},{" "}
-                {plural(current().cancelled.length, "cancelled")}.
-              </p>
-              <Show when={current().nothingChanges}>
-                <p class="bc-field__hint">
-                  These are the same times as the current series. Change a day, time, or number of
-                  lessons first.
-                </p>
-              </Show>
-              <Show when={current().moved.length > 0}>
-                <ul>
-                  <For each={current().moved}>
-                    {(entry) => (
-                      <li>
-                        Move {formatMoment(entry.startsAt)} to{" "}
-                        {entry.becomes === null ? "" : formatMoment(entry.becomes)}
-                      </li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-              <Show when={current().cancelled.length > 0}>
-                <ul>
-                  <For each={current().cancelled}>
-                    {(entry) => <li>Cancel {formatMoment(entry.startsAt)}</li>}
-                  </For>
-                </ul>
-              </Show>
-              <Show when={current().added.length > 0}>
-                <ul>
-                  <For each={current().added}>
-                    {(date) => (
-                      <li>Add {date.startsAt === null ? date.day : formatMoment(date.startsAt)}</li>
-                    )}
-                  </For>
-                </ul>
-              </Show>
-            </section>
-          </>
-        )}
-      </Show>
-
-      <ReasonField error={reasonError()} />
-      <Show when={reply.problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
-      <ConfirmedSubmit
-        id="rest"
-        reply={reply}
-        submit="Change remaining lessons"
-        anyway="Change anyway"
-        busy={busy() && "Changing…"}
-        disabled={!canSubmit()}
-        back="rest"
-      />
-      <CloseButton id="rest-close" busy={busy()} close={props.onClose}>
-        Keep these lessons
-      </CloseButton>
+          <ReasonField error={reasonError()} />
+          <Show when={reply.problem()}>
+            {(message) => <Notice tone="problem">{message()}</Notice>}
+          </Show>
+          <ConfirmedSubmit
+            id="rest"
+            reply={reply}
+            submit="Change remaining lessons"
+            anyway="Change anyway"
+            busy={busy() && "Changing…"}
+            disabled={!canSubmit()}
+            back="rest"
+          />
+          <CloseButton id="rest-close" busy={busy()} close={props.onClose}>
+            Keep these lessons
+          </CloseButton>
+        </div>
+      </div>
     </form>
   );
 }

@@ -1,7 +1,12 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { GOALS_LENGTH, VISITOR_NAME_LENGTH } from "./constants";
-import { EmailSchema, IdempotencyHeaders, NewPersonSchema } from "./directory";
+import {
+  EmailSchema,
+  IdempotencyHeaders,
+  NewPersonSchema,
+  StudentSummarySchema,
+} from "./directory";
 import { ApiErrors } from "./errors";
 import { between, BookingSchema, FreeTimesSchema, LessonSchema, moment } from "./lessons";
 import { PAYMENT_METHODS } from "./offers";
@@ -129,7 +134,12 @@ const useOf = Schema.Struct({
   lesson: Schema.NullOr(LessonTimeSchema),
 });
 export type IntroductionUse = typeof useOf.Type;
-export const IntroductionsSchema = Schema.Struct({ call: useOf, trial: useOf });
+export const IntroductionsSchema = Schema.Struct({
+  call: useOf,
+  trial: useOf,
+  // Students who use the same address. Anyone can type it, so nothing is linked to them.
+  matches: Schema.Array(StudentSummarySchema),
+});
 export type Introductions = typeof IntroductionsSchema.Type;
 export const IntroductionChangeSchema = Schema.Struct({
   email: EmailSchema,

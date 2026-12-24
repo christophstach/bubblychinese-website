@@ -16,7 +16,7 @@ import { isTimezone } from "./academyTime";
 import { lessonEvent, lessonLink, newEventId, readLink } from "./calendar/events";
 import { queueJob, runJob } from "./calendar/jobs";
 import { mailboxKey, normalizeEmail } from "./db";
-import { requireAdmin } from "./directory";
+import { requireAdmin, studentsUsing } from "./directory";
 import { Failure } from "./failure";
 import { lastStart, openAcademy, requireFree } from "./freeTimes";
 import type { ApiEnv } from "./index";
@@ -258,12 +258,15 @@ export async function readIntroductions(
   email: string,
 ): Promise<Introductions> {
   requireAdmin(actor);
-  const { results } = await env.DB.prepare(
-    `SELECT i.kind,l.id,l.starts_at AS startsAt,coalesce(${AHEAD},0) AS ahead
+  const [{ results }, matches] = await Promise.all([
+    env.DB.prepare(
+      `SELECT i.kind,l.id,l.starts_at AS startsAt,coalesce(${AHEAD},0) AS ahead
      FROM introductions i LEFT JOIN lessons l ON l.id=i.lesson_id WHERE i.email_key=?2`,
-  )
-    .bind(env.now(), mailboxKey(email))
-    .all<{ kind: Introduction; id: string | null; startsAt: number | null; ahead: number }>();
+    )
+      .bind(env.now(), mailboxKey(email))
+      .all<{ kind: Introduction; id: string | null; startsAt: number | null; ahead: number }>(),
+    studentsUsing(env.DB, email),
+  ]);
   const use = (kind: Introduction): IntroductionUse => {
     const row = results.find((found) => found.kind === kind);
     if (!row) return { state: "free", lesson: null };
@@ -273,7 +276,7 @@ export async function readIntroductions(
       lesson: id === null || startsAt === null ? null : { id, startsAt },
     };
   };
-  return { call: use("call"), trial: use("trial") };
+  return { call: use("call"), trial: use("trial"), matches };
 }
 
 const NAMES: Record<Introduction, string> = { call: "free call", trial: "trial lesson" };

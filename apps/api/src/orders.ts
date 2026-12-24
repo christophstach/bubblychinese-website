@@ -6,11 +6,10 @@ import {
   type Order,
   type OrderSummary,
   type Receipt,
-  type StudentSummary,
 } from "@bubblychinese/contracts";
 import { lastDayOf, startOfNextDay } from "./academyTime";
 import { normalizeEmail } from "./db";
-import { requireAdmin } from "./directory";
+import { requireAdmin, studentsUsing } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { limit, limitSource } from "./limits";
@@ -108,12 +107,7 @@ export async function readOrder(env: ApiEnv, actor: Me, id: string): Promise<Ord
   requireAdmin(actor);
   const row = await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(id).first<OrderRow>();
   if (!row) throw new Failure("NotFound");
-  const matches = await env.DB.prepare(
-    `SELECT s.id,s.name,s.status FROM students s LEFT JOIN user u ON u.id=s.user_id
-     WHERE lower(trim(s.email))=?1 OR u.email=?1 ORDER BY s.name,s.id`,
-  )
-    .bind(normalizeEmail(row.email))
-    .all<StudentSummary>();
+  const matches = await studentsUsing(env.DB, row.email);
   const settings = await readSettings(env);
   return {
     ...summary(row),
@@ -122,7 +116,7 @@ export async function readOrder(env: ApiEnv, actor: Me, id: string): Promise<Ord
     method: row.method,
     instructions: settings[row.method],
     studentId: row.student_id,
-    matches: matches.results,
+    matches,
   };
 }
 

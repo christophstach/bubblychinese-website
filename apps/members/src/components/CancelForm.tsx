@@ -84,7 +84,7 @@ export function CancelForm(props: CancelFormProps) {
     </button>
   );
   return (
-    <section class="bc-booking" aria-labelledby="cancel-title">
+    <section class="bc-booking bc-inset" aria-labelledby="cancel-title">
       <h4
         id="cancel-title"
         tabindex={-1}

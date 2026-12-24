@@ -160,44 +160,53 @@ export function MoveForm(props: MoveFormProps) {
       method="post"
       novalidate
       onSubmit={submit}
-      class="bc-booking"
+      class="bc-booking bc-inset"
       aria-labelledby="move-title"
     >
       <FormTitle id="move-title">Choose a new time</FormTitle>
-      <TimeEntry id="move" entry={entry} />
-      <Show when={entry.start()}>
-        {(start) => (
-          <div class="bc-booking__chosen">
+      <div class="bc-move">
+        <div class="bc-move__main">
+          <TimeEntry id="move" entry={entry} />
+        </div>
+        <div class="bc-move__side">
+          <Show
+            when={entry.start()}
+            fallback={<p class="bc-field__hint">Choose a day and a time.</p>}
+          >
+            {(start) => (
+              <div class="bc-booking__chosen">
+                <p>
+                  <strong>{span(start(), teaching)}</strong>
+                </p>
+                <Show when={timezone !== teaching}>
+                  <p>For the student: {span(start(), timezone)}</p>
+                </Show>
+              </div>
+            )}
+          </Show>
+          <Show when={late()}>
             <p>
-              <strong>{span(start(), teaching)}</strong>
+              Students can’t move this lesson themselves any more. You can, and the lesson isn’t
+              used up by it.
             </p>
-            <Show when={timezone !== teaching}>
-              <p>For the student: {span(start(), timezone)}</p>
-            </Show>
-          </div>
-        )}
-      </Show>
-      <Show when={late()}>
-        <p>
-          Students can’t move this lesson themselves any more. You can, and the lesson isn’t used up
-          by it.
-        </p>
-        <ReasonField error={reasonError()} />
-      </Show>
-      <Show when={reply.problem() ?? entry.gone()}>
-        {(message) => <Notice tone="problem">{message()}</Notice>}
-      </Show>
-      <ConfirmedSubmit
-        id="move"
-        reply={reply}
-        submit="Move lesson"
-        anyway="Move anyway"
-        busy={busy() && "Moving…"}
-        back="move"
-      />
-      <CloseButton id="move-close" busy={busy()} close={props.onClose}>
-        Keep this time
-      </CloseButton>
+            <ReasonField error={reasonError()} />
+          </Show>
+          <Show when={reply.problem() ?? entry.gone()}>
+            {(message) => <Notice tone="problem">{message()}</Notice>}
+          </Show>
+          <ConfirmedSubmit
+            id="move"
+            reply={reply}
+            submit="Move lesson"
+            anyway="Move anyway"
+            busy={busy() && "Moving…"}
+            back="move"
+          />
+          <CloseButton id="move-close" busy={busy()} close={props.onClose}>
+            Keep this time
+          </CloseButton>
+        </div>
+      </div>
     </form>
   );
 }
@@ -280,7 +289,7 @@ export function CancelForm(props: CancelFormProps) {
       method="post"
       novalidate
       onSubmit={submit}
-      class="bc-booking"
+      class="bc-booking bc-inset"
       aria-labelledby="cancel-title"
     >
       <FormTitle id="cancel-title">Cancel this lesson?</FormTitle>

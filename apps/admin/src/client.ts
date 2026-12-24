@@ -270,7 +270,8 @@ function readUse(value: unknown): IntroductionUse | null {
 }
 function readIntroductions(body: Fields): Introductions | null {
   const [first, second] = [readUse(body.call), readUse(body.trial)];
-  return first && second && { call: first, trial: second };
+  const matches = readAll(body.matches, readSummary);
+  return first && second && matches && { call: first, trial: second, matches };
 }
 
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
