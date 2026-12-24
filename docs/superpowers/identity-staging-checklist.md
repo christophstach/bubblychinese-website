@@ -38,6 +38,34 @@ production deployment. An empty box means "not checked yet". Any failed item blo
       10 ms limit of Workers Free and there are no "exceeded CPU" errors.
 - [ ] Mail: decide how it is sent, then receive one real invitation and one real reset email.
 
+## Lesson booking and Google Calendar (staging)
+
+- [ ] Set up a separate Google Cloud project for Google Calendar in publishing status **In production**
+      (not "Testing", where refresh tokens expire after 7 days), and set `CALENDAR_CLIENT_ID`,
+      `CALENDAR_CLIENT_SECRET`, and `CALENDAR_SECRET` in the staging GitHub environment.
+- [ ] Set `MAIL_REDIRECT` on staging to an address different from the connected Google account
+      (ideally Ines's address with her consent, or an address outside Google). Google sends no
+      invitation mail when the guest is the connected account itself.
+- [ ] Confirm `0002_lessons.sql` applied on staging.
+- [ ] Open **Hours** in the admin portal, enter hours and a Zoom link, connect a test Google
+      Calendar, verify the OAuth return finishes in the browser, and choose the lessons calendar.
+- [ ] As a visitor, book a free call or trial on `/book/trial`, open the private `/booking#<token>`
+      link (verify reloading changes nothing), move it to another time, and cancel it.
+- [ ] As a member, book a single lesson and a weekly series. Verify a series sends **one**
+      invitation (plus separate invitations only for replacement times), move one lesson, and cancel
+      one.
+- [ ] Verify all invitation, update, and cancellation emails arrive at `MAIL_REDIRECT`. Check the
+      number and appearance of the emails, delivery outside Google, and that event titles and
+      descriptions show as plain text (no HTML rendering of names or goals).
+- [ ] Change the Zoom link under **Hours** and verify the new link reaches upcoming lessons,
+      including individually moved series dates.
+- [ ] Add an all-day event on a Google Calendar whose timezone differs from the teaching timezone
+      and verify it blocks the right local day.
+- [ ] In the Cloudflare dashboard, open the API Worker's metrics and verify CPU time for planning 24
+      dates (and initial free-times requests) stays under the 10 ms limit of Workers Free with no
+      "exceeded CPU" errors.
+- [ ] Before release, inspect stored email addresses in D1 for invisible characters.
+
 ## Going back
 
 Deploy the previous commit with the Deploy workflow and `staging_branch`. Keep the database as it is:
@@ -51,3 +79,8 @@ migrations only add, so the earlier Workers keep working. Never delete D1 to go 
 - [ ] Ines has entered her real payment details and timezone in the admin portal.
 - [ ] Ines has settled her terms for refunds and withdrawal, and the website shows them.
 - [ ] A separate Google client has the production return addresses.
+- [ ] If the student sign-in Google project is `bubblychinese` (seen in status "Test" on
+      2026-12-23), publish it with branding before production.
+- [ ] The production Google Calendar project is in status **In production**, with its own
+      `CALENDAR_CLIENT_ID`, `CALENDAR_CLIENT_SECRET`, and `CALENDAR_SECRET` in the `production`
+      GitHub environment.

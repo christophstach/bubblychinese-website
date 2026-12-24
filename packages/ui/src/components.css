@@ -579,7 +579,6 @@
     place-items: center;
     min-height: 2.75rem;
     color: var(--color-ink-muted);
-    opacity: 0.6;
   }
 
   .bc-picker__times {
