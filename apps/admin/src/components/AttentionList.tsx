@@ -143,7 +143,7 @@ function Entry(props: EntryProps) {
         when={props.entry.doubts.length > 0}
         fallback={
           <>
-            <p>{storyOf(props.entry)}</p>
+            <p>{storyOf(props.entry, props.timezone)}</p>
             <Show when={message()}>
               {(shown) => (
                 <CopyMessage

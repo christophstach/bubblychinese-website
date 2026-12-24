@@ -576,3 +576,41 @@ test("every control has an ID of its own", async () => {
   const all = [...container.querySelectorAll("[id]")].map(({ id }) => id);
   expect(new Set(all).size).toBe(all.length);
 });
+
+test("moved-in-google and overlap entries show formatted times in the teaching timezone and ignore HTML", async () => {
+  const moved = entry({
+    id: "a-moved",
+    kind: "moved-in-google",
+    lesson: lesson(),
+    details: "Google Calendar shows 2027-01-12T10:00:00.000Z–2027-01-12T10:50:00.000Z instead.",
+  });
+  const overlapping = entry({
+    id: "a-overlap",
+    kind: "overlap",
+    lesson: lesson({ id: "l-2" }),
+    details: "Another event overlaps (2027-01-12T09:30:00.000Z–2027-01-12T10:15:00.000Z).",
+  });
+  const allDay = entry({
+    id: "a-allday",
+    kind: "overlap",
+    lesson: lesson({ id: "l-3" }),
+    details: "Another event overlaps (all day on 2027-01-12).",
+  });
+  const untrusted = entry({
+    id: "a-html",
+    kind: "overlap",
+    lesson: lesson({ id: "l-4" }),
+    details: "<img src=x onerror=alert(1)>",
+  });
+  routes.set(TODAY, json(today({ attention: shown(moved, overlapping, allDay, untrusted) })));
+  const { container } = show();
+  expect(
+    await screen.findByText(/Tuesday 12 January 2027, 18:00–18:50.*Move the lesson here/u),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/Tuesday 12 January 2027, 17:30–18:15.*within 15 minutes/u),
+  ).toBeVisible();
+  expect(screen.getByText(/all day on Tuesday 12 January 2027.*within 15 minutes/u)).toBeVisible();
+  expect(container.querySelector("img")).toBeNull();
+  await expectAccessible(container);
+});

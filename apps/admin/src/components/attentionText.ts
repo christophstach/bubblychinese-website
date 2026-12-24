@@ -1,5 +1,5 @@
 import type { AdminLesson, Attention, Doubt } from "@bubblychinese/contracts";
-import { momentText } from "@bubblychinese/ui";
+import { dayAt, dayText, momentText, whenText } from "@bubblychinese/ui";
 import { KINDS } from "./messages";
 
 type Kind = Attention["kind"];
@@ -15,8 +15,44 @@ export const TITLES: Record<Kind, string> = {
   "calendar-unreachable": "Google Calendar can’t be reached",
 };
 
+const ISO_RANGE =
+  /(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)–(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z)/u;
+const ALL_DAY_RANGE = /all day from (\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)/u;
+const ALL_DAY_ONE = /all day on (\d{4}-\d\d-\d\d)/u;
+
+function isValidDay(day: string): boolean {
+  const parsed = Date.parse(day + "T00:00:00Z");
+  return !Number.isNaN(parsed) && new Date(parsed).toISOString().slice(0, 10) === day;
+}
+
+// Formats only recognized timestamps or calendar dates from the API so untrusted text is never shown.
+function timeDetailOf(details: string, timezone: string): { text: string; allDay: boolean } | null {
+  const timed = ISO_RANGE.exec(details);
+  if (timed?.[1] !== undefined && timed[2] !== undefined) {
+    const [from, to] = [Date.parse(timed[1]), Date.parse(timed[2])];
+    if (Number.isNaN(from) || Number.isNaN(to)) return null;
+    const text =
+      dayAt(from, timezone) === dayAt(to, timezone)
+        ? whenText(from, to, timezone)
+        : momentText(from, timezone) + "–" + momentText(to, timezone);
+    return { text, allDay: false };
+  }
+  const span = ALL_DAY_RANGE.exec(details);
+  if (
+    span?.[1] !== undefined &&
+    span[2] !== undefined &&
+    isValidDay(span[1]) &&
+    isValidDay(span[2])
+  )
+    return { text: "all day from " + dayText(span[1]) + " to " + dayText(span[2]), allDay: true };
+  const single = ALL_DAY_ONE.exec(details);
+  if (single?.[1] !== undefined && isValidDay(single[1]))
+    return { text: "all day on " + dayText(single[1]), allDay: true };
+  return null;
+}
+
 // What happened and what Ines can do about it.
-export function storyOf({ kind, lesson }: Attention): string {
+export function storyOf({ kind, lesson, details }: Attention, timezone: string): string {
   const name = lesson?.name ?? "The student";
   switch (kind) {
     case "failed-booking":
@@ -43,18 +79,31 @@ export function storyOf({ kind, lesson }: Attention): string {
         name +
         " paid for this lesson separately. Settle the money together. Nothing is paid back here."
       );
-    case "overlap":
-      return "Something else is in your calendar during this lesson. Move one of them if you need to.";
-    case "moved-in-google":
-      return "Move the lesson here, or give it its old time back in Google Calendar.";
+    case "overlap": {
+      const when = timeDetailOf(details, timezone);
+      if (when !== null)
+        return (
+          "Another event is " +
+          (when.allDay ? when.text : "on " + when.text) +
+          ", during or within 15 minutes of this lesson. Move one of them if you need to."
+        );
+      return "Something else is in your calendar during or within 15 minutes of this lesson. Move one of them if you need to.";
+    }
+    case "moved-in-google": {
+      const when = timeDetailOf(details, timezone);
+      return (
+        (when === null ? "" : "Google Calendar shows " + when.text + " instead. ") +
+        "Move the lesson here, or give it its old time back in Google Calendar."
+      );
+    }
     case "deleted-in-google":
-      return "Cancel the lesson here, or put it back in Google Calendar.";
+      return "This lesson was deleted in Google Calendar. Cancel the lesson here, or put it back in Google Calendar.";
     case "declined":
       return (
         "The lesson is still booked. Ask " + name + ", and cancel it here if it won’t take place."
       );
     case "calendar-unreachable":
-      return "Nobody can book until the connection works again. You can renew it under Hours.";
+      return "Google Calendar could not be reached. Nobody can book until the connection works again. You can renew it under Hours.";
   }
 }
 

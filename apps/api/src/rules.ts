@@ -5,6 +5,7 @@ import {
   type Me,
 } from "@bubblychinese/contracts";
 import { Schema } from "effect";
+import { queueZoomJobs } from "./calendar/jobs";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
@@ -55,6 +56,7 @@ export async function saveRules(
       .map(({ day, hours }) => ({ day, hours: orderly(hours) }))
       .toSorted((a, b) => a.day.localeCompare(b.day)),
   };
+  const previous = await readRules(env);
   await commitChange(env.DB, {
     actor,
     action: "booking.rules",
@@ -68,6 +70,7 @@ export async function saveRules(
         "INSERT INTO settings (key,value) VALUES ('booking',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
       ).bind(JSON.stringify(rules)),
     ],
+    cleanup: previous.zoomUrl === rules.zoomUrl ? [] : [queueZoomJobs(env)],
   });
   return rules;
 }

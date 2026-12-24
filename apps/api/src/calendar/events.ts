@@ -1,9 +1,10 @@
 import { LESSON_MINUTES, type LessonKind, type Range, type Weekly } from "@bubblychinese/contracts";
+import { spanOf } from "../academyTime";
 import type { ApiEnv } from "../index";
 import { recipient } from "../mail";
 import { decode, encode } from "../secrets";
 import { recurrenceOf, ruleStart, type RuleDate } from "../weekly";
-import type { GoogleEvent } from "./google";
+import { CalendarError, type GoogleEvent } from "./google";
 
 // A UUID without dashes uses only characters that Google accepts.
 export const newEventId = (): string => crypto.randomUUID().replaceAll("-", "");
@@ -28,6 +29,19 @@ export const eventTimes = (
 // whole days.
 export const hasTimes = ({ start, end }: GoogleEvent, { from, to }: Range): boolean =>
   Date.parse(start?.dateTime ?? "") === from && Date.parse(end?.dateTime ?? "") === to;
+
+// An event's start and end as UTC moments. Whole-day events run midnight to midnight in the
+// calendar's timezone.
+export function eventRange({ start, end }: GoogleEvent, timezone: string): Range {
+  const moment = (times: GoogleEvent["start"]) => {
+    const { date, dateTime = "" } = times ?? {};
+    const time =
+      date === undefined ? Date.parse(dateTime) : spanOf(date, "00:00", "24:00", timezone).from;
+    if (Number.isNaN(time)) throw new CalendarError("unclear", "bad_event_time");
+    return time;
+  };
+  return { from: moment(start), to: moment(end) };
+}
 
 // Keeps these codes apart from every other use of the secret.
 const LINK_CONTEXT = "booking link:";

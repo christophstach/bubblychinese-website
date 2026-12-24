@@ -16,6 +16,17 @@ export const raise = (
      ON CONFLICT DO NOTHING`,
   ).bind(crypto.randomUUID(), kind, lessonId, details, env.now());
 
+// Closes an open entry for this lesson (or for no lesson when lessonId is null).
+export const resolve = (
+  env: ApiEnv,
+  kind: AttentionKind,
+  lessonId: string | null,
+): D1PreparedStatement =>
+  env.DB.prepare(
+    `UPDATE attention SET resolved_at=?1
+     WHERE kind=?2 AND lesson_id IS ?3 AND resolved_at IS NULL`,
+  ).bind(env.now(), kind, lessonId);
+
 // Belongs into the commit of a cancellation. Raises nothing unless the lesson was paid by itself.
 export const raisePaidCancellation = (
   env: ApiEnv,

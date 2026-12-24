@@ -44,6 +44,10 @@ export interface EventList {
   timezone: string;
 }
 
+export interface ChangedEvents extends EventList {
+  nextPageToken: string | null;
+}
+
 // Reads never return a partial answer. If anything is missing, they throw a CalendarError.
 export interface Calendar {
   // Asks for access if there is none yet. If this fails, nothing was sent to the calendar.
@@ -57,8 +61,12 @@ export interface Calendar {
   change(eventId: string, patch: Partial<GoogleEvent>): Promise<void>;
   // Counts as done if there is no such event any more.
   cancel(eventId: string): Promise<void>;
-  // Like events, but only those changed since then, and with deleted ones.
-  changedSince(since: number, range: Range): Promise<GoogleEvent[]>;
+  // One page of up to 100 events changed since then (or all events if null), with deleted ones.
+  changedSince(
+    since: number | null,
+    range: Range,
+    pageToken?: string | null,
+  ): Promise<ChangedEvents>;
 }
 
 export const SCOPES = [
@@ -71,6 +79,7 @@ const REQUEST_MS = 8000;
 // Google answers for 60 days at once and refuses 112 days with 400.
 const BUSY_MS = 60 * 86_400_000;
 const PAGE_EVENTS = 250;
+const WATCH_PAGE_EVENTS = 100;
 // A run may send 50 requests. Reaching this many events means something is wrong.
 const MAX_PAGES = 10;
 const EVENT_FIELDS =
@@ -251,33 +260,44 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     return busy.map((entry) => readBusy(entry));
   };
 
-  const search = async (
+  const readPage = async (
     { from, to }: Range,
+    maxResults: number,
     filter: Record<string, string>,
-  ): Promise<EventList> => {
+    page?: string,
+  ): Promise<ChangedEvents> => {
+    const query = new URLSearchParams({
+      timeMin: iso(from),
+      timeMax: iso(to),
+      singleEvents: "true",
+      maxResults: String(maxResults),
+      fields: EVENT_FIELDS,
+      ...filter,
+      ...(page === undefined ? {} : { pageToken: page }),
+    });
+    const answer = await call(all + "?" + String(query));
+    if (!succeeded(answer)) throw problem(answer);
+    const { items = [], nextPageToken, timeZone } = fieldsOf(answer.body);
+    if (!isFields(answer.body) || !Array.isArray(items) || !items.every((item) => isEvent(item)))
+      throw new CalendarError("unclear", "events_missing");
+    if (typeof timeZone !== "string") throw new CalendarError("unclear", "no_timezone");
+    return {
+      events: items,
+      timezone: timeZone,
+      nextPageToken: typeof nextPageToken === "string" ? nextPageToken : null,
+    };
+  };
+
+  const search = async (range: Range, filter: Record<string, string>): Promise<EventList> => {
     const found: GoogleEvent[] = [];
     let page: string | undefined;
     for (let count = 0; count < MAX_PAGES; count += 1) {
-      const query = new URLSearchParams({
-        timeMin: iso(from),
-        timeMax: iso(to),
-        singleEvents: "true",
-        maxResults: String(PAGE_EVENTS),
-        fields: EVENT_FIELDS,
-        ...filter,
-        ...(page === undefined ? {} : { pageToken: page }),
-      });
       // Each page names the next one.
       // oxlint-disable-next-line no-await-in-loop
-      const answer = await call(all + "?" + String(query));
-      if (!succeeded(answer)) throw problem(answer);
-      const { items = [], nextPageToken, timeZone } = fieldsOf(answer.body);
-      if (!isFields(answer.body) || !Array.isArray(items) || !items.every((item) => isEvent(item)))
-        throw new CalendarError("unclear", "events_missing");
-      if (typeof timeZone !== "string") throw new CalendarError("unclear", "no_timezone");
-      found.push(...items);
-      if (typeof nextPageToken !== "string") return { events: found, timezone: timeZone };
-      page = nextPageToken;
+      const result = await readPage(range, PAGE_EVENTS, filter, page);
+      found.push(...result.events);
+      if (result.nextPageToken === null) return { events: found, timezone: result.timezone };
+      page = result.nextPageToken;
     }
     throw new CalendarError("unclear", "too_many_events");
   };
@@ -302,7 +322,12 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     cancel: async (eventId) => {
       await write(one(eventId), "DELETE", undefined, [404, 410]);
     },
-    changedSince: async (since, range) =>
-      (await search(range, { updatedMin: iso(since), showDeleted: "true" })).events,
+    changedSince: (since, range, pageToken) =>
+      readPage(
+        range,
+        WATCH_PAGE_EVENTS,
+        { showDeleted: "true", ...(since === null ? {} : { updatedMin: iso(since) }) },
+        pageToken ?? undefined,
+      ),
   };
 }

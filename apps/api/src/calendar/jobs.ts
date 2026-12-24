@@ -109,6 +109,23 @@ export function queueJob(env: ApiEnv, id: string, job: Job): D1PreparedStatement
   );
 }
 
+// Queues one Zoom-link update per distinct upcoming event, so lessons sharing a repeating event
+// share a single job.
+export function queueZoomJobs(env: ApiEnv): D1PreparedStatement {
+  const now = env.now();
+  return env.DB.prepare(
+    `INSERT INTO calendar_jobs (id,kind,lesson_id,series_id,payload,next_attempt,deadline,created_at)
+     SELECT lower(hex(randomblob(16))),'zoom',
+       (SELECT l.id FROM lessons l WHERE l.event_id=e.event_id
+          AND l.state IN ('holding','booked') AND l.ends_at>?1 ORDER BY l.starts_at LIMIT 1),
+       NULL,
+       json_object('kind','zoom','eventId',e.event_id),
+       ?1,?1+?2,?1
+     FROM (SELECT DISTINCT event_id FROM lessons
+       WHERE state IN ('holding','booked') AND ends_at>?1) e`,
+  ).bind(now, GIVE_UP_MS);
+}
+
 interface Row {
   lessonId: string | null;
   payload: string;

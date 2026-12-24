@@ -7,10 +7,10 @@ import {
   type Range,
   type Warning,
 } from "@bubblychinese/contracts";
-import { spanOf } from "./academyTime";
 import { openHours, possibleStarts } from "./availability";
 import { openCalendar } from "./calendar/connection";
-import { CalendarError, type Calendar, type GoogleEvent } from "./calendar/google";
+import { eventRange } from "./calendar/events";
+import type { Calendar } from "./calendar/google";
 import { eventOf, type Placed } from "./calendar/writes";
 import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
@@ -52,19 +52,6 @@ export function openFor(env: ApiEnv, academy: Academy, kind: LessonKind, range: 
   return from > to ? [] : openHours(rules, timezone, { from, to: to + lengthOf(kind) });
 }
 
-function timeOf({ start, end }: GoogleEvent, timezone: string): Range {
-  const moment = (times: GoogleEvent["start"]) => {
-    const { date, dateTime = "" } = times ?? {};
-    // A whole day begins at midnight.
-    const time =
-      date === undefined ? Date.parse(dateTime) : spanOf(date, "00:00", "24:00", timezone).from;
-    // An event that can't be read must not look like free time.
-    if (Number.isNaN(time)) throw new CalendarError("unclear", "bad_event_time");
-    return time;
-  };
-  return { from: moment(start), to: moment(end) };
-}
-
 // Google's busy times can't leave out the lessons that move, so its events are read instead.
 async function busyExcept(
   env: ApiEnv,
@@ -85,7 +72,7 @@ async function busyExcept(
       ({ id, status, transparency }) =>
         !own.has(id) && status !== "cancelled" && transparency !== "transparent",
     )
-    .map((event) => timeOf(event, timezone));
+    .map((event) => eventRange(event, timezone));
 }
 
 interface Taken {

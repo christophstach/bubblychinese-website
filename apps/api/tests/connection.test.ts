@@ -519,9 +519,11 @@ test("changes since a moment include deleted events", async () => {
   google.put(event("new"));
   await calendar.cancel("new");
   google.put(event("later", NOON + 2 * DAY));
-  expect(await calendar.changedSince(time, day())).toMatchObject([
-    { id: "new", status: "cancelled" },
-  ]);
+  expect(await calendar.changedSince(time, day())).toMatchObject({
+    events: [{ id: "new", status: "cancelled" }],
+    timezone: "UTC",
+    nextPageToken: null,
+  });
 });
 
 test("a request to Google ends after eight seconds", async () => {

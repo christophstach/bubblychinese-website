@@ -1,5 +1,5 @@
 // Free of test-runner code, so the browser tests can use it too.
-import { instantsOf } from "../src/academyTime";
+import { instantsOf, spanOf } from "../src/academyTime";
 import type { GoogleEvent } from "../src/calendar/google";
 
 export const CALENDAR_CLIENT = { id: "calendar-test-client", secret: "calendar-test-secret" };
@@ -43,9 +43,10 @@ const spread = (value: string) =>
       [y, m, d].join("-") + (h === undefined ? "T23:59:59Z" : "T" + [h, min, s].join(":")),
   );
 
-function instant(times: Times | undefined): number {
+function instant(times: Times | undefined, calendarZone = "UTC"): number {
   const { dateTime, date, timeZone = "UTC" } = times ?? {};
-  if (dateTime === undefined) return Date.parse((date ?? "") + "T00:00:00Z");
+  if (dateTime === undefined)
+    return date === undefined ? Number.NaN : spanOf(date, "00:00", "24:00", calendarZone).from;
   if (/(?:Z|[+-]\d\d:\d\d)$/u.test(dateTime)) return Date.parse(dateTime);
   return instantsOf(dateTime.slice(0, 10), dateTime.slice(11, 16), timeZone)[0] ?? Number.NaN;
 }
@@ -138,7 +139,7 @@ export class SimulatedCalendar {
   // Reported for the calendar inside an otherwise successful free/busy answer.
   busyError: string | null = null;
   // The calendar's own, in which whole days are meant.
-  readonly timeZone = "UTC";
+  timeZone = "UTC";
   // Events per page at most, whatever the request asks for.
   pageSize = 250;
 
@@ -349,7 +350,8 @@ export class SimulatedCalendar {
 
   private within(calendarId: string, from: number, to: number): Stored[] {
     return this.single(calendarId).filter(
-      ({ event }) => instant(event.end) > from && instant(event.start) < to,
+      ({ event }) =>
+        instant(event.end, this.timeZone) > from && instant(event.start, this.timeZone) < to,
     );
   }
 
@@ -385,8 +387,8 @@ export class SimulatedCalendar {
       const busy = this.within(id, from, to)
         .filter(({ event }) => event.status !== "cancelled" && event.transparency !== "transparent")
         .map(({ event }) => ({
-          start: new Date(Math.max(from, instant(event.start))).toISOString(),
-          end: new Date(Math.min(to, instant(event.end))).toISOString(),
+          start: new Date(Math.max(from, instant(event.start, this.timeZone))).toISOString(),
+          end: new Date(Math.min(to, instant(event.end, this.timeZone))).toISOString(),
         }));
       return [id, { busy }];
     });

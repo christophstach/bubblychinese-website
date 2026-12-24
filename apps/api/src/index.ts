@@ -6,6 +6,7 @@ import { authRoute } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
 import { CALENDAR_CALLBACK, finishConnection } from "./calendar/connection";
 import { runDueJobs } from "./calendar/jobs";
+import { watchCalendarIfDue } from "./calendar/watch";
 import { Failure } from "./failure";
 import { handler } from "./http";
 import { prepareRecoveries } from "./recovery";
@@ -75,6 +76,7 @@ export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<v
     ["recoveries", () => prepareRecoveries(env)],
     ["mail", () => (send ? deliverDue(env, send) : Promise.resolve())],
     ["cleanup", () => cleanUp(env)],
+    ["calendar watch", () => watchCalendarIfDue(env)],
     ["calendar jobs", () => runDueJobs(env)],
   ];
   for (const [name, step] of steps) {
