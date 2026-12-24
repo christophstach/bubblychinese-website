@@ -137,24 +137,19 @@ export function RestChangeForm(props: RestChangeFormProps) {
           reply.setProblem("We didn’t get an answer. Check the series lessons before you go on.");
         return;
       }
-      if (failure === "Validation") {
+      if (reply.chosen() !== about) return;
+      if (warnings) {
+        reply.setWarnings(warnings);
+        return;
+      }
+      reply.setWarnings([]);
+      if (failure !== "Conflict") {
         reply.setProblem(failureMessage(failure));
         return;
       }
-      if (warnings) {
-        if (reply.chosen() === about) reply.setWarnings(warnings);
-        return;
-      }
       const replan = await planner.reload();
-      if (left() || reply.chosen() !== about) return;
-      reply.setWarnings([]);
-      if (replan === "conflict") {
-        reply.setProblem(
-          "This series can’t be changed right now. Another change may still be open in Google Calendar, or a lesson has already started. Reload, wait a moment, or check Today.",
-        );
+      if (left() || reply.chosen() !== about || replan === "conflict" || replan === "failed")
         return;
-      }
-      if (replan === "failed") return;
       reply.setProblem(
         "The series changed in the meantime, so nothing was updated. Review the fresh preview below and try again.",
       );

@@ -1,4 +1,5 @@
 import type { AdminLesson, PlannedDate, RestPlan, SeriesDraft } from "@bubblychinese/contracts";
+import { go } from "@bubblychinese/portal-ui/navigation";
 import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -78,6 +79,19 @@ function rowAt(index: number): HTMLElement {
   )[index];
   if (!row) throw new Error(`Missing planned row at index ${index}`);
   return row;
+}
+
+function held() {
+  const settlers: ((response: Response) => void)[] = [];
+  const promise = new Promise<Response>((settle) => {
+    settlers.push(settle);
+  });
+  return {
+    promise,
+    resolve: (response: Response) => {
+      for (const settle of settlers) settle(response);
+    },
+  };
 }
 
 const planned = (
@@ -299,7 +313,90 @@ test("rest 409 without warnings re-plans, and 409 from rest/plan explains what b
   await screen.findByRole("list", { name: "Planned lessons" });
   type("Reason, for your records", "Student asked");
   await press("Change remaining lessons");
-  expect(await screen.findByRole("alert")).toHaveTextContent(/open in Google Calendar|started/iu);
+  await waitFor(() => {
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent(/open in Google Calendar|started/iu);
+});
+
+test("rest clears warnings immediately on 409 without warnings and handles 404/403 without re-plan", async () => {
+  const initialPlan: RestPlan = {
+    lessons: [{ id: "l-1", startsAt: TUE_1, originalAt: TUE_1, moved: false, becomes: TUE_2 }],
+    dates: [planned("2027-01-19", TUE_2, "free", { warnings: ["late"] })],
+  };
+  routes.set(REST_PLAN, json(initialPlan));
+  routes.set(REST, () => warn("late"));
+  showLesson(lesson({ seriesId: "ser-1" }));
+  await press("Change remaining lessons");
+  await screen.findByRole("list", { name: "Planned lessons" });
+  type("Reason, for your records", "Student asked");
+  await press("Change remaining lessons");
+  await screen.findByRole("group", { name: "Please check first" });
+
+  const pendingReplan = held();
+  routes.set(REST_PLAN, () => pendingReplan.promise);
+  routes.set(REST, status(409));
+  await press("Change anyway");
+  await waitFor(() => {
+    expect(screen.queryByRole("group", { name: "Please check first" })).toBeNull();
+  });
+  pendingReplan.resolve(Response.json(initialPlan));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/changed in the meantime/iu);
+
+  const callsBeforeNotFound = sentTo(REST_PLAN).length;
+  routes.set(REST, status(404));
+  await press("Change remaining lessons");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/something went wrong/iu);
+  expect(sentTo(REST_PLAN)).toHaveLength(callsBeforeNotFound);
+
+  routes.set(REST, status(403));
+  await press("Change remaining lessons");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login");
+  });
+  expect(sentTo(REST_PLAN)).toHaveLength(callsBeforeNotFound);
+});
+
+test("BookForStudent shows one student-mode notice when plan returns 409 and preserves skips", async () => {
+  let failPlan = false;
+  routes.set(PLAN, ({ body }) => {
+    if (failPlan) return new Response(null, { status: 409 });
+    const draft = readDraft(body);
+    const starts = draft.starts ?? [TUE_1, TUE_2, TUE_3];
+    return Response.json(
+      [
+        ["2027-01-12", TUE_1],
+        ["2027-01-19", TUE_2],
+        ["2027-01-26", TUE_3],
+      ].map(([day, time]) => {
+        const entryDay = typeof day === "string" ? day : "";
+        const entryTime = typeof time === "number" ? time : 0;
+        return starts.includes(entryTime)
+          ? planned(entryDay, entryTime)
+          : planned(entryDay, null, "skipped");
+      }),
+    );
+  });
+  routes.set(BOOK, () => {
+    failPlan = true;
+    return new Response(null, { status: 409 });
+  });
+  showBooking("s-lena");
+  await pick("Every week");
+  await screen.findByRole("list", { name: "Planned lessons" });
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 2 lessons" })).toBeEnabled();
+  });
+  await press("Book 2 lessons");
+  await waitFor(() => {
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent(/couldn’t check dates for this student/iu);
+  expect(alert).not.toHaveTextContent(/today|google calendar|review the marked dates/iu);
+  expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({ starts: [TUE_1, TUE_2] });
 });
 
 test("rest preview keeps button disabled when nothing would change", async () => {

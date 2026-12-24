@@ -31,6 +31,7 @@ import {
   untrack,
 } from "solid-js";
 import { createLeft, leaveIfEnded } from "./session";
+import { failureMessage } from "./messages";
 
 const DAY_MS = 86_400_000;
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5][05]$/u;
@@ -489,7 +490,7 @@ export function createSeriesPlanner<T = PlannedDate[]>(options: SeriesPlannerOpt
   );
   const canAddWeek = createMemo(() => {
     const rule = validRule();
-    if (!enabled() || !rule.ok || snapshot().status !== "ready") return false;
+    if (!enabled() || !rule.ok) return false;
     return rule.ruleDays.length < MAX_SERIES;
   });
 
@@ -678,6 +679,35 @@ function detailText(date: PlannedDate, mode: SeriesMode): string | undefined {
     return date.warnings.map((warning) => WARNING_LABELS[warning]).join(". ") + ".";
   return undefined;
 }
+
+function planFailureMessage(failure: FailureTag | undefined, mode: SeriesMode): string {
+  if (failure === "Validation")
+    return mode === "rest"
+      ? "Check the weekly rule and try again. None of the dates can be planned as entered."
+      : "Check the weekly rule and try again.";
+  if (failure === "Forbidden")
+    return mode === "member"
+      ? "You can’t book weekly lessons right now."
+      : "This student can’t be booked right now.";
+  if (failure === "NotFound") {
+    if (mode === "rest") return "This lesson couldn’t be found. Go back to All lessons and reload.";
+    if (mode === "admin") return "This student couldn’t be found. Go back to Students and reload.";
+    return "We couldn’t find your booking details. Reload and try again.";
+  }
+  if (failure === "Throttled") return failureMessage(failure);
+  return "We can’t show free times right now. Please try again in a little while.";
+}
+
+function planConflictMessage(mode: SeriesMode): string {
+  if (mode === "rest")
+    return "This series can’t be changed right now. Another change may still be open in Google Calendar, or a lesson has already started. Reload, wait a moment, or check Today.";
+  if (mode === "admin")
+    return "We couldn’t check dates for this student right now. Reload and try again, or check the student’s page.";
+  return "We couldn’t check those dates right now. Please try again in a little while.";
+}
+
+const isRetryablePlanFailure = (failure: FailureTag | undefined): boolean =>
+  failure !== "Validation" && failure !== "Forbidden" && failure !== "NotFound";
 
 function focusElement(elementId: string) {
   flush();
@@ -887,28 +917,27 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
         </Show>
 
         <Show when={planner().status() === "failed"}>
-          <Notice tone="waiting">
-            <p>We can’t show free times right now. Please try again in a little while.</p>
-            <button
-              id={id() + "-plan-retry"}
-              type="button"
-              class={buttonClasses({ variant: "secondary", size: "sm" })}
-              onClick={() => {
-                void planner().reload();
-                focusElement(id());
-              }}
-            >
-              Try again
-            </button>
+          <Notice tone={isRetryablePlanFailure(planner().failure()) ? "waiting" : "problem"}>
+            <p>{planFailureMessage(planner().failure(), planner().mode)}</p>
+            <Show when={isRetryablePlanFailure(planner().failure())}>
+              <button
+                id={id() + "-plan-retry"}
+                type="button"
+                class={buttonClasses({ variant: "secondary", size: "sm" })}
+                onClick={() => {
+                  void planner().reload();
+                  focusElement(id());
+                }}
+              >
+                Try again
+              </button>
+            </Show>
           </Notice>
         </Show>
 
         <Show when={planner().status() === "conflict"}>
           <Notice tone="problem">
-            <p>
-              This series can’t be changed right now. Another change may still be open in Google
-              Calendar, or a lesson has already started. Reload, wait a moment, or check Today.
-            </p>
+            <p>{planConflictMessage(planner().mode)}</p>
           </Notice>
         </Show>
 
@@ -918,18 +947,19 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
             aria-busy={planner().status() === "loading" ? "true" : undefined}
           >
             <ul class="bc-series__list" aria-label="Planned lessons">
-              <For each={planner().dates()}>
-                {(date) => {
-                  const badge = () => STATUS_BADGES[date.status];
-                  const detail = () => detailText(date, planner().mode);
+              <For each={planner().dates()} keyed={(date) => date.day}>
+                {(dateAccessor) => {
+                  const date = () => dateAccessor();
+                  const badge = () => STATUS_BADGES[date().status];
+                  const detail = () => detailText(date(), planner().mode);
                   const isOpen = () =>
-                    planner().openDay() === date.day || date.status === "clock-change";
+                    planner().openDay() === date().day || date().status === "clock-change";
                   return (
-                    <li id={id() + "-row-" + date.day} tabindex={-1} class="bc-series__row">
+                    <li id={id() + "-row-" + date().day} tabindex={-1} class="bc-series__row">
                       <div class="bc-series__row-head">
                         <div class="bc-series__when">
-                          <strong>{dayText(date.day)}</strong>
-                          <Show when={date.startsAt}>
+                          <strong>{dayText(date().day)}</strong>
+                          <Show when={date().startsAt}>
                             {(start) => (
                               <span class="bc-series__clock">
                                 {clockAt(start(), planner().timezone())}
@@ -948,10 +978,10 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
                         </div>
                         <div class="bc-series__badges">
                           <Badge tone={badge().tone}>{badge().label}</Badge>
-                          <Show when={date.outstanding && date.status !== "no-lesson"}>
+                          <Show when={date().outstanding && date().status !== "no-lesson"}>
                             <Badge tone="mango">Payment open</Badge>
                           </Show>
-                          <Show when={date.status === "free" && date.warnings.length > 0}>
+                          <Show when={date().status === "free" && date().warnings.length > 0}>
                             <Badge tone="mango">Needs confirmation</Badge>
                           </Show>
                         </div>
@@ -962,46 +992,50 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
                       </Show>
 
                       <div class="bc-portal-actions">
-                        <Show when={date.status === "skipped"}>
+                        <Show when={date().status === "skipped"}>
                           <button
-                            id={id() + "-include-" + date.day}
+                            id={id() + "-include-" + date().day}
                             type="button"
                             class={buttonClasses({ variant: "secondary", size: "sm" })}
-                            disabled={planner().status() === "loading" ? true : undefined}
+                            aria-disabled={planner().status() === "loading" ? "true" : undefined}
                             onClick={() => {
-                              planner().includeDay(date.day);
-                              focusElement(id() + "-row-" + date.day);
+                              planner().includeDay(date().day);
+                              focusElement(id() + "-row-" + date().day);
                             }}
                           >
                             Include
                           </button>
                         </Show>
-                        <Show when={date.status !== "skipped"}>
-                          <Show when={date.choices.length > 0 && date.status !== "clock-change"}>
+                        <Show when={date().status !== "skipped"}>
+                          <Show
+                            when={date().choices.length > 0 && date().status !== "clock-change"}
+                          >
                             <button
-                              id={id() + "-other-" + date.day}
+                              id={id() + "-other-" + date().day}
                               type="button"
                               class={buttonClasses({ variant: "secondary", size: "sm" })}
-                              disabled={planner().status() === "loading" ? true : undefined}
-                              aria-expanded={planner().openDay() === date.day ? "true" : "false"}
+                              aria-disabled={planner().status() === "loading" ? "true" : undefined}
+                              aria-expanded={planner().openDay() === date().day ? "true" : "false"}
                               onClick={() => {
+                                if (planner().status() === "loading") return;
                                 const next =
-                                  planner().openDay() === date.day ? undefined : date.day;
+                                  planner().openDay() === date().day ? undefined : date().day;
                                 planner().setOpenDay(next);
-                                if (next !== undefined) focusElement(id() + "-choices-" + date.day);
+                                if (next !== undefined)
+                                  focusElement(id() + "-choices-" + date().day);
                               }}
                             >
                               Other time
                             </button>
                           </Show>
                           <button
-                            id={id() + "-skip-" + date.day}
+                            id={id() + "-skip-" + date().day}
                             type="button"
                             class="bc-text-button"
-                            disabled={planner().status() === "loading" ? true : undefined}
+                            aria-disabled={planner().status() === "loading" ? "true" : undefined}
                             onClick={() => {
-                              planner().skipDay(date.day);
-                              focusElement(id() + "-include-" + date.day);
+                              planner().skipDay(date().day);
+                              focusElement(id() + "-row-" + date().day);
                             }}
                           >
                             Skip
@@ -1009,27 +1043,27 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
                         </Show>
                       </div>
 
-                      <Show when={isOpen() && date.choices.length > 0}>
+                      <Show when={isOpen() && date().choices.length > 0}>
                         <fieldset
-                          id={id() + "-choices-" + date.day}
+                          id={id() + "-choices-" + date().day}
                           tabindex={-1}
                           class="bc-series__choices"
                         >
                           <legend class="bc-field__label">
-                            Other times on {dayText(date.day)}
+                            Other times on {dayText(date().day)}
                           </legend>
                           <div class="bc-picker__times">
-                            <For each={date.choices}>
+                            <For each={date().choices}>
                               {(choice) => (
                                 <label class="bc-picker__option">
                                   <input
                                     id={id() + "-choice-" + choice}
                                     type="radio"
-                                    name={id() + "-choice-" + date.day}
+                                    name={id() + "-choice-" + date().day}
                                     aria-label={clockAt(choice, planner().timezone())}
                                     onChange={() => {
-                                      planner().chooseTime(date.day, choice);
-                                      focusElement(id() + "-row-" + date.day);
+                                      planner().chooseTime(date().day, choice);
+                                      focusElement(id() + "-row-" + date().day);
                                     }}
                                   />
                                   <span aria-hidden="true">
@@ -1039,14 +1073,14 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
                               )}
                             </For>
                           </div>
-                          <Show when={date.status !== "clock-change"}>
+                          <Show when={date().status !== "clock-change"}>
                             <button
-                              id={id() + "-choices-close-" + date.day}
+                              id={id() + "-choices-close-" + date().day}
                               type="button"
                               class="bc-text-button"
                               onClick={() => {
                                 planner().setOpenDay(undefined);
-                                focusElement(id() + "-other-" + date.day);
+                                focusElement(id() + "-other-" + date().day);
                               }}
                             >
                               Keep current time
@@ -1065,6 +1099,7 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
                 type="button"
                 class={buttonClasses({ variant: "secondary", size: "sm" })}
                 disabled={!planner().canAddWeek() ? true : undefined}
+                aria-disabled={planner().status() === "loading" ? "true" : undefined}
                 onClick={() => {
                   planner().addWeek(
                     (value) => {

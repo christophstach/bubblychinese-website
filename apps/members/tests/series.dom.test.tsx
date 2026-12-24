@@ -234,6 +234,19 @@ const violations = async (container: Element) => {
   return found.map(({ id }) => id);
 };
 
+function held() {
+  const settlers: ((response: Response) => void)[] = [];
+  const promise = new Promise<Response>((settle) => {
+    settlers.push(settle);
+  });
+  return {
+    promise,
+    resolve: (response: Response) => {
+      for (const settle of settlers) settle(response);
+    },
+  };
+}
+
 async function openWeekly() {
   const view = render(() => (
     <main id="main-content" tabindex={-1}>
@@ -524,7 +537,9 @@ test("Include brings back a skipped date and Add a week works in By end date mod
   });
   await press("Include");
   await waitFor(() => {
-    expect(within(rowAt(2)).getByRole("button", { name: "Skip" })).toBeEnabled();
+    expect(within(rowAt(2)).getByRole("button", { name: "Skip" })).not.toHaveAttribute(
+      "aria-disabled",
+    );
   });
   expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeDisabled();
   expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
@@ -542,4 +557,113 @@ test("Include brings back a skipped date and Add a week works in By end date mod
     weekly: { end: { lastDay: "2027-02-09" } },
     starts: [TUE_1, TUE_2, TUE_3, TUE_4, TUE_5],
   });
+});
+
+test("editing the rule during TemporaryFailure lookup aborts stale submission", async () => {
+  routes.set(BOOK, status(503));
+  await openWeekly();
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
+  });
+  await press("Book 3 lessons");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/press the button again/iu);
+
+  const pendingLessons = held();
+  routes.set(LESSONS, () => pendingLessons.promise);
+  routes.set(BOOK, status(500));
+  type("First day", "2027-01-19");
+  await screen.findByRole("list", { name: "Planned lessons" });
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
+  });
+
+  // Trigger a lookup for the lost booking, then edit the rule while it is in flight.
+  await press("Book 3 lessons");
+  type("Time", "11:00");
+  pendingLessons.resolve(Response.json([]));
+  expect(await screen.findByRole("alert")).toHaveTextContent(/changed your choice/iu);
+  expect(sentTo(BOOK)).toHaveLength(1);
+});
+
+test("focus stays off document.body when pressing Skip and during reload", async () => {
+  await openWeekly();
+  const pendingPlan = held();
+  routes.set(PLAN, () => pendingPlan.promise);
+  const skip = within(rowAt(2)).getByRole("button", { name: "Skip" });
+  skip.focus();
+  fireEvent.click(skip);
+  flush();
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement).toBe(rowAt(2));
+  pendingPlan.resolve(
+    Response.json([
+      planned("2027-01-12", TUE_1),
+      planned("2027-01-19", TUE_2),
+      planned("2027-01-26", null, "skipped"),
+      planned("2027-02-02", TUE_4),
+    ]),
+  );
+  await waitFor(() => {
+    expect(within(rowAt(2)).getByRole("button", { name: "Include" })).not.toHaveAttribute(
+      "aria-disabled",
+    );
+  });
+  expect(document.activeElement).not.toBe(document.body);
+  expect(document.activeElement).toBe(rowAt(2));
+});
+
+test.each([
+  { code: 400, expected: /Check the weekly rule/iu },
+  { code: 403, expected: /can’t book weekly lessons right now/iu },
+  { code: 404, expected: /couldn’t find your booking details/iu },
+  { code: 409, expected: /couldn’t check those dates right now/iu },
+])("member plan failure $code shows mode-appropriate copy", async ({ code, expected }) => {
+  routes.set(PLAN, status(code));
+  render(() => (
+    <main id="main-content" tabindex={-1}>
+      <BookLesson />
+    </main>
+  ));
+  fireEvent.click(await screen.findByRole("radio", { name: "Every week" }));
+  flush();
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(expected);
+  expect(alert).not.toHaveTextContent(/google|calendar|today|student/iu);
+});
+
+test("member submit failures show mode-appropriate single notices", async () => {
+  routes.set(PLAN, ({ body }) => Response.json(defaultPlan(readDraft(body))));
+  const { unmount } = await openWeekly();
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
+  });
+  routes.set(BOOK, status(409));
+  routes.set(PLAN, status(409));
+  await press("Book 3 lessons");
+  await waitFor(() => {
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+  const conflict = screen.getByRole("alert");
+  expect(conflict).toHaveTextContent(/couldn’t check those dates right now/iu);
+  expect(conflict).not.toHaveTextContent(/google|calendar|today|review the marked dates/iu);
+  unmount();
+
+  routes.set(PLAN, ({ body }) => Response.json(defaultPlan(readDraft(body))));
+  await openWeekly();
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
+  });
+  routes.set(BOOK, status(404));
+  const planCalls = sentTo(PLAN).length;
+  await press("Book 3 lessons");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/something went wrong/iu);
+  expect(sentTo(PLAN)).toHaveLength(planCalls);
 });

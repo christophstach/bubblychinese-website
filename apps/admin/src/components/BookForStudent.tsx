@@ -356,7 +356,8 @@ function BookingForm(props: BookingFormProps) {
       return;
     }
     const planState = await planner.reload();
-    if (left() || reply.chosen() !== about || planState === "failed") return;
+    if (left() || reply.chosen() !== about || planState === "failed" || planState === "conflict")
+      return;
     reply.setProblem(
       "One of the chosen times can’t be booked. Review the marked dates below and try again.",
     );

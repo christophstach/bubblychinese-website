@@ -53,6 +53,8 @@ import { loadTimes } from "./session";
 const NO_LESSON =
   "You have no lesson left for that day. Choose a day your package covers, or get a new package.";
 const PAY_LATER = "This lesson isn’t part of a package. Ines will arrange the payment with you.";
+const CHANGED =
+  "You changed your choice in the meantime, so nothing was booked. Press the button again.";
 
 const covers = ({ startsOn, lastDay, available }: LessonPackage, day: string) =>
   available > 0 && startsOn <= day && day <= lastDay;
@@ -136,7 +138,14 @@ function SeriesBookingForm(props: {
       const booking = { timezone: props.timezone, weekly, starts };
       const details = JSON.stringify(booking);
       const about = planner.draftKey();
-      if (lost && lost.details !== details && (await lookUp(lost.starts)) !== "absent") return;
+      if (lost && lost.details !== details) {
+        if ((await lookUp(lost.starts)) !== "absent") return;
+        if (left()) return;
+        if (planner.draftKey() !== about) {
+          setProblem(CHANGED);
+          return;
+        }
+      }
       const result = await portalClient.bookLessons(booking, retry.keyFor(booking));
       if (left()) return;
       if (result.ok) {
@@ -149,19 +158,32 @@ function SeriesBookingForm(props: {
         lost = { details, starts };
         if ((await lookUp(starts)) === "absent")
           setProblem(
-            "These lessons aren’t booked so far. Press the button again. They can’t be booked twice.",
+            planner.draftKey() !== about
+              ? "These lessons aren’t booked so far."
+              : "These lessons aren’t booked so far. Press the button again. They can’t be booked twice.",
           );
-        return;
-      }
-      if (failure === "Throttled") {
-        setProblem(failureMessage(failure));
         return;
       }
       lost = undefined;
       setUnsure(undefined);
+      if (planner.draftKey() !== about) return;
+      if (failure === "Throttled" || failure === "Forbidden" || failure === "NotFound") {
+        setProblem(failureMessage(failure));
+        return;
+      }
       const [planState] = await Promise.all([planner.reload(), props.reloadPackages()]);
       flush();
-      if (left() || planner.draftKey() !== about || planState === "failed") return;
+      if (
+        left() ||
+        planner.draftKey() !== about ||
+        planState === "failed" ||
+        planState === "conflict"
+      )
+        return;
+      if (failure === "Validation" && !planner.hasBlocked()) {
+        setProblem(failureMessage(failure));
+        return;
+      }
       setProblem(
         "One of the chosen times is no longer available, or your lessons changed. Review the marked dates below and try again.",
       );
