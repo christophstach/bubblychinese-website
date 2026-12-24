@@ -5,6 +5,7 @@ import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { build } from "vite";
+import { CALENDAR_CLIENT, SimulatedCalendar } from "../../apps/api/tests/calendarGoogle";
 import { tokensFor } from "../../apps/api/tests/googleAnswers";
 import { migrate } from "../../apps/api/tests/migrate";
 
@@ -139,6 +140,7 @@ export async function startAcademy() {
   scripts ??= loadScripts();
   const script = await scripts;
   const contacted: string[] = [];
+  const calendar = new SimulatedCalendar();
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       workers: [
@@ -160,22 +162,39 @@ export async function startAcademy() {
           name: "api",
           script: script.api,
           d1Databases: ["DB"],
-          outboundService: async (request: { url: string; text: () => Promise<string> }) => {
+          outboundService: async (request: {
+            url: string;
+            method: string;
+            headers: { get: (name: string) => string | null };
+            text: () => Promise<string>;
+          }) => {
             contacted.push(request.url);
+            const body = await request.text();
+            const answered = calendar.answer({
+              method: request.method,
+              url: request.url,
+              authorization: request.headers.get("authorization"),
+              body,
+            });
+            if (answered) return answered;
             return request.url === "https://oauth2.googleapis.com/token"
-              ? tokensFor(await request.text())
+              ? tokensFor(body)
               : new Response(null, { status: 502 });
           },
           bindings: {
             STAGE: "test",
             ORIGINS,
             ADMIN_EMAIL: "ines@example.test",
+            MAIL_REDIRECT: "redirect@example.test",
             MEMBERS_AUTH_SECRET: secret("members"),
             ADMIN_AUTH_SECRET: secret("admin"),
             MAIL_SECRET: secret("mail"),
             PASSWORD_PEPPER: secret("pepper"),
             GOOGLE_CLIENT_ID: "google-test-client",
             GOOGLE_CLIENT_SECRET: secret("google"),
+            CALENDAR_CLIENT_ID: CALENDAR_CLIENT.id,
+            CALENDAR_CLIENT_SECRET: CALENDAR_CLIENT.secret,
+            CALENDAR_SECRET: secret("calendar"),
           },
         },
       ],
@@ -184,6 +203,11 @@ export async function startAcademy() {
   // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
   const db: D1Database = await mf.getD1Database("DB", "api");
   await migrate(db);
+  const apiWorker = await mf.getWorker("api");
+  const runSchedule = async () => {
+    const result = await apiWorker.scheduled({ cron: "* * * * *" });
+    if (result.outcome !== "ok") throw new Error(`Schedule failed: ${result.outcome}`);
+  };
   const servers = SITES.map((site) =>
     createServer((request, response) => {
       answer(mf, site, request, response).catch((error: unknown) => {
@@ -195,6 +219,8 @@ export async function startAcademy() {
   return {
     db,
     contacted,
+    calendar,
+    runSchedule,
     stop: async () => {
       await Promise.all(
         servers.map(

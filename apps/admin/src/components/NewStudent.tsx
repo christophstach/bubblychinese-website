@@ -31,10 +31,12 @@ export function NewStudent() {
     });
   };
   return (
-    <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields bc-portal-form">
+    <form method="post" novalidate onSubmit={submit} class="bc-portal-card bc-portal-form">
       <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
-      <TextField name="name" label="Name" autocomplete="off" />
-      <TextField name="email" label="Email" type="email" autocomplete="off" />
+      <div class="bc-field-row">
+        <TextField name="name" label="Name" autocomplete="off" />
+        <TextField name="email" label="Email" type="email" autocomplete="off" />
+      </div>
       <SubmitButton busy={busy() && "Adding…"}>Add student</SubmitButton>
       <p class="bc-field__hint">This sends nothing. You create the invitation link next.</p>
     </form>

@@ -400,6 +400,7 @@
 
   .bc-field__input {
     width: 100%;
+    min-width: 0;
     min-height: 3rem;
     padding-inline: var(--space-4);
     border: 1px solid #a37f5c;
@@ -452,13 +453,33 @@
     color: var(--color-matcha-ink);
   }
 
+  .bc-notice--waiting {
+    background-color: var(--color-mango-soft);
+    color: var(--color-mango-ink);
+  }
+
   .bc-choice {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
     gap: var(--space-3);
     min-width: 0;
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  /* Two or three words stay beside each other on a phone too. */
+  .bc-choice--short {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  }
+
+  .bc-choice--short .bc-choice__option {
+    gap: var(--space-2);
+    padding-inline: var(--space-3);
+  }
+
+  .bc-choice > .bc-field__error {
+    grid-column: 1 / -1;
   }
 
   .bc-choice legend {
@@ -477,10 +498,16 @@
     background-color: var(--color-surface);
     font-weight: 600;
     cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-choice__option:hover {
+    background-color: var(--color-mango-tint);
   }
 
   .bc-choice__option:has(input:checked) {
     border-color: var(--color-coral-dark);
+    background-color: var(--color-mango-soft);
     box-shadow: inset 0 0 0 1px var(--color-coral-dark);
   }
 
@@ -497,5 +524,377 @@
     color: var(--color-ink-secondary);
     font-size: var(--text-sm);
     font-weight: 400;
+  }
+
+  /* ==========================================================================
+     Time Picker (.bc-picker)
+     ========================================================================== */
+  .bc-picker {
+    container-type: inline-size;
+    display: grid;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .bc-picker__board {
+    display: grid;
+    gap: var(--space-6);
+    min-width: 0;
+  }
+
+  .bc-picker__hint {
+    display: none;
+  }
+
+  /* The month beside its times */
+  @container (min-width: 36rem) {
+    .bc-picker__board {
+      grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+      grid-template-rows: auto auto 1fr;
+      column-gap: var(--space-8);
+    }
+
+    .bc-picker__board > .bc-picker__group:first-child {
+      grid-row: 1 / span 3;
+    }
+
+    .bc-picker__hint {
+      display: block;
+      padding: var(--space-5);
+      border: 1px dashed var(--color-border-strong);
+      border-radius: var(--radius-lg);
+      color: var(--color-ink-secondary);
+    }
+  }
+
+  .bc-picker__group {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    justify-items: start;
+    min-width: 0;
+  }
+
+  .bc-picker__group legend {
+    margin-bottom: var(--space-2);
+    padding: 0;
+  }
+
+  .bc-picker__note {
+    display: block;
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-picker__month {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    font-weight: 600;
+  }
+
+  .bc-picker__turn {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-surface);
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-picker__turn:hover {
+    background-color: var(--color-mango-tint);
+  }
+
+  .bc-picker__turn[aria-disabled="true"] {
+    background-color: transparent;
+    cursor: default;
+    opacity: 0.45;
+  }
+
+  .bc-picker__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+    width: 100%;
+    text-align: center;
+  }
+
+  .bc-picker__weekday {
+    color: var(--color-ink-secondary);
+    font-size: var(--text-xs);
+    font-weight: 700;
+  }
+
+  .bc-picker__none {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    color: var(--color-ink-muted);
+  }
+
+  .bc-picker__times {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(4.25rem, 1fr));
+    gap: var(--space-2);
+    width: 100%;
+  }
+
+  /* The radio covers its box, so the whole box can be pressed. */
+  .bc-picker__option {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    padding-inline: var(--space-1);
+    border: 1px solid #a37f5c;
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+    font-weight: 600;
+    text-align: center;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-picker__option:hover {
+    background-color: var(--color-mango-tint);
+  }
+
+  .bc-picker__option:has(input:checked) {
+    border-color: var(--color-coral-dark);
+    background-color: var(--color-mango-soft);
+    box-shadow: inset 0 0 0 1px var(--color-coral-dark);
+  }
+
+  .bc-picker__option:has(input:focus-visible) {
+    outline: 2px solid var(--color-coral-dark);
+    outline-offset: 2px;
+  }
+
+  .bc-picker__option input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  /* A form that books, moves or cancels a lesson */
+  .bc-booking {
+    display: grid;
+    gap: var(--space-6);
+    width: 100%;
+    max-width: 34rem;
+  }
+
+  .bc-booking:has(.bc-picker) {
+    max-width: 52rem;
+  }
+
+  .bc-checkout .bc-booking {
+    max-width: none;
+  }
+
+  fieldset.bc-booking {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .bc-booking :is(h2, h3, h4) {
+    font-size: 1.25rem;
+    line-height: var(--leading-snug);
+  }
+
+  .bc-booking__chosen {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-4);
+    border-radius: 0.75rem;
+    background-color: var(--color-cream-muted);
+  }
+
+  /* A form that opens inside a card */
+  .bc-inset {
+    max-width: none;
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-inset:has(.bc-picker) {
+    max-width: none;
+  }
+
+  @media (min-width: 640px) {
+    .bc-inset {
+      padding: var(--space-6);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-xl);
+      background-color: var(--color-cream);
+    }
+  }
+
+  .bc-inset .bc-booking {
+    max-width: none;
+  }
+
+  /* What to choose, and beside it what was chosen with its buttons. They stack in a narrow card. */
+  .bc-move {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--space-6) var(--space-8);
+    min-width: 0;
+  }
+
+  .bc-move__main {
+    flex: 3 1 min(100%, 36rem);
+    min-width: 0;
+  }
+
+  .bc-move__main,
+  .bc-move__side {
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  .bc-move__side {
+    flex: 1 1 15rem;
+    min-width: 0;
+  }
+
+  /* A form with its summary beside it, which stays in view while the form is filled in */
+  .bc-checkout {
+    display: grid;
+    align-items: start;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .bc-checkout__main,
+  .bc-checkout__side {
+    display: grid;
+    gap: var(--space-6);
+    min-width: 0;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .bc-checkout__side {
+    gap: var(--space-5);
+  }
+
+  /* Around a box that already has its own colour */
+  .bc-checkout__side--plain {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  .bc-checkout__side--plain > .bc-link-box {
+    border-radius: var(--radius-2xl);
+  }
+
+  .bc-checkout__side > h2 {
+    font-size: 1.25rem;
+    line-height: var(--leading-snug);
+  }
+
+  @media (min-width: 640px) {
+    .bc-checkout__main,
+    .bc-checkout__side:not(.bc-checkout__side--plain) {
+      padding: var(--space-7);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .bc-checkout {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      gap: var(--space-6);
+    }
+
+    .bc-checkout__side {
+      position: sticky;
+      top: 6rem;
+    }
+  }
+
+  /* While a new time is chosen, it gets the whole width. */
+  .bc-checkout:has(.bc-move) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Short fields beside each other where there is room */
+  .bc-field-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    align-items: start;
+    gap: var(--space-5);
+  }
+
+  .bc-field-row--short {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+
+  .bc-lessons__paused {
+    display: grid;
+    gap: var(--space-3);
+    justify-items: start;
+    max-width: 30rem;
+  }
+
+  /* A button or link that looks like a link and is as easy to press as a button. */
+  .bc-text-button {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: var(--space-1);
+    min-height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-caramel-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+    cursor: pointer;
+  }
+
+  .bc-text-button:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .bc-text-area {
+    min-height: 7rem;
+    padding-block: var(--space-3);
+    line-height: var(--leading-normal, 1.5);
+    resize: vertical;
+  }
+
+  .bc-link-box {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border-radius: 0.75rem;
+    background-color: var(--color-mango-soft);
+  }
+
+  /* Long email addresses */
+  .bc-link-box .bc-field__label {
+    overflow-wrap: anywhere;
+  }
+
+  .bc-link-box > output:empty {
+    display: none;
   }
 }

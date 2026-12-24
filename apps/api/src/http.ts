@@ -8,19 +8,47 @@ import {
   createContact,
   createStudent,
   listStudents,
+  memberId,
   memberProfile,
   readStudent,
   requireAdmin,
   searchContacts,
 } from "./directory";
+import {
+  adminLesson,
+  adminTimes,
+  bookForStudent,
+  lessonsBetween,
+  planForStudent,
+  today,
+} from "./adminLessons";
+import { markLesson, settleLesson } from "./attendance";
 import { exchange } from "./attempts";
-import { Failure } from "./failure";
+import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
+import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
+import {
+  bookVisit,
+  cancelVisit,
+  moveVisit,
+  readIntroductions,
+  readVisit,
+  setIntroduction,
+  visitMoveTimes,
+  visitTerms,
+  visitTimes,
+} from "./guests";
 import { invitationHistory, issue, revoke } from "./invitations";
+import { cancelLesson, moveLesson } from "./lessonChanges";
+import { bookLessons, myLessons, myTerms, myTimes, planLessons } from "./lessons";
 import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
-import { addPackage, changePackage, myPackages, studentPackages } from "./packages";
+import { addPackage, changePackage, lessonsBeyond, myPackages, studentPackages } from "./packages";
 import { createResetLink } from "./recovery";
+import { deleteStudent } from "./removal";
 import { report } from "./report";
+import { resolveAttention } from "./resolutions";
+import { readRules, saveRules } from "./rules";
+import { changeRest, planRest } from "./seriesChanges";
 import { principal } from "./session";
 import { readSettings, saveSettings } from "./settings";
 
@@ -42,6 +70,8 @@ const attempt = <A>(operation: (caller: CallerInfo) => Promise<A>) =>
         try: () => operation(caller),
         catch: (error) => {
           const requestId = crypto.randomUUID();
+          if (error instanceof Unconfirmed)
+            return { _tag: "Conflict" as const, requestId, warnings: error.warnings };
           if (error instanceof Failure) return { _tag: error.tag, requestId };
           report(new URL(caller.request.url).pathname, error, requestId);
           return { _tag: "TemporaryFailure" as const, requestId };
@@ -83,6 +113,9 @@ const directory = HttpApiBuilder.group(AcademyApi, "directory", (handlers) =>
     .handle("student", ({ params }) => signedIn((env, me) => readStudent(env.DB, me, params.id)))
     .handle("changeStudent", ({ params, payload, headers }) =>
       signedIn((env, me) => changeStudent(env, me, params.id, payload, headers["idempotency-key"])),
+    )
+    .handle("deleteStudent", ({ params, headers }) =>
+      signedIn((env, me) => deleteStudent(env, me, params.id, headers["idempotency-key"])),
     ),
 );
 
@@ -114,6 +147,39 @@ const guest = HttpApiBuilder.group(AcademyApi, "guest", (handlers) =>
   ),
 );
 
+const guestLessons = HttpApiBuilder.group(AcademyApi, "guestLessons", (handlers) =>
+  handlers
+    .handle("guestTerms", () => attempt(({ request, env }) => visitTerms(request, env)))
+    .handle("guestTimes", ({ query }) =>
+      attempt(({ request, env }) => visitTimes(request, env, query)),
+    )
+    .handle("bookVisit", ({ payload, headers }) =>
+      attempt(({ request, env }) => bookVisit(request, env, payload, headers["idempotency-key"])),
+    )
+    .handle("guestBooking", ({ payload }) =>
+      attempt(({ request, env }) => readVisit(request, env, payload.token)),
+    )
+    .handle("guestMoveTimes", ({ payload }) =>
+      attempt(({ request, env }) => visitMoveTimes(request, env, payload.token, payload)),
+    )
+    .handle("moveVisit", ({ payload, headers }) =>
+      attempt(({ request, env }) => moveVisit(request, env, payload, headers["idempotency-key"])),
+    )
+    .handle("cancelVisit", ({ payload, headers }) =>
+      attempt(({ request, env }) => cancelVisit(request, env, payload, headers["idempotency-key"])),
+    ),
+);
+
+const introductions = HttpApiBuilder.group(AcademyApi, "introductions", (handlers) =>
+  handlers
+    .handle("introductions", ({ payload }) =>
+      signedIn((env, me) => readIntroductions(env, me, payload.email)),
+    )
+    .handle("setIntroduction", ({ payload, headers }) =>
+      signedIn((env, me) => setIntroduction(env, me, payload, headers["idempotency-key"])),
+    ),
+);
+
 const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
   handlers
     .handle("orders", () => signedIn((env, me) => listOrders(env, me)))
@@ -134,6 +200,9 @@ const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
     .handle("changePackage", ({ params, payload, headers }) =>
       signedIn((env, me) => changePackage(env, me, params.id, payload, headers["idempotency-key"])),
     )
+    .handle("lessonsBeyond", ({ params, query }) =>
+      signedIn((env, me) => lessonsBeyond(env, me, params.id, query.lastDay)),
+    )
     .handle("settings", () =>
       signedIn((env, me) => {
         requireAdmin(me);
@@ -143,11 +212,150 @@ const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
     .handle("saveSettings", ({ payload }) => signedIn((env, me) => saveSettings(env, me, payload))),
 );
 
+const rules = HttpApiBuilder.group(AcademyApi, "rules", (handlers) =>
+  handlers
+    .handle("hours", () =>
+      signedIn((env, me) => {
+        requireAdmin(me);
+        return readRules(env);
+      }),
+    )
+    .handle("saveHours", ({ payload }) => signedIn((env, me) => saveRules(env, me, payload))),
+);
+
+const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
+  handlers
+    .handle("calendar", () => signedIn((env, me) => calendarStatus(env, me)))
+    .handle("connectCalendar", () =>
+      attempt((caller) => {
+        // Only Ines's portal has a calendar.
+        if (portalOf(caller) !== "admin") throw new Failure("Forbidden");
+        return startConnection(caller.request, caller.env);
+      }),
+    )
+    .handle("chooseCalendar", ({ payload }) =>
+      signedIn((env, me) => chooseCalendar(env, me, payload.calendarId)),
+    ),
+);
+
+const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
+  handlers
+    .handle("myLessons", () => signedIn((env, me) => myLessons(env, me)))
+    .handle("myTerms", () => signedIn((env, me) => myTerms(env, me)))
+    .handle("times", ({ query }) => signedIn((env, me) => myTimes(env, me, query)))
+    .handle("bookLessons", ({ payload, headers }) =>
+      signedIn((env, me) =>
+        bookLessons(env, me, memberId(me), payload, headers["idempotency-key"]),
+      ),
+    )
+    .handle("planLessons", ({ payload }) => signedIn((env, me) => planLessons(env, me, payload)))
+    .handle("moveLesson", ({ params, payload, headers }) =>
+      signedIn((env, me) =>
+        moveLesson(
+          env,
+          { kind: "member", me },
+          params.id,
+          payload.startsAt,
+          headers["idempotency-key"],
+        ),
+      ),
+    )
+    .handle("cancelLesson", ({ params, payload, headers }) =>
+      signedIn((env, me) =>
+        cancelLesson(
+          env,
+          { kind: "member", me, acceptLate: payload.acceptLate },
+          params.id,
+          headers["idempotency-key"],
+        ),
+      ),
+    ),
+);
+
+const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers) =>
+  handlers
+    .handle("today", () => signedIn((env, me) => today(env, me)))
+    .handle("lessons", ({ query }) => signedIn((env, me) => lessonsBetween(env, me, query)))
+    .handle("lesson", ({ params }) => signedIn((env, me) => adminLesson(env, me, params.id)))
+    .handle("timesForAdmin", ({ query }) => signedIn((env, me) => adminTimes(env, me, query)))
+    .handle("bookForStudent", ({ params, payload, headers }) =>
+      signedIn((env, me) =>
+        bookForStudent(env, me, params.id, payload, headers["idempotency-key"]),
+      ),
+    )
+    .handle("planForStudent", ({ params, payload }) =>
+      signedIn((env, me) => planForStudent(env, me, params.id, payload)),
+    )
+    .handle("planRest", ({ params, payload }) =>
+      signedIn((env, me) => planRest(env, me, params.id, payload)),
+    )
+    .handle("changeRest", ({ params, payload, headers }) =>
+      signedIn((env, me) => changeRest(env, me, params.id, payload, headers["idempotency-key"])),
+    )
+    .handle("moveForStudent", ({ params, payload, headers }) =>
+      signedIn(async (env, me) => {
+        const { startsAt, ...rest } = payload;
+        const by = { kind: "admin", me, ...rest } as const;
+        await moveLesson(env, by, params.id, startsAt, headers["idempotency-key"]);
+        return adminLesson(env, me, params.id);
+      }),
+    )
+    .handle("cancelForStudent", ({ params, payload, headers }) =>
+      signedIn(async (env, me) => {
+        const by = { kind: "admin", me, ...payload } as const;
+        await cancelLesson(env, by, params.id, headers["idempotency-key"]);
+        return adminLesson(env, me, params.id);
+      }),
+    )
+    .handle("markLesson", ({ params, payload, headers }) =>
+      signedIn(async (env, me) => {
+        await markLesson(env, me, params.id, payload.outcome, headers["idempotency-key"]);
+        return adminLesson(env, me, params.id);
+      }),
+    )
+    .handle("settleLesson", ({ params, payload, headers }) =>
+      signedIn(async (env, me) => {
+        await settleLesson(env, me, params.id, payload, headers["idempotency-key"]);
+        return adminLesson(env, me, params.id);
+      }),
+    )
+    .handle("resolveAttention", ({ params, payload, headers }) =>
+      signedIn((env, me) =>
+        resolveAttention(env, me, params.id, payload, headers["idempotency-key"]),
+      ),
+    ),
+);
+
 const routes = HttpApiBuilder.layer(AcademyApi).pipe(
-  Layer.provide([identity, directory, invitations, guest, orders]),
+  Layer.provide([
+    identity,
+    directory,
+    invitations,
+    guest,
+    orders,
+    rules,
+    calendar,
+    lessons,
+    adminLessons,
+    guestLessons,
+    introductions,
+  ]),
   Layer.provide(HttpServer.layerServices),
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
+
+// The library builds the routes with the first request. This one matches none of them.
+export async function warmUpRoutes(): Promise<void> {
+  const nobody: CallerInfo = {
+    request: new Request("https://start.invalid/"),
+    // Never read, because no operation runs.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    env: {} as ApiEnv,
+    site: "public",
+    cookies: [],
+  };
+  await effectHandler(nobody.request, Context.make(Caller, nobody));
+}
 
 export async function handler(request: Request, env: ApiEnv, site: Site): Promise<Response> {
   const cookies: string[] = [];

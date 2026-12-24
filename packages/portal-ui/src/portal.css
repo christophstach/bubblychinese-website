@@ -15,9 +15,21 @@
 
   .bc-container {
     width: 100%;
-    max-width: 60rem;
+    max-width: var(--container-wide);
     margin-inline: auto;
     padding-inline: var(--space-5);
+  }
+
+  @media (min-width: 640px) {
+    .bc-container {
+      padding-inline: var(--space-6);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .bc-container {
+      padding-inline: var(--space-8);
+    }
   }
 
   .bc-font-cjk {
@@ -35,7 +47,7 @@
 
   .bc-skip-link {
     position: fixed;
-    z-index: 10;
+    z-index: 50;
     top: var(--space-3);
     left: var(--space-3);
     padding: var(--space-3) var(--space-4);
@@ -50,16 +62,40 @@
     transform: none;
   }
 
+  /* The website's own brand and header, so all three sites look alike */
   .bc-portal-brand {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: 0.625rem;
+    min-width: 0;
     min-height: 2.75rem;
+    padding-right: var(--space-2);
+    border-radius: var(--radius-pill);
+    font-family: var(--font-serif);
+    font-variation-settings:
+      "SOFT" 100,
+      "WONK" 1;
+    font-size: var(--text-lg);
     font-weight: 700;
+    letter-spacing: var(--tracking-tight);
+    white-space: nowrap;
+  }
+
+  .bc-portal-brand__avatar {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 1px solid color-mix(in srgb, var(--color-mango) 50%, var(--color-border));
+    border-radius: var(--radius-pill);
+    background-color: var(--color-mango-soft);
+    box-shadow: var(--shadow-xs);
   }
 
   .bc-portal-title {
-    font-size: 1.875rem;
+    font-size: var(--text-3xl);
+    font-weight: 700;
     line-height: var(--leading-snug);
     text-wrap: balance;
   }
@@ -151,9 +187,15 @@
     content: "";
   }
 
-  .bc-portal-form__links a,
-  .bc-portal-section p a,
-  .bc-text-button {
+  .bc-portal-section p a:not([class]) {
+    color: var(--color-caramel-ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-portal-form__links a {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
@@ -165,8 +207,7 @@
   }
 
   .bc-portal-form__links a:hover,
-  .bc-portal-section p a:hover,
-  .bc-text-button:hover {
+  .bc-portal-section p a:hover {
     text-decoration-thickness: 2px;
   }
 
@@ -183,14 +224,6 @@
 
   .bc-portal-form strong {
     overflow-wrap: anywhere;
-  }
-
-  .bc-text-button {
-    justify-self: start;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
   }
 
   .bc-field__password {
@@ -241,7 +274,21 @@
 
   /* Signed-in pages */
   .bc-portal-header {
-    border-bottom: 1px solid var(--color-border);
+    position: sticky;
+    z-index: 40;
+    top: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 88%, transparent);
+    background-color: color-mix(in srgb, var(--color-cream) 92%, transparent);
+    backdrop-filter: blur(12px);
+  }
+
+  /* Nothing that gets the focus hides behind the header or the bar at the bottom. */
+  :root:has(.bc-portal-header) {
+    scroll-padding-block: 8rem 2rem;
+  }
+
+  :root:has(.bc-save-bar) {
+    scroll-padding-bottom: 8rem;
   }
 
   .bc-portal-header__inner {
@@ -249,80 +296,447 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    column-gap: var(--space-6);
-    padding-block: var(--space-2);
+    column-gap: var(--space-4);
+    padding-top: var(--space-2);
   }
 
+  /* One line on every phone. It scrolls sideways where it doesn't fit. */
   .bc-portal-nav {
     display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-5);
+    order: 1;
+    gap: 2px;
+    width: calc(100% + 2 * var(--space-3));
+    margin-inline: calc(-1 * var(--space-3));
+    padding: var(--space-1) 0 var(--space-2);
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .bc-portal-nav a,
-  .bc-portal-nav button {
+  .bc-portal-signout {
     display: inline-flex;
+    flex: 1 0 auto;
     align-items: center;
+    justify-content: center;
     min-height: 2.75rem;
-    padding: 0;
-    border: 0;
-    background: none;
+    padding: 0 0.4rem;
+    border: 0 solid transparent;
+    /* The pill looks smaller than the area that can be pressed. */
+    border-block-width: 0.25rem;
+    border-radius: var(--radius-pill);
+    background: none padding-box;
     color: var(--color-ink-secondary);
+    font-size: 0.8125rem;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
+    transition:
+      background-color var(--duration-fast) var(--ease-out),
+      color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-portal-nav a:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .bc-portal-signout {
+    flex: none;
+    padding-inline: var(--space-3);
+    margin-right: calc(-1 * var(--space-3));
+    font-size: var(--text-sm);
   }
 
   .bc-portal-nav a:hover,
-  .bc-portal-nav button:hover {
+  .bc-portal-signout:hover {
+    background-color: var(--color-mango-tint);
     color: var(--color-ink);
   }
 
   .bc-portal-nav a[aria-current="page"] {
+    background-color: var(--color-mango-soft);
     color: var(--color-ink);
-    text-decoration: underline;
-    text-decoration-color: var(--color-coral-dark);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.4em;
+    font-weight: 700;
+  }
+
+  @media (min-width: 480px) {
+    .bc-portal-nav a {
+      font-size: var(--text-sm);
+    }
+  }
+
+  @media (min-width: 900px) {
+    :root:has(.bc-portal-header) {
+      scroll-padding-top: 6rem;
+    }
+
+    .bc-portal-header__inner {
+      flex-wrap: nowrap;
+      padding-block: 0.875rem;
+    }
+
+    .bc-portal-nav {
+      order: 0;
+      gap: var(--space-1);
+      width: auto;
+      margin: 0;
+      padding: 0;
+      overflow: visible;
+    }
+
+    .bc-portal-nav a {
+      flex: none;
+      padding-inline: var(--space-4);
+    }
+  }
+
+  /* The sunny light of the website's page headers. It fades out instead of ending in an edge. */
+  .bc-portal-head {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .bc-portal-head::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    mask-image: linear-gradient(#000 50%, transparent);
+    content: "";
+    background:
+      radial-gradient(circle at 84% 26%, rgba(255, 216, 107, 0.34) 0%, transparent 48%),
+      radial-gradient(circle at 12% 78%, rgba(255, 180, 168, 0.24) 0%, transparent 45%);
+  }
+
+  .bc-portal-head__inner {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-6);
+  }
+
+  .bc-portal-head__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4) var(--space-6);
   }
 
   .bc-portal-main {
     display: grid;
     align-content: start;
-    gap: var(--space-8);
-    padding-block: var(--space-10) var(--space-16);
+    gap: var(--space-5);
+    padding-block: var(--space-2) var(--space-16);
   }
 
-  .bc-portal-settings {
-    display: grid;
-    gap: var(--space-8);
-    max-width: 30rem;
+  @media (min-width: 640px) {
+    .bc-portal-head__inner {
+      padding-block: var(--space-8);
+    }
+
+    .bc-portal-main {
+      gap: var(--space-6);
+    }
   }
 
-  .bc-portal-section {
+  /* Cards beside each other. A column without content leaves its room to the other one. */
+  .bc-columns {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: inherit;
+  }
+
+  .bc-column {
     display: grid;
+    flex: 2 1 19rem;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  /* While a new time is chosen, it gets the whole width. */
+  .bc-columns:has(.bc-move) > .bc-column {
+    flex-basis: 100%;
+  }
+
+  .bc-column--wide {
+    flex: 3 1 29rem;
+  }
+
+  .bc-column:not(:has(*)) {
+    display: none;
+  }
+
+  @media (min-width: 640px) {
+    .bc-column {
+      gap: var(--space-6);
+    }
+  }
+
+  .bc-stack {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+
+  .bc-card-grid--fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-5);
+  }
+
+  .bc-card-grid--fields > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .bc-portal-section > .bc-btn:not(.bc-btn--full) {
+    justify-self: start;
+  }
+
+  /* A question beside what is needed to answer it */
+  @media (min-width: 640px) {
+    .bc-split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      align-items: center;
+      gap: var(--space-8);
+    }
+  }
+
+  /* Cards of equal weight, as many beside each other as fit */
+  .bc-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    align-items: start;
+    gap: inherit;
+  }
+
+  .bc-portal-section,
+  .bc-lessons,
+  .bc-portal-card {
+    display: grid;
+    align-content: start;
     gap: var(--space-4);
-    max-width: 30rem;
+    min-width: 0;
+    padding: var(--space-5);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-sm);
   }
 
-  .bc-portal-section + .bc-portal-section,
-  .bc-portal-facts + .bc-portal-section {
-    padding-top: var(--space-8);
+  @media (min-width: 640px) {
+    .bc-portal-section,
+    .bc-lessons,
+    .bc-portal-card {
+      padding: var(--space-7);
+    }
+  }
+
+  .bc-portal-section h2,
+  .bc-lessons h2 {
+    font-size: 1.375rem;
+    line-height: var(--leading-snug);
+    text-wrap: balance;
+  }
+
+  .bc-portal-section > p,
+  .bc-lessons > p,
+  .bc-lessons__note {
+    max-width: 44rem;
+    color: var(--color-ink-secondary);
+  }
+
+  /* On a wide card, a button is as wide as its words. */
+  @media (min-width: 640px) {
+    .bc-portal-main .bc-portal-form__fields > .bc-btn--full,
+    .bc-portal-card > .bc-btn--full,
+    .bc-portal-main .bc-booking:not(.bc-checkout *) > .bc-btn--full {
+      justify-self: start;
+      width: auto;
+    }
+  }
+
+  /* Working hours: one compact line for each day */
+  .bc-hours__days {
+    display: grid;
+  }
+
+  .bc-hours__day {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-1) var(--space-4);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-3) 0;
+    border: 0;
     border-top: 1px solid var(--color-border);
   }
 
-  .bc-portal-section h2 {
-    font-size: 1.25rem;
-    line-height: var(--leading-snug);
+  .bc-hours__days > .bc-hours__day:first-child {
+    border-top: 0;
   }
 
-  .bc-portal-section > p {
+  /* Floating takes a legend off the border, so it joins the grid. */
+  .bc-hours__day legend {
+    float: left;
+    padding: 0;
+  }
+
+  .bc-hours__spans {
+    display: grid;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    gap: var(--space-2);
+  }
+
+  .bc-hours__off {
     color: var(--color-ink-secondary);
+  }
+
+  .bc-hours__span {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .bc-hours__span .bc-field {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 11rem;
+  }
+
+  .bc-hours__span .bc-field__input {
+    padding-inline: var(--space-3);
+  }
+
+  .bc-hours__span .bc-field__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 639px) {
+    .bc-hours__span ::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+
+    .bc-save-bar > p {
+      display: none;
+    }
+  }
+
+  .bc-icon-button {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--color-ink-secondary);
+    font-size: 1.375rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-icon-button:hover {
+    background-color: var(--color-coral-soft);
+    color: var(--color-coral-ink);
+  }
+
+  .bc-hours__special {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-4);
+    border: 0;
+    border-radius: var(--radius-lg);
+    background-color: var(--color-cream);
+  }
+
+  .bc-hours__special legend {
+    float: left;
+    padding: 0;
+  }
+
+  .bc-hours__special .bc-hours__spans {
+    grid-area: auto;
+  }
+
+  @media (min-width: 640px) {
+    .bc-hours__day {
+      grid-template-columns: 7rem minmax(0, 1fr) auto;
+    }
+
+    .bc-hours__spans {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  }
+
+  .bc-hours__range {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--space-2) var(--space-3);
+    width: 100%;
+  }
+
+  .bc-hours__range .bc-field {
+    flex: 1 1 9rem;
+  }
+
+  /* Saves a long form from wherever it is scrolled to */
+  .bc-save-bar {
+    position: sticky;
+    z-index: 5;
+    bottom: var(--space-3);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-5);
+    padding: var(--space-3);
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-2xl);
+    background-color: var(--color-surface);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .bc-save-bar > p {
+    flex: 1 1 14rem;
+    padding-left: var(--space-3);
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .bc-save-bar > .bc-notice {
+    flex: 1 1 100%;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+  }
+
+  .bc-save-bar .bc-btn--full {
+    flex: 1 1 10rem;
+    width: auto;
+    max-width: 24rem;
+  }
+
+  @media (min-width: 640px) {
+    .bc-save-bar .bc-btn--full {
+      flex: none;
+    }
   }
 
   .bc-portal-facts {
     display: grid;
-    gap: var(--space-5);
-    max-width: 30rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: var(--space-4) var(--space-6);
   }
 
   .bc-portal-facts dt {
@@ -331,9 +745,48 @@
   }
 
   .bc-portal-facts dd {
-    font-size: 1.125rem;
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .bc-portal-facts a {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  /* Who this is about */
+  .bc-person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+  }
+
+  .bc-person__initial {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-mango-soft);
+    color: var(--color-mango-ink);
+    font-family: var(--font-serif);
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  .bc-person .bc-portal-facts {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-8);
+  }
+
+  .bc-portal-facts__text {
+    white-space: pre-line;
   }
 
   .bc-portal-actions {
@@ -343,74 +796,435 @@
     gap: var(--space-3) var(--space-5);
   }
 
-  .bc-link-box {
-    display: grid;
-    gap: var(--space-4);
-    padding: var(--space-5);
-    border-radius: 0.75rem;
-    background-color: var(--color-mango-soft);
-  }
-
-  .bc-link-box > output:empty {
-    display: none;
-  }
-
+  /* People and orders: the whole row opens them */
   .bc-student-list {
-    max-width: 40rem;
+    display: grid;
+    margin-inline: calc(-1 * var(--space-3));
     padding: 0;
     list-style: none;
   }
 
   .bc-student-list li {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-    padding-block: var(--space-2);
-    border-bottom: 1px solid var(--color-border);
+    gap: var(--space-3);
+    min-height: 4rem;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-lg);
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-student-list li + li::before {
+    position: absolute;
+    top: 0;
+    right: var(--space-3);
+    left: var(--space-3);
+    height: 1px;
+    background-color: var(--color-border);
+    content: "";
+  }
+
+  .bc-student-list li:hover {
+    background-color: var(--color-mango-tint);
+  }
+
+  .bc-student-list__main {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .bc-student-list a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 2.75rem;
+    display: block;
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .bc-student-list a::after {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+    content: "";
+  }
+
+  .bc-student-list a:focus-visible {
+    outline: none;
+  }
+
+  .bc-student-list a:focus-visible::after {
+    outline: 2px solid var(--color-coral-dark);
+    outline-offset: -2px;
+  }
+
+  .bc-student-list__detail {
+    display: block;
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  .bc-package-list {
+    display: grid;
+    gap: var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+
+  .bc-package-list > li {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-mango-tint);
+  }
+
+  .bc-package-list > li.bc-package-list__over {
+    background-color: var(--color-cream);
+  }
+
+  .bc-package-list strong {
+    font-family: var(--font-serif);
+    font-size: 1.375rem;
+    letter-spacing: var(--tracking-tight);
+  }
+
+  .bc-package-list li > p {
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  /* One boba pearl for each lesson. A ring is a lesson that is used. */
+  .bc-pearls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+
+  .bc-pearls span {
+    width: 1rem;
+    height: 1rem;
+    border: 1.5px solid var(--color-border-strong);
+    border-radius: 50%;
+  }
+
+  .bc-pearls .bc-pearls__left {
+    border-color: transparent;
+    background: radial-gradient(circle at 34% 30%, #a0694a 0 12%, var(--color-ink) 46%);
+  }
+
+  /* Lessons: the day like a page of a calendar, then the time and what can be done */
+  .bc-lesson-list {
+    container-type: inline-size;
+    display: grid;
+  }
+
+  .bc-lesson-list > li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-3) var(--space-4);
+    padding-block: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-lesson-list > li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .bc-lesson-list > li:last-child {
+    padding-bottom: 0;
+  }
+
+  .bc-lesson-list__text,
+  .bc-lesson-list__more {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    min-width: 0;
+  }
+
+  .bc-lesson-list__more {
+    grid-column: 2;
+  }
+
+  .bc-lesson-list__more:has(form, section, textarea) {
+    grid-column: 1 / -1;
+    margin-top: 0;
+  }
+
+  .bc-lesson-list__buttons:not(:has(*)),
+  .bc-lesson-list__more:not(:has(.bc-lesson-list__buttons > *)) {
+    display: none;
+  }
+
+  .bc-lesson-list__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-4);
+  }
+
+  /* All buttons of a row share one line. */
+  .bc-lesson-list__buttons > .bc-portal-actions {
+    display: contents;
+  }
+
+  .bc-lesson-list__more:has(form, section, textarea) {
+    justify-items: stretch;
+  }
+
+  /* The open form is about one thing. */
+  .bc-lesson-list__buttons:has(form, section) > .bc-lesson-list__zoom {
+    display: none;
+  }
+
+  .bc-lesson-list__buttons > :is(p, form, section),
+  .bc-lesson-list__buttons > :has(form, section, textarea) {
+    flex: 1 1 100%;
+  }
+
+  @container (min-width: 34rem) {
+    .bc-lesson-list > li {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+    }
+
+    /* A question or an open form needs the whole width. */
+    .bc-lesson-list__more:not(:has(p, form, section, textarea)) {
+      grid-column: 3;
+      margin-top: 0;
+    }
+
+    .bc-lesson-list
+      > li:has(> .bc-lesson-list__more:not(:has(.bc-lesson-list__buttons > *)))
+      > .bc-lesson-list__text,
+    .bc-lesson-list
+      > li:has(> .bc-lesson-list__more :is(p, form, section, textarea))
+      > .bc-lesson-list__text {
+      grid-column: 2 / -1;
+    }
+  }
+
+  /* Zoom, Move and Cancel fit in one line only without the room below the day. */
+  @container (max-width: 33.99rem) {
+    .bc-lesson-list__more:has(.bc-text-button + .bc-text-button) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .bc-leaf {
+    display: grid;
+    justify-items: center;
+    width: 3.75rem;
+    overflow: hidden;
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.875rem;
+    background-color: var(--color-surface);
+    color: var(--color-ink-secondary);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .bc-leaf__weekday {
+    width: 100%;
+    padding-block: 0.125rem;
+    background-color: var(--color-mango-soft);
+    color: var(--color-mango-ink);
+    text-align: center;
+  }
+
+  .bc-leaf__day {
+    margin-top: 0.125rem;
+    color: var(--color-ink);
+    font-family: var(--font-serif);
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+
+  .bc-leaf__month {
+    padding-bottom: 0.25rem;
+  }
+
+  .bc-leaf--past .bc-leaf__weekday {
+    background-color: var(--color-cream-muted);
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-lesson-list h3 {
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    font-variation-settings: normal;
+    letter-spacing: normal;
+    line-height: var(--leading-snug);
+    overflow-wrap: anywhere;
+  }
+
+  .bc-lesson-list h3 a {
+    display: inline-block;
+    text-decoration: underline;
+    text-decoration-color: var(--color-border-strong);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-lesson-list h3 a:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .bc-lesson-list__time {
+    color: var(--color-ink-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bc-lesson-list__state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .bc-lesson-list__zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 2.75rem;
+    color: var(--color-caramel-ink);
+    font-weight: 600;
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.25em;
   }
 
-  .bc-package-list {
+  /* Asks once before something happens. */
+  .bc-confirm {
     display: grid;
-    gap: var(--space-5);
-    padding: 0;
-    list-style: none;
+    gap: var(--space-4);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-5);
+    border: 0;
+    border-radius: 0.75rem;
+    background-color: var(--color-mango-soft);
   }
 
-  .bc-package-list li {
+  .bc-confirm__title {
+    float: left;
+    width: 100%;
+    padding: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+
+  .bc-confirm ul {
     display: grid;
     gap: var(--space-2);
+    list-style: disc;
+    padding-left: var(--space-5);
   }
 
-  .bc-package-list strong {
-    font-size: 1.125rem;
+  /* Beside its words, a tick says which result a lesson has. */
+  .bc-mark[aria-pressed="true"] {
+    border-color: var(--color-ink);
+    background-color: var(--color-mango-soft);
   }
 
-  .bc-package-list p {
+  .bc-mark[aria-pressed="true"]::before {
+    content: "✓" / "";
+  }
+
+  .bc-lesson-actions {
+    display: grid;
+    gap: var(--space-4);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--color-border);
+  }
+
+  /* What waits for an answer has no day beside it. */
+  .bc-attention > li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    align-items: start;
+  }
+
+  @container (min-width: 34rem) {
+    .bc-lesson-list.bc-attention > li {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .bc-attention h3 + div a {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+
+  .bc-attention__email {
     color: var(--color-ink-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .bc-attention__question {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .bc-attention__answer {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+
+  /* How far the list reaches */
+  .bc-reach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    color: var(--color-ink-secondary);
+    font-size: var(--text-sm);
+  }
+
+  .bc-reach > .bc-notice {
+    flex: 1 1 100%;
+  }
+
+  .bc-today__empty {
+    display: grid;
+    gap: var(--space-4);
+    justify-items: center;
+    padding-block: var(--space-10);
+    text-align: center;
+  }
+
+  .bc-introductions {
+    display: grid;
+    gap: var(--space-6);
+  }
+
+  .bc-introductions__kind {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .bc-introductions__kind legend {
+    padding: 0;
+  }
+
+  .bc-introductions__email {
+    overflow-wrap: anywhere;
   }
 
   .bc-nowrap {
     white-space: nowrap;
-  }
-
-  .bc-text-area {
-    min-height: 7rem;
-    padding-block: var(--space-3);
-    line-height: var(--leading-normal, 1.5);
-    resize: vertical;
   }
 
   .bc-text-area--message {
@@ -420,6 +1234,7 @@
   .bc-skeleton {
     display: grid;
     gap: var(--space-4);
+    width: 100%;
     max-width: 22rem;
   }
 
@@ -438,5 +1253,172 @@
     to {
       opacity: 0.45;
     }
+  }
+
+  /* Weekly series planner */
+  .bc-series {
+    display: grid;
+    gap: var(--space-5);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .bc-series__group {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .bc-series__group legend {
+    padding: 0;
+    margin-bottom: var(--space-2);
+  }
+
+  .bc-series__weekdays {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(3.25rem, 1fr));
+    gap: var(--space-2);
+  }
+
+  .bc-series__weekday {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    border: 1px solid #a37f5c;
+    border-radius: 0.75rem;
+    background-color: var(--color-surface);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .bc-series__weekday:hover {
+    background-color: var(--color-mango-tint);
+  }
+
+  .bc-series__weekday:has(input:checked) {
+    border-color: var(--color-coral-dark);
+    background-color: var(--color-mango-soft);
+    box-shadow: inset 0 0 0 1px var(--color-coral-dark);
+  }
+
+  .bc-series__weekday:has(input:focus-visible) {
+    outline: 2px solid var(--color-coral-dark);
+    outline-offset: 2px;
+  }
+
+  .bc-series__weekday input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .bc-series__summary {
+    font-weight: 600;
+  }
+
+  .bc-series__dates {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .bc-series__list {
+    display: grid;
+    padding: 0;
+    list-style: none;
+  }
+
+  .bc-series__row {
+    display: grid;
+    gap: var(--space-3);
+    padding-block: var(--space-4);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-series__row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .bc-series__when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .bc-series__clock {
+    font-weight: 600;
+    color: var(--color-ink-secondary);
+  }
+
+  .bc-series__teacher {
+    font-size: var(--text-sm);
+    font-weight: 400;
+  }
+
+  .bc-series__badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .bc-series__choices {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-4);
+    border: 0;
+    border-radius: 0.75rem;
+    background-color: var(--color-cream-muted);
+  }
+
+  .bc-series__choices legend {
+    float: left;
+    width: 100%;
+    margin-bottom: var(--space-1);
+    padding: 0;
+  }
+
+  .bc-series__panel {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: 0.75rem;
+    background-color: var(--color-cream-muted);
+  }
+
+  .bc-series__panel--warn {
+    background-color: var(--color-mango-soft);
+  }
+
+  .bc-series__panel h3 {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: normal;
+  }
+
+  .bc-series__panel ul {
+    display: grid;
+    gap: var(--space-2);
+    padding-left: var(--space-5);
+    list-style: disc;
   }
 }

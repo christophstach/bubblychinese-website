@@ -10,70 +10,13 @@ import {
   Unavailable,
 } from "@bubblychinese/portal-ui";
 import { buttonClasses } from "@bubblychinese/ui";
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
-import { createCopy } from "./copy";
+import { PaymentMessage } from "./CopyMessage";
+import { orderMessage } from "./messages";
 import { dollars } from "./money";
 import { OrderState } from "./OrderList";
 import { PaymentForm } from "./PaymentForm";
-
-const paymentMessage = (order: Order) =>
-  [
-    "Hi " + order.name + ",",
-    `thank you for ordering ${order.lessons} classes (${dollars(order.amountCents)}, valid for ${order.weeks} weeks).`,
-    "Please pay with " + METHOD_NAMES[order.method] + ":\n" + order.instructions.trim(),
-    "Add this reference to your payment: " + order.reference,
-    "As soon as it arrives, I’ll send you the link to your student account.",
-    "Ines",
-  ].join("\n\n");
-
-function PaymentMessage(props: { order: Order }) {
-  const id = createUniqueId();
-  const { copy, message } = createCopy();
-  let field: HTMLTextAreaElement | undefined;
-  return (
-    <section class="bc-portal-section" aria-labelledby="order-message">
-      <h2 id="order-message">Send the payment details</h2>
-      <Show
-        when={props.order.instructions.trim() !== ""}
-        fallback={
-          <p>
-            You haven’t entered how to pay with {METHOD_NAMES[props.order.method]} yet.{" "}
-            <a id="order-academy" href="/academy">
-              Enter your payment details
-            </a>
-          </p>
-        }
-      >
-        <div class="bc-link-box">
-          <div class="bc-field">
-            <label for={id} class="bc-field__label">
-              Message for {props.order.email}
-            </label>
-            <textarea
-              ref={(element) => {
-                field = element;
-              }}
-              id={id}
-              readonly
-              class="bc-field__input bc-text-area bc-text-area--message"
-            >
-              {paymentMessage(props.order)}
-            </textarea>
-          </div>
-          <button
-            type="button"
-            class={buttonClasses({ size: "md", class: "bc-btn--full" })}
-            onClick={() => void copy(paymentMessage(props.order), field)}
-          >
-            Copy payment message
-          </button>
-          <output>{message("message")}</output>
-        </div>
-      </Show>
-    </section>
-  );
-}
 
 function CancelOrder(props: { id: string; cancelled: () => Promise<void> }) {
   const [asking, setAsking] = createSignal(false);
@@ -154,47 +97,66 @@ export function OrderDetail(props: { id: string }) {
   const order = createPrivate((signal) => adminClient.order(props.id, signal));
   return (
     <>
-      <p class="bc-portal-form__links">
-        <a id="order-back" href="/orders">
-          All orders
-        </a>
-      </p>
       <Show
         when={order.value()}
         fallback={<Unavailable status={order.status()} retry={order.refresh} />}
       >
         {(current) => (
           <>
-            <div>
-              <OrderState state={current().state} />
-            </div>
-            <dl class="bc-portal-facts">
-              <For each={facts(current())}>
-                {([label, value]) => (
+            <div class="bc-columns">
+              <div class="bc-column bc-column--wide">
+                <div class="bc-portal-card">
                   <div>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
+                    <OrderState state={current().state} />
                   </div>
-                )}
-              </For>
-            </dl>
-            <Show when={current().state === "pending"}>
-              <PaymentMessage order={current()} />
-              <section class="bc-portal-section" aria-labelledby="order-payment">
-                <h2 id="order-payment">Payment received?</h2>
-                <PaymentForm order={current()} />
-              </section>
-              <CancelOrder id={props.id} cancelled={order.refresh} />
-            </Show>
-            <Show when={current().studentId}>
-              {(studentId) => (
-                <p class="bc-portal-form__links">
-                  <a id="order-student" href={"/students/" + encodeURIComponent(studentId())}>
-                    Open the student
-                  </a>
-                </p>
-              )}
-            </Show>
+                  <dl class="bc-portal-facts">
+                    <For each={facts(current())}>
+                      {([label, value]) => (
+                        <div>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      )}
+                    </For>
+                  </dl>
+                  <Show when={current().studentId}>
+                    {(studentId) => (
+                      <div class="bc-portal-actions">
+                        <a
+                          id="order-student"
+                          href={"/students/" + encodeURIComponent(studentId())}
+                          class={buttonClasses({ variant: "secondary", size: "sm" })}
+                        >
+                          Open the student
+                        </a>
+                      </div>
+                    )}
+                  </Show>
+                </div>
+                <Show when={current().state === "pending"}>
+                  <section class="bc-portal-section" aria-labelledby="order-message">
+                    <h2 id="order-message">Send the payment details</h2>
+                    <PaymentMessage
+                      id="order"
+                      method={current().method}
+                      instructions={current().instructions}
+                      email={current().email}
+                      text={() => orderMessage(current())}
+                      open
+                    />
+                  </section>
+                </Show>
+              </div>
+              <div class="bc-column">
+                <Show when={current().state === "pending"}>
+                  <section class="bc-portal-section" aria-labelledby="order-payment">
+                    <h2 id="order-payment">Payment received?</h2>
+                    <PaymentForm order={current()} />
+                  </section>
+                  <CancelOrder id={props.id} cancelled={order.refresh} />
+                </Show>
+              </div>
+            </div>
           </>
         )}
       </Show>

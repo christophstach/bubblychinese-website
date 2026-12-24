@@ -1,7 +1,7 @@
 import { LessonPackageSchema } from "@bubblychinese/contracts";
 import { Schema } from "effect";
 import { expect, test } from "vitest";
-import { packagesOf } from "../src/packages";
+import { creditEntry, packagesOf } from "../src/packages";
 import { BUYER, RECEIPT, shop } from "./shop";
 
 const confirmed = Schema.decodeUnknownSync(Schema.Struct({ studentId: Schema.String }));
@@ -160,4 +160,37 @@ test("lessons stop counting right after midnight in Ines's timezone", async () =
   expect(await expired()).toEqual([false]);
   f.advance(1);
   expect(await expired()).toEqual([true]);
+});
+
+test("a reserved lesson lowers the balance once, and using it changes nothing more", async () => {
+  const { f, ines } = await shop();
+  await ines("/admin/students/s-tom/packages", "POST", {
+    lessons: 2,
+    startsOn: "2026-12-01",
+    lastDay: "2027-06-30",
+    reason: "Bought before",
+  });
+  await f.db
+    .prepare(
+      `INSERT INTO lessons (id,kind,student_id,starts_at,ends_at,timezone,cutoff_hours,event_id,created_at)
+       VALUES ('a','lesson','s-tom',0,1,'UTC',24,'event-a',0)`,
+    )
+    .run();
+  const [pack] = await packagesOf(f.env, "s-tom");
+  const enter = (kind: "reserve" | "release" | "consume", lessons: number) =>
+    creditEntry(f.env, {
+      packageId: pack?.id ?? "",
+      lessonId: "a",
+      kind,
+      lessons,
+      reason: "",
+      actor: "ines",
+    }).run();
+  const available = async () => (await packagesOf(f.env, "s-tom"))[0]?.available;
+  await enter("reserve", -1);
+  expect(await available()).toBe(1);
+  await enter("consume", 0);
+  expect(await available()).toBe(1);
+  await enter("release", 1);
+  expect(await available()).toBe(2);
 });

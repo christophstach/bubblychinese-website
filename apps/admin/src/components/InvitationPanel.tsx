@@ -12,7 +12,7 @@ import {
 import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
-import { LinkBox } from "./LinkBox";
+import { OneTimeLink } from "./OneTimeLink";
 
 const DELIVERY: Record<InvitationStatus["delivery"], string> = {
   queued: "We’re also trying to email it.",
@@ -107,7 +107,7 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
                 }
               >
                 {(current) => (
-                  <LinkBox
+                  <OneTimeLink
                     label={"Invitation link for " + invitation().email}
                     link={current().link}
                     expiresAt={current().expiresAt}

@@ -1,167 +1,180 @@
 import type {
   AcademySettings,
+  AdminBooking,
+  AdminCancellation,
+  AdminLesson,
+  AdminMove,
+  Attendance,
+  BookingRules,
+  IntroductionChange,
   NewPackage,
-  Order,
-  OrderSummary,
-  PackageChange,
-  Receipt,
-  InvitationStatus,
-  IssuedInvitation,
   NewPerson,
-  ResetLink,
-  Student,
-  StudentPage,
+  PackageChange,
+  Range,
+  Receipt,
+  Resolution,
+  RestChange,
+  SeriesDraft,
+  Settlement,
   StudentSummary,
 } from "@bubblychinese/contracts";
-import { PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
+import { answers } from "@bubblychinese/contracts/answers/admin";
 import {
-  call,
-  done,
-  oneOf,
-  readAll,
-  readContact,
-  readPackages,
-  send,
-  text,
-  type Fields,
+  createRequest,
+  googleUrl,
+  pick,
+  type Result,
+  type Timed,
 } from "@bubblychinese/portal-ui/client";
 
-const STATUSES: Student["status"][] = ["pending", "active", "suspended"];
-const STATES: InvitationStatus["state"][] = ["open", "accepted", "expired", "revoked"];
-const DELIVERIES: InvitationStatus["delivery"][] = ["queued", "sent", "failed", "cancelled"];
-
-function readSummary(body: Fields): StudentSummary | null {
-  const [id, name, status] = [text(body.id), text(body.name), oneOf(STATUSES, body.status)];
-  return id === null || name === null || status === undefined ? null : { id, name, status };
-}
-function readStudent(body: Fields): Student | null {
-  const [contact, status] = [readContact(body), oneOf(STATUSES, body.status)];
-  return contact === null || status === undefined || typeof body.enforceCredits !== "boolean"
-    ? null
-    : { ...contact, status, enforceCredits: body.enforceCredits };
-}
-function readPage(body: Fields): StudentPage | null {
-  const items = readAll(body.items, readSummary);
-  return items === null || typeof body.total !== "number"
-    ? null
-    : { items, total: body.total, next: text(body.next) };
-}
-function readInvitation(body: Fields): InvitationStatus | null {
-  const [id, email] = [text(body.id), text(body.email)];
-  const [state, delivery] = [oneOf(STATES, body.state), oneOf(DELIVERIES, body.delivery)];
-  const { version, expiresAt } = body;
-  if (id === null || email === null || state === undefined || delivery === undefined) return null;
-  if (typeof version !== "number" || typeof expiresAt !== "number") return null;
-  // This portal has no use for the selected records yet.
-  return { id, email, state, delivery, version, expiresAt, contactIds: [] };
-}
-function readIssued(body: Fields): IssuedInvitation | null {
-  const invitation = readInvitation(body);
-  return invitation && { ...invitation, link: text(body.link) };
-}
-function readResetLink(body: Fields): ResetLink | null {
-  const link = text(body.link);
-  return link === null || typeof body.expiresAt !== "number"
-    ? null
-    : { link, expiresAt: body.expiresAt };
-}
-
-const ORDER_STATES: Order["state"][] = ["pending", "paid", "cancelled"];
-function readOrderSummary(body: Fields): OrderSummary | null {
-  const [id, reference, name] = [text(body.id), text(body.reference), text(body.name)];
-  const state = oneOf(ORDER_STATES, body.state);
-  const { lessons, amountCents, createdAt } = body;
-  if (id === null || reference === null || name === null || state === undefined) return null;
-  if (typeof lessons !== "number" || typeof amountCents !== "number") return null;
-  return typeof createdAt === "number"
-    ? { id, reference, name, state, lessons, amountCents, createdAt }
-    : null;
-}
-function readOrder(body: Fields): Order | null {
-  const summary = readOrderSummary(body);
-  const [email, instructions] = [text(body.email), text(body.instructions)];
-  const [method, matches] = [
-    oneOf(PAYMENT_METHODS, body.method),
-    readAll(body.matches, readSummary),
-  ];
-  return summary === null ||
-    email === null ||
-    instructions === null ||
-    method === undefined ||
-    matches === null ||
-    typeof body.weeks !== "number"
-    ? null
-    : {
-        ...summary,
-        email,
-        instructions,
-        method,
-        matches,
-        weeks: body.weeks,
-        studentId: text(body.studentId),
-      };
-}
-function readSettings(body: Fields): AcademySettings | null {
-  const [timezone, wise] = [text(body.timezone), text(body.wise)];
-  const [paypal, bank] = [text(body.paypal), text(body.bank)];
-  return timezone === null || wise === null || paypal === null || bank === null
-    ? null
-    : { timezone, wise, paypal, bank };
-}
+const request = createRequest(answers);
 
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
-const students = "/api/v1/admin/students";
-const order = (id: string) => "/api/v1/admin/orders/" + encodeURIComponent(id);
-const one = (id: string) => students + "/" + encodeURIComponent(id);
+export interface LessonSearch extends Range {
+  // Everyone's if missing.
+  student?: string | undefined;
+}
+// Every lesson that starts in the range. The API gives 100 at a time, so this asks until it has
+// them all. The next page begins with the last start, because several lessons can have the same.
+async function lessonsIn(
+  { from, to, student }: LessonSearch,
+  signal?: AbortSignal,
+  found: ReadonlyMap<string, AdminLesson> = new Map(),
+): Promise<Result<AdminLesson[]>> {
+  const page = await request("GET /api/v1/admin/lessons", {
+    query: { from, to, ...(student === undefined ? {} : { student }) },
+    signal,
+  });
+  if (!page.ok) return page;
+  const { items, more } = page.value;
+  const all = new Map([...found, ...items.map((lesson) => [lesson.id, lesson] as const)]);
+  const last = items.at(-1);
+  return more && last && all.size > found.size
+    ? lessonsIn({ from: last.startsAt, to, student }, signal, all)
+    : { ok: true, value: [...all.values()] };
+}
+
+async function everyStudent(
+  signal: AbortSignal,
+  found: readonly StudentSummary[] = [],
+  cursor?: string,
+): Promise<Result<StudentSummary[]>> {
+  const page = await adminClient.students(signal, cursor);
+  if (!page.ok) return page;
+  const all = [...found, ...page.value.items];
+  const { next } = page.value;
+  return next === null || page.value.items.length === 0
+    ? { ok: true, value: all }
+    : everyStudent(signal, all, next);
+}
 
 export const adminClient = {
-  students: (signal?: AbortSignal, cursor?: string) =>
-    call(
-      students + (cursor === undefined ? "" : "?cursor=" + encodeURIComponent(cursor)),
-      readPage,
-      signal ? { signal } : {},
+  today: (signal: AbortSignal) => request("GET /api/v1/admin/today", { signal }),
+  lessons: lessonsIn,
+  lesson: (id: string, signal: AbortSignal) =>
+    request("GET /api/v1/admin/lessons/:id", { params: { id }, signal }),
+  times: (timed: Timed, range: Range, signal: AbortSignal) =>
+    request("GET /api/v1/admin/times", { query: { ...timed, ...range }, signal }),
+  bookLesson: (id: string, booking: AdminBooking, key: string) =>
+    pick(
+      request("POST /api/v1/admin/students/:id/lessons", { params: { id }, body: booking, key }),
+      ([lesson]) => lesson,
     ),
-  student: (id: string, signal: AbortSignal) => call(one(id), readStudent, { signal }),
-  createStudent: (person: NewPerson, key: string) => send(students, person, readStudent, { key }),
+  bookLessons: (id: string, booking: AdminBooking, key: string) =>
+    request("POST /api/v1/admin/students/:id/lessons", { params: { id }, body: booking, key }),
+  planForStudent: (id: string, draft: SeriesDraft, signal?: AbortSignal) =>
+    request("POST /api/v1/admin/students/:id/lessons/plan", {
+      params: { id },
+      body: draft,
+      signal,
+    }),
+  planRest: (id: string, draft: SeriesDraft, signal?: AbortSignal) =>
+    request("POST /api/v1/admin/lessons/:id/rest/plan", { params: { id }, body: draft, signal }),
+  changeRest: (id: string, change: RestChange, key: string) =>
+    request("POST /api/v1/admin/lessons/:id/rest", { params: { id }, body: change, key }),
+  moveLesson: (id: string, move: AdminMove, key: string) =>
+    request("POST /api/v1/admin/lessons/:id/move", { params: { id }, body: move, key }),
+  cancelLesson: (id: string, cancellation: AdminCancellation, key: string) =>
+    request("POST /api/v1/admin/lessons/:id/cancel", { params: { id }, body: cancellation, key }),
+  markLesson: (id: string, outcome: Attendance, key: string) =>
+    request("POST /api/v1/admin/lessons/:id/mark", { params: { id }, body: { outcome }, key }),
+  settleLesson: (id: string, settlement: Settlement, key: string) =>
+    request("POST /api/v1/admin/lessons/:id/settle", { params: { id }, body: settlement, key }),
+  resolve: (id: string, resolution: Resolution, key: string) =>
+    request("POST /api/v1/admin/attention/:id/resolve", { params: { id }, body: resolution, key }),
+  everyStudent: (signal: AbortSignal) => everyStudent(signal),
+  students: (signal?: AbortSignal, cursor?: string) =>
+    request("GET /api/v1/admin/students", {
+      query: cursor === undefined ? {} : { cursor },
+      signal,
+    }),
+  student: (id: string, signal: AbortSignal) =>
+    request("GET /api/v1/admin/students/:id", { params: { id }, signal }),
+  createStudent: (person: NewPerson, key: string) =>
+    request("POST /api/v1/admin/students", { body: person, key }),
   changeStudent: (id: string, change: StudentUpdate, reason: string) =>
-    send(one(id), { ...change, reason }, readStudent, {
-      method: "PATCH",
+    request("PATCH /api/v1/admin/students/:id", {
+      params: { id },
+      body: { ...change, reason },
       key: crypto.randomUUID(),
     }),
+  deleteStudent: (id: string, key: string) =>
+    request("POST /api/v1/admin/students/:id/delete", { params: { id }, key }),
   invitations: (id: string, signal: AbortSignal) =>
-    call(one(id) + "/invitations", (body) => readAll(body, readInvitation), { signal }),
+    request("GET /api/v1/admin/students/:id/invitations", { params: { id }, signal }),
   invite: (id: string, email: string) =>
-    send(
-      one(id) + "/invitations",
-      { email, contactIds: [], reason: "Link created in the admin portal" },
-      readIssued,
-      { key: crypto.randomUUID() },
-    ),
-  cancelInvitation: (id: string) =>
-    send(
-      "/api/v1/admin/invitations/" + encodeURIComponent(id) + "/revoke",
-      { reason: "Cancelled in the admin portal" },
-      done,
-      { key: crypto.randomUUID() },
-    ),
-  resetLink: (id: string) => send(one(id) + "/reset-link", {}, readResetLink),
-  orders: (signal: AbortSignal) =>
-    call("/api/v1/admin/orders", (body) => readAll(body, readOrderSummary), { signal }),
-  order: (id: string, signal: AbortSignal) => call(order(id), readOrder, { signal }),
-  confirmOrder: (id: string, receipt: Receipt, key: string) =>
-    send(order(id) + "/confirm", receipt, (body) => text(body.studentId), { key }),
-  cancelOrder: (id: string, reason: string) =>
-    send(order(id) + "/cancel", { reason }, readOrder, { key: crypto.randomUUID() }),
-  packages: (id: string, signal: AbortSignal) =>
-    call(one(id) + "/packages", readPackages, { signal }),
-  addPackage: (id: string, input: NewPackage, key: string) =>
-    send(one(id) + "/packages", input, readPackages, { key }),
-  changePackage: (id: string, input: PackageChange, key: string) =>
-    send("/api/v1/admin/packages/" + encodeURIComponent(id) + "/change", input, readPackages, {
-      key,
+    request("POST /api/v1/admin/students/:id/invitations", {
+      params: { id },
+      body: { email, contactIds: [], reason: "Link created in the admin portal" },
+      key: crypto.randomUUID(),
     }),
-  settings: (signal: AbortSignal) => call("/api/v1/admin/academy", readSettings, { signal }),
+  cancelInvitation: (id: string) =>
+    request("POST /api/v1/admin/invitations/:id/revoke", {
+      params: { id },
+      body: { reason: "Cancelled in the admin portal" },
+      key: crypto.randomUUID(),
+    }),
+  resetLink: (id: string) =>
+    request("POST /api/v1/admin/students/:id/reset-link", { params: { id } }),
+  // Sent in the body, so the address doesn't end up in logs.
+  introductions: (email: string, signal: AbortSignal) =>
+    request("POST /api/v1/admin/introductions", { body: { email }, signal }),
+  setIntroduction: (change: IntroductionChange, key: string) =>
+    request("PATCH /api/v1/admin/introductions", { body: change, key }),
+  orders: (signal: AbortSignal) => request("GET /api/v1/admin/orders", { signal }),
+  order: (id: string, signal: AbortSignal) =>
+    request("GET /api/v1/admin/orders/:id", { params: { id }, signal }),
+  confirmOrder: (id: string, receipt: Receipt, key: string) =>
+    pick(
+      request("POST /api/v1/admin/orders/:id/confirm", { params: { id }, body: receipt, key }),
+      ({ studentId }) => studentId,
+    ),
+  cancelOrder: (id: string, reason: string) =>
+    request("POST /api/v1/admin/orders/:id/cancel", {
+      params: { id },
+      body: { reason },
+      key: crypto.randomUUID(),
+    }),
+  packages: (id: string, signal: AbortSignal) =>
+    request("GET /api/v1/admin/students/:id/packages", { params: { id }, signal }),
+  addPackage: (id: string, input: NewPackage, key: string) =>
+    request("POST /api/v1/admin/students/:id/packages", { params: { id }, body: input, key }),
+  changePackage: (id: string, input: PackageChange, key: string) =>
+    request("POST /api/v1/admin/packages/:id/change", { params: { id }, body: input, key }),
+  // The booked lessons that this last day would leave out.
+  lessonsBeyond: (id: string, lastDay: string) =>
+    request("GET /api/v1/admin/packages/:id/lessons-beyond", {
+      params: { id },
+      query: { lastDay },
+    }),
+  settings: (signal?: AbortSignal) => request("GET /api/v1/admin/academy", { signal }),
   saveSettings: (settings: AcademySettings) =>
-    send("/api/v1/admin/academy", settings, readSettings, { method: "PATCH" }),
+    request("PATCH /api/v1/admin/academy", { body: settings }),
+  hours: (signal: AbortSignal) => request("GET /api/v1/admin/hours", { signal }),
+  saveHours: (rules: BookingRules) => request("PATCH /api/v1/admin/hours", { body: rules }),
+  calendar: (signal: AbortSignal) => request("GET /api/v1/admin/calendar", { signal }),
+  connectCalendar: () => pick(request("POST /api/v1/admin/calendar/connect", {}), googleUrl),
+  chooseCalendar: (calendarId: string) =>
+    request("PATCH /api/v1/admin/calendar", { body: { calendarId } }),
 };

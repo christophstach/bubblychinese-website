@@ -10,6 +10,18 @@ export interface Operation {
   fingerprint: string;
 }
 
+// Null if the key is new. The same key for something else is a mistake.
+async function firstResult(db: D1Database, op: Operation): Promise<string | null> {
+  const prior = await db
+    .prepare(
+      "SELECT fingerprint,result FROM operations WHERE actor=? AND action=? AND target=? AND key=?",
+    )
+    .bind(op.actor, op.action, op.target, op.key)
+    .first<{ fingerprint: string; result: string }>();
+  if (prior && prior.fingerprint !== op.fingerprint) throw new Failure("Conflict");
+  return prior?.result ?? null;
+}
+
 // Callers supply a canonical payload digest and a nonsecret resource ID.
 // Each statement in writes must change at least one row. Include audit in writes.
 // Statements in cleanup may match nothing.
@@ -20,12 +32,11 @@ export async function commitOnce(
   result: string,
   cleanup: D1PreparedStatement[] = [],
 ): Promise<string> {
-  const scope = [op.actor, op.action, op.target, op.key];
   const insert = db
     .prepare(
       "INSERT INTO operations (actor,action,target,key,fingerprint,result,created_at) VALUES (?,?,?,?,?,?,?)",
     )
-    .bind(...scope, op.fingerprint, result, Date.now());
+    .bind(op.actor, op.action, op.target, op.key, op.fingerprint, result, Date.now());
   const guard = db.prepare("INSERT INTO write_guard (affected) VALUES (changes())");
   try {
     await db.batch([
@@ -36,18 +47,16 @@ export async function commitOnce(
     ]);
     return result;
   } catch (error) {
-    const prior = await db
-      .prepare(
-        "SELECT fingerprint,result FROM operations WHERE actor=? AND action=? AND target=? AND key=?",
-      )
-      .bind(...scope)
-      .first<{ fingerprint: string; result: string }>();
-    if (prior?.fingerprint === op.fingerprint) return prior.result;
-    if (prior || (error instanceof Error && /constraint failed/iu.test(error.message)))
+    const prior = await firstResult(db, op);
+    if (prior !== null) return prior;
+    if (error instanceof Error && /constraint failed/iu.test(error.message))
       throw new Failure("Conflict");
     throw error;
   }
 }
+
+// Whoever does something on the website has no account.
+export const GUEST = { userId: "guest" } as const;
 
 export interface Change {
   actor: { userId: string };
@@ -62,16 +71,45 @@ export interface Change {
   result?: string;
 }
 
+const operationOf = async (
+  request: Pick<Change, "actor" | "action" | "target" | "key" | "input">,
+): Promise<Operation> => ({
+  actor: request.actor.userId,
+  action: request.action,
+  target: request.target,
+  key: request.key,
+  fingerprint: await digest(JSON.stringify(request.input)),
+});
+
+// For changes that are checked before they are committed. A repeated request gets its first result,
+// even if what it did is the reason why it would be refused now.
+export async function replaySafe(
+  db: D1Database,
+  request: Parameters<typeof operationOf>[0],
+  change: () => Promise<string>,
+): Promise<string> {
+  const op = await operationOf(request);
+  const prior = await firstResult(db, op);
+  if (prior !== null) return prior;
+  try {
+    return await change();
+  } catch (error) {
+    // The first request may have finished in the meantime.
+    const result = error instanceof Failure ? await firstResult(db, op) : null;
+    if (result !== null) return result;
+    throw error;
+  }
+}
+
 // Commits one audited, replay-safe change made by a known person or the schedule.
 export async function commitChange(db: D1Database, change: Change): Promise<string> {
-  const { actor, action, target, key, reason, now } = change;
+  const { actor, action, target, reason, now } = change;
   const audit = db
     .prepare("INSERT INTO audit (id,actor,action,target,reason,created_at) VALUES (?,?,?,?,?,?)")
     .bind(crypto.randomUUID(), actor.userId, action, target, reason, now);
-  const fingerprint = await digest(JSON.stringify(change.input));
   return commitOnce(
     db,
-    { actor: actor.userId, action, target, key, fingerprint },
+    await operationOf(change),
     [...change.writes, audit],
     change.result ?? target,
     change.cleanup,

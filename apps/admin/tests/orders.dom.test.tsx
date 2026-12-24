@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readAmount } from "../src/components/money";
 import { OrderDetail } from "../src/components/OrderDetail";
-import { OrderList, WaitingOrders } from "../src/components/OrderList";
+import { OrderList } from "../src/components/OrderList";
 import { PackagePanel } from "../src/components/PackagePanel";
 import { PaymentSettings } from "../src/components/PaymentSettings";
 
@@ -40,6 +40,7 @@ const order: Order = {
   studentId: null,
   matches: [],
 };
+const academy = { timezone: "Asia/Taipei", wise: "", paypal: "", bank: "" };
 const lessons: LessonPackage = {
   id: "p-1",
   reference: "BCA-7K4M9Q",
@@ -67,17 +68,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-test("orders show who ordered what and the student page says that one is waiting", async () => {
+test("orders show who ordered what", async () => {
   const paid = { ...order, id: "o-2", name: "Bo", state: "paid" };
   routes.set("GET /api/v1/admin/orders", json([order, paid]));
   render(() => <OrderList />);
-  expect(
-    await screen.findByRole("link", { name: "Lena Vogt, 10 classes, US$400" }),
-  ).toHaveAttribute("href", "/orders/o-1");
+  expect(await screen.findByRole("link", { name: "Lena Vogt 10 classes, US$400" })).toHaveAttribute(
+    "href",
+    "/orders/o-1",
+  );
   expect(screen.getByText("Waiting for payment")).toBeVisible();
   expect(screen.getByText("Paid")).toBeVisible();
-  render(() => <WaitingOrders />);
-  expect(await screen.findByRole("link", { name: "1 order is waiting for payment" })).toBeVisible();
 });
 
 test("the payment message has the amount, the reference and how to pay", async () => {
@@ -207,6 +207,58 @@ test("Ines corrects a package and sees the new balance", async () => {
     lastDay: "2027-04-12",
     reason: "Lesson on 3 January",
   });
+});
+
+test("a last day that leaves out booked lessons shows them in the teaching timezone", async () => {
+  // Her device can be elsewhere. In Berlin, the second one is on the 16th.
+  vi.stubEnv("TZ", "Europe/Berlin");
+  const change = "POST /api/v1/admin/packages/p-1/change";
+  const beyond = "GET /api/v1/admin/packages/p-1/lessons-beyond?lastDay=";
+  routes.set("GET " + PACKAGES, json([lessons]));
+  routes.set("GET /api/v1/admin/academy", json(academy));
+  routes.set(change, status(409));
+  routes.set(
+    beyond + "2027-03-01",
+    json([
+      { id: "l-1", startsAt: Date.parse("2027-03-09T02:00Z") },
+      { id: "l-2", startsAt: Date.parse("2027-03-16T17:30Z") },
+    ]),
+  );
+  render(() => <PackagePanel studentId="s-lena" />);
+  await press("Correct lessons or last day");
+  await screen.findByLabelText("Last valid day");
+  type("Last valid day", "2027-03-01");
+  type("Reason, for your records", "Agreed");
+  await press("Save lessons");
+  const list = await screen.findByRole("list", { name: "Lessons in the way" });
+  expect([...list.children].map((entry) => entry.textContent)).toEqual([
+    "Tuesday 9 March 2027, 10:00",
+    "Wednesday 17 March 2027, 01:30",
+  ]);
+  expect(screen.getByRole("alert")).toHaveTextContent(/Taipei time/u);
+  expect(screen.getByRole("alert")).toHaveTextContent(/Move or cancel them first/u);
+  // The balance can be the reason too.
+  type("Last valid day", "2027-04-12");
+  type("Add or take away lessons", "-9");
+  await press("Save lessons");
+  expect(await screen.findByText(/less than zero lessons/u)).toBeVisible();
+  expect(screen.queryByRole("list", { name: "Lessons in the way" })).toBeNull();
+  expect(requests.filter(({ route }) => route.startsWith(beyond))).toHaveLength(1);
+  vi.unstubAllEnvs();
+});
+
+test("if Ines can't be shown which lessons are in the way, the text names both reasons", async () => {
+  routes.set("GET " + PACKAGES, json([lessons]));
+  routes.set("POST /api/v1/admin/packages/p-1/change", status(409));
+  render(() => <PackagePanel studentId="s-lena" />);
+  await press("Correct lessons or last day");
+  await screen.findByLabelText("Last valid day");
+  type("Last valid day", "2027-03-01");
+  type("Reason, for your records", "Agreed");
+  await press("Save lessons");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent(/booked after that day/u);
+  expect(alert).toHaveTextContent(/less than zero/u);
 });
 
 test("Ines enters the lessons a student already had", async () => {

@@ -1,19 +1,25 @@
 import { Schema } from "effect";
 import { HttpApiSchema } from "effect/http-api";
-
+import { WARNINGS } from "./booking";
 import { FAILURE_STATUS, type FailureTag } from "./constants";
 
 const failure = <Tag extends FailureTag>(tag: Tag) =>
   Schema.TaggedStruct(tag, { requestId: Schema.String }).pipe(
     HttpApiSchema.status(FAILURE_STATUS[tag]),
   );
+const conflict = Schema.TaggedStruct("Conflict", {
+  requestId: Schema.String,
+  // Only for Ines's bookings, moves and changes to a series: everything she has to confirm before the same request
+  // succeeds. Without it, confirming doesn't help.
+  warnings: Schema.optionalKey(Schema.Array(Schema.Literals(WARNINGS))),
+}).pipe(HttpApiSchema.status(FAILURE_STATUS.Conflict));
 
 export const ApiErrors = [
   failure("Validation"),
   failure("Unauthenticated"),
   failure("Forbidden"),
   failure("NotFound"),
-  failure("Conflict"),
+  conflict,
   failure("Throttled"),
   failure("TemporaryFailure"),
 ] as const;

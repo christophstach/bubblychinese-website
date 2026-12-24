@@ -16,21 +16,7 @@ export function getSiteOrigin(): string {
   );
 }
 
-export function getCalendlyIntroUrl(): string {
-  const override =
-    nonEmpty(import.meta.env.VITE_CALENDLY_INTRO_URL) ??
-    nonEmpty(import.meta.env.VITE_CALENDLY_URL);
-  return override ?? SITE_META.calendlyIntroUrl;
-}
-
-export function getCalendlyClassUrl(): string {
-  const override = nonEmpty(import.meta.env.VITE_CALENDLY_CLASS_URL);
-  return override ?? SITE_META.calendlyClassUrl;
-}
-
-export function getCalendlyUrl(plan?: string): string {
-  if (plan && plan !== "consultation") {
-    return getCalendlyClassUrl();
-  }
-  return getCalendlyIntroUrl();
+// Where students sign in and book their lessons.
+export function getMembersUrl(): string {
+  return nonEmpty(import.meta.env.VITE_MEMBERS_URL) ?? "https://members.bubblychinese.academy";
 }

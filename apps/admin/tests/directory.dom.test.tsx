@@ -48,6 +48,13 @@ beforeEach(() => {
   routes.set("GET " + STUDENT, json(tom));
   routes.set("GET " + STUDENT + "/invitations", json([]));
   routes.set("GET " + STUDENT + "/packages", json([]));
+  const free = { state: "free", lesson: null };
+  routes.set("POST /api/v1/admin/introductions", json({ call: free, trial: free, matches: [] }));
+  routes.set("GET /api/v1/admin/lessons", json({ items: [], more: false }));
+  routes.set(
+    "GET /api/v1/admin/academy",
+    json({ timezone: "Asia/Taipei", wise: "", paypal: "", bank: "" }),
+  );
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     const route = (init?.method ?? "GET") + " " + path;
     requests.push({
@@ -55,7 +62,8 @@ beforeEach(() => {
       body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
       key: new Headers(init?.headers).get("idempotency-key"),
     });
-    return Promise.resolve(routes.get(route)?.() ?? new Response(null, { status: 500 }));
+    const answer = routes.get(route) ?? routes.get(route.replace(/\?.*$/u, ""));
+    return Promise.resolve(answer?.() ?? new Response(null, { status: 500 }));
   });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -82,6 +90,28 @@ test("the list shows every student and loads the next page", async () => {
   expect(await screen.findByRole("link", { name: "Bo" })).toBeVisible();
   expect(screen.getByText("Suspended")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+});
+
+test("a returning tab without a connection keeps Ines's page as it is", async () => {
+  render(() => (
+    <SignedInPage portal="admin" title="Add a student" path="/students/new">
+      {() => <NewStudent />}
+    </SignedInPage>
+  ));
+  const name = await screen.findByLabelText("Name");
+  type("Name", "Tom Li");
+  routes.set("GET /api/v1/me", status(503));
+  fireEvent(window, new Event("focus"));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 30);
+  });
+  expect(screen.getByLabelText("Name")).toBe(name);
+  routes.set("GET /api/v1/me", status(401));
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => {
+    expect(screen.queryByLabelText("Name")).toBeNull();
+  });
+  expect(go).toHaveBeenCalledWith("/login");
 });
 
 test("an empty academy says what to do first", async () => {
@@ -216,4 +246,34 @@ test("a session without access shows nothing and opens the sign-in page", async 
   });
   expect(sent("GET " + STUDENT)).toEqual([]);
   expect(screen.queryByText("Tom Li")).toBeNull();
+});
+
+test("deleting a student asks first and returns to the list", async () => {
+  routes.set("POST " + STUDENT + "/delete", status(503));
+  render(() => <Detail />);
+  await press("Delete student…");
+  expect(await screen.findByText(/This deletes Tom Li/u)).toBeVisible();
+  expect(sent("POST " + STUDENT + "/delete")).toEqual([]);
+  await press("Delete for good");
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(go).not.toHaveBeenCalled();
+  routes.set("POST " + STUDENT + "/delete", status(204));
+  await press("Delete for good");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/students");
+  });
+  const [first, second] = sent("POST " + STUDENT + "/delete");
+  expect(second?.key).toBe(first?.key);
+});
+
+test("a student with history stays, and the page says why", async () => {
+  routes.set("POST " + STUDENT + "/delete", status(409));
+  render(() => <Detail />);
+  await press("Delete student…");
+  await press("Delete for good");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/orders, packages or lessons/u);
+  expect(go).not.toHaveBeenCalled();
+  await press("Keep student");
+  expect(await screen.findByRole("button", { name: "Delete student…" })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
 });

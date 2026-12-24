@@ -21,10 +21,7 @@ function checkImage(relPath: string) {
 }
 
 describe("site content data", () => {
-  it("provides booking links and complete home pathways", () => {
-    expect(SITE_META.calendlyIntroUrl).toContain("calendly.com");
-    expect(SITE_META.calendlyClassUrl).toContain("calendly.com");
-
+  it("provides complete home pathways", () => {
     expect(HOME_PATHWAYS.map((item) => item.to)).toEqual(["/classes", "/pricing", "/about"]);
     for (const pathway of HOME_PATHWAYS) {
       expect(pathway.id.trim().length).toBeGreaterThan(0);

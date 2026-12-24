@@ -5,7 +5,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./constants": "./src/constants.ts",
-    "./offers": "./src/offers.ts"
+    "./booking": "./src/booking.ts",
+    "./offers": "./src/offers.ts",
+    "./shape": "./src/shape.ts",
+    "./answers/guest": "./src/answers/guest.gen.ts",
+    "./answers/portal": "./src/answers/portal.gen.ts",
+    "./answers/admin": "./src/answers/admin.gen.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

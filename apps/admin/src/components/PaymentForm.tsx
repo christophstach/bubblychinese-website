@@ -1,5 +1,5 @@
 import type { Order, Receipt } from "@bubblychinese/contracts";
-import { METHOD_NAMES, PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
+import { PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import {
   ChoiceField,
   createRetryKey,
@@ -14,9 +14,9 @@ import { go } from "@bubblychinese/portal-ui/navigation";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 import { readAmount, today } from "./money";
+import { ReceiptFields } from "./ReceiptFields";
 
 const NEW = "new";
-const METHODS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_NAMES[value] }));
 
 export function PaymentForm(props: { order: Order }) {
   const [problem, setProblem] = createSignal<string>();
@@ -75,21 +75,10 @@ export function PaymentForm(props: { order: Order }) {
         Is this someone you already teach under another address? Change the email in their details
         first, then open this order again.
       </p>
-      <TextField
-        name="amount"
-        label="Amount received"
-        inputmode="decimal"
-        autocomplete="off"
-        value={String(props.order.amountCents / 100)}
-      />
-      <TextField name="currency" label="Currency" autocomplete="off" value="USD" />
-      <ChoiceField name="method" legend="Paid with" options={METHODS} value={props.order.method} />
-      <TextField
-        name="receivedOn"
-        label="Received on"
-        type="date"
-        autocomplete="off"
-        value={today()}
+      <ReceiptFields
+        amountCents={props.order.amountCents}
+        method={props.order.method}
+        day={today()}
       />
       <TextField
         name="startsOn"

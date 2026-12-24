@@ -39,7 +39,7 @@ export function mailer(env: ApiEnv): SendMail | null {
 }
 
 // Only production writes to real people. Other stages need a test inbox or send nothing.
-function recipient(env: ApiEnv, address: string): string | null {
+export function recipient(env: ApiEnv, address: string): string | null {
   return env.STAGE === "production" ? address : (env.MAIL_REDIRECT ?? null);
 }
 

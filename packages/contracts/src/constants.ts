@@ -19,3 +19,9 @@ export const FAILURE_STATUS: Record<FailureTag, number> = {
 };
 
 export const PASSWORD_LENGTH = { min: 12, max: 128 } as const;
+
+// Without characters that nobody sees, because each would make another address of the same one.
+export const EMAIL_PATTERN = /^[^\s@\p{Cc}\p{DI}]+@[^\s@\p{Cc}\p{DI}]+\.[^\s@\p{Cc}\p{DI}]+$/u;
+// What a visitor may write.
+export const VISITOR_NAME_LENGTH = 80;
+export const GOALS_LENGTH = 1000;

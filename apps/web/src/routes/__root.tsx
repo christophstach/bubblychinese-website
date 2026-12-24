@@ -5,7 +5,7 @@ import { SiteFooter } from "../components/SiteFooter";
 import { SiteHeader } from "../components/SiteHeader";
 import { INES_PROFILE, SITE_META } from "../data/content";
 import { inesPortraitJpgUrl } from "../lib/assets";
-import { getAppUrl, getCalendlyIntroUrl } from "../lib/env";
+import { getAppUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -96,8 +96,6 @@ function RootLayout() {
 }
 
 function NotFoundView() {
-  const calendlyIntroUrl = getCalendlyIntroUrl();
-
   usePageSeo({
     title: "Page Not Found",
     description: "The page you requested could not be found on Bubbly Chinese.",
@@ -122,15 +120,14 @@ function NotFoundView() {
         >
           Back to Home
         </Link>
-        <a
+        <Link
           id="notfound-book-link"
-          href={calendlyIntroUrl}
-          target="_blank"
-          rel="noopener noreferrer"
+          to="/book/$kind"
+          params={{ kind: "call" }}
           class={buttonClasses({ variant: "secondary", size: "md" })}
         >
           Book a Free Call
-        </a>
+        </Link>
       </div>
     </section>
   );

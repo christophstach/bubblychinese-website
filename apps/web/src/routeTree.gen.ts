@@ -11,10 +11,12 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
+import { Route as BookingRouteImport } from './routes/booking'
 import { Route as ClassesRouteImport } from './routes/classes'
 import { Route as ImprintRouteImport } from './routes/imprint'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as BookKindRouteImport } from './routes/book.$kind'
 import { Route as BuyIdRouteImport } from './routes/buy.$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -25,6 +27,11 @@ const IndexRoute = IndexRouteImport.update({
 const AboutRoute = AboutRouteImport.update({
   id: '/about',
   path: '/about',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookingRoute = BookingRouteImport.update({
+  id: '/booking',
+  path: '/booking',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClassesRoute = ClassesRouteImport.update({
@@ -47,6 +54,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BookKindRoute = BookKindRouteImport.update({
+  id: '/book/$kind',
+  path: '/book/$kind',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BuyIdRoute = BuyIdRouteImport.update({
   id: '/buy/$id',
   path: '/buy/$id',
@@ -56,29 +68,35 @@ const BuyIdRoute = BuyIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/booking': typeof BookingRoute
   '/classes': typeof ClassesRoute
   '/imprint': typeof ImprintRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/book/$kind': typeof BookKindRoute
   '/buy/$id': typeof BuyIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/booking': typeof BookingRoute
   '/classes': typeof ClassesRoute
   '/imprint': typeof ImprintRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/book/$kind': typeof BookKindRoute
   '/buy/$id': typeof BuyIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
+  '/booking': typeof BookingRoute
   '/classes': typeof ClassesRoute
   '/imprint': typeof ImprintRoute
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
+  '/book/$kind': typeof BookKindRoute
   '/buy/$id': typeof BuyIdRoute
 }
 export interface FileRouteTypes {
@@ -86,38 +104,46 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/about'
+    | '/booking'
     | '/classes'
     | '/imprint'
     | '/pricing'
     | '/privacy'
+    | '/book/$kind'
     | '/buy/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/about'
+    | '/booking'
     | '/classes'
     | '/imprint'
     | '/pricing'
     | '/privacy'
+    | '/book/$kind'
     | '/buy/$id'
   id:
     | '__root__'
     | '/'
     | '/about'
+    | '/booking'
     | '/classes'
     | '/imprint'
     | '/pricing'
     | '/privacy'
+    | '/book/$kind'
     | '/buy/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
+  BookingRoute: typeof BookingRoute
   ClassesRoute: typeof ClassesRoute
   ImprintRoute: typeof ImprintRoute
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
+  BookKindRoute: typeof BookKindRoute
   BuyIdRoute: typeof BuyIdRoute
 }
 
@@ -135,6 +161,13 @@ declare module '@tanstack/solid-router' {
       path: '/about'
       fullPath: '/about'
       preLoaderRoute: typeof AboutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/booking': {
+      id: '/booking'
+      path: '/booking'
+      fullPath: '/booking'
+      preLoaderRoute: typeof BookingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/classes': {
@@ -165,6 +198,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/book/$kind': {
+      id: '/book/$kind'
+      path: '/book/$kind'
+      fullPath: '/book/$kind'
+      preLoaderRoute: typeof BookKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/buy/$id': {
       id: '/buy/$id'
       path: '/buy/$id'
@@ -178,10 +218,12 @@ declare module '@tanstack/solid-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
+  BookingRoute: BookingRoute,
   ClassesRoute: ClassesRoute,
   ImprintRoute: ImprintRoute,
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
+  BookKindRoute: BookKindRoute,
   BuyIdRoute: BuyIdRoute,
 }
 export const routeTree = rootRouteImport

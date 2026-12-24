@@ -15,6 +15,9 @@ export function createAppRouter(options?: { url?: string; nonce?: string | undef
     ...(options?.nonce ? { ssr: { nonce: options.nonce } } : {}),
     defaultPreload: "intent",
     scrollRestoration: true,
+    // Without this, a private booking link would be kept with the scroll positions.
+    // oxlint-disable-next-line eslint/no-underscore-dangle -- the name the router gives it
+    getScrollRestorationKey: ({ pathname, state }) => state.__TSR_key ?? pathname,
   });
 }
 

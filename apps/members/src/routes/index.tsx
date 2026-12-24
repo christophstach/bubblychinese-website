@@ -1,28 +1,33 @@
 import { ProfileView, SignedInPage } from "@bubblychinese/portal-ui";
+import { buttonClasses } from "@bubblychinese/ui";
 import { MyPackages } from "../components/MyPackages";
+import { PackagesLink } from "../components/PackagesLink";
 import { createFileRoute } from "@tanstack/solid-router";
-
-const bookingUrl =
-  (import.meta.env.VITE_SITE_URL ?? "https://bubblychinese.academy").replace(/\/+$/u, "") +
-  "/pricing";
 
 export const Route = createFileRoute("/")({
   component: () => (
     <SignedInPage portal="members" title="Your profile" path="/">
       {() => (
-        <>
-          <ProfileView />
-          <section class="bc-portal-section" aria-labelledby="profile-lessons">
-            <h2 id="profile-lessons">Lessons</h2>
-            <MyPackages />
-            <p>
-              For now, you book lessons on the academy website.{" "}
-              <a id="profile-booking-link" href={bookingUrl}>
-                See lessons and prices
-              </a>
-            </p>
-          </section>
-        </>
+        <div class="bc-columns">
+          <div class="bc-column bc-column--wide">
+            <section class="bc-portal-section" aria-labelledby="profile-lessons">
+              <h2 id="profile-lessons">Lessons</h2>
+              <MyPackages />
+              <div class="bc-portal-actions">
+                <a id="profile-book-link" href="/book" class={buttonClasses()}>
+                  Book a lesson
+                </a>
+                <PackagesLink id="profile-packages-link" />
+              </div>
+            </section>
+          </div>
+          <div class="bc-column">
+            <section class="bc-portal-section" aria-labelledby="profile-details">
+              <h2 id="profile-details">Your details</h2>
+              <ProfileView />
+            </section>
+          </div>
+        </div>
       )}
     </SignedInPage>
   ),

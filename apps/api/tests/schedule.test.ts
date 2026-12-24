@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { ensureBootstrap } from "../src/acceptance";
 import { runSchedule } from "../src/index";
 import { deliverDue, mailer, type SendMail } from "../src/mail";
@@ -160,3 +160,26 @@ test("the configured address becomes administrator with its first Google sign-in
   const audit = await f.db.prepare("SELECT action FROM audit").all();
   expect(audit.results).toEqual([{ action: "admin.first-sign-in" }]);
 });
+
+test.each(["roles", "invitations", "outbox", "rate_limits"])(
+  "without the table %s the other steps of the schedule still run",
+  async (table) => {
+    const { f } = await empty();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    onTestFinished(() => {
+      errors.mockRestore();
+    });
+    await f.db.batch([
+      f.db.prepare("PRAGMA defer_foreign_keys=on"),
+      f.db.prepare(`ALTER TABLE ${table} RENAME TO gone`),
+      f.db.prepare(
+        `INSERT INTO calendar_jobs (id,kind,payload,next_attempt,deadline,created_at)
+         VALUES ('job','zoom','{"kind":"zoom","eventId":"e"}',0,0,0)`,
+      ),
+    ]);
+    await runSchedule(f.env, () => Promise.resolve());
+    expect(errors).toHaveBeenCalled();
+    // Without a connection it can only end up unclear, but it had its turn.
+    expect(await f.db.prepare("SELECT state FROM calendar_jobs").first("state")).toBe("unclear");
+  },
+);

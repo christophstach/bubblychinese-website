@@ -14,7 +14,7 @@ function NotFound() {
     <SignedOutPage title="We couldn’t find that page" phrase={PHRASES.lost}>
       <p class="bc-portal-form__links">
         <a id="notfound-home-link" href="/">
-          Go to your students
+          Go to Today
         </a>
       </p>
     </SignedOutPage>
@@ -27,7 +27,7 @@ function ErrorPage() {
       <p>This page didn’t load properly. Opening it again usually helps.</p>
       <p class="bc-portal-form__links">
         <a id="error-home-link" href="/">
-          Go to your students
+          Go to Today
         </a>
       </p>
     </SignedOutPage>

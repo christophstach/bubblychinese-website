@@ -1,0 +1,5 @@
+{
+  "worktree": {
+    "setup": "nvm=\"${NVM_DIR:-$HOME/.nvm}/nvm.sh\"\nif [ -s \"$nvm\" ]; then . \"$nvm\" && nvm use 24; fi\npnpm install"
+  }
+}

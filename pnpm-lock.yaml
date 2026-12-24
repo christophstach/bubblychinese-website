@@ -307,6 +307,9 @@ importers:
 
   apps/members:
     dependencies:
+      '@bubblychinese/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@bubblychinese/portal-ui':
         specifier: workspace:*
         version: link:../../packages/portal-ui
@@ -362,6 +365,9 @@ importers:
       '@bubblychinese/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@bubblychinese/portal-ui':
+        specifier: workspace:*
+        version: link:../../packages/portal-ui
       '@bubblychinese/site-api':
         specifier: workspace:*
         version: link:../../packages/site-api
@@ -486,6 +492,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@bubblychinese/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@fontsource-variable/fraunces':
         specifier: ^5.3.2
         version: 5.3.2

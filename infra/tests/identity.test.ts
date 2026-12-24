@@ -107,6 +107,9 @@ const COMPLETE = {
   PASSWORD_PEPPER: "p".repeat(32),
   GOOGLE_CLIENT_ID: "client",
   GOOGLE_CLIENT_SECRET: "secret",
+  CALENDAR_CLIENT_ID: "calendar-client",
+  CALENDAR_CLIENT_SECRET: "calendar-secret",
+  CALENDAR_SECRET: "c".repeat(32),
   MAIL_FROM: "hello@example.test",
   ADMIN_EMAIL: "ines@example.test",
   MAIL_REDIRECT: "inbox@example.test",
@@ -129,8 +132,10 @@ test("staging needs every value and stops without one", async () => {
       await expect(settings("staging", rest)).rejects.toThrow(name);
     }),
   );
-  await expect(settings("staging", { ...COMPLETE, PASSWORD_PEPPER: "short" })).rejects.toThrow(
-    /at least 32/u,
+  await Promise.all(
+    ["PASSWORD_PEPPER", "CALENDAR_SECRET"].map((name) =>
+      expect(settings("staging", { ...COMPLETE, [name]: "short" })).rejects.toThrow(/at least 32/u),
+    ),
   );
 });
 

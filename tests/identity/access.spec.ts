@@ -64,7 +64,7 @@ test("Ines and her students stay apart", async ({ open }) => {
   await expect(intruder.getByRole("alert")).toContainText("doesn’t have access");
 
   // Suspending Tom ends his session and leaves Ana's alone.
-  await ines.goto(ORIGINS.admin + "/");
+  await ines.goto(ORIGINS.admin + "/students");
   await ines.getByRole("link", { name: "Tom Weber" }).click();
   await button(ines, "Suspend access…").click();
   await ines.getByLabel("Reason, for your records").fill("Paused lessons");
@@ -74,6 +74,15 @@ test("Ines and her students stay apart", async ({ open }) => {
   await tom.waitForURL("**/login");
   await ana.reload();
   await expect(ana.getByText("Ana Silva")).toBeVisible();
+
+  // Neither has ordered or booked anything, so Ines can delete Tom. Then his password is gone too.
+  await button(ines, "Delete student…").click();
+  await button(ines, "Delete for good").click();
+  await ines.waitForURL("**/students");
+  await expect(ines.getByRole("link", { name: "Ana Silva" })).toBeVisible();
+  await expect(ines.getByRole("link", { name: "Tom Weber" })).toHaveCount(0);
+  await signInWithPassword(tom, "members", "tom@example.test");
+  await expect(tom.getByRole("alert")).toBeVisible();
 
   await button(ana, "Sign out").click();
   await ana.waitForURL("**/login");

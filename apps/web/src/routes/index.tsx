@@ -18,7 +18,6 @@ import {
   TESTIMONIALS,
 } from "../data/content";
 import { inesPortraitJpgUrl, inesPortraitWebpUrl } from "../lib/assets";
-import { getCalendlyIntroUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -51,7 +50,6 @@ function pathwayMascotMood(id: string): BobaMood {
 
 function HomePage() {
   const origin = useSiteOrigin();
-  const calendlyIntroUrl = getCalendlyIntroUrl();
 
   usePageSeo({
     title: `${SITE_META.name} — ${SITE_META.tagline}`,
@@ -87,16 +85,14 @@ function HomePage() {
               </p>
 
               <div class="bc-hero__actions">
-                <a
+                <Link
                   id="hero-cta-book"
-                  href={calendlyIntroUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  to="/book/$kind"
+                  params={{ kind: "call" }}
                   class={buttonClasses({ variant: "coral", size: "lg" })}
                 >
-                  <span>Book Free 30-Min Call</span>
-                  <span aria-hidden="true">↗</span>
-                </a>
+                  Book Free 30-Min Call
+                </Link>
                 <Link
                   id="hero-cta-classes"
                   to="/classes"

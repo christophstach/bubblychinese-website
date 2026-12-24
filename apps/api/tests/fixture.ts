@@ -1,7 +1,6 @@
 import type { Role, Site } from "@bubblychinese/contracts";
-import type { D1Database } from "@cloudflare/workers-types";
-import { Miniflare, convertV4MiniflareOptions } from "miniflare";
-import { migrate } from "./migrate";
+import { CALENDAR_CLIENT } from "./calendarGoogle";
+import { emptyDatabase } from "./emptyDatabase";
 import { handle, type ApiEnv } from "../src/index";
 import { normalizeEmail, openDb } from "../src/db";
 import { contacts, roles, students } from "../src/schema/academy";
@@ -9,97 +8,83 @@ import { account, user } from "../src/schema/auth";
 
 export type Fixture = Awaited<ReturnType<typeof fixture>>;
 export async function fixture(nowMs = Date.now()) {
-  const mf = new Miniflare(
-    convertV4MiniflareOptions({
-      modules: true,
-      script: "export default {}",
-      d1Databases: ["DB"],
-      compatibilityDate: "2026-12-01",
-    }),
-  );
-  const dispose = () => mf.dispose();
-  try {
-    // Miniflare exposes a workerd proxy for the D1 binding.
-    // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-    const db: D1Database = await mf.getD1Database("DB");
-    await migrate(db);
-    const orm = openDb(db);
-    let time = nowMs;
-    const env: ApiEnv = {
-      STAGE: "test",
-      ORIGINS: {
-        members: "https://members.example.test",
-        admin: "https://admin.example.test",
-        public: "https://public.example.test",
-      },
-      DB: db,
-      MEMBERS_AUTH_SECRET: "members-test-secret-members-test-secret",
-      ADMIN_AUTH_SECRET: "admin-test-secret-admin-test-secret-xx",
-      PASSWORD_PEPPER: "test-pepper-test-pepper-test-xxxx",
-      MAIL_SECRET: "mail-test-secret-mail-test-secret-xxxx",
-      GOOGLE_CLIENT_ID: "google-test-client",
-      GOOGLE_CLIENT_SECRET: "google-test-secret",
-      now: () => time,
-    };
-    return {
-      db,
-      env,
-      dispose,
-      advance: (ms: number) => {
-        time += ms;
-      },
-      request: (path: string, init?: RequestInit, portal: Site = "members") => {
-        const origin = env.ORIGINS[portal];
-        const request = new Request(new URL(path, origin), init);
-        request.headers.set("x-academy-site", portal);
-        if (request.method !== "GET") request.headers.set("origin", origin);
-        return handle(request, env);
-      },
-      seedGoogle: (userId: string) =>
-        orm
-          .insert(account)
-          .values({
-            id: "account-" + userId,
-            accountId: "google-" + userId,
-            providerId: "google",
-            userId,
-            updatedAt: new Date(time),
-          })
-          .run(),
-      seedRole: (userId: string, role: Role) =>
-        orm.insert(roles).values({ userId, role, createdAt: time }).run(),
-      seedUser: (id: string, email = id + "@example.test") =>
-        orm
-          .insert(user)
-          .values({
-            id,
-            email: normalizeEmail(email),
-            name: "Test",
-            emailVerified: true,
-            createdAt: new Date(time),
-            updatedAt: new Date(time),
-          })
-          .run(),
-      seedStudent: (id: string, userId: string | null = null) =>
-        orm
-          .insert(students)
-          .values({
-            id,
-            userId,
-            name: "Test",
-            email: id + "@example.test",
-            createdAt: time,
-            status: userId ? "active" : "pending",
-          })
-          .run(),
-      seedContact: (id: string, email = id + "@example.test") =>
-        orm
-          .insert(contacts)
-          .values({ id, email, emailKey: normalizeEmail(email), name: "Test", createdAt: time })
-          .run(),
-    };
-  } catch (error) {
-    await dispose();
-    throw error;
-  }
+  const { db, close: dispose } = await emptyDatabase();
+  const orm = openDb(db);
+  let time = nowMs;
+  const env: ApiEnv = {
+    STAGE: "test",
+    ORIGINS: {
+      members: "https://members.example.test",
+      admin: "https://admin.example.test",
+      public: "https://public.example.test",
+    },
+    DB: db,
+    MEMBERS_AUTH_SECRET: "members-test-secret-members-test-secret",
+    ADMIN_AUTH_SECRET: "admin-test-secret-admin-test-secret-xx",
+    PASSWORD_PEPPER: "test-pepper-test-pepper-test-xxxx",
+    MAIL_SECRET: "mail-test-secret-mail-test-secret-xxxx",
+    GOOGLE_CLIENT_ID: "google-test-client",
+    GOOGLE_CLIENT_SECRET: "google-test-secret",
+    CALENDAR_CLIENT_ID: CALENDAR_CLIENT.id,
+    CALENDAR_CLIENT_SECRET: CALENDAR_CLIENT.secret,
+    CALENDAR_SECRET: "calendar-seal-secret-calendar-seal-xx",
+    now: () => time,
+  };
+  return {
+    db,
+    env,
+    dispose,
+    advance: (ms: number) => {
+      time += ms;
+    },
+    request: (path: string, init?: RequestInit, portal: Site = "members") => {
+      const origin = env.ORIGINS[portal];
+      const request = new Request(new URL(path, origin), init);
+      request.headers.set("x-academy-site", portal);
+      if (request.method !== "GET") request.headers.set("origin", origin);
+      return handle(request, env);
+    },
+    seedGoogle: (userId: string) =>
+      orm
+        .insert(account)
+        .values({
+          id: "account-" + userId,
+          accountId: "google-" + userId,
+          providerId: "google",
+          userId,
+          updatedAt: new Date(time),
+        })
+        .run(),
+    seedRole: (userId: string, role: Role) =>
+      orm.insert(roles).values({ userId, role, createdAt: time }).run(),
+    seedUser: (id: string, email = id + "@example.test") =>
+      orm
+        .insert(user)
+        .values({
+          id,
+          email: normalizeEmail(email),
+          name: "Test",
+          emailVerified: true,
+          createdAt: new Date(time),
+          updatedAt: new Date(time),
+        })
+        .run(),
+    seedStudent: (id: string, userId: string | null = null) =>
+      orm
+        .insert(students)
+        .values({
+          id,
+          userId,
+          name: "Test",
+          email: id + "@example.test",
+          createdAt: time,
+          status: userId ? "active" : "pending",
+        })
+        .run(),
+    seedContact: (id: string, email = id + "@example.test") =>
+      orm
+        .insert(contacts)
+        .values({ id, email, emailKey: normalizeEmail(email), name: "Test", createdAt: time })
+        .run(),
+  };
 }

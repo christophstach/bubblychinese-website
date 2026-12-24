@@ -1,4 +1,9 @@
 {
+  "compilerOptions": {
+    "plugins": [
+      { "name": "@effect/language-service", "diagnosticSeverity": { "unstableApiUsage": "off" } }
+    ]
+  },
   "extends": "../../tsconfig.base.json",
   "include": ["*.ts"]
 }

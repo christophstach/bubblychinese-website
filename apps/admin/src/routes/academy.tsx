@@ -4,7 +4,12 @@ import { PaymentSettings } from "../components/PaymentSettings";
 
 export const Route = createFileRoute("/academy")({
   component: () => (
-    <SignedInPage portal="admin" title="Payment details" path="/academy">
+    <SignedInPage
+      portal="admin"
+      title="Payment details"
+      path="/orders"
+      back={{ id: "academy-back", href: "/orders", label: "All orders" }}
+    >
       {() => <PaymentSettings />}
     </SignedInPage>
   ),

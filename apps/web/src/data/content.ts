@@ -1,4 +1,4 @@
-import { OFFERS, totalCents, type Offer } from "@bubblychinese/contracts/offers";
+import { OFFERS, totalCents, TRIAL_CENTS, type Offer } from "@bubblychinese/contracts/offers";
 import {
   businessChineseJpgUrl,
   businessChineseWebpUrl,
@@ -31,8 +31,6 @@ interface SiteMeta {
   readonly youtubeHandle: string;
   readonly youtubeUrl: string;
   readonly linkedinRecommendationsUrl: string;
-  readonly calendlyIntroUrl: string;
-  readonly calendlyClassUrl: string;
   readonly introVideoId: string;
   readonly introVideoPoster: string;
   readonly teachingFormat: string;
@@ -123,8 +121,6 @@ export const SITE_META: SiteMeta = {
   youtubeUrl: "https://www.youtube.com/@bubblychinese",
   linkedinRecommendationsUrl:
     "https://www.linkedin.com/in/ineslin/details/recommendations/?detailScreenTabIndex=0",
-  calendlyIntroUrl: "https://calendly.com/bubblychinese/bubbly-chinese-intro-session",
-  calendlyClassUrl: "https://calendly.com/bubblychinese/1-1-customized-chinese-class",
   introVideoId: "wNXbzgdjqE8",
   introVideoPoster: videoIntroPosterUrl,
   teachingFormat: "1-on-1 live classes on Zoom",
@@ -172,8 +168,7 @@ export const HOME_PATHWAYS: readonly HomePathway[] = [
     id: "pricing",
     step: "02",
     title: "Simple, Flexible Pricing",
-    description:
-      "Begin with a free 30-minute intro call or $20 trial class, then pick a pace that fits your week.",
+    description: `Begin with a free 30-minute intro call or $${TRIAL_CENTS / 100} trial class, then pick a pace that fits your week.`,
     to: "/pricing",
     ctaLabel: "See pricing & FAQs",
   },
@@ -273,7 +268,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
   {
     id: "trial",
     name: "Trial Class",
-    priceUsd: 20,
+    priceUsd: TRIAL_CENTS / 100,
     duration: "50 mins",
     summary: "Try one full 1-on-1 Zoom lesson tailored to your level with shared notes.",
     highlighted: false,

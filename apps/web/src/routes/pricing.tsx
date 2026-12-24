@@ -1,4 +1,4 @@
-import { findOffer } from "@bubblychinese/contracts/offers";
+import { findOffer, TRIAL_CENTS } from "@bubblychinese/contracts/offers";
 import { Accordion, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { BookingCta } from "../components/BookingCta";
@@ -6,7 +6,6 @@ import { PricingGrid } from "../components/PricingGrid";
 import { WaveDivider } from "../components/WaveDivider";
 import { FAQS, PRICING_TIERS } from "../data/content";
 import { ogPricingUrl } from "../lib/assets";
-import { getCalendlyUrl } from "../lib/env";
 import { createBreadcrumbJsonLd, usePageSeo } from "../lib/seo";
 import { useSiteOrigin } from "../lib/site-origin";
 
@@ -19,12 +18,10 @@ function PricingPage() {
 
   usePageSeo({
     title: "Pricing & Packages",
-    description:
-      "Simple, transparent pricing for 1-on-1 Mandarin classes on Zoom with Ines. Start with a free 30-minute intro call or $20 trial class.",
+    description: `Simple, transparent pricing for 1-on-1 Mandarin classes on Zoom with Ines. Start with a free 30-minute intro call or $${TRIAL_CENTS / 100} trial class.`,
     path: "/pricing",
     ogImage: ogPricingUrl,
-    ogImageAlt:
-      "Bubbly Chinese transparent pricing — Free 30-minute intro call, $20 trial class, and flexible lesson packages from $35 per class",
+    ogImageAlt: `Bubbly Chinese transparent pricing — Free 30-minute intro call, $${TRIAL_CENTS / 100} trial class, and flexible lesson packages from $35 per class`,
     jsonLdKey: "jsonld:pricing",
     jsonLd: [
       createBreadcrumbJsonLd(origin, [
@@ -49,7 +46,9 @@ function PricingPage() {
               `1-on-1 online Mandarin lesson package (${tier.validity ?? "flexible scheduling"}).`,
             price: String(tier.totalUsd ?? tier.priceUsd),
             priceCurrency: "USD",
-            url: findOffer(tier.id) ? `${origin}/buy/${tier.id}` : getCalendlyUrl(tier.id),
+            url: findOffer(tier.id)
+              ? `${origin}/buy/${tier.id}`
+              : `${origin}/book/${tier.id === "trial" ? "trial" : "call"}`,
           })),
         },
       },

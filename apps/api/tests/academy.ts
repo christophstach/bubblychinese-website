@@ -3,8 +3,8 @@ import { onTestFinished } from "vitest";
 import { fixture } from "./fixture";
 import { signInWithGoogle } from "./google";
 
-export async function academy() {
-  const f = await fixture();
+export async function academy(now?: number) {
+  const f = await fixture(now);
   onTestFinished(f.dispose);
   await Promise.all(["mei", "ines"].map((id) => f.seedUser(id)));
   await Promise.all(["mei", "ines"].map((id) => f.seedGoogle(id)));

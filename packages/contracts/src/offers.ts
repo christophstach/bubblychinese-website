@@ -15,6 +15,9 @@ export const OFFERS: readonly Offer[] = [
 export const findOffer = (id: string): Offer | undefined => OFFERS.find((offer) => offer.id === id);
 export const totalCents = (offer: Offer): number => offer.lessons * offer.lessonCents;
 
+// One trial lesson.
+export const TRIAL_CENTS = 2000;
+
 export const PAYMENT_METHODS = ["wise", "paypal", "bank"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 export const METHOD_NAMES: Record<PaymentMethod, string> = {

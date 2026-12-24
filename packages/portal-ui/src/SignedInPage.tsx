@@ -40,11 +40,15 @@ export function Unavailable(props: {
 const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
   members: [
     { href: "/", label: "Profile" },
+    { href: "/lessons", label: "Lessons" },
     { href: "/settings", label: "Settings" },
   ],
   admin: [
-    { href: "/", label: "Students" },
+    { href: "/", label: "Today" },
+    { href: "/students", label: "Students" },
+    { href: "/lessons", label: "Lessons" },
     { href: "/orders", label: "Orders" },
+    { href: "/hours", label: "Hours" },
     { href: "/settings", label: "Settings" },
   ],
 };
@@ -53,6 +57,10 @@ interface SignedInPageProps {
   portal: Portal;
   title: string;
   path: string;
+  // The page this one belongs to.
+  back?: { id: string; href: string; label: string };
+  // The main thing to do here, beside the title.
+  action?: { id: string; href: string; label: string };
   children: (me: Accessor<Me>) => JSX.Element;
 }
 
@@ -62,9 +70,10 @@ export function SignedInPage(props: SignedInPageProps) {
   const me = createPrivate(portalClient.me);
   const [stillSignedIn, setStillSignedIn] = createSignal(false);
   const { busy, run } = createTask();
-  // Covers a returning tab and pages restored by the back button.
+  // Covers a returning tab and pages restored by the back button. Without an answer the page stays,
+  // because it can hold an open form. Every request it makes is checked by itself.
   const check = () => {
-    if (me.status() === "ready") void me.refresh();
+    if (me.status() === "ready") void me.reload();
   };
   onSettled(() => {
     window.addEventListener("focus", check);
@@ -73,6 +82,13 @@ export function SignedInPage(props: SignedInPageProps) {
       window.removeEventListener("focus", check);
       window.removeEventListener("pageshow", check);
     };
+  });
+  // On a phone, the navigation can be wider than the page.
+  let nav: HTMLElement | undefined;
+  onSettled(() => {
+    const current = nav?.querySelector<HTMLElement>("[aria-current]");
+    if (nav && current)
+      nav.scrollLeft = current.offsetLeft - (nav.clientWidth - current.offsetWidth) / 2;
   });
   const signOut = () =>
     run(async () => {
@@ -88,7 +104,13 @@ export function SignedInPage(props: SignedInPageProps) {
       <header class="bc-portal-header">
         <div class="bc-container bc-portal-header__inner">
           <Brand />
-          <nav aria-label="Main" class="bc-portal-nav">
+          <nav
+            aria-label="Main"
+            class="bc-portal-nav"
+            ref={(element) => {
+              nav = element;
+            }}
+          >
             <For each={NAVIGATION[props.portal]}>
               {(item) => (
                 <a
@@ -100,34 +122,57 @@ export function SignedInPage(props: SignedInPageProps) {
                 </a>
               )}
             </For>
-            <button
-              id="sign-out"
-              type="button"
-              aria-disabled={busy() ? "true" : undefined}
-              onClick={() => void signOut()}
-            >
-              Sign out
-            </button>
           </nav>
+          <button
+            id="sign-out"
+            type="button"
+            class="bc-portal-signout"
+            aria-disabled={busy() ? "true" : undefined}
+            onClick={() => void signOut()}
+          >
+            Sign out
+          </button>
         </div>
       </header>
-      <main id="main-content" tabindex={-1} class="bc-main bc-container bc-portal-main">
-        <h1 class="bc-portal-title">{props.title}</h1>
-        <Show
-          when={!stillSignedIn()}
-          fallback={
-            <Notice tone="problem">
-              We couldn’t sign you out, so you may still be signed in. Press Sign out again.
-            </Notice>
-          }
-        >
+      <main id="main-content" tabindex={-1} class="bc-main">
+        <div class="bc-portal-head">
+          <div class="bc-container bc-portal-head__inner">
+            <Show when={props.back}>
+              {(back) => (
+                <a id={back().id} href={back().href} class="bc-text-button">
+                  <span aria-hidden="true">←</span> {back().label}
+                </a>
+              )}
+            </Show>
+            <div class="bc-portal-head__row">
+              <h1 class="bc-portal-title">{props.title}</h1>
+              <Show when={props.action}>
+                {(action) => (
+                  <a id={action().id} href={action().href} class={buttonClasses()}>
+                    {action().label}
+                  </a>
+                )}
+              </Show>
+            </div>
+          </div>
+        </div>
+        <div class="bc-container bc-portal-main">
           <Show
-            when={me.value()}
-            fallback={<Unavailable status={me.status()} retry={me.refresh} />}
+            when={!stillSignedIn()}
+            fallback={
+              <Notice tone="problem">
+                We couldn’t sign you out, so you may still be signed in. Press Sign out again.
+              </Notice>
+            }
           >
-            {(current) => props.children(current)}
+            <Show
+              when={me.value()}
+              fallback={<Unavailable status={me.status()} retry={me.refresh} />}
+            >
+              {(current) => props.children(current)}
+            </Show>
           </Show>
-        </Show>
+        </div>
       </main>
     </div>
   );

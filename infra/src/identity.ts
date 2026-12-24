@@ -72,6 +72,9 @@ export const platformSettings = (
       ...(previousPepper ? { PASSWORD_PEPPER_PREVIOUS: previousPepper } : {}),
       GOOGLE_CLIENT_ID: yield* required(dev, "GOOGLE_CLIENT_ID"),
       GOOGLE_CLIENT_SECRET: yield* secret(dev, "GOOGLE_CLIENT_SECRET"),
+      CALENDAR_CLIENT_ID: yield* required(dev, "CALENDAR_CLIENT_ID"),
+      CALENDAR_CLIENT_SECRET: yield* secret(dev, "CALENDAR_CLIENT_SECRET"),
+      CALENDAR_SECRET: yield* strongSecret(dev, "CALENDAR_SECRET"),
       // Without the email binding the API queues messages and sends nothing.
       ...(dev
         ? {}
@@ -104,7 +107,7 @@ export const platform = (stage: string, publicUrl: string, domain: string | unde
     const api = yield* Cloudflare.Worker("Api", {
       ...layout.api,
       dev: { port: LOCAL_API_PORT },
-      main: "../apps/api/src/index.ts",
+      main: "../apps/api/src/worker.ts",
       compatibility: { flags: ["nodejs_compat"] },
       crons: ["* * * * *"],
       env: { ...env, DB: database },
