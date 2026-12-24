@@ -91,6 +91,14 @@ function dates({ start, recurrence = [] }: GoogleEvent): number[] {
   return found.filter((at) => !skipped.has(at));
 }
 
+// The rule without the limits that take dates away.
+const uncut = (master: GoogleEvent): GoogleEvent => ({
+  ...master,
+  recurrence: (master.recurrence ?? [])
+    .filter((line) => !line.startsWith("EXDATE"))
+    .map((line) => line.replaceAll(/;(?:COUNT|UNTIL)=[^;]*/gu, "")),
+});
+
 function instances(master: GoogleEvent): GoogleEvent[] {
   const { recurrence: _, ...shared } = master;
   const { timeZone } = master.start ?? {};
@@ -155,6 +163,21 @@ export class SimulatedCalendar {
     this.mishaps[at].push(mishap);
   }
 
+  // Runs something in between that takes no prepared mishap and isn't seen as a request.
+  async aside<T>(run: () => Promise<T>): Promise<T> {
+    const { arrived } = this;
+    const mishaps = this.mishaps.calendar.splice(0);
+    const seen = this.requests.length;
+    this.arrived = () => {};
+    try {
+      return await run();
+    } finally {
+      this.arrived = arrived;
+      this.mishaps.calendar.push(...mishaps);
+      this.requests.splice(seen);
+    }
+  }
+
   // Lets late requests take effect.
   land(): void {
     for (const request of this.late.splice(0)) this.calendar(request);
@@ -187,7 +210,19 @@ export class SimulatedCalendar {
     const stored = this.events.get(calendarId)?.get(id);
     if (stored) return stored.event;
     const master = this.events.get(calendarId)?.get(id.split("_", 1).join(""))?.event;
-    return master?.recurrence && instances(master).find((event) => event.id === id);
+    if (!master?.recurrence) return undefined;
+    const date = instances(master).find((event) => event.id === id);
+    const cut = instances(uncut(master)).find((event) => event.id === id);
+    return date ?? (cut && { ...cut, status: "cancelled" });
+  }
+
+  // Whether the rule once had this date, but UNTIL or EXDATE took it away. One that was changed by
+  // itself, or went with the whole event, counts as deleted instead.
+  private isCut(id: string, calendarId: string): boolean {
+    if (this.events.get(calendarId)?.has(id)) return false;
+    const master = this.events.get(calendarId)?.get(id.split("_", 1).join(""))?.event;
+    if (!master?.recurrence || master.status === "cancelled") return false;
+    return !instances(master).some((event) => event.id === id);
   }
 
   // What was ever put into the calendar of the lessons.
@@ -263,6 +298,7 @@ export class SimulatedCalendar {
     const event = this.read(id, calendarId);
     if (!event) return failed(404, "notFound");
     if (request.method === "GET") return Response.json(event);
+    if (this.isCut(id, calendarId)) return failed(400, "badRequest");
     if (request.method === "DELETE") {
       if (event.status === "cancelled") return failed(410, "deleted");
       this.put({ ...event, status: "cancelled" }, calendarId);

@@ -307,6 +307,8 @@ changeRest(env: ApiEnv, actor: Me, lessonId: string, input: RestChange, key: str
 
 Endpoints: `POST member/lessons/plan`, `POST admin/students/:id/lessons/plan`, `POST admin/lessons/:id/rest/plan`, `POST admin/lessons/:id/rest`. The existing booking endpoints take `weekly`.
 
+`RestChange` is `{ timezone, weekly, starts, lessons, acceptedWarnings, reason }`. `lessons` sends back `{ id, startsAt, becomes }` for each lesson of the preview. If the pairing is different by now, the answer is a 409 without `warnings` and nothing changes.
+
 - [ ] **Step 1:** Write failing tests for `expandWeekly`: Tuesday 10:00 Berlin across 28 March 2027 stays 10:00 local; Tuesday 07:00 in New York is matched against Ines's Tuesday evening in Taipei, and Monday 20:00 in New York against her Tuesday morning; a missing local time gives no instant and a doubled one gives two, both with status `clock-change`; two weekdays with a count of 5 stop at the fifth date.
 - [ ] **Step 2:** Write failing tests for the plan: one busy date is `taken`; dates beyond the lessons left or after expiry are `no-lesson`; planning writes nothing.
 - [ ] **Step 3:** Write failing tests for booking: four Tuesdays with one skipped make one repeating event with one `EXDATE`; a skipped first date makes the event start on the next one; a replaced date gets its own event; if one time is taken meanwhile nothing is booked; 25 starts are refused; a refused replacement removes the repeating event too.
@@ -358,6 +360,9 @@ Checked on 23 December 2026 against a real Google calendar.
 - An instance ID is `<eventId>_<original start as YYYYMMDDTHHMMSSZ>`. It works for changing and deleting without reading first, and stays the same after a move.
 - Creating the same ID again answers 409, also after the event was deleted. Cancelling twice answers 410. Reading a cancelled date answers 200 with the status `cancelled`.
 - Ending the old event with `UNTIL` also removes later dates that were moved individually before. Replacement dates with their own event stay and must be cancelled separately.
+- Checked on 24 December 2026, without guests. A date that `UNTIL` or `EXDATE` took away reads as 200 with the status `cancelled` and its `start`. Deleting or changing it answers **400** `badRequest`, so only reading it tells that it is gone.
+- Deleting a date that was moved individually before `UNTIL` cut it off answers 410. Deleting a date that was never in the rule answers 404.
+- Deleting the whole event takes its individually moved dates along. They read as `cancelled`. Deleting any of its dates afterwards answers 410.
 - Free/busy works for 60 and 90 days. 112 days answer 400, "The requested time range is too long". Queries stay split into 60-day parts.
 - `updatedMin` works together with `singleEvents`, `showDeleted`, `timeMin` and `timeMax`, and also returns cancelled dates.
 - While the Google project is in **Testing**, the connection ends after seven days.

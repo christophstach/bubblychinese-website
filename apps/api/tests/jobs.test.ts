@@ -728,6 +728,20 @@ test("one date of a series is moved or cancelled by itself", async () => {
   ]);
 });
 
+test("a refused cancellation is only done if Google no longer has the date", async () => {
+  const c = await series();
+  await c.queue("job", { kind: "cancel", lessonId: "c" });
+  c.google.failNext({ status: 400, reason: "badRequest" });
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  expect(await c.job()).toMatchObject({ state: "unclear" });
+  expect(await c.slots()).toHaveLength(3);
+  // The calendar's owner ends the event before that date.
+  c.google.put({ ...weekly("old", TUESDAY, 2) });
+  await c.minutes(15);
+  expect(await c.job()).toMatchObject({ state: "done" });
+  expect(await c.slots()).toHaveLength(2);
+});
+
 // b and c change to 15:00: b on its Tuesday in a new repeating event, c on a Thursday by itself.
 async function rest() {
   const c = await series();
@@ -908,8 +922,9 @@ test("a past lesson that was moved ahead of the change stays as it is", async ()
     heldBy(c).slice(1),
   );
   expect(await runJob(c.f.env, "job")).toBe("done");
-  // Google drops it together with its original date.
-  expect(c.google.read(instanceId("old", c.dates[1]))).toMatchObject({ status: "cancelled" });
+  // Ending the event at its original date would remove it.
+  expect(c.google.read(instanceId("old", c.dates[1]))).not.toHaveProperty("status", "cancelled");
+  expect(c.google.read(instanceId("old", c.dates[2]))).toMatchObject({ status: "cancelled" });
   expect(await c.rows("SELECT * FROM lessons WHERE id='b'")).toEqual(before);
 });
 

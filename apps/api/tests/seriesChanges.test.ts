@@ -1,10 +1,8 @@
 import type { AdminLesson, Weekly } from "@bubblychinese/contracts";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { compactTime, instanceId } from "../src/calendar/events";
 import { DAY, DOWN, HOUR, MINUTE, NO, PAYMENT, verdict, WAIVER } from "./classroom";
 import { adminLessonsIn, nth, planner, queriesOf, type Planner } from "./planner";
-
-const WEEK = 7 * DAY;
 
 // Mei's weekly lessons at 10:00 from day 3 on, in a package with more to spare.
 async function weekly(
@@ -17,7 +15,17 @@ async function weekly(
   const lessons = await c.bookedWeekly(c.rule(3, "10:00", count), dates);
   const [event] = await c.rows("SELECT DISTINCT event_id AS id FROM lessons");
   c.google.requests.length = 0;
-  return { ...c, old: String(event?.id), dates, ids: lessons.map(({ id }) => id) };
+  // Whatever has begun when the rest changes stays in Google, also once all jobs have run.
+  const rest: typeof c.rest = (...input) => {
+    const now = c.f.env.now();
+    const begun = () => c.inGoogle().filter((start) => start <= now);
+    const before = begun();
+    onTestFinished(() => {
+      expect(begun()).toEqual(before);
+    });
+    return c.rest(...input);
+  };
+  return { ...c, rest, old: String(event?.id), dates, ids: lessons.map(({ id }) => id) };
 }
 type Series = Awaited<ReturnType<typeof weekly>>;
 // The rule that moves everything from the second lesson on to 14:00, and its starts.
@@ -245,7 +253,8 @@ test("more dates than lessons are booked in an event of their own", async () => 
 test("a repeated change returns the same lessons and changes nothing more", async () => {
   const c = await weekly(3);
   const { rule, starts } = later(c, 3);
-  const change = () => c.rest(nth(c.ids, 1), rule, starts, { key: "same-key" });
+  const seen = await c.seenRest(nth(c.ids, 1), rule, starts);
+  const change = () => c.rest(nth(c.ids, 1), rule, starts, { key: "same-key", seen });
   const first = await adminLessonsIn(await change());
   expect(first).toHaveLength(3);
   const before = await c.snapshot();
@@ -447,6 +456,91 @@ test("marked and past lessons are never touched", async () => {
   expect(c.inGoogle()).toEqual([c.dates[0], c.dates[1], ...starts]);
 });
 
+test.each([
+  ["over and marked", HOUR],
+  ["over and not marked", HOUR],
+  ["being taught", 10 * MINUTE],
+])("a lesson moved from the past starts the change, and one %s stays", async (state, passed) => {
+  const c = await weekly();
+  const [chosen, second] = [nth(c.ids, 0), nth(c.ids, 1)];
+  // From day 3 to day 12, behind the lesson on day 10.
+  await c.moveFor(chosen, nth(c.dates, 1) + 2 * DAY);
+  await c.until(nth(c.dates, 1) + passed);
+  if (state === "over and marked") await c.mark(second, "attended");
+  const taught = () => c.rows("SELECT * FROM lessons WHERE id='" + second + "'");
+  const before = await taught();
+  const starts = c.weeks(17, "14:00", 3);
+  const plan = await c.plannedRest(chosen, c.rule(17, "14:00", 3));
+  expect(plan.lessons.map(({ id }) => id)).toEqual([chosen, c.ids[2], c.ids[3]]);
+  expect((await c.rest(chosen, c.rule(17, "14:00", 3), starts)).status).toBe(200);
+  expect(c.inGoogle()).toEqual([c.dates[1], ...starts]);
+  const again = c.weeks(18, "16:00", 3);
+  expect((await c.rest(chosen, c.rule(18, "16:00", 3), again)).status).toBe(200);
+  expect(c.inGoogle()).toEqual([c.dates[1], ...again]);
+  expect(await taught()).toEqual(before);
+  expect(await openJobs(c)).toEqual([]);
+});
+
+test("a past lesson keeps its event although its date in the rule lies ahead", async () => {
+  const c = await weekly(6);
+  // The third was taught a day after the first. Four are left, and two of them are dropped.
+  await c.moveFor(nth(c.ids, 2), nth(c.dates, 0) + DAY);
+  await c.until(nth(c.dates, 0) + 2 * DAY);
+  const past = [nth(c.dates, 0), nth(c.dates, 0) + DAY];
+  const starts = c.weeks(10, "14:00", 2);
+  expect((await c.rest(nth(c.ids, 1), c.rule(10, "14:00", 2), starts)).status).toBe(200);
+  expect(await openJobs(c)).toEqual([]);
+  expect(c.inGoogle()).toEqual([...past, ...starts]);
+  const again = c.weeks(10, "16:00", 2);
+  expect((await c.rest(nth(c.ids, 1), c.rule(10, "16:00", 2), again)).status).toBe(200);
+  expect(c.inGoogle()).toEqual([...past, ...again]);
+});
+
+test("a past lesson keeps its event even if the change takes every date of the rule", async () => {
+  const c = await weekly();
+  const early = c.at(2, "10:00");
+  expect((await c.moveFor(nth(c.ids, 2), early)).status).toBe(200);
+  await c.until(early + 2 * HOUR);
+  const starts = c.weeks(4, "14:00", 3);
+  const rule = c.rule(4, "14:00", 3);
+  expect((await c.rest(nth(c.ids, 0), rule, starts, { accepted: ["late"] })).status).toBe(200);
+  expect(c.inGoogle()).toEqual([early, ...starts]);
+});
+
+// The change is committed two minutes before a lesson begins, and Google doesn't take it at once.
+async function shortBefore(...mishaps: ("none" | "lost-after" | typeof DOWN)[]) {
+  const c = await weekly();
+  const chosen = nth(c.ids, 0);
+  await c.moveFor(chosen, nth(c.dates, 1) + 2 * DAY);
+  await c.until(nth(c.dates, 1) - 2 * MINUTE);
+  const before = c.inGoogle();
+  for (const mishap of ["none", ...mishaps] as const) c.google.failNext(mishap);
+  const starts = c.weeks(11, "14:00", 4);
+  const rule = c.rule(11, "14:00", 4);
+  expect((await c.rest(chosen, rule, starts, { accepted: ["late"] })).status).toBe(200);
+  expect(await openJobs(c)).toEqual([{ kind: "rest" }]);
+  await c.until(nth(c.dates, 1) + 3 * MINUTE);
+  await c.minutes(0);
+  expect(await openJobs(c)).toEqual([]);
+  return { ...c, starts, before };
+}
+
+test.each([
+  ["refuses the new event", DOWN],
+  ["doesn't confirm the new event", "lost-after"],
+] as const)("if Google %s until a lesson has begun, nothing changes", async (_, mishap) => {
+  const c = await shortBefore(mishap);
+  expect(c.inGoogle()).toEqual(c.before);
+  expect((await c.held()).map((slot) => slot[1])).toEqual(c.before);
+  expect(await attention(c)).toEqual([{ kind: "failed-move", lesson_id: c.ids[1] }]);
+});
+
+test("once old events may be gone, the change goes on although a lesson has begun", async () => {
+  const c = await shortBefore("none", DOWN);
+  expect(c.inGoogle()).toEqual(c.starts);
+  expect((await c.held()).map((slot) => slot[1])).toEqual(c.starts);
+});
+
 test("while a lesson that belongs to the change is being taught, the change waits", async () => {
   const c = await weekly();
   // The last one was moved ahead, so ending the old event would remove it.
@@ -591,12 +685,21 @@ test("a change that changes nothing, or isn't about a series, is refused", async
   expect((await c.rest(single.id, ...same)).status).toBe(400);
   expect((await c.rest("nobody", ...same)).status).toBe(404);
   const { rule, starts } = later(c);
-  const body = { timezone: "UTC", weekly: rule, starts, acceptedWarnings: [], reason: "x" };
+  const lessons = await c.seenRest(nth(c.ids, 1), rule, starts);
+  const body = {
+    timezone: "UTC",
+    weekly: rule,
+    starts,
+    lessons,
+    acceptedWarnings: [],
+    reason: "x",
+  };
   const path = "/lessons/" + nth(c.ids, 1) + "/rest";
   for (const change of [
     { weekly: null },
     { reason: "" },
     { starts: [] },
+    { lessons: undefined },
     { starts: [starts[0], nth(starts, 0) + DAY] },
   ])
     // oxlint-disable-next-line no-await-in-loop -- one after another
@@ -642,10 +745,12 @@ test("a change of 24 dates, many moved before, goes on in the next run", async (
   expect(first).toHaveLength(24);
   // And once more, now with 20 old events that have to go one by one.
   const again = starts.map((start) => start - HOUR);
+  const change = [nth(c.ids, 0), c.rule(3, "13:00", 24), again] as const;
+  const seen = await c.seenRest(...change);
   c.google.requests.length = 0;
   let second: readonly AdminLesson[] = [];
   const queries = await queriesOf(c, async () => {
-    second = await adminLessonsIn(await c.rest(nth(c.ids, 0), c.rule(3, "13:00", 24), again));
+    second = await adminLessonsIn(await c.rest(...change, { seen }));
   });
   expect(queries).toBeLessThanOrEqual(50);
   expect(c.google.requests.length).toBeLessThanOrEqual(45);
@@ -660,14 +765,60 @@ test("a change of 24 dates, many moved before, goes on in the next run", async (
   expect(await c.balances()).toEqual({ p: 0 });
 }, 30_000);
 
+test("fewer dates than before leave nothing open, and the series can change again", async () => {
+  const c = await weekly();
+  const starts = c.weeks(10, "14:00", 1);
+  expect((await c.rest(nth(c.ids, 1), c.rule(10, "14:00", 1), starts)).status).toBe(200);
+  expect(await openJobs(c)).toEqual([]);
+  expect(c.inGoogle()).toEqual([c.dates[0], ...starts]);
+  expect((await c.moveFor(nth(c.ids, 0), nth(c.dates, 0) + HOUR)).status).toBe(200);
+});
+
+test.each([
+  ["the cancellation", []],
+  ["the look at the event", ["none"]],
+] as const)("a dropped date is cancelled later if %s fails after the change", async (_, more) => {
+  const c = await weekly(3);
+  // Events, new event, old event read and ended, and then the cancellation.
+  for (const mishap of ["none", "none", "none", "none", ...more, DOWN] as const)
+    c.google.failNext(mishap);
+  const starts = c.weeks(10, "14:00", 1);
+  await c.rest(nth(c.ids, 1), c.rule(10, "14:00", 1), starts);
+  expect(await openJobs(c)).toEqual([{ kind: "cancel" }]);
+  await c.minutes(1);
+  expect(await openJobs(c)).toEqual([]);
+  expect(await c.held()).toHaveLength(2);
+  expect(c.inGoogle()).toEqual([c.dates[0], ...starts]);
+});
+
+test("dropping most of a series that has begun stays within Google's and D1's limits", async () => {
+  const c = await weekly(24, async (o) => {
+    await o.rules({ weeksAhead: 30 });
+    await o.pack("p", 0, 200, 24);
+  });
+  const change = [nth(c.ids, 1), c.rule(10, "14:00", 1), c.weeks(10, "14:00", 1)] as const;
+  const seen = await c.seenRest(...change);
+  const within = async (run: () => Promise<unknown>) => {
+    c.google.requests.length = 0;
+    expect(await queriesOf(c, run)).toBeLessThanOrEqual(50);
+    expect(c.google.requests.length).toBeLessThanOrEqual(45);
+  };
+  await within(() => c.rest(...change, { seen }));
+  for (let count = 0; count < 6; count += 1)
+    // oxlint-disable-next-line no-await-in-loop -- one run after another
+    await within(() => c.minutes(1));
+  expect(await openJobs(c)).toEqual([]);
+  expect(await c.held()).toHaveLength(2);
+}, 30_000);
+
 test("dropping many lessons continues with the schedule", async () => {
   const c = await weekly(24, async (o) => {
     await o.rules({ weeksAhead: 30 });
     await o.pack("p", 0, 200, 24);
   });
-  const queries = await queriesOf(c, () =>
-    c.rest(nth(c.ids, 0), c.rule(3, "14:00", 1), c.weeks(3, "14:00", 1)),
-  );
+  const change = [nth(c.ids, 0), c.rule(3, "14:00", 1), c.weeks(3, "14:00", 1)] as const;
+  const seen = await c.seenRest(...change);
+  const queries = await queriesOf(c, () => c.rest(...change, { seen }));
   expect(queries).toBeLessThanOrEqual(50);
   expect(c.google.requests.length).toBeLessThanOrEqual(45);
   // The balance is right at once, whatever Google still has to do.
@@ -698,5 +849,107 @@ test("the event of a moved date stays gone after the change", async () => {
   await c.moveFor(nth(c.ids, 1), nth(c.dates, 1) + DAY);
   expect((await changeAll(c)).status).toBe(200);
   expect(c.google.read(instanceId(c.old, nth(c.dates, 1)))).toMatchObject({ status: "cancelled" });
-  expect(c.google.read(instanceId(c.old, nth(c.dates, 0) + WEEK * 2))).toBeUndefined();
+  expect(c.google.read(instanceId(c.old, nth(c.dates, 2)))).toMatchObject({ status: "cancelled" });
+});
+
+test("a change needs a new preview once one of its lessons is cancelled or has moved", async () => {
+  const c = await weekly();
+  const { rule, starts } = later(c);
+  const [first, middle, last] = [nth(c.ids, 1), nth(c.ids, 2), nth(c.ids, 3)];
+  const seen = await c.seenRest(first, rule, starts);
+  expect((await c.move(last, nth(c.dates, 3) + DAY)).status).toBe(200);
+  let before = await c.snapshot();
+  expect(await verdict(await c.rest(first, rule, starts, { seen }))).toEqual([409]);
+  expect(await c.snapshot()).toEqual(before);
+
+  const next = await c.seenRest(first, rule, starts);
+  expect((await c.cancel(middle)).status).toBe(200);
+  before = await c.snapshot();
+  expect(await verdict(await c.rest(first, rule, starts, { seen: next }))).toEqual([409]);
+  expect(await c.snapshot()).toEqual(before);
+  // Two lessons and three dates: the new preview shows which date is added.
+  const now = await c.seenRest(first, rule, starts);
+  const taken = new Set(now.map(({ becomes }) => becomes));
+  const added = starts.filter((start) => !taken.has(start));
+  expect(added).toHaveLength(1);
+  const lessons = await adminLessonsIn(await c.rest(first, rule, starts, { seen: now }));
+  expect(lessons.filter(({ id }) => !c.ids.includes(id)).map(({ startsAt }) => startsAt)).toEqual(
+    added,
+  );
+  for (const { id, becomes } of now)
+    expect(lessons.find((lesson) => lesson.id === id)?.startsAt).toBe(becomes);
+});
+
+test("a change that differs from the preview in any other way is refused", async () => {
+  const c = await weekly();
+  const { rule, starts } = later(c);
+  const seen = await c.seenRest(nth(c.ids, 1), rule, starts);
+  const [one, two, three] = [nth(seen, 0), nth(seen, 1), nth(seen, 2)];
+  const before = await c.snapshot();
+  for (const other of [
+    [],
+    [one, two],
+    [one, two, three, { ...three, id: nth(c.ids, 0) }],
+    [one, one, three],
+    [one, two, { ...three, id: nth(c.ids, 0) }],
+    [{ ...one, becomes: two.becomes }, { ...two, becomes: one.becomes }, three],
+    [one, two, { ...three, becomes: null }],
+    [one, two, { ...three, startsAt: three.startsAt + HOUR }],
+  ])
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    expect(await verdict(await c.rest(nth(c.ids, 1), rule, starts, { seen: other }))).toEqual([
+      409,
+    ]);
+  expect(await c.snapshot()).toEqual(before);
+  // The order says nothing.
+  expect((await c.rest(nth(c.ids, 1), rule, starts, { seen: [three, one, two] })).status).toBe(200);
+});
+
+test("added dates keep apart from the old time of a lesson that moves", async () => {
+  const c = await weekly(1);
+  const [id] = c.ids;
+  await c.rules({ weekly: Array.from({ length: 7 }, () => [{ from: "00:00", to: "24:00" }]) });
+  expect((await c.moveFor(String(id), c.at(3, "23:40"))).status).toBe(200);
+  // The second date is nearer to 23:40, so the lesson takes it. The first one is too near as well.
+  const rule = c.rule(3, "23:05", 2, { weekdays: [c.weekday(3), c.weekday(4)] });
+  const starts = [c.at(3, "23:00"), c.at(4, "00:15")];
+  const plan = await c.plannedRest(String(id), rule, starts);
+  const isMoved = ({ startsAt }: { startsAt: number | null }) =>
+    startsAt === plan.lessons[0]?.becomes;
+  expect(plan.dates.filter(isMoved).map(({ status }) => status)).toEqual(["free"]);
+  const blocked = plan.dates.find((date) => !isMoved(date));
+  expect(blocked?.status).toBe("lesson");
+  expect(blocked?.choices).not.toEqual([]);
+  expect((await c.rest(String(id), rule, starts)).status).toBe(409);
+  for (const choice of blocked?.choices ?? []) {
+    const chosen = starts.map((start) => (start === blocked?.startsAt ? choice : start));
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    const next = await c.plannedRest(String(id), rule, chosen);
+    expect(next.dates.map(({ status }) => status)).toEqual(["free", "free"]);
+  }
+  const [choice = 0] = blocked?.choices ?? [];
+  const chosen = starts.map((start) => (start === blocked?.startsAt ? choice : start));
+  expect((await c.rest(String(id), rule, chosen)).status).toBe(200);
+});
+
+test("a date without a start only offers what the lessons before it leave", async () => {
+  const c = await planner(Date.parse("2026-03-21T12:00:00Z"));
+  await c.pack("p", 0, 60);
+  await c.rules({ weekly: Array.from({ length: 7 }, () => [{ from: "00:00", to: "24:00" }]) });
+  const old = c.at(8, "01:00");
+  const [lesson] = await c.bookedWeekly(c.rule(8, "01:00", 1), [old]);
+  // In Berlin, 02:30 doesn't exist on that Sunday.
+  const choicesFor = async (days: number, count: number) => {
+    const weekdays = Array.from({ length: count }, (_, index) => c.weekday(days + index));
+    const rule = c.rule(days, "02:30", count, { weekdays });
+    const plan = await c.plannedRest(String(lesson?.id), rule, null, "Europe/Berlin");
+    expect(plan.dates.at(-1)?.status).toBe("clock-change");
+    return plan.dates.at(-1)?.choices;
+  };
+  // The lesson itself could take the date, near its old time or not.
+  expect(await choicesFor(8, 1)).toContain(old);
+  // It takes Saturday, so Sunday would be a new lesson.
+  const choices = await choicesFor(7, 2);
+  expect(choices).not.toEqual([]);
+  expect(choices?.filter((start) => Math.abs(start - old) < 65 * MINUTE)).toEqual([]);
 });

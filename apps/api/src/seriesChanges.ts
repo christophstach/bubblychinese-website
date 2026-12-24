@@ -54,7 +54,7 @@ interface Rest {
   seriesId: string;
   studentId: string;
   student: { name: string; email: string };
-  // The first date to replace.
+  // The first date to replace, or now if that is over.
   from: number;
   lessons: LessonRow[];
 }
@@ -63,7 +63,9 @@ async function readRest(env: ApiEnv, id: string): Promise<Rest> {
   const first = await lessonRow(env, id);
   const { seriesId, studentId, startsAt, occurrenceAt } = first;
   if (seriesId === null || studentId === null) throw new Failure("Validation");
-  const from = Math.min(startsAt, occurrenceAt ?? startsAt);
+  // Google drops every date from there on, so it is never in the past. A lesson that was moved from
+  // the past counts through its new time.
+  const from = Math.max(env.now(), Math.min(startsAt, occurrenceAt ?? startsAt));
   const [{ results: lessons }, open, student] = await Promise.all([
     env.DB.prepare(`${SELECT} WHERE ${AFFECTED} ORDER BY l.starts_at`)
       .bind(seriesId, env.now(), from)
@@ -139,6 +141,16 @@ function pair(lessons: readonly LessonRow[], starts: readonly number[]): Pairing
   return { lessonAt, startOf, dropped: lessons.filter(({ id }) => !startOf.has(id)) };
 }
 
+// Whether Ines saw exactly this. Every date that no lesson takes is an added one, so those follow.
+const isSeen = (seen: RestChange["lessons"], { lessons }: Rest, { startOf }: Pairing): boolean =>
+  seen.length === lessons.length &&
+  lessons.every(({ id, startsAt }) =>
+    seen.some(
+      (each) =>
+        each.id === id && each.startsAt === startsAt && each.becomes === (startOf.get(id) ?? null),
+    ),
+  );
+
 async function surveyRest(
   env: ApiEnv,
   { timezone }: Academy,
@@ -170,10 +182,16 @@ async function surveyRest(
       warnings,
     };
   };
+  // Until Google has the change, lessons that move hold their old times as well. Only the database's
+  // rule for one series lets them pass each other, and new lessons aren't under it.
+  const old = lessons.map((lesson) => ({ from: lesson.startsAt, to: lesson.endsAt }));
+  const isAdded = (startsAt: number | null) =>
+    startsAt === null ? dropped.length === 0 : !lessonAt.has(startsAt);
   return {
     studentId,
     mayOverrule: true,
     cover,
+    leaving: (startsAt) => (isAdded(startsAt) ? old : []),
     mayChoose: () => true,
     moving: lessons.map(({ id }) => id),
     kept: new Set(lessons.map(({ startsAt }) => startsAt)),
@@ -287,6 +305,7 @@ export async function changeRest(
     const { seriesId, studentId, student, from, lessons } = rest;
     const draft = readDraft(input);
     const pairing = pair(lessons, startsIn(draft));
+    if (!isSeen(input.lessons, rest, pairing)) throw new Failure("Conflict");
     const isSame = ({ id, startsAt }: LessonRow) => pairing.startOf.get(id) === startsAt;
     if (startsIn(draft).length === lessons.length && lessons.every((lesson) => isSame(lesson)))
       throw new Failure("Validation");

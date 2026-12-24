@@ -358,12 +358,22 @@ export const AdminMoveSchema = Schema.Struct({
   reason: Schema.NullOr(Reason),
 });
 export type AdminMove = typeof AdminMoveSchema.Type;
+const MAX_CHANGED = 100;
 // The lesson is the first to change. It and all later ones of its series take the new dates in
 // order. Lessons left without a date are cancelled, and dates without a lesson are booked.
 export const RestChangeSchema = Schema.Struct({
   timezone: BookingSchema.fields.timezone,
   weekly: WeeklySchema,
   starts: BookingSchema.fields.starts,
+  // Exactly what the preview for these starts showed. If anything about it is different by now,
+  // nothing happens and a 409 without warnings asks for a new preview.
+  lessons: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      startsAt: Schema.Finite,
+      becomes: Schema.NullOr(Schema.Finite),
+    }),
+  ).check(Schema.isMaxLength(MAX_CHANGED)),
   acceptedWarnings,
   reason: Reason,
 });

@@ -59,6 +59,17 @@ async function refused(write: Promise<unknown>): Promise<boolean> {
   }
 }
 
+// Google refuses to delete a date that the rule of its event has lost, for example to UNTIL. Such a
+// date is gone, which only reading it can tell.
+async function cancelEvent(calendar: Writer, eventId: string): Promise<void> {
+  try {
+    await calendar.cancel(eventId);
+  } catch (error) {
+    const isBad = error instanceof CalendarError && error.code === "http_400";
+    if (!isBad || isLive(await calendar.get(eventId))) throw error;
+  }
+}
+
 // False if the event isn't there and nothing more is tried.
 async function createOne(work: Work, event: GoogleEvent, sentBefore: boolean): Promise<boolean> {
   const { calendar } = work;
@@ -89,7 +100,7 @@ async function finishRemoving({ calendar, progress }: Work): Promise<void> {
   for (const id of progress.undo ?? []) {
     // One at a time, to stay within what Google allows.
     // oxlint-disable-next-line no-await-in-loop
-    await calendar.cancel(id);
+    await cancelEvent(calendar, id);
     progress.undo = progress.undo?.filter((other) => other !== id) ?? null;
   }
 }
@@ -182,7 +193,7 @@ function moved(
 }
 
 async function cancel({ env, calendar }: Work, job: JobOf<"cancel">): Promise<Outcome> {
-  await calendar.cancel(eventOf(await placeOf(env, job.lessonId)));
+  await cancelEvent(calendar, eventOf(await placeOf(env, job.lessonId)));
   return cancelled(env, job);
 }
 const cancelled = (env: ApiEnv, { lessonId }: JobOf<"cancel">): D1PreparedStatement[] => [
@@ -192,6 +203,8 @@ const cancelled = (env: ApiEnv, { lessonId }: JobOf<"cancel">): D1PreparedStatem
 
 interface Change extends Placed {
   id: string;
+  // The old time.
+  leavesAt: number;
   // The new time. Null if the change left this lesson out.
   startsAt: number | null;
   endsAt: number | null;
@@ -205,7 +218,7 @@ async function changesOf(
   lessonIds: readonly string[],
 ): Promise<Change[]> {
   const { results } = await env.DB.prepare(
-    `SELECT l.id,l.event_id AS eventId,l.occurrence_at AS occurrenceAt,
+    `SELECT l.id,l.starts_at AS leavesAt,l.event_id AS eventId,l.occurrence_at AS occurrenceAt,
        s.starts_at AS startsAt,s.ends_at AS endsAt
      FROM lessons l LEFT JOIN slots s ON s.lesson_id=l.id AND s.change_id=?1
      WHERE l.id IN (SELECT value FROM json_each(?2)) ORDER BY l.starts_at`,
@@ -229,7 +242,7 @@ async function endBefore(calendar: Writer, eventId: string, from: number): Promi
   const event = await calendar.get(eventId);
   if (!isLive(event)) return;
   if (startOf(event) >= from) {
-    await calendar.cancel(eventId);
+    await cancelEvent(calendar, eventId);
     return;
   }
   const until = "UNTIL=" + compactTime(from - 1000);
@@ -242,19 +255,48 @@ async function endBefore(calendar: Writer, eventId: string, from: number): Promi
     await calendar.change(eventId, { recurrence });
 }
 
+// Lessons that are over although their date in the rule lies behind the change, because they were
+// moved ahead. Returns the last such date for each event that has one.
+async function pastDates(
+  env: ApiEnv,
+  changes: readonly Change[],
+  from: number,
+): Promise<Map<string, number>> {
+  // Those that were dropped with the change have a cancellation of their own.
+  const { results } = await env.DB.prepare(
+    `SELECT l.event_id AS eventId,max(l.occurrence_at) AS last FROM lessons l
+     WHERE l.state='booked' AND l.occurrence_at>=?1
+       AND l.event_id IN (SELECT value->>'eventId' FROM json_each(?2))
+       AND l.id NOT IN (SELECT value->>'id' FROM json_each(?2))
+       AND NOT EXISTS (SELECT 1 FROM calendar_jobs c WHERE c.lesson_id=l.id
+         AND c.kind='cancel' AND c.state IN ('queued','unclear'))
+     GROUP BY l.event_id`,
+  )
+    .bind(from, JSON.stringify(changes))
+    .all<{ eventId: string; last: number }>();
+  return new Map(results.map(({ eventId, last }) => [eventId, last]));
+}
+
 async function endOld(work: Work, changes: readonly Change[], from: number): Promise<void> {
-  const { calendar, progress } = work;
-  const ending = (change: Change) => change.occurrenceAt !== null && change.occurrenceAt >= from;
+  const { env, calendar, progress } = work;
+  const past = await pastDates(env, changes, from);
+  // An event goes on until the last date that has to stay. The changed ones up to then go singly.
+  const endOf = (eventId: string) => {
+    const last = past.get(eventId);
+    return last === undefined ? from : last + 1000;
+  };
+  const ending = ({ eventId, occurrenceAt }: Change) =>
+    occurrenceAt !== null && occurrenceAt >= endOf(eventId);
   const repeating = changes.filter((change) => ending(change)).map(({ eventId }) => eventId);
-  // Events of their own, and dates from before the change that were moved behind it.
+  // Also events of their own, and dates from before the change that were moved behind it.
   const single = changes.filter((change) => !ending(change)).map((change) => eventOf(change));
   for (const eventId of new Set([...repeating, ...single])) {
     if (progress.ended.includes(eventId)) continue;
     // One at a time, to stay within what Google allows.
     // oxlint-disable-next-line no-await-in-loop
     await (repeating.includes(eventId)
-      ? endBefore(calendar, eventId, from)
-      : calendar.cancel(eventId));
+      ? endBefore(calendar, eventId, endOf(eventId))
+      : cancelEvent(calendar, eventId));
     progress.ended.push(eventId);
   }
 }
@@ -275,8 +317,12 @@ async function rest(work: Work, job: JobOf<"rest">): Promise<Outcome> {
   const changes = await changesOf(env, jobId, job.lessonIds ?? []);
   const placed = rearrange(changes, job.events);
   if (progress.step !== "ending") {
-    // Ending the old event would leave a lesson without one.
-    if (placed.length < changes.length) {
+    // Ending the old event would leave a lesson without one, or take it from a lesson that has begun
+    // since the change was committed.
+    const isPossible = () =>
+      placed.length === changes.length && changes.every(({ leavesAt }) => leavesAt > env.now());
+    if (isPossible() && !(await createAll(work, job.events))) return null;
+    if (!isPossible()) {
       if (progress.step === "sent")
         await removeAll(
           work,
@@ -284,7 +330,6 @@ async function rest(work: Work, job: JobOf<"rest">): Promise<Outcome> {
         );
       return null;
     }
-    if (!(await createAll(work, job.events))) return null;
     // From here on the change can only go forward.
     await work.remember({ step: "ending" });
   }

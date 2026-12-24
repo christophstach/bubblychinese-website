@@ -1,7 +1,7 @@
 import type { Range } from "@bubblychinese/contracts";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { openCalendar } from "../src/calendar/connection";
-import type { GoogleEvent } from "../src/calendar/google";
+import { CalendarError, type GoogleEvent } from "../src/calendar/google";
 import { unseal } from "../src/secrets";
 import { academy } from "./academy";
 import { ACCOUNT, LESSONS, type Mishap } from "./calendarGoogle";
@@ -340,6 +340,61 @@ test("a date of a repeating event is read and changed by itself", async () => {
   ]);
   expect(await calendar.busy(range)).toHaveLength(2);
   expect(google.read("series")).toMatchObject({ id: "series" });
+});
+
+// Checked against the real Google on 24 December 2026.
+test("a date that a rule lost is cancelled, and can't be deleted or changed", async () => {
+  const { google, calendar } = await connected();
+  const zone = "Europe/Berlin";
+  const create = (id: string) =>
+    calendar.create({
+      id,
+      start: { dateTime: "2027-03-02T10:00:00", timeZone: zone },
+      end: { dateTime: "2027-03-02T10:50:00", timeZone: zone },
+      recurrence: [
+        "RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20270323T090000Z",
+        "EXDATE;TZID=Europe/Berlin:20270309T100000",
+      ],
+    });
+  await create("old");
+  const [first, skipped, moved, last] = ["0302", "0309", "0316", "0323"].map(
+    (date) => "old_2027" + date + "T090000Z",
+  );
+  await calendar.change(String(moved), { start: { dateTime: "2027-03-17T09:00:00Z" } });
+  await calendar.change("old", {
+    recurrence: [
+      "RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20270305T000000Z",
+      "EXDATE;TZID=Europe/Berlin:20270309T100000",
+    ],
+  });
+  const answer = async (id: string | undefined, method: "change" | "cancel") => {
+    const { length } = google.requests;
+    await calendar[method](String(id), {}).catch(() => {});
+    expect(google.requests).toHaveLength(length + 1);
+    return calendar[method](String(id), {}).then(
+      () => "done",
+      (error: unknown) => (error instanceof CalendarError ? error.code : "broken"),
+    );
+  };
+  for (const id of [skipped, last]) {
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    expect(await calendar.get(String(id))).toMatchObject({
+      status: "cancelled",
+      start: { dateTime: expect.any(String) as unknown },
+    });
+    for (const method of ["change", "cancel"] as const)
+      // oxlint-disable-next-line no-await-in-loop -- one after another
+      expect(await answer(id, method)).toBe("http_400");
+  }
+  // Deleted already, never part of the rule, and still there.
+  expect(await answer(moved, "cancel")).toBe("done");
+  expect(await calendar.get("old_20270303T090000Z")).toBeNull();
+  expect(await answer("old_20270303T090000Z", "cancel")).toBe("done");
+  expect(await calendar.get(String(first))).not.toHaveProperty("status", "cancelled");
+  // The whole event takes its dates along.
+  await calendar.cancel("old");
+  expect(await calendar.get(String(first))).toMatchObject({ status: "cancelled" });
+  expect(await answer(first, "cancel")).toBe("done");
 });
 
 const writes = [

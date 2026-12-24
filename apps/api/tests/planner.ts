@@ -16,6 +16,7 @@ const readRestPlan = Schema.decodeUnknownSync(RestPlanSchema);
 
 export type Planner = Awaited<ReturnType<typeof planner>>;
 type Starts = readonly number[] | null;
+type SeenLesson = Pick<RestPlan["lessons"][number], "id" | "startsAt" | "becomes">;
 
 async function expectOk(answer: Response): Promise<unknown> {
   if (answer.status !== 200) throw new Error("Answered " + answer.status);
@@ -97,6 +98,18 @@ export async function planner(now?: number) {
     starts: readonly number[],
     { key, timezone = "UTC" }: { key?: string; timezone?: string } = {},
   ) => mei("/member/lessons", "POST", { timezone, weekly, starts }, key);
+  const planRest = (id: string, weekly: Weekly, starts: Starts = null, timezone = "UTC") =>
+    post("/lessons/" + id + "/rest/plan", { timezone, weekly, starts });
+  // What the preview of a change shows, for sending it back. Empty if there is no preview.
+  const seenRest = (
+    ...input: [id: string, weekly: Weekly, starts: Starts, timezone?: string]
+  ): Promise<SeenLesson[]> =>
+    c.google.aside(async () => {
+      const answer = await planRest(...input);
+      if (!answer.ok) return [];
+      const { lessons } = readRestPlan(await answer.json());
+      return lessons.map(({ id, startsAt, becomes }) => ({ id, startsAt, becomes }));
+    });
   return {
     ...c,
     weekday,
@@ -134,15 +147,12 @@ export async function planner(now?: number) {
         starts,
         acceptedWarnings,
       }),
-    planRest: (id: string, weekly: Weekly, starts: Starts = null) =>
-      post("/lessons/" + id + "/rest/plan", { timezone: "UTC", weekly, starts }),
-    plannedRest: async (id: string, weekly: Weekly, starts: Starts = null): Promise<RestPlan> =>
-      readRestPlan(
-        await expectOk(
-          await post("/lessons/" + id + "/rest/plan", { timezone: "UTC", weekly, starts }),
-        ),
-      ),
-    rest: (
+    planRest,
+    seenRest,
+    plannedRest: async (...input: Parameters<typeof planRest>): Promise<RestPlan> =>
+      readRestPlan(await expectOk(await planRest(...input))),
+    // Confirms the preview as it is now, unless another one is given.
+    rest: async (
       id: string,
       weekly: Weekly,
       starts: readonly number[],
@@ -150,11 +160,24 @@ export async function planner(now?: number) {
         accepted = [],
         key,
         timezone = "UTC",
-      }: { accepted?: string[]; key?: string; timezone?: string } = {},
+        seen,
+      }: {
+        accepted?: string[];
+        key?: string;
+        timezone?: string;
+        seen?: readonly SeenLesson[];
+      } = {},
     ) =>
       post(
         "/lessons/" + id + "/rest",
-        { timezone, weekly, starts, acceptedWarnings: accepted, reason: "New job" },
+        {
+          timezone,
+          weekly,
+          starts,
+          lessons: seen ?? (await seenRest(id, weekly, starts, timezone)),
+          acceptedWarnings: accepted,
+          reason: "New job",
+        },
         key,
       ),
     // Lesson and start of everything that is held.

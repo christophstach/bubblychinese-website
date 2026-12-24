@@ -53,6 +53,9 @@ export interface Survey {
   mayChoose: (startsAt: number) => boolean;
   // Lessons whose times don't count as taken, because they change.
   moving?: readonly string[];
+  // Times that lessons of the series still hold while they change, as far as they keep this start
+  // from being booked. Null: a date without a start.
+  leaving?: (startsAt: number | null) => readonly Range[];
   // Starts that stay as they are. Only the other dates of the series matter for them.
   kept?: ReadonlySet<number>;
 }
@@ -131,7 +134,8 @@ function judge(
     packageId: null,
     outstanding: false,
   });
-  if (isTooClose(KIND, startsAt, others)) return refused("lesson", "Conflict");
+  const held = survey.leaving?.(startsAt) ?? [];
+  if (isTooClose(KIND, startsAt, [...others, ...held])) return refused("lesson", "Conflict");
   const isKept = survey.kept?.has(startsAt) === true;
   if (!isKept && isImpossible(env, startsAt)) return refused("outside", "Validation");
   const against = isKept ? [] : rulesAgainst(env, academy, KIND, startsAt);
@@ -255,9 +259,12 @@ export async function planDates(
     const others = starts.flatMap((start) =>
       start === null || start === own ? [] : [lessonAt(start)],
     );
-    const close = [...others, ...taken.lessons, ...taken.busy].filter(
-      ({ from, to }) => to > span.from - DAY_MS && from < span.to + DAY_MS,
-    );
+    const close = [
+      ...others,
+      ...(survey.leaving?.(own) ?? []),
+      ...taken.lessons,
+      ...taken.busy,
+    ].filter(({ from, to }) => to > span.from - DAY_MS && from < span.to + DAY_MS);
     // A day ends with its last start. The lesson may go on past midnight.
     const open = openFor(env, academy, KIND, { from: span.from, to: span.to - STEP_MS });
     const free = possibleStarts(open, close, LESSON_MINUTES[KIND]);
