@@ -27,7 +27,7 @@ export const readLesson = Schema.decodeUnknownSync(LessonSchema);
 export const readList = Schema.decodeUnknownSync(Schema.Array(LessonSchema));
 
 export const readAdminLesson = Schema.decodeUnknownSync(AdminLessonSchema);
-const readAdminList = Schema.decodeUnknownSync(Schema.Array(AdminLessonSchema));
+export const readAdminList = Schema.decodeUnknownSync(Schema.Array(AdminLessonSchema));
 const readToday = Schema.decodeUnknownSync(TodaySchema);
 
 // Waits for something before each commit. Returns how to stop that.
@@ -46,8 +46,11 @@ export function holdCommits(f: Fixture, wait: () => Promise<void>): () => void {
 }
 
 // An academy that teaches from 08:00 to 20:00 UTC every day, with Mei as its student.
-export async function classroom({ connected = true } = {}) {
-  const a = await academy();
+export async function classroom({
+  connected = true,
+  now,
+}: { connected?: boolean; now?: number } = {}) {
+  const a = await academy(now);
   const { f, mei } = a;
   const google = googleCalendar(f.env.now);
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -165,8 +168,8 @@ export async function verdict(answer: Response): Promise<unknown[]> {
 }
 
 // The classroom from Ines's side.
-export async function office() {
-  const c = await classroom();
+export async function office(now?: number) {
+  const c = await classroom(now === undefined ? {} : { now });
   const { ines } = c;
   const post = (path: string, body: object, key?: string) =>
     ines("/admin" + path, "POST", body, key);

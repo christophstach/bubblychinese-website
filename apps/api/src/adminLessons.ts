@@ -5,22 +5,26 @@ import type {
   Attention,
   LessonsShown,
   Me,
+  PlannedDate,
   Range,
+  SeriesDraft,
   Today,
   Warning,
 } from "@bubblychinese/contracts";
 import type { D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
 import { dayAt, spanOf } from "./academyTime";
-import { answersTo } from "./calendar/writes";
+import type { Job } from "./calendar/jobs";
+import { answersTo, type Progress } from "./calendar/writes";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
-import { despite, openAcademy, requireAccepted, warningsAt } from "./freeTimes";
+import { despite, openAcademy, requireAccepted, warningsAt, type Academy } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import {
   LESSON_FIELDS,
   lessonRow,
   NOTHING_OPEN,
-  reserveLesson,
+  readIds,
+  reserveLessons,
   shown,
   singleStart,
   timesFor,
@@ -28,8 +32,9 @@ import {
   type TimesQuery,
 } from "./lessons";
 import { replaySafe } from "./operations";
-import { choosePackage, packagesOn } from "./packages";
+import { choosePackage, openLedger, packagesOn } from "./packages";
 import { readRules } from "./rules";
+import { checkDates, coverNew, planDates, readDraft, type Survey } from "./series";
 import { readSettings } from "./settings";
 
 const LISTED = 100;
@@ -136,9 +141,7 @@ interface DoubtRow {
   job: string;
   kind: Attention["doubts"][number]["kind"];
   lessonId: string | null;
-  movingTo: number | null;
-  removing: number;
-  ending: number;
+  payload: string;
 }
 // D1 doesn't know what each statement of a batch returns.
 const rowsOf = <Row>(result: D1Result | undefined): Row[] =>
@@ -172,16 +175,29 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
       env.DB.prepare(open),
       env.DB.prepare(`${SELECT} WHERE l.id IN (SELECT lessonId FROM (${open}))`),
       env.DB.prepare(
-        `SELECT id AS job,kind,lesson_id AS lessonId,payload->>'$.to.from' AS movingTo,
-           payload->>'$.progress.undo' IS NOT NULL AS removing,
-           coalesce(payload->>'$.progress.step','')='ending' AS ending
+        `SELECT id AS job,kind,lesson_id AS lessonId,payload
          FROM calendar_jobs WHERE state='unclear' ORDER BY rowid`,
       ),
     ]);
   const group = (result: D1Result | undefined): LessonsShown =>
     cut(rowsOf<AdminRow>(result), LISTED_TODAY, (row) => present(env, row, shared));
   const byId = new Map(rowsOf<AdminRow>(concerned).map((row) => [row.id, row]));
-  const unclear = rowsOf<DoubtRow>(doubts);
+  const unclear = await Promise.all(
+    rowsOf<DoubtRow>(doubts).map(async ({ job: id, kind, lessonId, payload }) => {
+      // Only jobs.ts writes it.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const job = JSON.parse(payload) as Job & { progress?: Progress };
+      return {
+        lessonId,
+        doubt: {
+          job: id,
+          kind,
+          movingTo: job.kind === "move" ? job.to.from : null,
+          answers: await answersTo(env, id, job),
+        },
+      };
+    }),
+  );
   const describe = ({ lessonId, ...entry }: AttentionRow): Attention => {
     const lesson = lessonId === null ? undefined : byId.get(lessonId);
     return {
@@ -189,14 +205,7 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
       lesson: lesson ? present(env, lesson, shared) : null,
       doubts:
         entry.kind === "unclear-event"
-          ? unclear
-              .filter((doubt) => doubt.lessonId === lessonId)
-              .map(({ job, kind, movingTo, removing, ending }) => ({
-                job,
-                kind,
-                movingTo,
-                answers: answersTo(kind, { removing: removing === 1, ending: ending === 1 }),
-              }))
+          ? unclear.filter((each) => each.lessonId === lessonId).map(({ doubt }) => doubt)
           : [],
     };
   };
@@ -211,6 +220,53 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
   };
 }
 
+// For callers that have checked that Ines asks.
+export async function adminLessonsOf(env: ApiEnv, ids: readonly string[]): Promise<AdminLesson[]> {
+  const [{ results }, shared] = await Promise.all([
+    env.DB.prepare(
+      SELECT + " WHERE l.id IN (SELECT value FROM json_each(?)) ORDER BY l.starts_at,l.rowid",
+    )
+      .bind(JSON.stringify(ids))
+      .all<AdminRow>(),
+    readShared(env),
+  ]);
+  return results.map((row) => present(env, row, shared));
+}
+
+async function bookable(env: ApiEnv, studentId: string): Promise<{ name: string; email: string }> {
+  const student = await env.DB.prepare("SELECT name,email,status FROM students WHERE id=?")
+    .bind(studentId)
+    .first<{ name: string; email: string; status: string }>();
+  if (!student) throw new Failure("NotFound");
+  if (student.status === "suspended") throw new Failure("Conflict");
+  return student;
+}
+async function surveyFor(env: ApiEnv, studentId: string, { timezone }: Academy): Promise<Survey> {
+  const ledger = await openLedger(env, studentId, env.now(), timezone);
+  return {
+    studentId,
+    mayOverrule: true,
+    cover: coverNew(ledger, false),
+    mayChoose: () => true,
+  };
+}
+
+export async function planForStudent(
+  env: ApiEnv,
+  actor: Me,
+  studentId: string,
+  draft: SeriesDraft,
+): Promise<PlannedDate[]> {
+  requireAdmin(actor);
+  await bookable(env, studentId);
+  const read = readDraft(draft);
+  const academy = await openAcademy(env);
+  return planDates(env, academy, await surveyFor(env, studentId, academy), read);
+}
+
+export const withDespite = (reason: string, warnings: readonly Warning[]): string =>
+  reason + (warnings.length === 0 ? "" : " " + despite(warnings));
+
 // Ines books against her own rules if she accepts each warning, and also for students without a
 // lesson left or without an account yet.
 export async function bookForStudent(
@@ -221,31 +277,38 @@ export async function bookForStudent(
   key: string,
 ): Promise<AdminLesson[]> {
   requireAdmin(actor);
-  const student = await env.DB.prepare("SELECT name,email,status FROM students WHERE id=?")
-    .bind(studentId)
-    .first<{ name: string; email: string; status: string }>();
-  if (!student) throw new Failure("NotFound");
   const request = { actor, action: "lesson.book", target: studentId, key, input };
   const booked = await replaySafe(env.DB, request, async () => {
-    if (student.status === "suspended") throw new Failure("Conflict");
+    const student = await bookable(env, studentId);
+    const { weekly, timezone, starts, acceptedWarnings } = input;
+    const shared = {
+      student,
+      timezone,
+      rights: { allowed: "s.status<>'suspended'", uncovered: "1" },
+    };
+    if (weekly !== null) {
+      const draft = readDraft({ weekly, timezone, starts });
+      const academy = await openAcademy(env);
+      const survey = await surveyFor(env, studentId, academy);
+      const { lessons, warnings } = await checkDates(env, academy, survey, draft, acceptedWarnings);
+      return reserveLessons(
+        env,
+        { ...request, reason: withDespite("Booked weekly by the administrator", warnings) },
+        { ...shared, academy, lessons, series: { ...draft, id: crypto.randomUUID() } },
+      );
+    }
     const startsAt = singleStart(input);
     const academy = await openAcademy(env);
     const found = await warningsAt(env, academy, "lesson", startsAt);
     const covering = await packagesOn(env, studentId, startsAt, academy.timezone);
     const packageId = choosePackage(covering, true);
     const warnings: Warning[] = packageId === null ? [...found, "no-lesson"] : found;
-    requireAccepted(warnings, input.acceptedWarnings);
-    return reserveLesson(env, {
-      request,
-      academy,
-      student,
-      startsAt,
-      timezone: input.timezone,
-      packageId,
-      rights: { allowed: "s.status<>'suspended'", uncovered: "1" },
-      reason:
-        "Booked by the administrator" + (warnings.length === 0 ? "" : " " + despite(warnings)),
-    });
+    requireAccepted(warnings, acceptedWarnings);
+    return reserveLessons(
+      env,
+      { ...request, reason: withDespite("Booked by the administrator", warnings) },
+      { ...shared, academy, lessons: [{ startsAt, packageId }], series: null },
+    );
   });
-  return [await adminLesson(env, actor, booked)];
+  return adminLessonsOf(env, readIds(booked));
 }

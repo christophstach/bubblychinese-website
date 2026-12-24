@@ -190,6 +190,19 @@ export class SimulatedCalendar {
     return master?.recurrence && instances(master).find((event) => event.id === id);
   }
 
+  // What was ever put into the calendar of the lessons.
+  all(): GoogleEvent[] {
+    return [...(this.events.get(LESSONS)?.values() ?? [])].map(({ event }) => event);
+  }
+
+  // When something begins there, dates of repeating events included.
+  busyStarts(): number[] {
+    return this.single(LESSONS)
+      .filter(({ event }) => event.status !== "cancelled")
+      .map(({ event }) => instant(event.start))
+      .toSorted((a, b) => a - b);
+  }
+
   // Null when the request is not for this part of Google.
   answer(request: GoogleRequest): Response | null {
     const token = request.url === TOKENS;
@@ -253,6 +266,7 @@ export class SimulatedCalendar {
     if (request.method === "DELETE") {
       if (event.status === "cancelled") return failed(410, "deleted");
       this.put({ ...event, status: "cancelled" }, calendarId);
+      if (event.recurrence) this.dropMoved(id, calendarId, true);
       return new Response(null, { status: 204 });
     }
     this.put({ ...event, ...change(), id }, calendarId);
@@ -261,10 +275,11 @@ export class SimulatedCalendar {
   }
 
   // Dates that were moved individually go too when their original date is no longer part of the event.
-  private dropMoved(id: string, calendarId: string): void {
+  // All of them go with the whole event.
+  private dropMoved(id: string, calendarId: string, all = false): void {
     const master = this.read(id, calendarId);
     if (!master?.recurrence) return;
-    const left = new Set(instances(master).map((date) => date.id));
+    const left = new Set(all ? [] : instances(master).map((date) => date.id));
     for (const { event } of this.events.get(calendarId)?.values() ?? [])
       if (event.recurringEventId === id && !left.has(event.id))
         this.put({ ...event, status: "cancelled" }, calendarId);

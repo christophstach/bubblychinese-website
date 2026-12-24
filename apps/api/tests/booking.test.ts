@@ -126,7 +126,7 @@ test("a time that is never offered is refused", async () => {
   expect((await c.book(c.at(3, "19:10"))).status).toBe(200);
 });
 
-test("only a single lesson in a known timezone can be booked so far", async () => {
+test("without a weekly rule only a single lesson in a known timezone can be booked", async () => {
   const c = await classroom();
   await c.pack("p", 0, 30);
   const startsAt = c.at(3, "10:00");

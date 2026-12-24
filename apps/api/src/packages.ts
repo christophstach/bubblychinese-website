@@ -13,6 +13,8 @@ import type { ApiEnv } from "./index";
 import { commitChange } from "./operations";
 import { readSettings } from "./settings";
 
+const DAY_MS = 86_400_000;
+
 interface PackageRow {
   id: string;
   reference: string | null;
@@ -62,22 +64,67 @@ interface Covering {
   id: string;
   available: number;
 }
-// The student's packages that are valid at one moment. The first to expire comes first.
-export async function packagesOn(
+interface Valid extends Covering {
+  startsOn: string;
+  expiresAt: number;
+}
+// The student's packages that end after a moment. The first to expire comes first.
+async function packagesFrom(env: ApiEnv, studentId: string, time: number): Promise<Valid[]> {
+  const { results } = await env.DB.prepare(
+    `SELECT p.id,p.starts_on AS startsOn,p.expires_at AS expiresAt,sum(c.lessons) AS available
+     FROM packages p JOIN credit_entries c ON c.package_id=p.id
+     WHERE p.student_id=? AND p.expires_at>? GROUP BY p.id ORDER BY p.expires_at,p.id`,
+  )
+    .bind(studentId, time)
+    .all<Valid>();
+  return results;
+}
+// Asking for the day costs time, and most packages began long before.
+const isValidAt = ({ startsOn, expiresAt }: Valid, time: number, timezone: string): boolean =>
+  expiresAt > time &&
+  (startsOn < new Date(time - DAY_MS).toISOString().slice(0, 10) ||
+    startsOn <= dayAt(time, timezone));
+
+// Those that are valid at one moment.
+export const packagesOn = async (
   env: ApiEnv,
   studentId: string,
   time: number,
   timezone: string,
-): Promise<Covering[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT p.id,sum(c.lessons) AS available
-     FROM packages p JOIN credit_entries c ON c.package_id=p.id
-     WHERE p.student_id=? AND p.starts_on<=? AND p.expires_at>?
-     GROUP BY p.id ORDER BY p.expires_at,p.id`,
-  )
-    .bind(studentId, dayAt(time, timezone), time)
-    .all<Covering>();
-  return results;
+): Promise<Covering[]> =>
+  (await packagesFrom(env, studentId, time)).filter((each) => isValidAt(each, time, timezone));
+
+// Counts down what several lessons take, each like a single booking would.
+export interface Ledger {
+  isValid: (packageId: string, time: number) => boolean;
+  // Whether a lesson is left for this moment.
+  has: (time: number) => boolean;
+  // Null if none is left. Then lacks says why, like choosePackage.
+  take: (time: number) => { packageId: string | null; lacks: "Validation" | "Conflict" | null };
+}
+export async function openLedger(
+  env: ApiEnv,
+  studentId: string,
+  from: number,
+  timezone: string,
+  // The packages that get a lesson back in the same change, once for each.
+  returned: readonly string[] = [],
+): Promise<Ledger> {
+  const packages = await packagesFrom(env, studentId, from);
+  for (const each of packages) each.available += returned.filter((id) => id === each.id).length;
+  const validAt = (time: number) => packages.filter((each) => isValidAt(each, time, timezone));
+  return {
+    isValid: (packageId, time) => validAt(time).some(({ id }) => id === packageId),
+    has: (time) => validAt(time).some(({ available }) => available > 0),
+    take: (time) => {
+      const covering = validAt(time);
+      const chosen = covering.find(({ available }) => available > 0);
+      if (!chosen)
+        return { packageId: null, lacks: covering.length === 0 ? "Validation" : "Conflict" };
+      chosen.available -= 1;
+      return { packageId: chosen.id, lacks: null };
+    },
+  };
 }
 
 // Null if there is none and the lesson may be outstanding. Otherwise Validation: no package covers

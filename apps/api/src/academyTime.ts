@@ -5,15 +5,6 @@ const MINUTE_MS = 60_000;
 const utc = (day: string) => Date.parse(day + "T00:00:00Z");
 const toDay = (time: number) => new Date(time).toISOString().slice(0, 10);
 
-export function isTimezone(name: string): boolean {
-  if (name === "") return false;
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: name }).resolvedOptions().timeZone !== "";
-  } catch {
-    return false;
-  }
-}
-
 // Creating a formatter costs most of the CPU time a request has, so each timezone keeps one.
 const formatters = new Map<string, Intl.DateTimeFormat>();
 function formatterFor(timezone: string): Intl.DateTimeFormat {
@@ -34,19 +25,23 @@ function formatterFor(timezone: string): Intl.DateTimeFormat {
   return formatter;
 }
 
+export function isTimezone(name: string): boolean {
+  if (name === "") return false;
+  try {
+    return formatterFor(name).resolvedOptions().timeZone !== "";
+  } catch {
+    return false;
+  }
+}
+
 // How far the timezone's clocks are ahead of UTC at one moment.
 function offsetAt(time: number, timezone: string): number {
-  const parts = formatterFor(timezone).formatToParts(time);
-  const part = (type: string) => Number(parts.find((entry) => entry.type === type)?.value);
-  const local = Date.UTC(
-    part("year"),
-    part("month") - 1,
-    part("day"),
-    part("hour"),
-    part("minute"),
-    part("second"),
-  );
-  return local - time;
+  // Such as 3/28/2027, 10:00:00. Taking this apart is quicker than asking for the parts.
+  const [month = 0, day, year = 0, hour, minute, second] = formatterFor(timezone)
+    .format(time)
+    .split(/\D+/u)
+    .map(Number);
+  return Date.UTC(year, month - 1, day, hour, minute, second) - time;
 }
 
 // Asking for an offset is slow too, so one answer a week covers the days in between.

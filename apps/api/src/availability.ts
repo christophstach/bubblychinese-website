@@ -16,14 +16,14 @@ function joined(ranges: readonly Range[]): Range[] {
 
 // The teaching hours within a range, as moments.
 export function openHours(rules: BookingRules, timezone: string, range: Range): Range[] {
-  const exceptions = new Map(rules.exceptions.map(({ day, hours }) => [day, hours]));
   const spans: Range[] = [];
   // A day's hours lie less than a day away from the same date in UTC.
   const first = Math.floor(range.from / DAY_MS - 1) * DAY_MS;
   for (let time = first; time <= range.to + DAY_MS; time += DAY_MS) {
     const day = new Date(time).toISOString().slice(0, 10);
     const weekday = (new Date(time).getUTCDay() + 6) % 7;
-    for (const { from, to } of exceptions.get(day) ?? rules.weekly[weekday] ?? []) {
+    const exception = rules.exceptions.find((each) => each.day === day);
+    for (const { from, to } of exception?.hours ?? rules.weekly[weekday] ?? []) {
       const span = spanOf(day, from, to, timezone);
       const cut = { from: Math.max(span.from, range.from), to: Math.min(span.to, range.to) };
       if (cut.from < cut.to) spans.push(cut);

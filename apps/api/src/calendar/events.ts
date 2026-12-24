@@ -1,7 +1,8 @@
-import type { LessonKind, Range } from "@bubblychinese/contracts";
+import { LESSON_MINUTES, type LessonKind, type Range, type Weekly } from "@bubblychinese/contracts";
 import type { ApiEnv } from "../index";
 import { recipient } from "../mail";
 import { decode, encode } from "../secrets";
+import { recurrenceOf, ruleStart, type RuleDate } from "../weekly";
 import type { GoogleEvent } from "./google";
 
 // A UUID without dashes uses only characters that Google accepts.
@@ -126,4 +127,45 @@ export async function lessonEvent(
     guestsCanModify: false,
     guestsCanInviteOthers: false,
   };
+}
+
+// The dates of a weekly rule, each with the start that the rule gives it.
+export interface Series {
+  weekly: Weekly;
+  dates: readonly RuleDate[];
+}
+// The repeating event comes first, with every start that is on the rule. The other starts have an
+// event of their own. Without starts on the rule, there is no repeating event.
+export async function seriesEvents(
+  env: ApiEnv,
+  lesson: Omit<EventLesson, "startsAt" | "endsAt">,
+  { weekly, dates }: Series,
+  // In the order of time.
+  starts: readonly number[],
+  zoomUrl: string,
+): Promise<GoogleEvent[]> {
+  const rule = new Set(dates.map((date) => ruleStart(date)));
+  const repeating = starts.filter((start) => rule.has(start));
+  const [first] = repeating;
+  const own = starts.filter((start) => !rule.has(start));
+  const timesAt = (from: number) => ({ from, to: from + LESSON_MINUTES[lesson.kind] * 60_000 });
+  const { from: startsAt, to: endsAt } = timesAt(first ?? own[0] ?? 0);
+  const shared = await lessonEvent(env, "", { ...lesson, startsAt, endsAt }, zoomUrl);
+  return [
+    ...(first === undefined
+      ? []
+      : [
+          {
+            ...shared,
+            id: newEventId(),
+            recurrence: recurrenceOf(weekly, lesson.timezone, dates, repeating),
+          },
+        ]),
+    ...own.map((start) =>
+      Object.assign({}, shared, {
+        id: newEventId(),
+        ...eventTimes(timesAt(start), lesson.timezone),
+      }),
+    ),
+  ];
 }

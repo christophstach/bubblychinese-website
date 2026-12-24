@@ -75,10 +75,15 @@ const lessonKind = Schema.Literals(["call", "trial", "lesson"]);
 
 export const WeeklySchema = Schema.Struct({
   // 1 is Monday.
-  weekdays: Schema.Array(count(1, 7)).check(Schema.isMinLength(1), Schema.isMaxLength(7)),
-  // On the clock of the booking's timezone, like the days.
-  time: Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5]\d$/u)),
+  weekdays: Schema.Array(count(1, 7)).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(7),
+    Schema.makeFilter((days) => new Set(days).size === days.length),
+  ),
+  // On the clock of the booking's timezone, like the days. Lessons start every five minutes.
+  time: Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5][05]$/u)),
   firstDay: DaySchema,
+  // At most MAX_SERIES dates, also those that are skipped.
   end: Schema.Union([
     Schema.Struct({ count: count(1, MAX_SERIES) }),
     Schema.Struct({ lastDay: DaySchema }),
@@ -91,9 +96,71 @@ export const BookingSchema = Schema.Struct({
   timezone: Schema.String.check(Schema.isPattern(/^[A-Za-z][\w+/-]{1,59}$/u)),
   // Null books a single lesson.
   weekly: Schema.NullOr(WeeklySchema),
+  // With a weekly rule, one start at most for each of its days. A day without one is skipped.
   starts: Schema.Array(moment).check(Schema.isMinLength(1), Schema.isMaxLength(MAX_SERIES)),
 });
 export type Booking = typeof BookingSchema.Type;
+
+// Asks what would become of a series, without booking anything.
+export const SeriesDraftSchema = Schema.Struct({
+  timezone: BookingSchema.fields.timezone,
+  weekly: WeeklySchema,
+  // The starts chosen so far, as they would be booked. Null: every date at the time of the rule.
+  starts: Schema.NullOr(Schema.Array(moment).check(Schema.isMaxLength(MAX_SERIES))),
+});
+export type SeriesDraft = typeof SeriesDraftSchema.Type;
+
+// The first that applies, in the order skipped, clock-change, outside, lesson, taken, no-lesson.
+export const DATE_STATUSES = [
+  "free",
+  // Something else is there or less than 15 minutes away.
+  "taken",
+  // The same, but it is another lesson of this student.
+  "lesson",
+  // Outside Ines's hours, too soon, too far ahead or over.
+  "outside",
+  // The clocks skip this time on that day, or show it twice.
+  "clock-change",
+  // No package covers the day, or its lessons are used up by the dates before.
+  "no-lesson",
+  // The draft has no start for this day.
+  "skipped",
+] as const;
+export const PlannedDateSchema = Schema.Struct({
+  // In the timezone of the draft.
+  day: Schema.String,
+  // Null for a skipped day and while a clock change leaves the start open.
+  startsAt: Schema.NullOr(Schema.Finite),
+  status: Schema.Literals(DATE_STATUSES),
+  // Other possible starts on that day, for every status that needs one. At most 12, near the
+  // time of the rule and in the order of time. For a time that comes twice, just those two.
+  choices: Schema.Array(Schema.Finite),
+  // It would be booked without a package.
+  outstanding: Schema.Boolean,
+  // Only for Ines: what she has to confirm. Empty unless confirming is enough.
+  warnings: Schema.Array(Schema.Literals(WARNINGS)),
+});
+export type PlannedDate = typeof PlannedDateSchema.Type;
+export type DateStatus = PlannedDate["status"];
+const plan = Schema.Array(PlannedDateSchema);
+
+// The lessons that a change to the rest of a series is about, and what becomes of them.
+export const RestPlanSchema = Schema.Struct({
+  lessons: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      startsAt: Schema.Finite,
+      // Its date in the weekly rule. Null if it was booked at another time from the start.
+      originalAt: Schema.NullOr(Schema.Finite),
+      // Whether it differs from the weekly rule.
+      moved: Schema.Boolean,
+      // Its new start. Null if the draft leaves no date for it, so that it would be cancelled.
+      becomes: Schema.NullOr(Schema.Finite),
+    }),
+  ),
+  dates: plan,
+});
+export type RestPlan = typeof RestPlanSchema.Type;
 
 export const LessonSchema = Schema.Struct({
   id: Schema.String,
@@ -106,7 +173,7 @@ export const LessonSchema = Schema.Struct({
   // holding: Google hasn't confirmed the booking yet. failed: it never will.
   state: Schema.Literals(["holding", "booked", "cancelled", "failed"]),
   outcome: Schema.NullOr(Schema.Literals(["attended", "missed", "late"])),
-  // Set while Google hasn't confirmed this change yet.
+  // Set while Google hasn't confirmed this change yet. A lesson also moves with its series.
   changing: Schema.NullOr(Schema.Literals(["move", "cancel"])),
   seriesId: Schema.NullOr(Schema.String),
   // What pays for it, or did before it was cancelled. Only a lesson from a package goes back into
@@ -168,6 +235,11 @@ export const LessonGroup = HttpApiGroup.make("lessons").add(
     headers: IdempotencyHeaders,
     payload: BookingSchema,
     success: Schema.Array(LessonSchema),
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("planLessons", "/api/v1/member/lessons/plan", {
+    payload: SeriesDraftSchema,
+    success: plan,
     error: ApiErrors,
   }),
   HttpApiEndpoint.post("moveLesson", "/api/v1/member/lessons/:id/move", {
@@ -286,6 +358,16 @@ export const AdminMoveSchema = Schema.Struct({
   reason: Schema.NullOr(Reason),
 });
 export type AdminMove = typeof AdminMoveSchema.Type;
+// The lesson is the first to change. It and all later ones of its series take the new dates in
+// order. Lessons left without a date are cancelled, and dates without a lesson are booked.
+export const RestChangeSchema = Schema.Struct({
+  timezone: BookingSchema.fields.timezone,
+  weekly: WeeklySchema,
+  starts: BookingSchema.fields.starts,
+  acceptedWarnings,
+  reason: Reason,
+});
+export type RestChange = typeof RestChangeSchema.Type;
 // Gives the lesson back, however late it is, unless useLesson is true.
 export const AdminCancellationSchema = Schema.Struct({ reason: Reason, useLesson: Schema.Boolean });
 export type AdminCancellation = typeof AdminCancellationSchema.Type;
@@ -321,6 +403,24 @@ export const AdminLessonGroup = HttpApiGroup.make("adminLessons").add(
   HttpApiEndpoint.post("bookForStudent", "/api/v1/admin/students/:id/lessons", {
     ...change,
     payload: AdminBookingSchema,
+    success: Schema.Array(AdminLessonSchema),
+  }),
+  HttpApiEndpoint.post("planForStudent", "/api/v1/admin/students/:id/lessons/plan", {
+    params: lessonId,
+    payload: SeriesDraftSchema,
+    success: plan,
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("planRest", "/api/v1/admin/lessons/:id/rest/plan", {
+    params: lessonId,
+    payload: SeriesDraftSchema,
+    success: RestPlanSchema,
+    error: ApiErrors,
+  }),
+  // Every lesson that was moved, cancelled or added.
+  HttpApiEndpoint.post("changeRest", "/api/v1/admin/lessons/:id/rest", {
+    ...change,
+    payload: RestChangeSchema,
     success: Schema.Array(AdminLessonSchema),
   }),
   HttpApiEndpoint.post("moveForStudent", "/api/v1/admin/lessons/:id/move", {

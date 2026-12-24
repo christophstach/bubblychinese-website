@@ -5,7 +5,7 @@ import { releaseLessons } from "../packages";
 import { readRules } from "../rules";
 import { compactTime, eventTimes, instanceId } from "./events";
 import { CalendarError, type Calendar, type GoogleEvent } from "./google";
-import type { Job } from "./jobs";
+import type { Job, PackageMove } from "./jobs";
 
 // Kept with the job, so that a later run goes on where this one ended.
 export interface Progress {
@@ -126,7 +126,7 @@ const created = (env: ApiEnv, { lessonIds }: JobOf<"create">): D1PreparedStateme
   ).bind(JSON.stringify(lessonIds)),
 ];
 
-interface Placed {
+export interface Placed {
   eventId: string;
   occurrenceAt: number | null;
 }
@@ -215,9 +215,8 @@ async function changesOf(
   return results;
 }
 
-// The new event a lesson belongs to: one of its own, or else a date of the repeating one.
-function newPlace(events: readonly GoogleEvent[], startsAt: number | null): Placed | null {
-  if (startsAt === null) return null;
+// The event a new lesson belongs to: one of its own, or else a date of the repeating one.
+export function newPlace(events: readonly GoogleEvent[], startsAt: number): Placed | null {
   const own = events.find((event) => !event.recurrence && startOf(event) === startsAt);
   if (own) return { eventId: own.id, occurrenceAt: null };
   const repeating = events.find(({ recurrence }) => recurrence);
@@ -263,7 +262,7 @@ async function endOld(work: Work, changes: readonly Change[], from: number): Pro
 type Rearranged = Change & Placed;
 const rearrange = (changes: readonly Change[], events: readonly GoogleEvent[]): Rearranged[] =>
   changes.flatMap((change) => {
-    const place = newPlace(events, change.startsAt);
+    const place = change.startsAt === null ? null : newPlace(events, change.startsAt);
     return place ? [{ ...change, ...place }] : [];
   });
 
@@ -290,11 +289,28 @@ async function rest(work: Work, job: JobOf<"rest">): Promise<Outcome> {
     await work.remember({ step: "ending" });
   }
   await endOld(work, changes, job.from);
-  return rearranged(env, jobId, placed);
+  return rearranged(env, jobId, job, placed);
 }
+
+// Gives lessons that changed from one package to another back to the one they don't need.
+function releaseFrom(
+  env: ApiEnv,
+  moves: readonly PackageMove[],
+  side: "from" | "to",
+  reason: string,
+): D1PreparedStatement[] {
+  const lessons = new Map<string, string[]>();
+  for (const { lessonId, [side]: packageId } of moves)
+    if (packageId !== null) lessons.set(packageId, [...(lessons.get(packageId) ?? []), lessonId]);
+  return Array.from(lessons, ([packageId, ids]) =>
+    releaseLessons(env, ids, reason, "system", packageId),
+  );
+}
+
 function rearranged(
   env: ApiEnv,
   jobId: string,
+  { events, packages = [] }: JobOf<"rest">,
   placed: readonly Rearranged[],
 ): D1PreparedStatement[] {
   const lessons = JSON.stringify(placed);
@@ -305,6 +321,21 @@ function rearranged(
          FROM json_each(?1) WHERE value->>'id'=lessons.id)
        WHERE id IN (SELECT value->>'id' FROM json_each(?1))`,
     ).bind(lessons),
+    // All new events share one timezone.
+    env.DB.prepare(
+      `UPDATE lessons SET timezone=coalesce(?2,timezone)
+       WHERE id IN (SELECT value->>'id' FROM json_each(?1))`,
+    ).bind(lessons, events[0]?.start?.timeZone ?? null),
+    ...(packages.length === 0
+      ? []
+      : [
+          env.DB.prepare(
+            `UPDATE lessons SET package_id=(SELECT value->>'to' FROM json_each(?1)
+               WHERE value->>'lessonId'=lessons.id)
+             WHERE id IN (SELECT value->>'lessonId' FROM json_each(?1))`,
+          ).bind(JSON.stringify(packages)),
+          ...releaseFrom(env, packages, "from", "Moved out of this package"),
+        ]),
     env.DB.prepare(
       `DELETE FROM slots WHERE change_id IS NOT ?1
          AND lesson_id IN (SELECT value->>'id' FROM json_each(?2))`,
@@ -400,6 +431,7 @@ export function failureOf(
              AND lesson_id IN (SELECT id FROM lessons WHERE series_id=?2)
              AND starts_at<>(SELECT l.starts_at FROM lessons l WHERE l.id=slots.lesson_id)`,
         ).bind(jobId, job.seriesId),
+        ...releaseFrom(env, job.packages ?? [], "to", "Google Calendar didn't take the new times"),
         raise(
           env,
           "failed-move",
@@ -423,15 +455,21 @@ export function failureOf(
 
 // How Ines can answer when nobody else knows what became of a job. Null means that the answer isn't
 // possible: a booking whose events are being removed can't be booked any more, a change whose old
-// events may have ended can't go back, and a cancellation always stays one.
+// events may have ended can't go back, and a cancellation always stays one. A change to the rest of
+// a series is only done if every lesson has a new time.
 export type Answer = "done" | "undone";
-export const answersTo = (
-  kind: Job["kind"],
-  { removing, ending }: { removing: boolean; ending: boolean },
-): Answer[] => {
-  if (kind === "cancel" || ending) return ["done"];
-  return removing ? ["undone"] : ["done", "undone"];
-};
+export async function answersTo(
+  env: ApiEnv,
+  jobId: string,
+  job: Job & { progress?: Progress },
+): Promise<Answer[]> {
+  const { progress } = job;
+  if (job.kind === "cancel" || progress?.step === "ending") return ["done"];
+  if ((progress?.undo ?? null) !== null) return ["undone"];
+  if (job.kind !== "rest") return ["done", "undone"];
+  const changes = await changesOf(env, jobId, job.lessonIds ?? []);
+  return rearrange(changes, job.events).length < changes.length ? ["undone"] : ["done", "undone"];
+}
 
 export async function answered(
   env: ApiEnv,
@@ -440,10 +478,7 @@ export async function answered(
   lessonId: string | null,
   answer: Answer,
 ): Promise<D1PreparedStatement[] | null> {
-  const { progress } = job;
-  const removing = (progress?.undo ?? null) !== null;
-  if (!answersTo(job.kind, { removing, ending: progress?.step === "ending" }).includes(answer))
-    return null;
+  if (!(await answersTo(env, jobId, job)).includes(answer)) return null;
   if (answer === "undone") return failureOf(env, jobId, job, lessonId);
   switch (job.kind) {
     case "create":
@@ -454,8 +489,7 @@ export async function answered(
       return cancelled(env, job);
     case "rest": {
       const changes = await changesOf(env, jobId, job.lessonIds ?? []);
-      const placed = rearrange(changes, job.events);
-      return placed.length < changes.length ? null : rearranged(env, jobId, placed);
+      return rearranged(env, jobId, job, rearrange(changes, job.events));
     }
     case "zoom":
       return [];

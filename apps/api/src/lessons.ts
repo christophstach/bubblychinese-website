@@ -6,20 +6,24 @@ import {
   type Lesson,
   type LessonKind,
   type Me,
+  type PlannedDate,
   type Range,
+  type SeriesDraft,
 } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { isTimezone } from "./academyTime";
-import { lessonEvent, newEventId } from "./calendar/events";
+import { lessonEvent, newEventId, seriesEvents, type Series } from "./calendar/events";
 import { queueJob, runJob } from "./calendar/jobs";
+import { newPlace, type Placed } from "./calendar/writes";
 import { memberId } from "./directory";
 import { Failure } from "./failure";
 import { freeTimes, lastStart, openAcademy, requireFree, type Academy } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { limit } from "./limits";
 import { commitChange, replaySafe, type Change } from "./operations";
-import { choosePackage, creditEntry, packagesOn } from "./packages";
+import { choosePackage, creditEntry, openLedger, packagesOn } from "./packages";
 import { readRules } from "./rules";
+import { checkDates, coverNew, planDates, readDraft, type NewLesson, type Survey } from "./series";
 
 const HOUR_MS = 3_600_000;
 const SHOWN = 100;
@@ -37,16 +41,20 @@ export interface LessonRow {
   studentId: string | null;
   packageId: string | null;
   cutoffHours: number;
+  occurrenceAt: number | null;
   settlement: "package" | "payment" | "waiver" | null;
 }
 // Takes the lesson as l.
 export const LESSON_FIELDS = `l.id,l.kind,l.starts_at AS startsAt,l.ends_at AS endsAt,l.timezone,l.state,
   l.outcome,l.series_id AS seriesId,l.student_id AS studentId,l.package_id AS packageId,
-  l.cutoff_hours AS cutoffHours,
+  l.cutoff_hours AS cutoffHours,l.occurrence_at AS occurrenceAt,
   (SELECT kind FROM settlements WHERE lesson_id=l.id) AS settlement,
-  (SELECT kind FROM calendar_jobs WHERE lesson_id=l.id AND kind IN ('move','cancel')
-     AND state IN ('queued','unclear')) AS changing`;
-const SELECT = `SELECT ${LESSON_FIELDS} FROM lessons l`;
+  coalesce((SELECT kind FROM calendar_jobs WHERE lesson_id=l.id AND kind IN ('move','cancel')
+     AND state IN ('queued','unclear')),
+   (SELECT 'move' FROM calendar_jobs j JOIN slots s ON s.lesson_id=l.id AND s.change_id=j.id
+     WHERE j.series_id=l.series_id AND j.kind='rest' AND j.state IN ('queued','unclear')
+       AND l.state='booked')) AS changing`;
+export const SELECT = `SELECT ${LESSON_FIELDS} FROM lessons l`;
 
 // Nothing is moving or cancelling the lesson, by itself or with the rest of its series.
 export const NOTHING_OPEN = `NOT EXISTS (SELECT 1 FROM calendar_jobs j
@@ -192,8 +200,9 @@ export async function myTerms(env: ApiEnv, actor: Me): Promise<BookingTerms> {
   return { needsPackage: enforceCredits !== 0, timezone, lastStart: lastStart(env, rules) };
 }
 
-interface Hold {
+interface Hold extends Placed {
   id: string;
+  seriesId: string | null;
   studentId: string;
   startsAt: number;
   endsAt: number;
@@ -201,7 +210,6 @@ interface Hold {
   cutoffHours: number;
   // Null leaves the lesson outstanding, for students who may book without one.
   packageId: string | null;
-  eventId: string;
   actor: string;
   rights: BookingRights;
 }
@@ -216,8 +224,8 @@ export interface BookingRights {
 const holdLesson = (env: ApiEnv, hold: Hold): D1PreparedStatement[] => [
   env.DB.prepare(
     `INSERT INTO lessons (id,kind,student_id,starts_at,ends_at,timezone,cutoff_hours,package_id,
-       event_id,created_at)
-     SELECT ?1,'lesson',s.id,?3,?4,?5,?6,?7,?8,?9 FROM students s
+       event_id,created_at,series_id,occurrence_at)
+     SELECT ?1,'lesson',s.id,?3,?4,?5,?6,?7,?8,?9,?10,?11 FROM students s
      WHERE s.id=?2 AND ${hold.rights.allowed} AND iif(?7 IS NULL,${hold.rights.uncovered},
        EXISTS (SELECT 1 FROM packages WHERE id=?7 AND expires_at>?3))`,
   ).bind(
@@ -230,10 +238,13 @@ const holdLesson = (env: ApiEnv, hold: Hold): D1PreparedStatement[] => [
     hold.packageId,
     hold.eventId,
     env.now(),
+    hold.seriesId,
+    hold.occurrenceAt,
   ),
   // A trigger refuses it next to another one.
-  env.DB.prepare("INSERT INTO slots (lesson_id,starts_at,ends_at) VALUES (?,?,?)").bind(
+  env.DB.prepare("INSERT INTO slots (lesson_id,series_id,starts_at,ends_at) VALUES (?,?,?,?)").bind(
     hold.id,
+    hold.seriesId,
     hold.startsAt,
     hold.endsAt,
   ),
@@ -251,61 +262,128 @@ const holdLesson = (env: ApiEnv, hold: Hold): D1PreparedStatement[] => [
       ]),
 ];
 
-// The only start of a booking. Weekly rules aren't possible yet.
-export function singleStart({ timezone, weekly, starts }: Booking): number {
+// The only start of a booking without a weekly rule.
+export function singleStart({ timezone, starts }: Pick<Booking, "timezone" | "starts">): number {
   const [startsAt] = starts;
-  if (weekly !== null || startsAt === undefined || starts.length > 1 || !isTimezone(timezone))
+  if (startsAt === undefined || starts.length > 1 || !isTimezone(timezone))
     throw new Failure("Validation");
   return startsAt;
 }
 
-interface Reservation {
-  // The request, with the student as its target.
-  request: Pick<Change, "actor" | "action" | "target" | "key" | "input">;
+interface Holding {
   academy: Academy;
+  studentId: string;
   student: Pick<Student, "name" | "email">;
-  startsAt: number;
+  lessons: readonly NewLesson[];
   timezone: string;
-  packageId: string | null;
+  // Null for a single lesson.
+  series: (Series & { id: string }) | null;
   rights: BookingRights;
-  reason: string;
+  actor: { userId: string };
 }
-// Holds the time and the lesson, then writes the event. Returns the lesson's ID.
-export async function reserveLesson(env: ApiEnv, reservation: Reservation): Promise<string> {
-  const { request, academy, student, startsAt, timezone, packageId, rights, reason } = reservation;
-  const [id, eventId, jobId] = [crypto.randomUUID(), newEventId(), crypto.randomUUID()];
-  const endsAt = startsAt + LESSON_MINUTES.lesson * 60_000;
+// The writes that hold the times and lessons, with the job that writes the events, for a commit.
+export async function holdLessons(
+  env: ApiEnv,
+  holding: Holding,
+): Promise<{ ids: string[]; jobId: string; writes: D1PreparedStatement[] }> {
+  const { academy, studentId, student, lessons, timezone, series, rights, actor } = holding;
   const { zoomUrl, cutoffHours } = academy.rules;
   const { name, email } = student;
-  const event = await lessonEvent(
-    env,
-    eventId,
-    { id, kind: "lesson", name, email, goals: null, startsAt, endsAt, timezone, visitor: false },
-    zoomUrl,
-  );
+  const length = LESSON_MINUTES.lesson * 60_000;
+  const jobId = crypto.randomUUID();
+  const holds = lessons.map(({ startsAt, packageId }) => ({
+    id: crypto.randomUUID(),
+    startsAt,
+    endsAt: startsAt + length,
+    packageId,
+  }));
+  const ids = holds.map(({ id }) => id);
+  const about = { kind: "lesson", name, email, goals: null, timezone, visitor: false } as const;
+  const events = series
+    ? await seriesEvents(
+        env,
+        { id: ids[0] ?? "", ...about },
+        series,
+        holds.map(({ startsAt }) => startsAt),
+        zoomUrl,
+      )
+    : await Promise.all(
+        holds.map(({ id, startsAt, endsAt }) =>
+          lessonEvent(env, newEventId(), { id, ...about, startsAt, endsAt }, zoomUrl),
+        ),
+      );
+  const seriesId = series?.id ?? null;
+  return {
+    ids,
+    jobId,
+    writes: [
+      ...holds.flatMap((hold) => {
+        const place = newPlace(events, hold.startsAt);
+        if (!place) throw new Error("A new lesson has no event");
+        return holdLesson(env, {
+          ...hold,
+          ...place,
+          studentId,
+          seriesId,
+          timezone,
+          cutoffHours,
+          actor: actor.userId,
+          rights,
+        });
+      }),
+      queueJob(env, jobId, { kind: "create", seriesId, lessonIds: ids, events }),
+    ],
+  };
+}
+
+// The request has the student as its target. Returns the new lessons for readIds.
+export async function reserveLessons(
+  env: ApiEnv,
+  request: Pick<Change, "actor" | "action" | "target" | "key" | "input" | "reason">,
+  holding: Omit<Holding, "actor" | "studentId">,
+): Promise<string> {
+  const { actor, target: studentId } = request;
+  const { ids, jobId, writes } = await holdLessons(env, { ...holding, actor, studentId });
   const result = await commitChange(env.DB, {
     ...request,
-    reason,
     now: env.now(),
-    writes: [
-      ...holdLesson(env, {
-        id,
-        studentId: request.target,
-        startsAt,
-        endsAt,
-        timezone,
-        cutoffHours,
-        packageId,
-        eventId,
-        actor: request.actor.userId,
-        rights,
-      }),
-      queueJob(env, jobId, { kind: "create", seriesId: null, lessonIds: [id], events: [event] }),
-    ],
-    result: id,
+    writes,
+    result: joinIds(ids),
   });
   await runJob(env, jobId);
   return result;
+}
+// How a commit that is about several lessons keeps them for a repeated request.
+export const joinIds = (ids: readonly string[]): string => ids.join(",");
+export const readIds = (result: string): string[] => result.split(",");
+
+// What a member may book. The commit checks it again.
+const memberSurvey = async (
+  env: ApiEnv,
+  studentId: string,
+  { enforceCredits }: Student,
+  { timezone }: Academy,
+): Promise<Survey> => {
+  const mayOwe = enforceCredits === 0;
+  const ledger = await openLedger(env, studentId, env.now(), timezone);
+  return {
+    studentId,
+    mayOverrule: false,
+    cover: coverNew(ledger, mayOwe),
+    mayChoose: (startsAt) => mayOwe || ledger.has(startsAt),
+  };
+};
+
+export async function planLessons(
+  env: ApiEnv,
+  actor: Me,
+  draft: SeriesDraft,
+): Promise<PlannedDate[]> {
+  const studentId = memberId(actor);
+  const student = await activeStudent(env, studentId);
+  const read = readDraft(draft);
+  const academy = await openAcademy(env);
+  return planDates(env, academy, await memberSurvey(env, studentId, student, academy), read);
 }
 
 export async function bookLessons(
@@ -320,20 +398,33 @@ export async function bookLessons(
   const request = { actor, action: "lesson.book", target: studentId, key, input };
   const booked = await replaySafe(env.DB, request, async () => {
     await limit(env.DB, "lesson-book", actor.userId, env.now());
+    const { weekly, timezone, starts } = input;
+    const shared = {
+      student,
+      timezone,
+      rights: { allowed: "s.status='active'", uncovered: "s.enforce_credits=0" },
+    };
+    if (weekly !== null) {
+      const draft = readDraft({ weekly, timezone, starts });
+      const academy = await openAcademy(env);
+      const survey = await memberSurvey(env, studentId, student, academy);
+      const { lessons } = await checkDates(env, academy, survey, draft, []);
+      return reserveLessons(
+        env,
+        { ...request, reason: "Booked weekly by the student" },
+        { ...shared, academy, lessons, series: { ...draft, id: crypto.randomUUID() } },
+      );
+    }
     const startsAt = singleStart(input);
     const academy = await openAcademy(env);
     await requireFree(env, academy, "lesson", startsAt);
     const covering = await packagesOn(env, studentId, startsAt, academy.timezone);
-    return reserveLesson(env, {
-      request,
-      academy,
-      student,
-      startsAt,
-      timezone: input.timezone,
-      packageId: choosePackage(covering, student.enforceCredits === 0),
-      rights: { allowed: "s.status='active'", uncovered: "s.enforce_credits=0" },
-      reason: "Booked by the student",
-    });
+    const packageId = choosePackage(covering, student.enforceCredits === 0);
+    return reserveLessons(
+      env,
+      { ...request, reason: "Booked by the student" },
+      { ...shared, academy, lessons: [{ startsAt, packageId }], series: null },
+    );
   });
-  return readLessons(env, [booked]);
+  return readLessons(env, readIds(booked));
 }

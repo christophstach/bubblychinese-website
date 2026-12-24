@@ -139,7 +139,7 @@ test("no warning covers the gap to another lesson", async () => {
   await other;
 });
 
-test("a time that is over, off the grid, or a weekly rule can't be booked", async () => {
+test("a time that is over, off the grid, or not on a day of the weekly rule can't be booked", async () => {
   const c = await office();
   await c.pack("p", 0, 30);
   expect(await verdict(await c.bookFor(c.at(-1, "10:00"), ALL))).toEqual([400]);

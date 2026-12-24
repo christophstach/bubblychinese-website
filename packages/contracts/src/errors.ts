@@ -9,7 +9,7 @@ const failure = <Tag extends FailureTag>(tag: Tag) =>
   );
 const conflict = Schema.TaggedStruct("Conflict", {
   requestId: Schema.String,
-  // Only for Ines's bookings and moves: everything she has to confirm before the same request
+  // Only for Ines's bookings, moves and changes to a series: everything she has to confirm before the same request
   // succeeds. Without it, confirming doesn't help.
   warnings: Schema.optionalKey(Schema.Array(Schema.Literals(WARNINGS))),
 }).pipe(HttpApiSchema.status(FAILURE_STATUS.Conflict));

@@ -14,7 +14,14 @@ import {
   requireAdmin,
   searchContacts,
 } from "./directory";
-import { adminLesson, adminTimes, bookForStudent, lessonsBetween, today } from "./adminLessons";
+import {
+  adminLesson,
+  adminTimes,
+  bookForStudent,
+  lessonsBetween,
+  planForStudent,
+  today,
+} from "./adminLessons";
 import { markLesson, settleLesson } from "./attendance";
 import { exchange } from "./attempts";
 import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
@@ -33,13 +40,14 @@ import {
 } from "./guests";
 import { invitationHistory, issue, revoke } from "./invitations";
 import { cancelLesson, moveLesson } from "./lessonChanges";
-import { bookLessons, myLessons, myTerms, myTimes } from "./lessons";
+import { bookLessons, myLessons, myTerms, myTimes, planLessons } from "./lessons";
 import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
 import { addPackage, changePackage, lessonsBeyond, myPackages, studentPackages } from "./packages";
 import { createResetLink } from "./recovery";
 import { report } from "./report";
 import { resolveAttention } from "./resolutions";
 import { readRules, saveRules } from "./rules";
+import { changeRest, planRest } from "./seriesChanges";
 import { principal } from "./session";
 import { readSettings, saveSettings } from "./settings";
 
@@ -236,6 +244,7 @@ const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
         bookLessons(env, me, memberId(me), payload, headers["idempotency-key"]),
       ),
     )
+    .handle("planLessons", ({ payload }) => signedIn((env, me) => planLessons(env, me, payload)))
     .handle("moveLesson", ({ params, payload, headers }) =>
       signedIn((env, me) =>
         moveLesson(
@@ -269,6 +278,15 @@ const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers)
       signedIn((env, me) =>
         bookForStudent(env, me, params.id, payload, headers["idempotency-key"]),
       ),
+    )
+    .handle("planForStudent", ({ params, payload }) =>
+      signedIn((env, me) => planForStudent(env, me, params.id, payload)),
+    )
+    .handle("planRest", ({ params, payload }) =>
+      signedIn((env, me) => planRest(env, me, params.id, payload)),
+    )
+    .handle("changeRest", ({ params, payload, headers }) =>
+      signedIn((env, me) => changeRest(env, me, params.id, payload, headers["idempotency-key"])),
     )
     .handle("moveForStudent", ({ params, payload, headers }) =>
       signedIn(async (env, me) => {

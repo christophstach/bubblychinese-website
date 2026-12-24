@@ -21,10 +21,23 @@ export type Job =
       packages?: { from: string | null; to: string | null };
     }
   | { kind: "cancel"; lessonId: string }
-  // The new slots carry this job's ID as their change_id. queueJob fills in the lessons.
-  | { kind: "rest"; seriesId: string; from: number; events: GoogleEvent[]; lessonIds?: string[] }
+  // The new slots carry this job's ID as their change_id. queueJob fills in the lessons. Those that
+  // change their package are listed, and reserved in both like a lesson that moves alone.
+  | {
+      kind: "rest";
+      seriesId: string;
+      from: number;
+      events: GoogleEvent[];
+      packages?: PackageMove[];
+      lessonIds?: string[];
+    }
   // Writes the current Zoom link to one event.
   | { kind: "zoom"; eventId: string };
+export interface PackageMove {
+  lessonId: string;
+  from: string | null;
+  to: string | null;
+}
 // waiting: queued for another attempt, or unclear.
 export type JobResult = "done" | "failed" | "waiting";
 
@@ -67,9 +80,12 @@ export function queueJob(env: ApiEnv, id: string, job: Job): D1PreparedStatement
            AND state IN ('holding','booked') AND ends_at>?6 ORDER BY starts_at LIMIT 1)
          ELSE ?3 END,
        ?4,
-       -- Ending the old event takes every date from there on, also those moved ahead of it.
+       -- Ending the old event takes every date from there on, also those moved ahead of it. Dates
+       -- that are dropped were cancelled in the same commit, before this.
        iif(?2='rest',json_set(?5,'$.lessonIds',json((SELECT json_group_array(l.id) FROM lessons l
          WHERE l.series_id=?4 AND l.state='booked' AND l.ends_at>?6
+           AND NOT EXISTS (SELECT 1 FROM calendar_jobs c WHERE c.lesson_id=l.id
+             AND c.kind='cancel' AND c.state IN ('queued','unclear'))
            AND (l.occurrence_at>=?10 OR l.starts_at>=?10 OR EXISTS (
              SELECT 1 FROM slots s WHERE s.lesson_id=l.id AND s.change_id=?1))))),?5),
        ?6,
@@ -325,6 +341,16 @@ async function run(env: ApiEnv, id: string, session: Session): Promise<JobResult
 export const runJob = (env: ApiEnv, id: string): Promise<JobResult> =>
   run(env, id, newSession(env));
 
+// One after another, because they share the run's requests. Whoever is left waits for the next one.
+export async function runJobs(env: ApiEnv, ids: readonly string[]): Promise<void> {
+  const session = newSession(env);
+  for (const id of ids) {
+    if (session.over()) return;
+    // oxlint-disable-next-line no-await-in-loop
+    await run(env, id, session);
+  }
+}
+
 export async function runDueJobs(env: ApiEnv): Promise<void> {
   const now = env.now();
   const { results } = await env.DB.prepare(
@@ -333,12 +359,8 @@ export async function runDueJobs(env: ApiEnv): Promise<void> {
   )
     .bind(now, BATCH)
     .all<{ id: string }>();
-  const session = newSession(env);
-  for (const { id } of results) {
-    // Whoever is left keeps its place for the next run.
-    if (session.over()) return;
-    // One after another, because they share the run's requests.
-    // oxlint-disable-next-line no-await-in-loop
-    await run(env, id, session);
-  }
+  await runJobs(
+    env,
+    results.map(({ id }) => id),
+  );
 }

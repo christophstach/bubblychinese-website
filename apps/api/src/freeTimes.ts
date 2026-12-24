@@ -11,7 +11,7 @@ import { spanOf } from "./academyTime";
 import { openHours, possibleStarts } from "./availability";
 import { openCalendar } from "./calendar/connection";
 import { CalendarError, type Calendar, type GoogleEvent } from "./calendar/google";
-import { eventOf, placeOf } from "./calendar/writes";
+import { eventOf, type Placed } from "./calendar/writes";
 import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
 import { readRules } from "./rules";
@@ -19,7 +19,7 @@ import { readSettings } from "./settings";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
-const lengthOf = (kind: LessonKind) => LESSON_MINUTES[kind] * 60_000;
+export const lengthOf = (kind: LessonKind) => LESSON_MINUTES[kind] * 60_000;
 
 // What a booking depends on.
 export interface Academy {
@@ -45,7 +45,7 @@ export const lastStart = (env: ApiEnv, { weeksAhead }: BookingRules): number =>
   env.now() + weeksAhead * 7 * DAY_MS;
 
 // The hours in which a lesson that starts within the range can lie, not too soon and not too far.
-function openFor(env: ApiEnv, academy: Academy, kind: LessonKind, range: Range): Range[] {
+export function openFor(env: ApiEnv, academy: Academy, kind: LessonKind, range: Range): Range[] {
   const { rules, timezone } = academy;
   const from = Math.max(range.from, env.now() + rules.noticeHours * HOUR_MS);
   const to = Math.min(range.to, lastStart(env, rules));
@@ -65,44 +65,83 @@ function timeOf({ start, end }: GoogleEvent, timezone: string): Range {
   return { from: moment(start), to: moment(end) };
 }
 
-// Google's busy times can't leave out the lesson that moves, so its events are read instead.
+// Google's busy times can't leave out the lessons that move, so its events are read instead.
 async function busyExcept(
   env: ApiEnv,
   calendar: Calendar,
   range: Range,
-  moving: string,
+  moving: readonly string[],
 ): Promise<Range[]> {
-  const own = eventOf(await placeOf(env, moving));
+  const { results } = await env.DB.prepare(
+    `SELECT event_id AS eventId,occurrence_at AS occurrenceAt FROM lessons
+     WHERE id IN (SELECT value FROM json_each(?))`,
+  )
+    .bind(JSON.stringify(moving))
+    .all<Placed>();
+  const own = new Set(results.map((place) => eventOf(place)));
   const { events, timezone } = await calendar.events(range);
   return events
     .filter(
       ({ id, status, transparency }) =>
-        id !== own && status !== "cancelled" && transparency !== "transparent",
+        !own.has(id) && status !== "cancelled" && transparency !== "transparent",
     )
     .map((event) => timeOf(event, timezone));
 }
 
+interface Taken {
+  lessons: (Range & { studentId: string | null })[];
+  busy: Range[];
+}
 // Lessons are in both places. Together they count once, so the gap does too.
-async function takenNear(
+export async function takenNear(
   env: ApiEnv,
   academy: Academy,
   open: Range,
-  moving?: string,
-): Promise<{ lessons: Range[]; busy: Range[] }> {
+  moving: readonly string[] = [],
+): Promise<Taken> {
   const range = { from: open.from - GAP_MS, to: open.to + GAP_MS };
   const [slots, busy] = await Promise.all([
     // No slot is a day long, so the index narrows the search from both sides.
     env.DB.prepare(
-      `SELECT starts_at AS "from",ends_at AS "to" FROM slots
-       WHERE starts_at>?1-?4 AND starts_at<?2 AND ends_at>?1 AND lesson_id IS NOT ?3`,
+      `SELECT s.starts_at AS "from",s.ends_at AS "to",l.student_id AS studentId
+       FROM slots s JOIN lessons l ON l.id=s.lesson_id
+       WHERE s.starts_at>?1-?4 AND s.starts_at<?2 AND s.ends_at>?1
+         AND s.lesson_id NOT IN (SELECT value FROM json_each(?3))`,
     )
-      .bind(range.from, range.to, moving ?? null, DAY_MS)
-      .all<Range>(),
-    moving === undefined
+      .bind(range.from, range.to, JSON.stringify(moving), DAY_MS)
+      .all<Taken["lessons"][number]>(),
+    moving.length === 0
       ? academy.calendar.busy(range)
       : busyExcept(env, academy.calendar, range, moving),
   ]);
   return { lessons: slots.results, busy };
+}
+
+// Nobody can start a lesson then, whatever Ines confirms.
+export const isImpossible = (env: ApiEnv, startsAt: number): boolean =>
+  startsAt <= env.now() || startsAt % STEP_MS !== 0;
+
+// Which of Ines's rules a start breaks. Students can't, she can.
+export function rulesAgainst(
+  env: ApiEnv,
+  { rules, timezone }: Academy,
+  kind: LessonKind,
+  startsAt: number,
+): Warning[] {
+  const lesson = { from: startsAt, to: startsAt + lengthOf(kind) };
+  const open = openHours(rules, timezone, lesson);
+  const checks: [Warning, boolean][] = [
+    ["outside-hours", open[0]?.from !== lesson.from || open[0].to !== lesson.to],
+    ["notice", startsAt < env.now() + rules.noticeHours * HOUR_MS],
+    ["horizon", startsAt > lastStart(env, rules)],
+  ];
+  return checks.filter(([, applies]) => applies).map(([warning]) => warning);
+}
+
+// Whether a lesson would overlap one of these or lie less than 15 minutes away.
+export function isTooClose(kind: LessonKind, startsAt: number, others: readonly Range[]): boolean {
+  const [from, to] = [startsAt - GAP_MS, startsAt + lengthOf(kind) + GAP_MS];
+  return others.some((other) => other.to > from && other.from < to);
 }
 
 // Ranges of possible starts within a range. The time of a lesson that moves doesn't count as taken.
@@ -120,7 +159,7 @@ export async function freeTimes(
     env,
     academy,
     { from: first.from, to: last.to },
-    moving,
+    moving === undefined ? [] : [moving],
   );
   return possibleStarts(open, [...lessons, ...busy], LESSON_MINUTES[kind]);
 }
@@ -133,13 +172,11 @@ export async function requireFree(
   startsAt: number,
   moving?: string,
 ): Promise<void> {
-  const start = { from: startsAt, to: startsAt };
-  const open = openFor(env, academy, kind, start);
-  if (possibleStarts(open, [], LESSON_MINUTES[kind]).length === 0) throw new Failure("Validation");
+  if (isImpossible(env, startsAt) || rulesAgainst(env, academy, kind, startsAt).length > 0)
+    throw new Failure("Validation");
   const lesson = { from: startsAt, to: startsAt + lengthOf(kind) };
-  const { lessons, busy } = await takenNear(env, academy, lesson, moving);
-  if (possibleStarts(open, [...lessons, ...busy], LESSON_MINUTES[kind]).length === 0)
-    throw new Failure("Conflict");
+  const { lessons, busy } = await takenNear(env, academy, lesson, moving ? [moving] : []);
+  if (isTooClose(kind, startsAt, [...lessons, ...busy])) throw new Failure("Conflict");
 }
 
 // Like requireFree, but for Ines. What she may overrule is returned instead of refused. She can't
@@ -151,20 +188,12 @@ export async function warningsAt(
   startsAt: number,
   moving?: string,
 ): Promise<Warning[]> {
-  if (startsAt <= env.now() || startsAt % STEP_MS !== 0) throw new Failure("Validation");
-  const { rules, timezone } = academy;
+  if (isImpossible(env, startsAt)) throw new Failure("Validation");
   const lesson = { from: startsAt, to: startsAt + lengthOf(kind) };
-  const fits = (open: readonly Range[], taken: readonly Range[]) =>
-    possibleStarts(open, taken, LESSON_MINUTES[kind]).length > 0;
-  const { lessons, busy } = await takenNear(env, academy, lesson, moving);
-  if (!fits([lesson], lessons)) throw new Failure("Conflict");
-  const checks: [Warning, boolean][] = [
-    ["outside-hours", !fits(openHours(rules, timezone, lesson), [])],
-    ["notice", startsAt < env.now() + rules.noticeHours * HOUR_MS],
-    ["horizon", startsAt > lastStart(env, rules)],
-    ["appointment", !fits([lesson], busy)],
-  ];
-  return checks.filter(([, applies]) => applies).map(([warning]) => warning);
+  const { lessons, busy } = await takenNear(env, academy, lesson, moving ? [moving] : []);
+  if (isTooClose(kind, startsAt, lessons)) throw new Failure("Conflict");
+  const against = rulesAgainst(env, academy, kind, startsAt);
+  return isTooClose(kind, startsAt, busy) ? [...against, "appointment"] : against;
 }
 
 // All warnings or none, so that Ines confirms once and never something she hasn't seen.

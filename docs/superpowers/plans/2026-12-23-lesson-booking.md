@@ -297,15 +297,15 @@ Endpoints under `/api/v1/admin/`: `GET today`, `GET lessons?from&to`, `GET lesso
 **Produces:**
 
 ```ts
-export type DateStatus = "free" | "taken" | "lesson" | "outside" | "clock-change" | "no-lesson";
-export interface PlannedDate { day: string; startsAt: number | null; choices: number[]; status: DateStatus }
-expandWeekly(weekly: Weekly, timezone: string): { day: string; instants: number[] }[]
-planSeries(env: ApiEnv, studentId: string, timezone: string, weekly: Weekly): Promise<PlannedDate[]>
-seriesEvents(lessons: readonly Lesson[], weekly: Weekly): GoogleEvent[] // the repeating event first
-changeRest(env: ApiEnv, actor: Me, lessonId: string, input: Booking & { acceptedWarnings: Warning[]; reason: string }, key: string): Promise<Lesson[]>
+// packages/contracts: Weekly, SeriesDraft, PlannedDate, DateStatus, RestPlan, RestChange
+expandWeekly(weekly: Weekly, timezone: string): RuleDate[] // { day, instants }
+planLessons(env: ApiEnv, actor: Me, draft: SeriesDraft): Promise<PlannedDate[]>
+planForStudent(env: ApiEnv, actor: Me, studentId: string, draft: SeriesDraft): Promise<PlannedDate[]>
+planRest(env: ApiEnv, actor: Me, lessonId: string, draft: SeriesDraft): Promise<RestPlan>
+changeRest(env: ApiEnv, actor: Me, lessonId: string, input: RestChange, key: string): Promise<AdminLesson[]>
 ```
 
-Endpoints: `POST member/lessons/plan`, `POST admin/students/:id/lessons/plan`, `POST admin/lessons/:id/rest`.
+Endpoints: `POST member/lessons/plan`, `POST admin/students/:id/lessons/plan`, `POST admin/lessons/:id/rest/plan`, `POST admin/lessons/:id/rest`. The existing booking endpoints take `weekly`.
 
 - [ ] **Step 1:** Write failing tests for `expandWeekly`: Tuesday 10:00 Berlin across 28 March 2027 stays 10:00 local; Tuesday 07:00 in New York is matched against Ines's Tuesday evening in Taipei, and Monday 20:00 in New York against her Tuesday morning; a missing local time gives no instant and a doubled one gives two, both with status `clock-change`; two weekdays with a count of 5 stop at the fifth date.
 - [ ] **Step 2:** Write failing tests for the plan: one busy date is `taken`; dates beyond the lessons left or after expiry are `no-lesson`; planning writes nothing.
