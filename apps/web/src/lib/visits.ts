@@ -30,10 +30,11 @@ const readTerms = ({ lastStart, cutoffHours }: Fields): VisitTerms | null =>
 function readBooking(body: Fields): GuestBooking | null {
   const [kind, state] = [oneOf(KINDS, body.kind), oneOf(STATES, body.state)];
   const timezone = text(body.timezone);
-  const { startsAt, endsAt, freeUntil } = body;
+  const { startsAt, endsAt, freeUntil, usedUp } = body;
   if (kind === undefined || state === undefined || timezone === null) return null;
   if (typeof startsAt !== "number" || typeof endsAt !== "number" || typeof freeUntil !== "number")
     return null;
+  if (typeof usedUp !== "boolean") return null;
   return {
     kind,
     startsAt,
@@ -43,6 +44,7 @@ function readBooking(body: Fields): GuestBooking | null {
     changing: oneOf(CHANGES, body.changing) ?? null,
     freeUntil,
     payment: oneOf(PAYMENTS, body.payment) ?? null,
+    usedUp,
   };
 }
 

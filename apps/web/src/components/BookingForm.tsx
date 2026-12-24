@@ -1,5 +1,9 @@
 import type { Introduction, Visit, VisitTerms } from "@bubblychinese/contracts";
-import { EMAIL_PATTERN, GOALS_LENGTH } from "@bubblychinese/contracts/constants";
+import {
+  EMAIL_PATTERN,
+  GOALS_LENGTH,
+  VISITOR_NAME_LENGTH,
+} from "@bubblychinese/contracts/constants";
 import { METHOD_NAMES, PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import { createLeft, createPrivate } from "@bubblychinese/portal-ui";
 import {
@@ -35,7 +39,9 @@ interface FormProps {
 }
 interface Complaint {
   text: string;
-  // Whether to name the way to Ines too.
+  // What to do about it, before the way to Ines.
+  or?: string;
+  // Not booked by this request, but maybe by an earlier one whose answer was lost.
   refused?: boolean;
 }
 type FieldName = "name" | "email" | "method";
@@ -47,7 +53,11 @@ const FIRST: Record<FieldName, string> = {
 };
 
 // Whatever the reason, because the API doesn't tell it.
-const REFUSED = { text: "This can’t be booked online, and nothing is booked.", refused: true };
+const REFUSED = {
+  text: "This can’t be booked online.",
+  or: "Choose another time",
+  refused: true,
+};
 
 const deadline = (hours: number) =>
   hours === 0
@@ -125,7 +135,8 @@ function Form(props: FormProps & { terms: VisitTerms }) {
       retry.done();
       if (failure === "Throttled")
         setProblem({
-          text: "That’s a lot of tries in a short time. Wait ten minutes, then try again.",
+          text: "That’s a lot of bookings or tries from your connection.",
+          or: "Try again later",
         });
       else if (failure === "Validation")
         setProblem({ text: "Check your name, email address and what you wrote, then try again." });
@@ -135,7 +146,7 @@ function Form(props: FormProps & { terms: VisitTerms }) {
 
   const complaint = (): Complaint | undefined => {
     const gone = goneText(choice);
-    return problem() ?? (gone === undefined ? undefined : { text: gone });
+    return problem() ?? (gone === undefined ? undefined : { text: gone, refused: true });
   };
   const freeUntil = (start: number) => start - props.terms.cutoffHours * HOUR_MS;
   const Chosen = (chosen: { start: number }) => (
@@ -169,7 +180,7 @@ function Form(props: FormProps & { terms: VisitTerms }) {
           name="name"
           label="Your name"
           autocomplete="name"
-          maxlength={120}
+          maxlength={VISITOR_NAME_LENGTH}
           error={errors().name}
         />
         <TextField
@@ -212,12 +223,18 @@ function Form(props: FormProps & { terms: VisitTerms }) {
               <Notice tone="problem">
                 <p>
                   {message().text}
-                  <Show when={message().refused}>
-                    {" "}
-                    Choose another time, or{" "}
-                    <AskInes id="visit-ask" text="write to Ines on Instagram" />.
+                  <Show when={message().or}>
+                    {(advice) => (
+                      <>
+                        {" "}
+                        {advice()}, or <AskInes id="visit-ask" text="write to Ines on Instagram" />.
+                      </>
+                    )}
                   </Show>
                 </p>
+                <Show when={message().refused}>
+                  <p>If you booked before, look for Google’s invitation in your email.</p>
+                </Show>
               </Notice>
             )}
           </Show>

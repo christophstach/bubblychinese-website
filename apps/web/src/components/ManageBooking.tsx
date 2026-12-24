@@ -100,6 +100,8 @@ function MoveForm(
     last: () => props.last(),
   });
   const [problem, setProblem] = createProblem(choice);
+  // Too many moves, in ten minutes or in a day.
+  const [stopped, setStopped] = createSignal(false);
   const { busy, run } = untrack(() => props.task);
   const left = createLeft();
   let heading: HTMLHeadingElement | undefined;
@@ -110,6 +112,7 @@ function MoveForm(
     event.preventDefault();
     void run(async () => {
       setProblem(undefined);
+      setStopped(false);
       const start = choice.start();
       if (start === undefined) {
         setProblem("Choose a day and a time first.");
@@ -123,11 +126,13 @@ function MoveForm(
         return;
       }
       const { failure } = result;
-      if (failure === "Throttled" || failure === "TemporaryFailure") {
+      if (failure === "Throttled") {
+        setStopped(true);
+        return;
+      }
+      if (failure === "TemporaryFailure") {
         setProblem(
-          failureMessage(failure, {
-            TemporaryFailure: `We didn’t get an answer, so we can’t tell whether your ${name} has moved. Press Move ${name} again. It can’t be moved twice.`,
-          }),
+          `We didn’t get an answer, so we can’t tell whether your ${name} has moved. Press Move ${name} again. It can’t be moved twice.`,
         );
         return;
       }
@@ -166,6 +171,12 @@ function MoveForm(
       </Show>
       <Show when={problem() ?? goneText(choice)}>
         {(message) => <Notice tone="problem">{message()}</Notice>}
+      </Show>
+      <Show when={stopped()}>
+        <Notice tone="problem">
+          Your {name} can’t be moved again for now. Try again later, or{" "}
+          <AskInes id="move-ask" text="write to Ines on Instagram" />.
+        </Notice>
       </Show>
       <SubmitButton id="move-submit" busy={busy() && "Moving…"}>
         Move {name}
@@ -290,12 +301,12 @@ function CancelForm(props: FormProps & { onCancelled: (booking: GuestBooking) =>
   );
 }
 
-function Cancelled(props: { booking: GuestBooking; late: boolean }) {
+function Cancelled(props: { booking: GuestBooking }) {
   const visit = () => VISITS[props.booking.kind];
   const result = () => {
     if (props.booking.payment === "paid")
       return "You have paid already, so Ines will get in touch with you about that.";
-    return props.late
+    return props.booking.usedUp
       ? "It was cancelled late, so " + visit().late + "."
       : "You can book another one at any time.";
   };
@@ -305,7 +316,7 @@ function Cancelled(props: { booking: GuestBooking; late: boolean }) {
         Your {visit().name} on {momentText(props.booking.startsAt, props.booking.timezone)} is
         cancelled. {result()}
       </FocusNotice>
-      <Show when={!props.late}>
+      <Show when={!props.booking.usedUp}>
         <div class="bc-visit__actions">
           <a
             id="booking-again"
@@ -403,7 +414,7 @@ function Booking(props: { token: string }) {
   const source = createPrivate((signal) => visits.booking(token, signal));
   // Only limits how far ahead a booking can be moved. Without it, the picker has no end.
   const terms = createPrivate(visits.terms);
-  const [ended, setEnded] = createSignal<{ booking: GuestBooking; late: boolean }>();
+  const [ended, setEnded] = createSignal<GuestBooking>();
   const booking = () => source.value();
   let wasShown = false;
   createEffect(booking, (current) => {
@@ -558,7 +569,7 @@ function Booking(props: { token: string }) {
                 close("cancel");
               }}
               onCancelled={(lesson) => {
-                setEnded({ booking: lesson, late: Date.now() > lesson.freeUntil });
+                setEnded(lesson);
               }}
             />
           </Match>
@@ -578,9 +589,7 @@ function Booking(props: { token: string }) {
 
   return (
     <Switch fallback={<output>Loading your booking…</output>}>
-      <Match when={ended()}>
-        {(entry) => <Cancelled booking={entry().booking} late={entry().late} />}
-      </Match>
+      <Match when={ended()}>{(entry) => <Cancelled booking={entry()} />}</Match>
       <Match when={booking()}>{(current) => <Details booking={current()} />}</Match>
       <Match when={booking() === null}>
         <Unknown replaces={wasShown} />

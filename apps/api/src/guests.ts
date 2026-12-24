@@ -30,12 +30,15 @@ import {
   visitorLesson,
   type LessonRow,
 } from "./lessons";
-import { digest, limit, limitSource, sourceOf } from "./limits";
+import { dailyLimit, digest, limitSource, sourceOf } from "./limits";
 import { commitChange, GUEST, replaySafe } from "./operations";
 
 // Enough for a page that waits for Google, and for looking through every week.
 const LOOKS = 100;
 const SEARCHES = 60;
+// Every booking makes Google write to an address that anyone can type. Cancelling doesn't give
+// one of these back.
+const DAILY = { address: 3, source: 10 };
 
 /* Booking */
 
@@ -123,33 +126,45 @@ export async function bookVisit(
   // The operation keeps only the ID. The link is written again for every answer.
   const booked = await replaySafe(env.DB, operation, async () => {
     await limitSource(request, env, "guest-book");
-    await limit(env.DB, "guest-book:target", normalizeEmail(email), env.now());
-    const academy = await openAcademy(env);
-    try {
-      await requireFree(env, academy, kind, startsAt);
-    } catch (error) {
-      throw error instanceof Failure && error.tag === "Validation"
-        ? new Failure("Conflict")
-        : error;
-    }
-    const [id, eventId, jobId] = [crypto.randomUUID(), newEventId(), crypto.randomUUID()];
-    const { zoomUrl, cutoffHours } = academy.rules;
-    const endsAt = startsAt + LESSON_MINUTES[kind] * 60_000;
-    const event = await lessonEvent(
+    const bySource = await dailyLimit(env, "guest-book:source", sourceOf(request), DAILY.source);
+    // Without a word of its own, because it would tell that the address has booked.
+    const byAddress = await dailyLimit(
       env,
-      eventId,
-      { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor: true },
-      zoomUrl,
+      "guest-book:target",
+      normalizeEmail(email),
+      DAILY.address,
     );
-    const result = await commitChange(env.DB, {
-      ...operation,
-      reason: "Booked on the website",
-      now: env.now(),
-      writes: [
-        ...holdVisit(env, visit, { id, eventId, endsAt, cutoffHours }),
-        queueJob(env, jobId, { kind: "create", seriesId: null, lessonIds: [id], events: [event] }),
-      ],
-      result: id,
+    const [id, eventId, jobId] = [crypto.randomUUID(), newEventId(), crypto.randomUUID()];
+    const result = await bySource.guard(async () => {
+      const academy = await openAcademy(env);
+      try {
+        await requireFree(env, academy, kind, startsAt);
+      } catch (error) {
+        throw error instanceof Failure && error.tag === "Validation"
+          ? new Failure("Conflict")
+          : error;
+      }
+      const { zoomUrl, cutoffHours } = academy.rules;
+      const endsAt = startsAt + LESSON_MINUTES[kind] * 60_000;
+      const lesson = { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor: true };
+      const event = await lessonEvent(env, eventId, lesson, zoomUrl);
+      return commitChange(env.DB, {
+        ...operation,
+        reason: "Booked on the website",
+        now: env.now(),
+        writes: [
+          bySource.write,
+          byAddress.write,
+          ...holdVisit(env, visit, { id, eventId, endsAt, cutoffHours }),
+          queueJob(env, jobId, {
+            kind: "create",
+            seriesId: null,
+            lessonIds: [id],
+            events: [event],
+          }),
+        ],
+        result: id,
+      });
     });
     await runJob(env, jobId);
     return result;
@@ -171,7 +186,18 @@ function guestBooking(env: ApiEnv, row: LessonRow): GuestBooking {
   if (row.kind === "lesson") throw new Failure("NotFound");
   const { startsAt, endsAt, timezone, state, changing, freeUntil, covered } = shown(env, row, "");
   const payment = isOutstanding(row) ? "open" : covered === "payment" ? "paid" : null;
-  return { kind: row.kind, startsAt, endsAt, timezone, state, changing, freeUntil, payment };
+  const usedUp = row.outcome === "late";
+  return {
+    kind: row.kind,
+    startsAt,
+    endsAt,
+    timezone,
+    state,
+    changing,
+    freeUntil,
+    payment,
+    usedUp,
+  };
 }
 
 export async function readVisit(

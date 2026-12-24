@@ -24,6 +24,7 @@ export const booking = (change: Partial<GuestBooking> = {}): GuestBooking => {
     changing: null,
     freeUntil: startsAt - 24 * HOUR,
     payment: kind === "call" ? null : "open",
+    usedUp: false,
     ...change,
   };
 };

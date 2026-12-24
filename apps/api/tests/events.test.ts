@@ -42,8 +42,8 @@ test("an event is private, belongs to Ines and leads to Zoom and the booking", a
   const event = await written();
   expect(event).toEqual({
     id: "event1",
-    summary: "Trial lesson: Mei",
-    description: expect.stringContaining(await lessonLink(env(), "lesson-1", true)) as unknown,
+    summary: "Trial lesson",
+    description: `<a href="${await lessonLink(env(), "lesson-1", true)}">Move or cancel</a>`,
     location: ZOOM,
     start: { dateTime: "2027-01-12T12:00:00.000Z", timeZone: "Europe/Berlin" },
     end: { dateTime: "2027-01-12T12:50:00.000Z", timeZone: "Europe/Berlin" },
@@ -59,8 +59,19 @@ test("an event is private, belongs to Ines and leads to Zoom and the booking", a
   );
 });
 
+test("a student's event names the student and the goals, a visitor's never does", async () => {
+  expect(await written({ visitor: false, goals: "HSK 3" })).toMatchObject({
+    summary: "Trial lesson: Mei",
+    description: expect.stringMatching(/^Student: Mei<br>Goals: HSK 3<br><a /u) as unknown,
+  });
+  const visit = await written({ kind: "call", goals: "HSK 3" });
+  expect(visit.summary).toBe("Free call");
+  expect(JSON.stringify([visit.summary, visit.description])).not.toMatch(/Mei|HSK/u);
+});
+
 test("HTML in a name or goal is shown as text", async () => {
   const { description } = await written({
+    visitor: false,
     name: "<b>Mei</b>",
     goals: '<b>HSK 3</b> & "more"\nsoon',
   });

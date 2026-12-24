@@ -17,7 +17,7 @@ import {
   visitorLesson,
   type LessonRow,
 } from "./lessons";
-import { limit } from "./limits";
+import { dailyLimit, limit } from "./limits";
 import { commitChange, GUEST, replaySafe } from "./operations";
 import { choosePackage, creditEntry, packagesOn, releaseLessons } from "./packages";
 
@@ -33,6 +33,9 @@ export type Canceller =
   | { kind: "visitor"; source: string; acceptLate: boolean }
   // Ines decides whether the lesson is used. The window doesn't bind her.
   | { kind: "admin"; me: Me; reason: string; useLesson: boolean };
+
+// Google writes to the address for every move of a visitor, whose address nobody has checked.
+const VISITOR_MOVES = 5;
 
 // Still as it was read (?1 to ?4), and nothing else is changing it. Takes the lesson as l.
 const UNCHANGED = `l.id=?1 AND l.starts_at=?2 AND l.package_id IS ?3 AND l.starts_at>?4
@@ -169,6 +172,8 @@ export async function moveLesson(
   const request = { actor: me, action: "lesson.move", target: id, key, input };
   await replaySafe(env.DB, request, async () => {
     if (by.kind !== "admin") await admit(env, by, "lesson-move", lesson);
+    const daily =
+      by.kind === "visitor" ? await dailyLimit(env, "lesson-move", id, VISITOR_MOVES) : null;
     requireChangeable(env, lesson);
     if (!admin && isLate(env, lesson)) throw new Failure("Conflict");
     if (startsAt === lesson.startsAt) throw new Failure("Validation");
@@ -186,11 +191,12 @@ export async function moveLesson(
     const packages =
       packageId === lesson.packageId ? null : { from: lesson.packageId, to: packageId };
     const jobId = crypto.randomUUID();
-    const result = await commitChange(env.DB, {
+    const change = {
       ...request,
       reason,
       now: env.now(),
       writes: [
+        ...(daily ? [daily.write] : []),
         // Also checks again whether the package still covers the time, or the lesson may go without.
         env.DB.prepare(
           `INSERT INTO slots (lesson_id,series_id,starts_at,ends_at)
@@ -220,7 +226,9 @@ export async function moveLesson(
           ...(packages === null ? {} : { packages }),
         }),
       ],
-    });
+    };
+    const commit = () => commitChange(env.DB, change);
+    const result = await (daily ? daily.guard(commit) : commit());
     await runJob(env, jobId);
     return result;
   });

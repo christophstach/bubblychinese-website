@@ -114,6 +114,19 @@ test("if someone books at that moment, the page shows it", async () => {
   expect((await row("Free call")).getByRole("status")).toHaveTextContent("Booked");
 });
 
+test("looking up the same address again shows how it stands now", async () => {
+  render(() => <IntroductionLookUp />);
+  type("Email", "tom@example.test");
+  await press("Look up");
+  expect((await row("Free call")).getByRole("status")).toHaveTextContent("Not used yet");
+  routes.set(LOOK, json(uses({ call: ahead })));
+  await press("Look up");
+  await waitFor(async () => {
+    expect((await row("Free call")).getByRole("status")).toHaveTextContent("Booked");
+  });
+  expect(sentTo(LOOK)).toHaveLength(2);
+});
+
 test("an address that isn't complete is not looked up", async () => {
   render(() => <IntroductionLookUp />);
   type("Email", "tom");

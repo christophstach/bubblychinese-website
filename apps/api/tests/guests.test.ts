@@ -1,6 +1,7 @@
 import { LESSON_MINUTES, type Me } from "@bubblychinese/contracts";
 import { expect, test, vi } from "vitest";
 import { lessonLink } from "../src/calendar/events";
+import { queueJob, runJob } from "../src/calendar/jobs";
 import { readIntroductions } from "../src/guests";
 import { DAY, DOWN, holdCommits, HOUR, MINUTE, NO, PAYMENT, statuses, WAIVER } from "./classroom";
 import { CALL, plain, TRIAL, website, type Booked, type Website } from "./visitors";
@@ -52,8 +53,8 @@ test("a visitor books a call and gets a private link, but no account", async () 
   expect(await c.used()).toEqual([{ email_key: ADDRESS, kind: "call", lesson_id: lesson?.id }]);
   expect([await count(c, "students"), await count(c, "user")]).toEqual(before);
   expect(await eventOf(c, String(lesson?.id))).toMatchObject({
-    summary: "Free call: Lena Koch",
-    description: expect.stringContaining(link) as unknown,
+    summary: "Free call",
+    description: `<a href="${link}">Move or cancel</a>`,
   });
   expect(await c.rows("SELECT actor,action,reason FROM audit")).toEqual([
     { actor: "guest", action: "guest.book", reason: "Booked on the website" },
@@ -188,9 +189,21 @@ test("only calls and trials with complete, short and plain details are accepted"
     { kind: "trial" },
     { ...TRIAL, method: "cash" },
     { name: " " },
-    { name: "x".repeat(121) },
+    { name: "x".repeat(81) },
     { name: "Lena\nKoch" },
     { name: "Lena \u202Ehcok" },
+    // Characters that nobody sees.
+    ...["\u061C", "\u200B", "\u200E", "\u2060", "\uFEFF"].flatMap((hidden) => [
+      { name: `Le${hidden}na` },
+      { goals: `HSK${hidden} 3` },
+      { email: `le${hidden}na@example.test` },
+      { email: `lena@exam${hidden}ple.test` },
+    ]),
+    // These two join letters and emoji, but have no place in an address.
+    { email: "le\u200Cna@example.test" },
+    { email: "le\u200Dna@example.test" },
+    { email: "le\u00ADna@example.test" },
+    { email: "le\u3164na@example.test" },
     { email: "lena" },
     { goals: "x".repeat(1001) },
     { goals: "a\u0000b" },
@@ -210,18 +223,52 @@ test("only calls and trials with complete, short and plain details are accepted"
   expect((await c.book(startsAt, { goals: "x".repeat(1000), name: "許小姐" })).status).toBe(200);
 });
 
-test("HTML from a visitor is plain text in the calendar", async () => {
+test("names and goals in any script are accepted, also with emoji", async () => {
   const c = await website();
-  const { id } = await c.booked(c.at(3, "10:00"), {
-    name: "<b>Lena</b>",
-    goals: '<a href="https://evil.example">HSK</a>\nsoon',
-  });
+  const names = [
+    "x".repeat(80),
+    "محمد عبد الله",
+    // Persian and Sinhala need a character that joins or separates letters.
+    "علی\u200Cرضا",
+    "ශ්\u200Dරී",
+    "Zoë 👩\u200D💻 ❤️",
+    // A rare form of a Chinese character.
+    "葛\u{E0100}城",
+  ];
+  const answers = await Promise.all(
+    names.map((name, index) =>
+      c.book(c.at(3 + index, "10:00"), {
+        name,
+        goals: name + "\n" + name,
+        email: index + "@example.test",
+      }),
+    ),
+  );
+  expect(statuses(answers)).toEqual(names.map(() => 200));
+  const kept = await c.rows("SELECT name FROM contacts");
+  expect(kept.map(({ name }) => name)).toEqual(expect.arrayContaining(names));
+});
+
+test("nothing a visitor writes reaches Google, but Ines sees it", async () => {
+  const c = await website();
+  const name = "You won, claim it now at https://evil.example/win";
+  const goals = "Call https://evil.example/now";
+  const { id, token } = await c.booked(c.at(3, "10:00"), { ...TRIAL, name, goals });
+  await c.moveIt(token, c.at(4, "10:00"));
+  await c.moveFor(id, c.at(5, "10:00"));
+  await c.rules({ zoomUrl: "https://zoom.example.test/j/new" });
+  const eventId = String((await c.rows("SELECT event_id FROM lessons"))[0]?.event_id);
+  await queueJob(c.f.env, "zoom", { kind: "zoom", eventId }).run();
+  expect(await runJob(c.f.env, "zoom")).toBe("done");
   const event = await eventOf(c, id);
-  // Google shows a title as it is written.
-  expect(event?.summary).toBe("Free call: <b>Lena</b>");
-  expect(event?.description).toContain("&lt;b&gt;Lena&lt;/b&gt;");
-  expect(event?.description).toContain("HSK&lt;/a&gt;<br>soon");
-  expect(event?.description?.match(/<a /gu)).toHaveLength(1);
+  expect(event).toMatchObject({
+    summary: "Trial lesson",
+    description: `<a href="${await lessonLink(c.f.env, id, true)}">Move or cancel</a>`,
+    location: "https://zoom.example.test/j/new",
+    start: { dateTime: new Date(c.at(5, "10:00")).toISOString() },
+  });
+  expect(JSON.stringify(c.google.requests)).not.toMatch(/evil|You won/u);
+  expect(await c.lessonOf(id)).toMatchObject({ name, goals });
 });
 
 test("outside production Google never writes to the visitor", async () => {
@@ -298,7 +345,8 @@ test("the link's code is kept nowhere and never logged", async () => {
 test("cancelling in time allows another, cancelling late doesn't", async () => {
   const c = await website();
   const first = await c.booked(c.at(3, "10:00"));
-  expect((await c.cancelIt(first.token)).status).toBe(200);
+  // Free, although the question about a late one was answered already.
+  expect(await (await c.cancelIt(first.token, true)).json()).toMatchObject({ usedUp: false });
   expect(await c.used()).toEqual([]);
   const second = await c.booked(c.at(3, "10:00"));
   await c.pastWindow(second.startsAt);
@@ -368,6 +416,7 @@ test("the link shows what the page needs and nothing else", async () => {
     changing: null,
     freeUntil: startsAt - DAY,
     payment: "open",
+    usedUp: false,
   };
   expect(await c.shown(token)).toEqual(expected);
   await c.settle(id, PAYMENT);
@@ -552,6 +601,7 @@ test("a trial cancelled late still has to be paid", async () => {
   await c.pastWindow(startsAt);
   expect(await (await c.cancelIt(token, true)).json()).toMatchObject({
     state: "cancelled",
+    usedUp: true,
     payment: "open",
   });
   expect((await c.today()).unpaidTrials.items).toMatchObject([{ id, outcome: "late" }]);
@@ -570,12 +620,11 @@ const sorted = async (requests: number, next: (index: number) => Promise<Respons
   return answers;
 };
 
-test("the eleventh booking in ten minutes from one source has to wait", async () => {
+test("the eleventh attempt to book in ten minutes from one source has to wait", async () => {
   const c = await website();
-  const next = (index: number) =>
-    c.book(c.at(3 + index, "10:00"), { email: index + "@example.test" }, { source: "one" });
-  expect(await sorted(11, next)).toEqual([...Array.from({ length: 10 }, () => 200), 429]);
-  expect(await count(c, "lessons")).toBe(10);
+  await c.booked(c.at(3, "10:00"), { email: "bo@example.test" });
+  const next = () => c.book(c.at(3, "10:00"), {}, { source: "one" });
+  expect(await sorted(11, next)).toEqual([...Array.from({ length: 10 }, () => 409), 429]);
   expect((await c.book(c.at(20, "10:00"), {}, { source: "two" })).status).toBe(200);
   // A repeated request was counted already.
   const key = "same-key-1";
@@ -583,14 +632,136 @@ test("the eleventh booking in ten minutes from one source has to wait", async ()
   const again = () => c.book(c.at(21, "10:00"), TRIAL, { source: "three", key });
   expect(new Set(await sorted(11, again))).toEqual(new Set([200]));
   c.f.advance(10 * MINUTE);
-  expect((await next(12)).status).toBe(200);
+  expect((await next()).status).toBe(409);
 });
 
-test("nobody can send many invitations to one address", async () => {
+test("one address gets three bookings a day, however often they are cancelled", async () => {
   const c = await website();
-  const answers = await sorted(11, () => c.book(c.at(3, "10:00"), { email: "x@example.test" }));
-  expect(answers.slice(0, 10)).toEqual([200, ...Array.from({ length: 9 }, () => 409)]);
-  expect(answers[10]).toBe(429);
+  const round = async (startsAt: number, change: object = {}) => {
+    const answer = await c.book(startsAt, change);
+    if (answer.status !== 200) return plain(answer);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const { link } = (await answer.json()) as Booked;
+    expect((await c.cancelIt(link.slice(link.indexOf("#") + 1))).status).toBe(200);
+    c.f.advance(11 * MINUTE);
+    return { status: 200 };
+  };
+  const writings = [ADDRESS, "LENA@example.test", "Lena@Example.test"];
+  for (const email of writings)
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
+    expect(await round(c.at(3, "10:00"), { email })).toEqual({ status: 200 });
+  const refused = await round(c.at(3, "10:00"));
+  expect(refused.status).toBe(409);
+  expect(await round(c.at(3, "10:00"), TRIAL)).toEqual(refused);
+  // Like any other refusal.
+  await c.booked(c.at(3, "10:00"), { email: "bo@example.test" });
+  expect(await plain(await c.book(c.at(3, "10:00"), { email: "cy@example.test" }))).toEqual(
+    refused,
+  );
+  expect(await c.used()).toHaveLength(1);
+  const keys = await c.rows("SELECT key FROM rate_limits");
+  expect(JSON.stringify(keys)).not.toContain("example");
+  // The next day works again.
+  c.f.advance(DAY);
+  expect(await round(c.at(5, "10:00"))).toEqual({ status: 200 });
+});
+
+test("a refused attempt doesn't count against the address", async () => {
+  const c = await website();
+  await c.booked(c.at(3, "10:00"), { email: "bo@example.test" });
+  const attempts = await sorted(12, () => c.book(c.at(3, "10:00")));
+  expect(new Set(attempts)).toEqual(new Set([409]));
+  expect((await c.book(c.at(4, "10:00"))).status).toBe(200);
+});
+
+test("one source books ten times a day, across every ten minutes", async () => {
+  const c = await website();
+  const source = { source: "one" };
+  const next = (index: number) => {
+    c.f.advance(5 * MINUTE);
+    return c.book(c.at(3 + index, "10:00"), { email: index + "@example.test" }, source);
+  };
+  const last = { source: "one", key: "same-key-1" };
+  expect(await sorted(9, next)).toEqual(Array.from({ length: 9 }, () => 200));
+  // What is refused doesn't count, and neither does the same request once more.
+  expect((await c.book(c.at(3, "10:00"), {}, source)).status).toBe(409);
+  const tenth = () => c.book(c.at(15, "10:00"), {}, last);
+  expect((await tenth()).status).toBe(200);
+  expect((await tenth()).status).toBe(200);
+  expect((await next(20)).status).toBe(429);
+  expect((await tenth()).status).toBe(200);
+  // Even for a time that is taken, so it says nothing about any time or address.
+  c.f.advance(10 * MINUTE);
+  expect((await c.book(c.at(3, "10:00"), {}, source)).status).toBe(429);
+  expect(await count(c, "lessons")).toBe(10);
+  expect((await c.book(c.at(20, "10:00"), {}, { source: "two" })).status).toBe(409);
+  c.f.advance(DAY);
+  expect((await next(21)).status).toBe(200);
+});
+
+// Lets a number of commits begin only when all of them are ready.
+const together = (c: Website, waiting: number) => {
+  let left = waiting;
+  let go: (() => void) | undefined;
+  const ready = new Promise<void>((resolve) => {
+    go = resolve;
+  });
+  return holdCommits(c.f, async () => {
+    left -= 1;
+    if (left === 0) go?.();
+    await ready;
+  });
+};
+
+test("bookings at the same time don't get past the limits of a day", async () => {
+  const c = await website();
+  const source = { source: "one" };
+  await sorted(9, (index) =>
+    c.book(c.at(3 + index, "10:00"), { email: index + "@example.test" }, source),
+  );
+  c.f.advance(10 * MINUTE);
+  const stop = together(c, 2);
+  const bySource = await Promise.all([
+    c.book(c.at(20, "10:00"), { email: "x@example.test" }, source),
+    c.book(c.at(21, "10:00"), { email: "y@example.test" }, source),
+  ]);
+  stop();
+  expect(statuses(bySource)).toEqual([200, 429]);
+
+  const twice = [await c.booked(c.at(22, "10:00")), await c.booked(c.at(23, "10:00"), TRIAL)];
+  await Promise.all(twice.map(({ token }) => c.cancelIt(token)));
+  const stopAgain = together(c, 2);
+  const byAddress = await Promise.all([
+    c.book(c.at(22, "10:00")),
+    c.book(c.at(23, "10:00"), TRIAL),
+  ]);
+  stopAgain();
+  expect(statuses(byAddress)).toEqual([200, 409]);
+});
+
+test("a visitor moves a booking five times a day, from wherever", async () => {
+  const c = await website();
+  const { token, id } = await c.booked(c.at(10, "10:00"));
+  const other = await c.booked(c.at(11, "10:00"), { email: "bo@example.test" });
+  const key = "same-key-1";
+  const next = (index: number) => {
+    c.f.advance(11 * MINUTE);
+    return c.moveIt(token, c.at(12 + index, "10:00"));
+  };
+  expect(await sorted(4, next)).toEqual([200, 200, 200, 200]);
+  // A refused one and a repeated one don't count.
+  expect((await c.moveIt(token, c.at(11, "10:00"))).status).toBe(409);
+  const fifth = () => c.moveIt(token, c.at(20, "10:00"), { key });
+  expect((await fifth()).status).toBe(200);
+  expect((await fifth()).status).toBe(200);
+  expect((await next(9)).status).toBe(429);
+  expect((await fifth()).status).toBe(200);
+  expect(await c.shown(token)).toMatchObject({ startsAt: c.at(20, "10:00") });
+  // Another booking has its own, and Ines isn't bound by it.
+  expect((await c.moveIt(other.token, c.at(24, "10:00"))).status).toBe(200);
+  expect((await c.moveFor(id, c.at(25, "10:00"))).status).toBe(200);
+  c.f.advance(DAY);
+  expect((await next(14)).status).toBe(200);
 });
 
 test("looking, moving and cancelling are limited apart from booking", async () => {

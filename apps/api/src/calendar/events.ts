@@ -104,17 +104,21 @@ export async function lessonEvent(
   zoomUrl: string,
 ): Promise<GoogleEvent> {
   const { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor } = lesson;
+  // Anyone can type any name and address on the website, so what they write must not travel in
+  // Google's invitation. Ines sees it in the portal.
+  const about = visitor
+    ? []
+    : [
+        "Student: " + escapeHtml(name),
+        ...(goals === null ? [] : ["Goals: " + escapeHtml(goals).replaceAll(/\r?\n/gu, "<br>")]),
+      ];
   const guest = recipient(env, email);
   const link = await lessonLink(env, id, visitor);
   return {
     id: eventId,
     // Google shows the title as plain text, but the description as HTML.
-    summary: TITLES[kind] + ": " + name,
-    description: [
-      "Student: " + escapeHtml(name),
-      ...(goals === null ? [] : ["Goals: " + escapeHtml(goals).replaceAll(/\r?\n/gu, "<br>")]),
-      `<a href="${escapeHtml(link)}">Move or cancel</a>`,
-    ].join("<br>"),
+    summary: TITLES[kind] + (visitor ? "" : ": " + name),
+    description: [...about, `<a href="${escapeHtml(link)}">Move or cancel</a>`].join("<br>"),
     location: zoomUrl,
     ...eventTimes({ from: startsAt, to: endsAt }, timezone),
     attendees: guest === null ? [] : [{ email: guest }],

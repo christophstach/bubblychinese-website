@@ -136,13 +136,14 @@ export function IntroductionPanel(props: IntroductionsProps) {
 
 // For any address, also of someone who has never been in this portal.
 export function IntroductionLookUp() {
-  const [email, setEmail] = createSignal<string>();
+  // A new object with every press, so the same address is looked up again.
+  const [found, setFound] = createSignal<{ email: string }>();
   const [error, setError] = createSignal<string>();
   const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     const entered = readForm(event)("email").trim();
     const isComplete = EMAIL_PATTERN.test(entered);
     setError(isComplete ? undefined : "Enter a complete email address.");
-    if (isComplete) setEmail(entered);
+    if (isComplete) setFound({ email: entered });
     else document.getElementById("introductions-email")?.focus();
   };
   return (
@@ -169,13 +170,13 @@ export function IntroductionLookUp() {
           Look up
         </button>
       </form>
-      <Show keyed when={email()}>
-        {(address) => (
+      <Show keyed when={found()}>
+        {({ email }) => (
           <>
             <p class="bc-introductions__email">
-              <strong>{address}</strong>
+              <strong>{email}</strong>
             </p>
-            <Introductions email={address} />
+            <Introductions email={email} />
           </>
         )}
       </Show>

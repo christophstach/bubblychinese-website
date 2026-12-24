@@ -1,14 +1,16 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { GOALS_LENGTH } from "./constants";
+import { GOALS_LENGTH, VISITOR_NAME_LENGTH } from "./constants";
 import { EmailSchema, IdempotencyHeaders, NewPersonSchema } from "./directory";
 import { ApiErrors } from "./errors";
 import { between, BookingSchema, FreeTimesSchema, LessonSchema, moment } from "./lessons";
 import { PAYMENT_METHODS } from "./offers";
 import { LessonTimeSchema } from "./orders";
 
-// What a visitor types reaches Ines's calendar, so nothing in it may hide or reorder other text.
-const HIDDEN = String.raw`\u200E\u200F\u202A-\u202E\u2066-\u2069`;
+// Ines reads what a visitor types, so nothing in it may be invisible or reorder other text. Two
+// invisible characters are allowed: U+200C and U+200D separate and join letters in Persian and
+// Indian scripts, and U+200D also joins emoji.
+const HIDDEN = String.raw`\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF`;
 const oneLine = Schema.isPattern(new RegExp(String.raw`^[^\p{Cc}\u2028\u2029${HIDDEN}]*$`, "u"));
 const lines = Schema.isPattern(
   new RegExp(String.raw`^[^\0-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F${HIDDEN}]*$`, "u"),
@@ -19,7 +21,7 @@ const introduction = Schema.Literals(["call", "trial"]);
 export type Introduction = typeof introduction.Type;
 
 const visit = {
-  name: NewPersonSchema.fields.name.check(oneLine),
+  name: NewPersonSchema.fields.name.check(Schema.isMaxLength(VISITOR_NAME_LENGTH), oneLine),
   email: EmailSchema,
   goals: Schema.NullOr(
     Schema.String.check(
@@ -71,6 +73,8 @@ export const GuestBookingSchema = Schema.Struct({
   freeUntil,
   // Null: nothing has to be paid.
   payment: Schema.NullOr(Schema.Literals(["open", "paid"])),
+  // Cancelled too late to be free. The API decides that, not the clock of the device.
+  usedUp: Schema.Boolean,
 });
 export type GuestBooking = typeof GuestBookingSchema.Type;
 

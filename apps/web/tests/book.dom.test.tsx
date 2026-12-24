@@ -173,7 +173,11 @@ test("after a refusal the text stays, the times are fresh, and there is a way to
   await submit();
   await problem(/can’t be booked online/u);
   const alert = screen.getByRole("alert");
-  expect(alert).not.toHaveTextContent(/already|address|before/u);
+  // An earlier answer may have been lost, so this can't tell whether something is booked.
+  expect(alert).not.toHaveTextContent(/nothing is booked|already|address/u);
+  expect(alert).toHaveTextContent(
+    "If you booked before, look for Google’s invitation in your email.",
+  );
   expect(alert.querySelector("a")).toHaveAttribute("href", "https://instagram.com/bubbly.chinese");
   expect(sentTo(TIMES).length).toBeGreaterThan(asked);
   expect(screen.getByLabelText("Your name")).toHaveValue(" Lena Koch ");
@@ -197,6 +201,8 @@ test("a time that is gone by now is named and no longer offered", async () => {
   });
   await submit();
   await problem("Tuesday 12 January 2027, 10:00 is no longer available");
+  // It may be this visitor's own booking, whose answer was lost.
+  await problem("If you booked before, look for Google’s invitation in your email.");
   expect(screen.queryByRole("radio", { name: "10:00" })).toBeNull();
   await pick("10:30");
   expect(screen.queryByRole("alert")).toBeNull();
@@ -254,6 +260,16 @@ test("a refusal after a lost answer opens the form again", async () => {
   expect(screen.getByLabelText("Your name")).toHaveValue(" Lena Koch ");
 });
 
+test("hidden characters in an address are found before it is sent", async () => {
+  show();
+  await fill();
+  type("Email", "le\u200Bna@example.test");
+  await submit();
+  await problem("Enter your email address");
+  expect(sentTo(BOOK)).toEqual([]);
+  expect(screen.getByLabelText("Your name")).toHaveAttribute("maxlength", "80");
+});
+
 test("wrong details and too many tries are explained, and a change is a new request", async () => {
   show();
   await fill();
@@ -263,7 +279,8 @@ test("wrong details and too many tries are explained, and a change is a new requ
   routes.set(BOOK, status(429));
   type("Email", "bo@example.test");
   await submit();
-  await problem("Wait ten minutes");
+  // Ten minutes or a day.
+  await problem("Try again later, or write to Ines on Instagram.");
   expect(sentTo(BOOK)[1]?.key).not.toBe(sentTo(BOOK)[0]?.key);
 });
 
@@ -460,6 +477,19 @@ test("a move that isn't possible shows fresh times", async () => {
   expect(screen.getByRole("button", { name: "Move" })).toHaveFocus();
 });
 
+test("too many moves lead to Ines", async () => {
+  open();
+  await press("Move");
+  await chooseTime("10:30");
+  routes.set(MOVE, status(429));
+  await press("Move call");
+  await problem("Try again later, or write to Ines on Instagram.");
+  expect(within(screen.getByRole("alert")).getByRole("link")).toHaveAttribute(
+    "href",
+    "https://instagram.com/bubbly.chinese",
+  );
+});
+
 test("after the deadline there is no move, but Ines", async () => {
   routes.set(SHOW, json(booking({ startsAt: NOW + 5 * HOUR })));
   open();
@@ -509,10 +539,36 @@ test("a late cancellation says what it costs before and after", async () => {
     "Keep trial lesson",
     "Cancel anyway",
   ]);
-  routes.set(CANCEL, json({ ...late, state: "cancelled" }));
+  routes.set(CANCEL, json({ ...late, state: "cancelled", usedUp: true }));
   await press("Cancel anyway");
   expect(await screen.findByText(/is cancelled/u)).toHaveTextContent("still has to be paid");
   expect(sentTo(CANCEL)[0]?.body).toEqual({ token: TOKEN, acceptLate: true });
+  expect(screen.queryByRole("link", { name: "Book another time" })).toBeNull();
+});
+
+test("whether a cancellation was free is what the API says, not this device's clock", async () => {
+  const startsAt = NOW + 24 * HOUR + MINUTE;
+  routes.set(SHOW, json(booking({ startsAt })));
+  open();
+  await press("Cancel");
+  // The answer arrives after the deadline, although the request came in time.
+  routes.set(CANCEL, () => {
+    vi.setSystemTime(NOW + 2 * MINUTE);
+    return Response.json(booking({ startsAt, state: "cancelled" }));
+  });
+  await press("Cancel call");
+  expect(await screen.findByText(/is cancelled/u)).toHaveTextContent("You can book another one");
+  expect(screen.getByRole("link", { name: "Book another time" })).toBeVisible();
+});
+
+test("a late cancellation isn't called free by a clock that is slow", async () => {
+  open();
+  await press("Cancel");
+  routes.set(CANCEL, status(409));
+  await press("Cancel call");
+  routes.set(CANCEL, json(booking({ state: "cancelled", usedUp: true })));
+  await press("Cancel anyway");
+  expect(await screen.findByText(/is cancelled/u)).toHaveTextContent("your free call is used up");
   expect(screen.queryByRole("link", { name: "Book another time" })).toBeNull();
 });
 
