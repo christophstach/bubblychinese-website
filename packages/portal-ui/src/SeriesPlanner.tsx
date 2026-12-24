@@ -719,6 +719,8 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
   planner: SeriesPlannerState<T>;
   // Shown alongside student times when they differ.
   teachingTimezone?: string;
+  // Lets a parent show its own notice instead of duplicating a plan error.
+  suppressNotice?: boolean;
 }) {
   const planner = () => props.planner;
   const id = () => props.id;
@@ -916,7 +918,7 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
           <output class="bc-picker__note">Checking dates…</output>
         </Show>
 
-        <Show when={planner().status() === "failed"}>
+        <Show when={!props.suppressNotice && planner().status() === "failed"}>
           <Notice tone={isRetryablePlanFailure(planner().failure()) ? "waiting" : "problem"}>
             <p>{planFailureMessage(planner().failure(), planner().mode)}</p>
             <Show when={isRetryablePlanFailure(planner().failure())}>
@@ -935,7 +937,7 @@ export function SeriesPlanner<T = PlannedDate[]>(props: {
           </Notice>
         </Show>
 
-        <Show when={planner().status() === "conflict"}>
+        <Show when={!props.suppressNotice && planner().status() === "conflict"}>
           <Notice tone="problem">
             <p>{planConflictMessage(planner().mode)}</p>
           </Notice>

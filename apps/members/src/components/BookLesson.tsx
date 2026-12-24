@@ -173,15 +173,14 @@ function SeriesBookingForm(props: {
       }
       const [planState] = await Promise.all([planner.reload(), props.reloadPackages()]);
       flush();
-      if (
-        left() ||
-        planner.draftKey() !== about ||
-        planState === "failed" ||
-        planState === "conflict"
-      )
-        return;
-      if (failure === "Validation" && !planner.hasBlocked()) {
-        setProblem(failureMessage(failure));
+      if (left() || planner.draftKey() !== about) return;
+      if (failure === "Validation") {
+        if (planState === "failed" && planner.failure() === "Validation") return;
+        if (planState !== "ready" || !planner.hasBlocked()) {
+          setProblem(failureMessage(failure));
+          return;
+        }
+      } else if (planState === "failed" || planState === "conflict") {
         return;
       }
       setProblem(
@@ -214,7 +213,7 @@ function SeriesBookingForm(props: {
           props.onTimezone(next);
         }}
       />
-      <SeriesPlanner id="book-series" planner={planner} />
+      <SeriesPlanner id="book-series" planner={planner} suppressNotice={problem() !== undefined} />
       <Show when={unsure()}>
         {(starts) => (
           <Notice tone="problem">

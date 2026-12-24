@@ -667,3 +667,53 @@ test("member submit failures show mode-appropriate single notices", async () => 
   expect(await screen.findByRole("alert")).toHaveTextContent(/something went wrong/iu);
   expect(sentTo(PLAN)).toHaveLength(planCalls);
 });
+
+test("Validation submit preserves validation message when re-plan fails with 503", async () => {
+  await openWeekly();
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
+  });
+  routes.set(BOOK, status(400));
+  routes.set(PLAN, status(503));
+  await press("Book 3 lessons");
+  await waitFor(() => {
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent(/Check what you entered and try again/iu);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(screen.queryByText(/can’t show free times right now/iu)).toBeNull();
+});
+
+test("Validation submit shows validation message when re-plan succeeds with no blocked dates", async () => {
+  await openWeekly();
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
+  });
+  routes.set(BOOK, status(400));
+  await press("Book 3 lessons");
+  await waitFor(() => {
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent(/Check what you entered and try again/iu);
+});
+
+test("Validation submit with 400 re-plan shows one rule-correction notice without Try again", async () => {
+  await openWeekly();
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  flush();
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
+  });
+  routes.set(BOOK, status(400));
+  routes.set(PLAN, status(400));
+  await press("Book 3 lessons");
+  await waitFor(() => {
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent(/Check the weekly rule/iu);
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+});
