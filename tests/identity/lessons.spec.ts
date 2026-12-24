@@ -90,12 +90,13 @@ async function setupAcademy(ines: Page, options: { checkHoursA11y?: boolean } = 
   if (options.checkHoursA11y) await checkPage(ines, "admin /hours (disconnected)");
 
   // Connect Google Calendar through the simulated OAuth redirect.
+  const calendarSection = ines.locator('section[aria-labelledby="calendar-title"]');
   await button(ines, "Connect Google Calendar").click();
-  await expect(ines.getByText(`Connected with ${ACCOUNT}.`)).toBeVisible();
+  await expect(calendarSection.getByText(`Connected with ${ACCOUNT}.`)).toBeVisible();
   await ines.getByLabel("Lessons").check();
   await button(ines, "Use this calendar").click();
-  await expect(ines.getByText("Saved.")).toBeVisible();
-  await expect(ines.getByText("Lessons go into")).toContainText("Lessons");
+  await expect(calendarSection.getByText("Saved.")).toBeVisible();
+  await expect(calendarSection.getByText("Lessons go into")).toContainText("Lessons");
 
   // Open all 7 weekdays from 00:00 until midnight (00:00 means 24:00) so tests pass any time.
   for (const day of WEEKDAYS) {
@@ -106,8 +107,15 @@ async function setupAcademy(ines: Page, options: { checkHoursA11y?: boolean } = 
     /* oxlint-enable no-await-in-loop */
   }
   await ines.getByLabel("Zoom link").fill(ZOOM_URL);
+  const rulesSection = ines.locator('section[aria-labelledby="hours-rules"]');
+  const savedHours = ines.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/admin/hours" &&
+      response.request().method() === "PATCH",
+  );
   await button(ines, "Save").click();
-  await expect(ines.getByText("Saved.").first()).toBeVisible();
+  expect((await savedHours).status()).toBe(200);
+  await expect(rulesSection.getByText("Saved.")).toBeVisible();
   if (options.checkHoursA11y) await checkPage(ines, "admin /hours (connected)");
 }
 
@@ -129,6 +137,7 @@ async function pickFreeTime(
   const dayLocator = page.locator(`input[id^="${prefix}-day-"]`);
   await expect(dayLocator.first().or(page.getByText(/No free times in/u))).toBeVisible();
 
+  const monthHeading = page.locator(`.bc-picker__month:has(#${prefix}-next) p[aria-live="polite"]`);
   let chosenDay: string | undefined;
   for (let monthStep = 0; monthStep < 3 && chosenDay === undefined; monthStep += 1) {
     /* oxlint-disable no-await-in-loop */
@@ -141,7 +150,9 @@ async function pickFreeTime(
       await page.locator(`label:has(#${match.id})`).click();
       break;
     }
+    const previousMonth = (await monthHeading.innerText()).trim();
     await page.locator(`#${prefix}-next`).click();
+    await expect(monthHeading).not.toHaveText(previousMonth);
     await expect(dayLocator.first().or(page.getByText(/No free times in/u))).toBeVisible();
     /* oxlint-enable no-await-in-loop */
   }
@@ -229,7 +240,11 @@ test("a visitor books a trial on a phone, opens the private link, moves and canc
   await expect(visitor.getByText(/Moved to/u)).toBeVisible();
 
   const movedEvent = trialEvent ? academy.calendar.read(trialEvent.id, LESSONS) : undefined;
-  expect(Date.parse(movedEvent?.start?.dateTime ?? "")).not.toBe(Number(first.start));
+  const movedStartText = movedEvent?.start?.dateTime;
+  expect(movedStartText).toBeDefined();
+  const movedStart = Date.parse(movedStartText ?? "");
+  expect(Number.isFinite(movedStart)).toBe(true);
+  expect(movedStart).not.toBe(Number(first.start));
 
   // Cancel the trial.
   await button(visitor, "Cancel").click();
