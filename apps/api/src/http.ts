@@ -20,6 +20,17 @@ import { exchange } from "./attempts";
 import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
 import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
+import {
+  bookVisit,
+  cancelVisit,
+  moveVisit,
+  readIntroductions,
+  readVisit,
+  setIntroduction,
+  visitMoveTimes,
+  visitTerms,
+  visitTimes,
+} from "./guests";
 import { invitationHistory, issue, revoke } from "./invitations";
 import { cancelLesson, moveLesson } from "./lessonChanges";
 import { bookLessons, myLessons, myTerms, myTimes } from "./lessons";
@@ -122,6 +133,39 @@ const guest = HttpApiBuilder.group(AcademyApi, "guest", (handlers) =>
   handlers.handle("placeOrder", ({ payload, headers }) =>
     attempt(({ request, env }) => placeOrder(request, env, payload, headers["idempotency-key"])),
   ),
+);
+
+const guestLessons = HttpApiBuilder.group(AcademyApi, "guestLessons", (handlers) =>
+  handlers
+    .handle("guestTerms", () => attempt(({ request, env }) => visitTerms(request, env)))
+    .handle("guestTimes", ({ query }) =>
+      attempt(({ request, env }) => visitTimes(request, env, query)),
+    )
+    .handle("bookVisit", ({ payload, headers }) =>
+      attempt(({ request, env }) => bookVisit(request, env, payload, headers["idempotency-key"])),
+    )
+    .handle("guestBooking", ({ payload }) =>
+      attempt(({ request, env }) => readVisit(request, env, payload.token)),
+    )
+    .handle("guestMoveTimes", ({ payload }) =>
+      attempt(({ request, env }) => visitMoveTimes(request, env, payload.token, payload)),
+    )
+    .handle("moveVisit", ({ payload, headers }) =>
+      attempt(({ request, env }) => moveVisit(request, env, payload, headers["idempotency-key"])),
+    )
+    .handle("cancelVisit", ({ payload, headers }) =>
+      attempt(({ request, env }) => cancelVisit(request, env, payload, headers["idempotency-key"])),
+    ),
+);
+
+const introductions = HttpApiBuilder.group(AcademyApi, "introductions", (handlers) =>
+  handlers
+    .handle("introductions", ({ payload }) =>
+      signedIn((env, me) => readIntroductions(env, me, payload.email)),
+    )
+    .handle("setIntroduction", ({ payload, headers }) =>
+      signedIn((env, me) => setIntroduction(env, me, payload, headers["idempotency-key"])),
+    ),
 );
 
 const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
@@ -271,6 +315,8 @@ const routes = HttpApiBuilder.layer(AcademyApi).pipe(
     calendar,
     lessons,
     adminLessons,
+    guestLessons,
+    introductions,
   ]),
   Layer.provide(HttpServer.layerServices),
 );

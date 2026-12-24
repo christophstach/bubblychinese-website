@@ -74,8 +74,15 @@ function createTheirTimezone(own: string) {
     sure: () => (chosen() ?? known()) !== null,
     choose: setChosen,
     lookUp,
-    // Until the last look has ended.
-    settled: () => newest,
+    // Until the last look has ended, also if it began while this waits.
+    settled: async () => {
+      let last;
+      do {
+        last = newest;
+        // oxlint-disable-next-line no-await-in-loop -- one look replaces the other
+        await last;
+      } while (last !== newest);
+    },
   };
 }
 

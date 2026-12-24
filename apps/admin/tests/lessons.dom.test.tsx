@@ -792,6 +792,31 @@ test.each(["time", "student"])(
   },
 );
 
+test("going back to the first student waits for their own timezone", async () => {
+  const waiting: ((answer: Response) => void)[] = [];
+  routes.set(
+    LESSONS,
+    () =>
+      new Promise<Response>((resolve) => {
+        waiting.push(resolve);
+      }),
+  );
+  routes.set(BOOK, json([lesson()]));
+  showBooking();
+  await chooseTime();
+  await press("Book lesson");
+  chooseStudent("s-ana");
+  chooseStudent("s-lena");
+  // The browser ends requests that nobody waits for any more.
+  for (const resolve of waiting.slice(0, 2)) resolve(new Response(null, { status: 503 }));
+  await later(50);
+  expect(sentTo(BOOK)).toEqual([]);
+  waiting[2]?.(Response.json(shown(lesson({ timezone: "America/New_York" }))));
+  await waitFor(() => {
+    expect(sent(BOOK).body).toMatchObject({ timezone: "America/New_York" });
+  });
+});
+
 test("a time changed while a lost booking is looked up isn't booked", async () => {
   routes.set(BOOK, status(503));
   showBooking();

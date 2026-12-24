@@ -1,4 +1,4 @@
-import { findOffer } from "@bubblychinese/contracts/offers";
+import { findOffer, TRIAL_CENTS } from "@bubblychinese/contracts/offers";
 import { Accordion, SectionHeader } from "@bubblychinese/ui";
 import { createFileRoute } from "@tanstack/solid-router";
 import { BookingCta } from "../components/BookingCta";
@@ -19,12 +19,10 @@ function PricingPage() {
 
   usePageSeo({
     title: "Pricing & Packages",
-    description:
-      "Simple, transparent pricing for 1-on-1 Mandarin classes on Zoom with Ines. Start with a free 30-minute intro call or $20 trial class.",
+    description: `Simple, transparent pricing for 1-on-1 Mandarin classes on Zoom with Ines. Start with a free 30-minute intro call or $${TRIAL_CENTS / 100} trial class.`,
     path: "/pricing",
     ogImage: ogPricingUrl,
-    ogImageAlt:
-      "Bubbly Chinese transparent pricing — Free 30-minute intro call, $20 trial class, and flexible lesson packages from $35 per class",
+    ogImageAlt: `Bubbly Chinese transparent pricing — Free 30-minute intro call, $${TRIAL_CENTS / 100} trial class, and flexible lesson packages from $35 per class`,
     jsonLdKey: "jsonld:pricing",
     jsonLd: [
       createBreadcrumbJsonLd(origin, [

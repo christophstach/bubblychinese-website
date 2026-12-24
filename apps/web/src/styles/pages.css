@@ -1015,4 +1015,16 @@
     gap: var(--space-3);
     overflow-wrap: anywhere;
   }
+
+  .bc-booking .bc-buy__terms {
+    margin-block: 0;
+  }
+
+  /* Move or cancel a booked call or trial lesson */
+  .bc-visit__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
 }

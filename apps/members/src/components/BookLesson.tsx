@@ -19,6 +19,7 @@ import {
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import {
   buttonClasses,
+  createProblem,
   createTimeChoice,
   dayAt,
   detectTimezone,
@@ -30,7 +31,6 @@ import {
 } from "@bubblychinese/ui";
 import { createSignal, flush, Match, onSettled, Show, Switch } from "solid-js";
 import { changeText } from "./changeText";
-import { createProblem } from "./createProblem";
 import { PackagesLink } from "./PackagesLink";
 import { loadTimes } from "./session";
 

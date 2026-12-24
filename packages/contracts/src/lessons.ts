@@ -70,7 +70,7 @@ export const CalendarGroup = HttpApiGroup.make("calendar").add(
   }),
 );
 
-const moment = Schema.Finite.check(Schema.isInt());
+export const moment = Schema.Finite.check(Schema.isInt());
 const lessonKind = Schema.Literals(["call", "trial", "lesson"]);
 
 export const WeeklySchema = Schema.Struct({
@@ -133,10 +133,13 @@ export const BookingTermsSchema = Schema.Struct({
 export type BookingTerms = typeof BookingTermsSchema.Type;
 
 const lessonId = Schema.Struct({ id: Schema.String });
-const between = {
+export const between = {
   from: Schema.FiniteFromString.check(Schema.isInt()),
   to: Schema.FiniteFromString.check(Schema.isInt()),
 };
+export const FreeTimesSchema = Schema.Array(
+  Schema.Struct({ from: Schema.Finite, to: Schema.Finite }),
+);
 const possibleStarts = {
   query: Schema.Struct({
     kind: lessonKind,
@@ -144,7 +147,7 @@ const possibleStarts = {
     // The lesson to move, whose own time doesn't count as taken.
     moving: Schema.optionalKey(Schema.String),
   }),
-  success: Schema.Array(Schema.Struct({ from: Schema.Finite, to: Schema.Finite })),
+  success: FreeTimesSchema,
   error: ApiErrors,
 };
 

@@ -247,6 +247,8 @@ export function Today() {
   // The entry whose answer has just arrived, and whether a press has just been refused.
   let answered: string | undefined;
   let refused = false;
+  // Before the first answer, nothing on the page can have changed.
+  let loaded = false;
   // Every change of the page comes through here. If it takes the focused element away, the focus
   // stays in the row, goes on after an answered entry, or moves to a message that explains it.
   createEffect(
@@ -255,12 +257,15 @@ export function Today() {
       orders.value();
       marked();
       // Runs before the page changes.
-      return placeOf(answered);
+      return { place: placeOf(answered), arrived: today.value() !== undefined };
     },
-    (place) => {
+    ({ place, arrived }) => {
+      const isFirst = !loaded;
+      loaded = arrived;
       if (!place || (place.focused.isConnected && place.focused !== document.body)) return;
       const own = document.getElementById(place.row);
-      if (own) own.focus();
+      if (isFirst) focusPage();
+      else if (own) own.focus();
       else if (place.row !== "" && place.row === answered) {
         const next = place.others.map((id) => document.getElementById(id)).find(Boolean);
         if (next) next.focus();

@@ -19,6 +19,8 @@ export default defineConfig({
   ],
   environments: {
     ssr: {
+      // Workspace packages are TypeScript sources, which Node can't load by itself.
+      resolve: { noExternal: [/^@bubblychinese\//u] },
       build: {
         rolldownOptions: {
           external: [/^cloudflare:/u],

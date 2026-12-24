@@ -1,7 +1,6 @@
 import { METHOD_NAMES, type PaymentMethod } from "@bubblychinese/contracts/offers";
-import { buttonClasses } from "@bubblychinese/ui";
+import { buttonClasses, createCopy } from "@bubblychinese/ui";
 import { createSignal, flush, Show } from "solid-js";
-import { createCopy } from "./copy";
 
 interface CopyMessageProps {
   // Begins the IDs of the controls.

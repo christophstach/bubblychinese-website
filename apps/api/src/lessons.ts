@@ -114,6 +114,21 @@ export async function ownLesson(env: ApiEnv, actor: Me, id: string): Promise<Les
   return row;
 }
 
+// For callers that have checked the private link.
+export async function visitorLesson(env: ApiEnv, id: string): Promise<LessonRow> {
+  const row = await env.DB.prepare(SELECT + " WHERE l.id=? AND l.contact_id IS NOT NULL")
+    .bind(id)
+    .first<LessonRow>();
+  if (!row) throw new Failure("NotFound");
+  return row;
+}
+
+// A private link ends with the lesson or its cancellation, even if Google hasn't confirmed that yet.
+export function requireOpenLink(env: ApiEnv, { state, changing, endsAt }: LessonRow): void {
+  if (state === "cancelled" || changing === "cancel" || endsAt <= env.now())
+    throw new Failure("NotFound");
+}
+
 export async function myLessons(env: ApiEnv, actor: Me): Promise<Lesson[]> {
   const upcoming = "(l.state IN ('holding','booked') AND l.ends_at>?2)";
   const list = (rest: string) =>

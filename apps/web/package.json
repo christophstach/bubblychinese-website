@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@bubblychinese/contracts": "workspace:*",
+    "@bubblychinese/portal-ui": "workspace:*",
     "@bubblychinese/site-api": "workspace:*",
     "@bubblychinese/ui": "workspace:*",
     "@fontsource-variable/fraunces": "^5.3.2",

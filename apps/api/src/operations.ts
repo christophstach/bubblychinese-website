@@ -55,6 +55,9 @@ export async function commitOnce(
   }
 }
 
+// Whoever does something on the website has no account.
+export const GUEST = { userId: "guest" } as const;
+
 export interface Change {
   actor: { userId: string };
   action: string;

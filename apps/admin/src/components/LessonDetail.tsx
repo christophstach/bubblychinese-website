@@ -19,6 +19,7 @@ import { adminClient } from "../client";
 import { CancelForm, MoveForm } from "./ChangeForms";
 import { changeText } from "./changeText";
 import { PaymentMessage } from "./CopyMessage";
+import { IntroductionPanel } from "./Introductions";
 import { MarkButtons } from "./MarkButtons";
 import { trialMessage } from "./messages";
 import { SettleForm } from "./SettleForm";
@@ -125,6 +126,8 @@ function Lesson(props: {
       close(form);
     },
   });
+  // A cancellation can allow another booking.
+  const version = () => [props.lesson.state, props.lesson.outcome, props.lesson.changing].join(" ");
   const time = (zone: string) =>
     whenText(props.lesson.startsAt, props.lesson.endsAt, zone) + ", " + timezoneText(zone);
   return (
@@ -294,6 +297,13 @@ function Lesson(props: {
             open
           />
         </section>
+      </Show>
+      <Show when={props.lesson.contactId}>
+        <IntroductionPanel
+          email={props.lesson.email}
+          version={version()}
+          lessonId={props.lesson.id}
+        />
       </Show>
     </>
   );

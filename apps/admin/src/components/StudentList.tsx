@@ -9,6 +9,7 @@ import {
 import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
+import { IntroductionLookUp } from "./Introductions";
 import { StudentStatus } from "./StudentStatus";
 
 export function StudentList() {
@@ -70,6 +71,7 @@ export function StudentList() {
           </Show>
         )}
       </Show>
+      <IntroductionLookUp />
     </>
   );
 }

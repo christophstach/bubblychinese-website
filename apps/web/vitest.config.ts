@@ -8,6 +8,7 @@ const SOLID_INLINE_DEPS = [
   /@solidjs[+/]testing-library/u,
   /@tanstack[+/]solid-router/u,
   /@bubblychinese[+/]ui/u,
+  /@bubblychinese[+/]portal-ui/u,
 ];
 
 export default defineConfig({

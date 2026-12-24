@@ -4,6 +4,7 @@ import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 
 const WINDOW_MS = 10 * 60_000;
+// Within one window.
 const MAX_ATTEMPTS = 10;
 
 export async function digest(value: string): Promise<string> {
@@ -17,6 +18,7 @@ export async function limit(
   scope: string,
   key: string,
   nowMs: number,
+  max = MAX_ATTEMPTS,
 ): Promise<void> {
   const count = await db
     .prepare(
@@ -28,11 +30,17 @@ export async function limit(
     )
     .bind(scope + ":" + (await digest(key)), nowMs + WINDOW_MS, nowMs)
     .first<number>("count");
-  if (count === null || count > MAX_ATTEMPTS) throw new Failure("Throttled");
+  if (count === null || count > max) throw new Failure("Throttled");
 }
 
-export const limitSource = (request: Request, env: ApiEnv, scope: string): Promise<void> =>
-  limit(env.DB, scope + ":source", request.headers.get("x-academy-source") ?? "unknown", env.now());
+export const sourceOf = (request: Request): string =>
+  request.headers.get("x-academy-source") ?? "unknown";
+export const limitSource = (
+  request: Request,
+  env: ApiEnv,
+  scope: string,
+  max?: number,
+): Promise<void> => limit(env.DB, scope + ":source", sourceOf(request), env.now(), max);
 
 // Counts every password check, wherever it happens, by caller and by address.
 export async function limitSignIn(request: Request, env: ApiEnv, email: string): Promise<void> {

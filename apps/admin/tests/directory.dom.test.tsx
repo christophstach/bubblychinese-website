@@ -48,6 +48,8 @@ beforeEach(() => {
   routes.set("GET " + STUDENT, json(tom));
   routes.set("GET " + STUDENT + "/invitations", json([]));
   routes.set("GET " + STUDENT + "/packages", json([]));
+  const free = { state: "free", lesson: null };
+  routes.set("POST /api/v1/admin/introductions", json({ call: free, trial: free }));
   routes.set("GET /api/v1/admin/lessons", json({ items: [], more: false }));
   routes.set(
     "GET /api/v1/admin/academy",

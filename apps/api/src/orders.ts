@@ -14,7 +14,7 @@ import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { limit, limitSource } from "./limits";
-import { commitChange } from "./operations";
+import { commitChange, GUEST } from "./operations";
 import { creditEntry } from "./packages";
 import { readSettings } from "./settings";
 
@@ -41,7 +41,7 @@ export async function placeOrder(
   const now = env.now();
   const newest = newReference();
   const reference = await commitChange(env.DB, {
-    actor: { userId: "guest" },
+    actor: GUEST,
     action: "order.place",
     target: "orders",
     key,

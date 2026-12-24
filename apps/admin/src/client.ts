@@ -11,6 +11,9 @@ import type {
   CalendarStatus,
   Doubt,
   Hours,
+  IntroductionChange,
+  Introductions,
+  IntroductionUse,
   LessonsShown,
   LessonTime,
   NewPackage,
@@ -253,6 +256,18 @@ function readToday(body: Fields): Today | null {
   return { timezone, lessons, toMark, unpaidTrials, outstanding, suspended, attention };
 }
 
+const USES: IntroductionUse["state"][] = ["free", "booked", "used"];
+function readUse(value: unknown): IntroductionUse | null {
+  if (!isFields(value)) return null;
+  const state = oneOf(USES, value.state);
+  const lesson = isFields(value.lesson) ? readLessonTime(value.lesson) : null;
+  return state === undefined ? null : { state, lesson };
+}
+function readIntroductions(body: Fields): Introductions | null {
+  const [first, second] = [readUse(body.call), readUse(body.trial)];
+  return first && second && { call: first, trial: second };
+}
+
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
 const students = "/api/v1/admin/students";
@@ -361,6 +376,11 @@ export const adminClient = {
       { key: crypto.randomUUID() },
     ),
   resetLink: (id: string) => send(one(id) + "/reset-link", {}, readResetLink),
+  // Sent in the body, so the address doesn't end up in logs.
+  introductions: (email: string, signal: AbortSignal) =>
+    send("/api/v1/admin/introductions", { email }, readIntroductions, { signal }),
+  setIntroduction: (change: IntroductionChange, key: string) =>
+    send("/api/v1/admin/introductions", change, readIntroductions, { method: "PATCH", key }),
   orders: (signal: AbortSignal) =>
     call("/api/v1/admin/orders", (body) => readAll(body, readOrderSummary), { signal }),
   order: (id: string, signal: AbortSignal) => call(order(id), readOrder, { signal }),

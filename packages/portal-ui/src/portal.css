@@ -152,8 +152,7 @@
   }
 
   .bc-portal-form__links a,
-  .bc-portal-section p a,
-  .bc-text-button {
+  .bc-portal-section p a {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
@@ -165,8 +164,7 @@
   }
 
   .bc-portal-form__links a:hover,
-  .bc-portal-section p a:hover,
-  .bc-text-button:hover {
+  .bc-portal-section p a:hover {
     text-decoration-thickness: 2px;
   }
 
@@ -183,15 +181,6 @@
 
   .bc-portal-form strong {
     overflow-wrap: anywhere;
-  }
-
-  .bc-text-button {
-    gap: var(--space-1);
-    justify-self: start;
-    padding: 0;
-    border: 0;
-    background: none;
-    cursor: pointer;
   }
 
   .bc-field__password {
@@ -381,23 +370,6 @@
     gap: var(--space-3) var(--space-5);
   }
 
-  .bc-link-box {
-    display: grid;
-    gap: var(--space-4);
-    padding: var(--space-5);
-    border-radius: 0.75rem;
-    background-color: var(--color-mango-soft);
-  }
-
-  /* Long email addresses */
-  .bc-link-box .bc-field__label {
-    overflow-wrap: anywhere;
-  }
-
-  .bc-link-box > output:empty {
-    display: none;
-  }
-
   .bc-student-list {
     max-width: 40rem;
     padding: 0;
@@ -462,13 +434,6 @@
     color: var(--color-ink-secondary);
   }
 
-  .bc-lessons__paused {
-    display: grid;
-    gap: var(--space-3);
-    justify-items: start;
-    max-width: 30rem;
-  }
-
   .bc-lesson-list > li {
     display: grid;
     gap: var(--space-3);
@@ -512,33 +477,6 @@
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.25em;
-  }
-
-  .bc-booking {
-    display: grid;
-    gap: var(--space-6);
-    width: 100%;
-    max-width: 30rem;
-  }
-
-  .bc-booking h4 {
-    font-size: 1.25rem;
-    line-height: var(--leading-snug);
-  }
-
-  .bc-booking__chosen {
-    display: grid;
-    gap: var(--space-1);
-    padding: var(--space-4);
-    border-radius: 0.75rem;
-    background-color: var(--color-cream-muted);
-  }
-
-  fieldset.bc-booking {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
   }
 
   /* Asks once before something happens. */
@@ -612,15 +550,31 @@
     justify-items: start;
   }
 
-  .bc-nowrap {
-    white-space: nowrap;
+  .bc-introductions {
+    display: grid;
+    gap: var(--space-6);
   }
 
-  .bc-text-area {
-    min-height: 7rem;
-    padding-block: var(--space-3);
-    line-height: var(--leading-normal, 1.5);
-    resize: vertical;
+  .bc-introductions__kind {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .bc-introductions__kind legend {
+    padding: 0;
+  }
+
+  .bc-introductions__email {
+    overflow-wrap: anywhere;
+  }
+
+  .bc-nowrap {
+    white-space: nowrap;
   }
 
   .bc-text-area--message {

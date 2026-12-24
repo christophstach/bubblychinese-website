@@ -74,6 +74,20 @@ test("the page doesn't claim that nothing waits while it can't tell", async () =
   expect(await screen.findByRole("link", { name: "1 order is waiting for payment" })).toBeVisible();
 });
 
+test("a first load that failed and then works says nothing about changes", async () => {
+  routes.set(TODAY, status(503));
+  show();
+  const again = await screen.findByRole("button", { name: "Try again" });
+  routes.set(TODAY, json(today({ lessons: shown(lesson({ id: "l-today" })) })));
+  again.focus();
+  await press("Try again");
+  await group("Today’s lessons");
+  await waitFor(() => {
+    expect(document.querySelector("#main-content")).toHaveFocus();
+  });
+  expect(screen.queryByText(/changed in the meantime/u)).toBeNull();
+});
+
 test("each group shows who and when in the teaching timezone, wherever the device is", async () => {
   routes.set(
     TODAY,

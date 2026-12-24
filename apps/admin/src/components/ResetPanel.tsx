@@ -3,7 +3,7 @@ import { createTask, failureMessage, Notice } from "@bubblychinese/portal-ui";
 import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
-import { LinkBox } from "./LinkBox";
+import { OneTimeLink } from "./OneTimeLink";
 
 export function ResetPanel(props: { studentId: string }) {
   const [reset, setReset] = createSignal<ResetLink>();
@@ -29,7 +29,7 @@ export function ResetPanel(props: { studentId: string }) {
       <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
       <Show when={reset()}>
         {(current) => (
-          <LinkBox
+          <OneTimeLink
             label="Password reset link"
             link={current().link}
             expiresAt={current().expiresAt}

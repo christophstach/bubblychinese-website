@@ -172,8 +172,7 @@ export const HOME_PATHWAYS: readonly HomePathway[] = [
     id: "pricing",
     step: "02",
     title: "Simple, Flexible Pricing",
-    description:
-      "Begin with a free 30-minute intro call or $20 trial class, then pick a pace that fits your week.",
+    description: `Begin with a free 30-minute intro call or $${TRIAL_CENTS / 100} trial class, then pick a pace that fits your week.`,
     to: "/pricing",
     ctaLabel: "See pricing & FAQs",
   },

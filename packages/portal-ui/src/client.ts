@@ -81,14 +81,20 @@ export async function call<T>(
     return failed("TemporaryFailure");
   }
 }
+interface SendOptions {
+  method?: "POST" | "PATCH";
+  key?: string;
+  signal?: AbortSignal;
+}
 export const send = <T>(
   path: string,
   body: object,
   read: (body: Fields) => T | null,
-  { method = "POST", key }: { method?: "POST" | "PATCH"; key?: string } = {},
+  { method = "POST", key, signal }: SendOptions = {},
 ) =>
   call(path, read, {
     method,
+    signal: signal ?? null,
     headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
     body: JSON.stringify(body),
   });
@@ -161,6 +167,7 @@ export function readLesson(body: Fields): Lesson | null {
 export const readLessons = (body: Fields) => readAll(body, readLesson);
 const readRange = ({ from, to }: Fields): Range | null =>
   typeof from === "number" && typeof to === "number" ? { from, to } : null;
+export const readTimes = (body: Fields) => readAll(body, readRange);
 
 // The next page must be Google's own sign-in and nothing else.
 export function readGoogleUrl(body: Fields): string | null {
@@ -196,7 +203,7 @@ export const callTimes = (
         to: String(to),
         ...(moving === undefined ? {} : { moving }),
       }).toString(),
-    (body) => readAll(body, readRange),
+    readTimes,
     { signal },
   );
 

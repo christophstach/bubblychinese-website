@@ -1,10 +1,11 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { EMAIL_PATTERN } from "./constants";
 import { ApiErrors } from "./errors";
 
 const text = (max: number) =>
   Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(max));
-export const EmailSchema = text(254).check(Schema.isPattern(/^[^\s@]+@[^\s@]+\.[^\s@]+$/u));
+export const EmailSchema = text(254).check(Schema.isPattern(EMAIL_PATTERN));
 export const Reason = text(500);
 // Every write that creates or changes a record can be retried safely with the same key.
 export const IdempotencyHeaders = Schema.Struct({

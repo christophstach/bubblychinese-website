@@ -365,6 +365,9 @@ importers:
       '@bubblychinese/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@bubblychinese/portal-ui':
+        specifier: workspace:*
+        version: link:../../packages/portal-ui
       '@bubblychinese/site-api':
         specifier: workspace:*
         version: link:../../packages/site-api

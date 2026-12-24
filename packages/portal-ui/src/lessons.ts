@@ -9,8 +9,10 @@ const QUICK_MS = 2 * MINUTE_MS;
 const LIMIT_MS = 20 * MINUTE_MS;
 const delayAfter = (waited: number) => (waited < QUICK_MS ? 10_000 : MINUTE_MS);
 
+// Enough to tell whether something is still open.
+export type Settling = Pick<Lesson, "id" | "state" | "changing">;
 // Google hasn't confirmed the booking or a change yet.
-export const isSettling = ({ state, changing }: Lesson): boolean =>
+export const isSettling = ({ state, changing }: Settling): boolean =>
   state === "holding" || changing !== null;
 
 export const isUpcoming = ({ state, endsAt }: Lesson, now: number): boolean =>
@@ -22,7 +24,7 @@ interface Source {
 }
 // Reads the source again when the tab returns, and by itself while one of the lessons is settling:
 // less often after two minutes, and no more after 20.
-export function createWatch(source: Source, lessons: () => readonly Lesson[]) {
+export function createWatch(source: Source, lessons: () => readonly Settling[]) {
   const [paused, setPaused] = createSignal(false);
   const [round, setRound] = createSignal(0);
   // What is settling, as text, so that an equal answer starts nothing.

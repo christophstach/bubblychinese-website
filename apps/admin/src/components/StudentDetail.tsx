@@ -12,6 +12,7 @@ import {
 import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { adminClient, type StudentUpdate } from "../client";
+import { IntroductionPanel } from "./Introductions";
 import { InvitationPanel } from "./InvitationPanel";
 import { LessonOverview } from "./LessonOverview";
 import { PackagePanel } from "./PackagePanel";
@@ -161,6 +162,10 @@ export function StudentDetail(props: { id: string }) {
               student={{ id: props.id, suspended: current().status === "suspended" }}
             />
             <PackagePanel studentId={props.id} />
+            {/* Another address can have used something else. */}
+            <Show keyed when={current().email}>
+              {(email) => <IntroductionPanel email={email} />}
+            </Show>
             <Show when={current().status === "pending"}>
               <InvitationPanel studentId={props.id} email={current().email} />
             </Show>

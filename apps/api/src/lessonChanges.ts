@@ -13,22 +13,24 @@ import {
   NOTHING_OPEN,
   ownLesson,
   readLessons,
+  requireOpenLink,
+  visitorLesson,
   type LessonRow,
 } from "./lessons";
 import { limit } from "./limits";
-import { commitChange, replaySafe } from "./operations";
+import { commitChange, GUEST, replaySafe } from "./operations";
 import { choosePackage, creditEntry, packagesOn, releaseLessons } from "./packages";
 
 // Who changes a lesson. A visitor has proved it with the private link.
 export type Mover =
   | { kind: "member"; me: Me }
-  | { kind: "visitor" }
+  | { kind: "visitor"; source: string }
   // The reason is only needed to overrule the cancellation window.
   | { kind: "admin"; me: Me; acceptedWarnings: readonly Warning[]; reason: string | null };
 export type Canceller =
   // Without acceptLate, a cancellation that would use up the lesson is refused.
   | { kind: "member"; me: Me; acceptLate: boolean }
-  | { kind: "visitor"; acceptLate: boolean }
+  | { kind: "visitor"; source: string; acceptLate: boolean }
   // Ines decides whether the lesson is used. The window doesn't bind her.
   | { kind: "admin"; me: Me; reason: string; useLesson: boolean };
 
@@ -52,18 +54,27 @@ const memberRights: Rights = {
 // Ines may also change the lessons of suspended students and visitors.
 const adminRights: Rights = { allowed: "1", uncovered: "1" };
 
+// The link has proved everything about a visitor.
+const visitorRights: Rights = { allowed: "l.contact_id IS NOT NULL", uncovered: "1" };
+
 interface Own {
-  me: Me;
+  me: { userId: string };
   lesson: LessonRow;
   mayBeOutstanding: boolean;
   rights: Rights;
+  // For the history, after "by the".
+  name: "administrator" | "student" | "visitor";
 }
 async function readOwn(env: ApiEnv, by: Mover | Canceller, id: string): Promise<Own> {
-  if (by.kind === "visitor") throw new Failure("Forbidden");
+  if (by.kind === "visitor") {
+    const lesson = await visitorLesson(env, id);
+    return { me: GUEST, lesson, mayBeOutstanding: true, rights: visitorRights, name: "visitor" };
+  }
   const { me } = by;
   if (by.kind === "admin") {
     requireAdmin(me);
-    return { me, lesson: await lessonRow(env, id), mayBeOutstanding: true, rights: adminRights };
+    const lesson = await lessonRow(env, id);
+    return { me, lesson, mayBeOutstanding: true, rights: adminRights, name: "administrator" };
   }
   const { enforceCredits } = await activeStudent(env, memberId(me));
   return {
@@ -71,7 +82,23 @@ async function readOwn(env: ApiEnv, by: Mover | Canceller, id: string): Promise<
     lesson: await ownLesson(env, me, id),
     mayBeOutstanding: enforceCredits === 0,
     rights: memberRights,
+    name: "student",
   };
+}
+
+// Counts an attempt. A visitor whose link has ended learns only that.
+async function admit(
+  env: ApiEnv,
+  by: Exclude<Mover | Canceller, { kind: "admin" }>,
+  scope: string,
+  lesson: LessonRow,
+): Promise<void> {
+  if (by.kind === "member") {
+    await limit(env.DB, scope, by.me.userId, env.now());
+    return;
+  }
+  await limit(env.DB, scope + ":source", by.source, env.now());
+  requireOpenLink(env, lesson);
 }
 
 // The commit checks the same again. This spares Google a question whose answer is no.
@@ -134,14 +161,14 @@ export async function moveLesson(
   startsAt: number,
   key: string,
 ): Promise<Lesson> {
-  const { me, lesson, mayBeOutstanding, rights } = await readOwn(env, by, id);
+  const { me, lesson, mayBeOutstanding, rights, name } = await readOwn(env, by, id);
   const admin = by.kind === "admin" ? by : null;
   const input = admin
     ? { startsAt, acceptedWarnings: admin.acceptedWarnings, reason: admin.reason }
     : { startsAt };
   const request = { actor: me, action: "lesson.move", target: id, key, input };
   await replaySafe(env.DB, request, async () => {
-    if (!admin) await limit(env.DB, "lesson-move", me.userId, env.now());
+    if (by.kind !== "admin") await admit(env, by, "lesson-move", lesson);
     requireChangeable(env, lesson);
     if (!admin && isLate(env, lesson)) throw new Failure("Conflict");
     if (startsAt === lesson.startsAt) throw new Failure("Validation");
@@ -152,7 +179,7 @@ export async function moveLesson(
     const packageId = await packageAt(env, mayBeOutstanding, lesson, startsAt, timezone);
     const reason = admin
       ? confirmMove(env, admin, lesson, warnings, packageId)
-      : "Moved by the student";
+      : "Moved by the " + name;
 
     const from = { from: lesson.startsAt, to: lesson.endsAt };
     const to = { from: startsAt, to: startsAt + lesson.endsAt - lesson.startsAt };
@@ -208,19 +235,19 @@ export async function cancelLesson(
   id: string,
   key: string,
 ): Promise<Lesson> {
-  const { me, lesson, rights } = await readOwn(env, by, id);
+  const { me, lesson, rights, name } = await readOwn(env, by, id);
   const input =
     by.kind === "admin"
       ? { reason: by.reason, useLesson: by.useLesson }
       : { acceptLate: by.acceptLate };
   const request = { actor: me, action: "lesson.cancel", target: id, key, input };
   await replaySafe(env.DB, request, async () => {
-    if (by.kind !== "admin") await limit(env.DB, "lesson-cancel", me.userId, env.now());
+    if (by.kind !== "admin") await admit(env, by, "lesson-cancel", lesson);
     requireChangeable(env, lesson);
     const used = by.kind === "admin" ? by.useLesson : isLate(env, lesson);
     if (by.kind !== "admin" && used && !by.acceptLate) throw new Failure("Conflict");
-    const byStudent = used ? "Cancelled late by the student" : "Cancelled by the student";
-    const reason = by.kind === "admin" ? by.reason : byStudent;
+    const reason =
+      by.kind === "admin" ? by.reason : `Cancelled ${used ? "late " : ""}by the ${name}`;
     const { packageId } = lesson;
     const entry =
       packageId === null
@@ -250,7 +277,11 @@ export async function cancelLesson(
         queueJob(env, jobId, { kind: "cancel", lessonId: id }),
       ],
       // Nothing takes a cancellation back, so this doesn't wait for Google.
-      cleanup: [raisePaidCancellation(env, id, used)],
+      cleanup: [
+        raisePaidCancellation(env, id, used),
+        // The address may book another call or trial.
+        ...(used ? [] : [env.DB.prepare("DELETE FROM introductions WHERE lesson_id=?").bind(id)]),
+      ],
     });
     await runJob(env, jobId);
     return result;

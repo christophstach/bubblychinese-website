@@ -3,6 +3,8 @@ import { createSignal, createUniqueId, For, Show, type ParentProps } from "solid
 import { buttonClasses } from "./buttonClasses";
 
 interface FieldProps {
+  // Made up if it is missing.
+  id?: string;
   name: string;
   label: string;
   type?: "text" | "email" | "date";
@@ -11,6 +13,7 @@ interface FieldProps {
   error?: string | undefined;
   value?: string | undefined;
   hint?: string | undefined;
+  maxlength?: number;
 }
 
 export function FieldError(props: { id: string; message: string | undefined }) {
@@ -26,18 +29,20 @@ export function FieldError(props: { id: string; message: string | undefined }) {
 }
 
 export function TextField(props: FieldProps) {
-  const id = createUniqueId();
+  const unique = createUniqueId();
+  const id = () => props.id ?? unique;
   const describedBy = () =>
-    [props.hint ? id + "-hint" : "", props.error ? id + "-error" : ""].join(" ").trim();
+    [props.hint ? id() + "-hint" : "", props.error ? id() + "-error" : ""].join(" ").trim();
   return (
     <div class="bc-field">
-      <label for={id} class="bc-field__label">
+      <label for={id()} class="bc-field__label">
         {props.label}
       </label>
       <input
-        id={id}
+        id={id()}
         name={props.name}
         type={props.type ?? "text"}
+        maxlength={props.maxlength}
         inputmode={props.inputmode}
         autocomplete={props.autocomplete}
         autocapitalize={props.type === "email" ? "none" : undefined}
@@ -49,33 +54,56 @@ export function TextField(props: FieldProps) {
         class="bc-field__input"
       />
       <Show when={props.hint}>
-        <p id={id + "-hint"} class="bc-field__hint">
+        <p id={id() + "-hint"} class="bc-field__hint">
           {props.hint}
         </p>
       </Show>
-      <FieldError id={id + "-error"} message={props.error} />
+      <FieldError id={id() + "-error"} message={props.error} />
+    </div>
+  );
+}
+
+// Several lines that may stay empty.
+export function TextArea(props: { id: string; name: string; label: string; maxlength: number }) {
+  return (
+    <div class="bc-field">
+      <label for={props.id} class="bc-field__label">
+        {props.label}
+      </label>
+      <textarea
+        id={props.id}
+        name={props.name}
+        maxlength={props.maxlength}
+        class="bc-field__input bc-text-area"
+      />
     </div>
   );
 }
 
 interface ChoiceFieldProps {
+  // Begins the IDs of the options.
+  id?: string;
   name: string;
   legend: string;
   options: readonly { value: string; label: string; detail?: string }[];
   // Chosen at first. After that, the form holds the answer.
   value?: string;
   onChoose?: (value: string) => void;
+  error?: string | undefined;
 }
 
 // A few options that people can compare at a glance.
 export function ChoiceField(props: ChoiceFieldProps) {
+  const unique = createUniqueId();
+  const id = () => props.id ?? unique;
   return (
-    <fieldset class="bc-choice">
+    <fieldset class="bc-choice" aria-describedby={props.error ? id() + "-error" : undefined}>
       <legend class="bc-field__label">{props.legend}</legend>
       <For each={props.options}>
         {(option) => (
           <label class="bc-choice__option">
             <input
+              id={id() + "-" + option.value}
               type="radio"
               name={props.name}
               value={option.value}
@@ -93,6 +121,7 @@ export function ChoiceField(props: ChoiceFieldProps) {
           </label>
         )}
       </For>
+      <FieldError id={id() + "-error"} message={props.error} />
     </fieldset>
   );
 }
