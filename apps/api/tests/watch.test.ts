@@ -1,5 +1,5 @@
 import type { BookingRules } from "@bubblychinese/contracts";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { instanceId } from "../src/calendar/events";
 import type { GoogleEvent } from "../src/calendar/google";
 import { queueJob, runDueJobs } from "../src/calendar/jobs";
@@ -615,4 +615,270 @@ test("saving a new Zoom link queues one job per upcoming event with repeating-ev
   expect(c.google.read("hold1")?.location).toBe(nextZoom);
   await watchCalendar(c.f.env);
   expect(await openAttention(c)).toEqual([]);
+});
+
+test("continuation keeps original timeMin/timeMax as events age and clears wedged pageToken or updatedMin on 400/410", async () => {
+  const c = await office();
+  await c.pack("p", 0, 30);
+  // Seed an event that ends right at now so it ages past now - GAP_MS after a 20-minute backoff.
+  const agingStart = c.f.env.now() - 45 * MINUTE;
+  c.google.put(event("aging", agingStart));
+  for (let i = 0; i < 199; i += 1)
+    c.google.put(event("noise-" + i, c.at(20, "08:00") + i * MINUTE));
+  const { id } = await firstLesson(await c.bookFor(c.at(3, "10:00")));
+  const movedEventId = await eventIdOf(c, id);
+  c.google.put(event(movedEventId, c.at(3, "12:00")));
+  c.google.requests.length = 0;
+  c.google.pageSize = 100;
+
+  // Run 1 reads pages 1 and 2 (200 events) and saves watch_page with the original timeMin/timeMax.
+  await runSchedule(c.f.env, null);
+  const page1 = new URL(watchCalls(c)[0]?.url ?? "").searchParams;
+  const [savedMin, savedMax] = [page1.get("timeMin"), page1.get("timeMax")];
+  expect(savedMin).not.toBeNull();
+  expect(savedMax).not.toBeNull();
+  expect((await connection(c))?.watchPage).not.toBeNull();
+
+  // Fail page 3 with 503, then advance 20 minutes so "aging" is now older than now - GAP_MS.
+  c.google.failNext({ status: 503 });
+  c.f.advance(MINUTE);
+  await runSchedule(c.f.env, null);
+  expect((await connection(c))?.watchPage).not.toBeNull();
+
+  c.f.advance(20 * MINUTE);
+  await runSchedule(c.f.env, null);
+  const page3Call = watchCalls(c).at(-1);
+  const page3 = new URL(page3Call?.url ?? "").searchParams;
+  expect(page3.get("pageToken")).toBe("200");
+  expect(page3.get("timeMin")).toBe(savedMin);
+  expect(page3.get("timeMax")).toBe(savedMax);
+  // Because timeMin stayed fixed, offset 200 did not shift past movedEventId.
+  expect(await openAttention(c)).toMatchObject([{ kind: "moved-in-google", lessonId: id }]);
+  expect((await connection(c))?.watchPage).toBeNull();
+
+  // A 400 on a continuation page clears watch_page while keeping watch_since.
+  const establishedSince = (await connection(c))?.watchSince;
+  expect(establishedSince).not.toBeNull();
+  const rangeNow = { from: c.f.env.now(), to: c.f.env.now() + HOUR };
+  await c.run(
+    "UPDATE calendar_connection SET checked_at=0, watch_page=? WHERE id=1",
+    JSON.stringify({ token: "stale", startedAt: c.f.env.now(), ...rangeNow }),
+  );
+  c.google.failNext({ status: 400, reason: "invalid" });
+  await watchCalendar(c.f.env);
+  const after400 = await connection(c);
+  expect(after400?.watchPage).toBeNull();
+  expect(after400?.watchSince).toBe(establishedSince);
+
+  // Next run restarts cleanly from watch_since without the stale token and clears calendar-unreachable.
+  const callsBeforeRestart = watchCalls(c).length;
+  await watchCalendar(c.f.env);
+  expect(
+    new URL(watchCalls(c)[callsBeforeRestart]?.url ?? "").searchParams.get("pageToken"),
+  ).toBeNull();
+  expect(await openAttention(c)).toMatchObject([{ kind: "moved-in-google", lessonId: id }]);
+
+  // A 410 on a fresh scan with watch_since clears watch_since so an expired updatedMin recovers.
+  c.google.failNext({ status: 410, reason: "updatedMinTooLongAgo" });
+  await watchCalendar(c.f.env);
+  const after410 = await connection(c);
+  expect(after410?.watchPage).toBeNull();
+  expect(after410?.watchSince).toBeNull();
+
+  await watchCalendar(c.f.env);
+  expect(new URL(watchCalls(c).at(-1)?.url ?? "").searchParams.get("updatedMin")).toBeNull();
+  expect((await connection(c))?.watchSince).not.toBeNull();
+});
+
+test("runSchedule caps combined watch and job requests within 50 and rotates open overlaps fairly", async () => {
+  const c = await office();
+  // Create 12 booked lessons spaced apart, each with an open overlap row.
+  const lessonIds: string[] = [];
+  for (let i = 0; i < 12; i += 1) {
+    const lessonId = "ov-" + i;
+    const start = c.at(3 + i, "10:00");
+    // oxlint-disable-next-line no-await-in-loop
+    await c.put(lessonId, start);
+    lessonIds.push(lessonId);
+    // Keep 0..10 overlapping in Google; omit the personal event for ov-11 so it should resolve.
+    if (i < 11) c.appointment("pers-" + i, start, start + 30 * MINUTE);
+    // oxlint-disable-next-line no-await-in-loop
+    await c.run(
+      "INSERT INTO attention (id,kind,lesson_id,details,seen_at) VALUES (?,'overlap',?,'overlap',?)",
+      "att-" + i,
+      lessonId,
+      c.f.env.now() - (100 - i) * MINUTE,
+    );
+  }
+  // Seed 249 events so watch reads 2 changedSince pages on Run 1.
+  for (let i = 0; i < 249; i += 1)
+    c.google.put(event("noise-" + i, c.at(25, "08:00") + i * MINUTE));
+
+  // Establish watch_since before Run 1 so Run 1 uses incremental mode and re-checks open overlaps.
+  const prior = c.f.env.now() - 20 * MINUTE;
+  await c.run(
+    "UPDATE calendar_connection SET watch_since=?, checked_at=? WHERE id=1",
+    prior,
+    prior,
+  );
+
+  // Queue two large create jobs (24 + 12 = 36 events) so runDueJobs hits its remaining budget cap.
+  const seedBulk = async (jobId: string, prefix: string, count: number, startDay: number) => {
+    const ids = Array.from({ length: count }, (_, i) => prefix + i);
+    for (const [i, id] of ids.entries()) {
+      // oxlint-disable-next-line no-await-in-loop
+      await c.put(id, c.at(startDay + i, "10:00"), { state: "holding" });
+      // oxlint-disable-next-line no-await-in-loop
+      await c.run("UPDATE lessons SET event_id=? WHERE id=?", "e-" + id, id);
+    }
+    await queueJob(c.f.env, jobId, {
+      kind: "create",
+      seriesId: null,
+      lessonIds: ids,
+      events: ids.map((id, i) => event("e-" + id, c.at(startDay + i, "10:00"))),
+    }).run();
+  };
+  await seedBulk("bulk-1", "bulk-a-", 24, 40);
+  await seedBulk("bulk-2", "bulk-b-", 12, 70);
+
+  c.google.requests.length = 0;
+  c.google.pageSize = 100;
+  await runSchedule(c.f.env, null);
+  expect(c.google.requests.length).toBeLessThanOrEqual(40);
+  expect(c.google.requests.length).toBeLessThanOrEqual(50);
+  expect(watchCalls(c)).toHaveLength(2);
+  // Confirm the budget actually paused the second job instead of finishing all 36 creates.
+  expect(
+    await c.f.db.prepare("SELECT count(*) AS n FROM calendar_jobs WHERE state<>'done'").first("n"),
+  ).toBeGreaterThan(0);
+
+  // Clear pending job requests so subsequent ticks measure rotation cleanly.
+  await c.run("DELETE FROM calendar_jobs");
+
+  // Run 2 (1 min later): finishes page 3 and checks the next batch of open overlaps.
+  c.f.advance(MINUTE);
+  c.google.requests.length = 0;
+  await runSchedule(c.f.env, null);
+  expect(c.google.requests.length).toBeLessThanOrEqual(8);
+  expect((await connection(c))?.watchPage).toBeNull();
+
+  // Run 3 (15 min later): ov-11 rotates to the front and resolves automatically.
+  c.f.advance(15 * MINUTE);
+  await runSchedule(c.f.env, null);
+  const remaining = (await openAttention(c))
+    .filter((row) => row.kind === "overlap")
+    .map((row) => row.lessonId);
+  expect(remaining).not.toContain("ov-11");
+  expect(remaining).toHaveLength(11);
+  expect(lessonIds.slice(0, 11).every((id) => remaining.includes(id))).toBe(true);
+});
+
+test("malformed all-day end.date and bad personal event times never crash or raise calendar-unreachable", async () => {
+  const c = await office();
+  const t1 = c.at(3, "10:00");
+  const t2 = c.at(4, "10:00");
+  const t3 = c.at(5, "10:00");
+  await c.put("l1", t1);
+  await c.put("l2", t2);
+  await c.put("l3", t3);
+  const initial = c.f.env.now();
+
+  const previousFetch = globalThis.fetch;
+  let mode: "changed" | "overlap" = "changed";
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/events") && request.method === "GET") {
+      if (mode === "changed" && url.searchParams.get("showDeleted") === "true") {
+        return Promise.resolve(
+          Response.json({
+            timeZone: "UTC",
+            items: [
+              {
+                id: "eventl1",
+                status: "confirmed",
+                start: { date: c.day(3) },
+                end: { date: "not-a-date" },
+              },
+              {
+                id: "bad-personal",
+                status: "confirmed",
+                start: { dateTime: "not-a-date" },
+                end: { dateTime: "not-a-date" },
+              },
+              {
+                id: "eventl2",
+                status: "cancelled",
+                start: { dateTime: new Date(t2).toISOString() },
+                end: { dateTime: new Date(t2 + LENGTH).toISOString() },
+              },
+              {
+                id: "valid-personal",
+                status: "confirmed",
+                start: { dateTime: new Date(t3 + 10 * MINUTE).toISOString() },
+                end: { dateTime: new Date(t3 + 30 * MINUTE).toISOString() },
+              },
+            ],
+          }),
+        );
+      }
+      if (mode === "overlap" && url.searchParams.get("showDeleted") === null) {
+        return Promise.resolve(
+          Response.json({
+            timeZone: "UTC",
+            items: [
+              {
+                id: "bad-personal-2",
+                status: "confirmed",
+                start: { dateTime: "not-a-date" },
+                end: { dateTime: "not-a-date" },
+              },
+              {
+                id: "valid-personal",
+                status: "confirmed",
+                start: { dateTime: new Date(t3 + 10 * MINUTE).toISOString() },
+                end: { dateTime: new Date(t3 + 30 * MINUTE).toISOString() },
+              },
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(Response.json({ timeZone: "UTC", items: [] }));
+    }
+    return previousFetch(input, init);
+  });
+  onTestFinished(() => {
+    vi.stubGlobal("fetch", previousFetch);
+  });
+
+  await watchCalendar(c.f.env);
+  expect(await openAttention(c)).toEqual([
+    {
+      kind: "deleted-in-google",
+      lessonId: "l2",
+      details: "This lesson was deleted in Google Calendar.",
+    },
+    {
+      kind: "moved-in-google",
+      lessonId: "l1",
+      details: "Google Calendar shows a different time for this lesson.",
+    },
+    {
+      kind: "overlap",
+      lessonId: "l3",
+      details: expect.stringContaining(new Date(t3 + 10 * MINUTE).toISOString()) as unknown,
+    },
+  ]);
+  const conn = await connection(c);
+  expect(conn?.checkedAt).toBe(initial);
+  expect(conn?.watchSince).toBe(initial);
+
+  // Also verify a malformed event inside stillOverlaps keeps the valid overlap open without crashing
+  // or raising calendar-unreachable.
+  mode = "overlap";
+  c.f.advance(15 * MINUTE);
+  await watchCalendar(c.f.env);
+  const kinds = (await openAttention(c)).map((row) => row.kind);
+  expect(kinds).not.toContain("calendar-unreachable");
+  expect(kinds).toContain("overlap");
 });

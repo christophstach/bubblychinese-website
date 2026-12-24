@@ -51,7 +51,7 @@ const LEASE_MS = 2 * MINUTE;
 // No request starts later than this. Each ends within seconds, so a run is over before its lease.
 const RUN_MS = MINUTE;
 // The free plan allows 50 per run. The rest is left to whatever else the run does.
-const REQUESTS = 40;
+export const JOB_REQUESTS = 40;
 const BATCH = 3;
 const START: Progress = { step: "new", landedBy: 0, live: [], undo: null, ended: [] };
 
@@ -157,9 +157,9 @@ interface Session {
   spend: () => void;
   over: () => boolean;
 }
-function newSession(env: ApiEnv): Session {
+function newSession(env: ApiEnv, requestBudget = JOB_REQUESTS): Session {
   const until = env.now() + RUN_MS;
-  let left = REQUESTS;
+  let left = requestBudget;
   let opened: Promise<Calendar | null> | undefined;
   const over = () => left === 0 || env.now() >= until;
   return {
@@ -359,8 +359,12 @@ export const runJob = (env: ApiEnv, id: string): Promise<JobResult> =>
   run(env, id, newSession(env));
 
 // One after another, because they share the run's requests. Whoever is left waits for the next one.
-export async function runJobs(env: ApiEnv, ids: readonly string[]): Promise<void> {
-  const session = newSession(env);
+export async function runJobs(
+  env: ApiEnv,
+  ids: readonly string[],
+  requestBudget = JOB_REQUESTS,
+): Promise<void> {
+  const session = newSession(env, requestBudget);
   for (const id of ids) {
     if (session.over()) return;
     // oxlint-disable-next-line no-await-in-loop
@@ -368,7 +372,7 @@ export async function runJobs(env: ApiEnv, ids: readonly string[]): Promise<void
   }
 }
 
-export async function runDueJobs(env: ApiEnv): Promise<void> {
+export async function runDueJobs(env: ApiEnv, requestBudget = JOB_REQUESTS): Promise<void> {
   const now = env.now();
   const { results } = await env.DB.prepare(
     `SELECT id FROM calendar_jobs WHERE state IN ('queued','unclear') AND next_attempt<=?1
@@ -379,5 +383,6 @@ export async function runDueJobs(env: ApiEnv): Promise<void> {
   await runJobs(
     env,
     results.map(({ id }) => id),
+    requestBudget,
   );
 }

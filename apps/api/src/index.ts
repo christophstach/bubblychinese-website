@@ -5,8 +5,8 @@ import { ensureBootstrap } from "./acceptance";
 import { authRoute } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
 import { CALENDAR_CALLBACK, finishConnection } from "./calendar/connection";
-import { runDueJobs } from "./calendar/jobs";
-import { watchCalendarIfDue } from "./calendar/watch";
+import { JOB_REQUESTS, runDueJobs } from "./calendar/jobs";
+import { WATCH_REQUEST_BUDGET, watchCalendarIfDue } from "./calendar/watch";
 import { Failure } from "./failure";
 import { handler } from "./http";
 import { prepareRecoveries } from "./recovery";
@@ -71,13 +71,20 @@ export async function handle(request: Request, env: ApiEnv): Promise<Response> {
 
 export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<void> {
   // None of them may stop another. Calendar jobs come last, because they can take a minute.
+  let watchSpent = 0;
   const steps: [string, () => Promise<unknown>][] = [
     ["bootstrap", () => ensureBootstrap(env)],
     ["recoveries", () => prepareRecoveries(env)],
     ["mail", () => (send ? deliverDue(env, send) : Promise.resolve())],
     ["cleanup", () => cleanUp(env)],
-    ["calendar watch", () => watchCalendarIfDue(env)],
-    ["calendar jobs", () => runDueJobs(env)],
+    [
+      "calendar watch",
+      async () => {
+        watchSpent = WATCH_REQUEST_BUDGET;
+        watchSpent = await watchCalendarIfDue(env);
+      },
+    ],
+    ["calendar jobs", () => runDueJobs(env, Math.max(0, JOB_REQUESTS - watchSpent))],
   ];
   for (const [name, step] of steps) {
     try {

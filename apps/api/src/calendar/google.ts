@@ -54,7 +54,8 @@ export interface Calendar {
   authorize(): Promise<void>;
   busy(range: Range): Promise<Range[]>;
   // Single events and dates of repeating ones that overlap the range, without deleted ones.
-  events(range: Range): Promise<EventList>;
+  // Passing maxPages limits how many pages are fetched before throwing too_many_events.
+  events(range: Range, maxPages?: number): Promise<EventList>;
   get(eventId: string): Promise<GoogleEvent | null>;
   // False if the ID is in use already. That event may have been deleted, so read it.
   create(event: GoogleEvent): Promise<boolean>;
@@ -288,10 +289,14 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     };
   };
 
-  const search = async (range: Range, filter: Record<string, string>): Promise<EventList> => {
+  const search = async (
+    range: Range,
+    filter: Record<string, string>,
+    maxPages = MAX_PAGES,
+  ): Promise<EventList> => {
     const found: GoogleEvent[] = [];
     let page: string | undefined;
-    for (let count = 0; count < MAX_PAGES; count += 1) {
+    for (let count = 0; count < maxPages; count += 1) {
       // Each page names the next one.
       // oxlint-disable-next-line no-await-in-loop
       const result = await readPage(range, PAGE_EVENTS, filter, page);
@@ -307,7 +312,7 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
       await authorized();
     },
     busy: async (range) => (await Promise.all(parts(range).map((part) => busyPart(part)))).flat(),
-    events: (range) => search(range, {}),
+    events: (range, maxPages) => search(range, {}, maxPages),
     get: async (eventId) => {
       const answer = await call(one(eventId));
       if (answer.status === 404 || answer.status === 410) return null;
