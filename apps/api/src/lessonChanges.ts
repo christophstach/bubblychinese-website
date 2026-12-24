@@ -35,7 +35,7 @@ export type Canceller =
   | { kind: "admin"; me: Me; reason: string; useLesson: boolean };
 
 // Google writes to the address for every move of a visitor, whose address nobody has checked.
-const VISITOR_MOVES = 5;
+const VISITOR_MOVES = 3;
 
 // Still as it was read (?1 to ?4), and nothing else is changing it. Takes the lesson as l.
 const UNCHANGED = `l.id=?1 AND l.starts_at=?2 AND l.package_id IS ?3 AND l.starts_at>?4
@@ -204,7 +204,7 @@ export async function moveLesson(
              AND iif(?7 IS NULL,l.package_id IS NULL OR ${rights.uncovered},
                EXISTS (SELECT 1 FROM packages WHERE id=?7 AND expires_at>?5)
                  AND (l.package_id IS NOT NULL
-                   OR NOT EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id)))`,
+                   OR NOT EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL)))`,
         ).bind(...asRead(env, lesson), to.from, to.to, packageId),
         ...(packages === null || packageId === null
           ? []

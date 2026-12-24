@@ -36,7 +36,7 @@ export const raisePaidCancellation = (
   env.DB.prepare(
     `INSERT INTO attention (id,kind,lesson_id,details,seen_at)
      SELECT ?1,'paid-cancellation',?2,?3,?4
-     WHERE EXISTS (SELECT 1 FROM settlements WHERE lesson_id=?2 AND kind='payment')
+     WHERE EXISTS (SELECT 1 FROM settlements WHERE lesson_id=?2 AND kind='payment' AND voided_at IS NULL)
      ON CONFLICT DO NOTHING`,
   ).bind(
     crypto.randomUUID(),

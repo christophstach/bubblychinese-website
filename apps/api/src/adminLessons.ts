@@ -56,7 +56,7 @@ const SELECT = `SELECT ${LESSON_FIELDS},l.contact_id AS contactId,l.goals,
 
 // The same as isOutstanding in lessons.ts, without lessons that Google hasn't confirmed yet.
 const OUTSTANDING = `l.package_id IS NULL
-  AND NOT EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id)
+  AND NOT EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL)
   AND (l.outcome='late' OR (l.state='booked' AND NOT EXISTS (SELECT 1 FROM calendar_jobs
     WHERE lesson_id=l.id AND kind='cancel' AND state IN ('queued','unclear'))))`;
 

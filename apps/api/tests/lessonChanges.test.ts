@@ -340,9 +340,9 @@ test("an outstanding lesson that was settled costs nothing more when it moves", 
   const settle = () =>
     c.f.db
       .prepare(
-        "INSERT INTO settlements (lesson_id,kind,reason,created_at) VALUES (?,'waiver','',0)",
+        "INSERT INTO settlements (id,lesson_id,kind,reason,created_at) VALUES (?,?,'waiver','',0)",
       )
-      .bind(id)
+      .bind(crypto.randomUUID(), id)
       .run();
   c.beforeCommit(settle);
   expect((await c.move(id, c.at(4, "10:00"))).status).toBe(409);

@@ -481,6 +481,18 @@ test.each([
   expect(await openJobs(c)).toEqual([]);
 });
 
+test("changing the rest half a second after a lesson begins keeps its event in Google", async () => {
+  const c = await weekly();
+  const [chosen, second] = [nth(c.ids, 0), nth(c.ids, 1)];
+  await c.moveFor(chosen, nth(c.dates, 1) + 2 * DAY);
+  await c.until(nth(c.dates, 1) + 500);
+  const starts = c.weeks(17, "14:00", 3);
+  expect((await c.rest(chosen, c.rule(17, "14:00", 3), starts)).status).toBe(200);
+  expect(c.google.read(c.old)?.recurrence?.[0]).toContain("UNTIL=" + compactTime(nth(c.dates, 1)));
+  expect(c.inGoogle()).toEqual([c.dates[1], ...starts]);
+  expect(await c.rows(`SELECT id FROM lessons WHERE id='${second}'`)).toEqual([{ id: second }]);
+});
+
 test("a past lesson keeps its event although its date in the rule lies ahead", async () => {
   const c = await weekly(6);
   // The third was taught a day after the first. Four are left, and two of them are dropped.

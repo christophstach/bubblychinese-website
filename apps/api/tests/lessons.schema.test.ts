@@ -130,7 +130,7 @@ test("a slot lasts less than a day, and the longest one still keeps the gap", as
 
 test("one change to the rest of a series runs at a time", async () => {
   const db = await database();
-  const job = (id: string, kind = "rest", seriesId = "series") =>
+  const job = (id: string, kind = "rest", seriesId: string | null = "series") =>
     db
       .prepare(
         `INSERT INTO calendar_jobs (id,kind,series_id,payload,next_attempt,deadline,created_at)
@@ -138,8 +138,9 @@ test("one change to the rest of a series runs at a time", async () => {
       )
       .bind(id, kind, seriesId)
       .run();
+  await expect(job("missing-series", "rest", null)).rejects.toThrow(/job_rest_series/u);
   await job("first");
-  await job("create", "create");
+  await job("create", "create", null);
   await job("elsewhere", "rest", "other");
   await expect(job("second")).rejects.toThrow(/UNIQUE constraint failed/u);
   await db.prepare("UPDATE calendar_jobs SET state='unclear' WHERE id='first'").run();
@@ -148,11 +149,11 @@ test("one change to the rest of a series runs at a time", async () => {
   await job("second");
 });
 
-test("a settlement is complete and one per lesson", async () => {
+test("a settlement is complete, and only one is active per lesson", async () => {
   const db = await database();
   await db.batch([lesson(db, "a"), lesson(db, "b")]);
   const settle = (lessonId: string, change: Record<string, unknown>) => {
-    const row = { lesson_id: lessonId, created_at: 0, ...change };
+    const row = { id: crypto.randomUUID(), lesson_id: lessonId, created_at: 0, ...change };
     const columns = Object.keys(row);
     return db
       .prepare(
@@ -173,7 +174,20 @@ test("a settlement is complete and one per lesson", async () => {
     await expect(settle("a", { ...paid, [missing]: null })).rejects.toThrow(/settlement_payment/u);
   }
   await expect(settle("a", { kind: "waiver" })).rejects.toThrow(/settlement_waiver/u);
-  await settle("a", paid);
+  await expect(settle("a", { ...paid, voided_at: 1 })).rejects.toThrow(/settlement_void/u);
+  await expect(settle("a", { ...paid, void_reason: "Entered twice" })).rejects.toThrow(
+    /settlement_void/u,
+  );
+  await settle("a", { ...paid, id: "first-settlement" });
+  await expect(settle("a", { kind: "package" })).rejects.toThrow(/UNIQUE constraint failed/u);
+  await expect(
+    db.prepare("UPDATE settlements SET voided_at=1 WHERE id='first-settlement'").run(),
+  ).rejects.toThrow(/settlement_void/u);
+  await db
+    .prepare("UPDATE settlements SET voided_at=1,void_reason='Wrong lesson' WHERE id=?")
+    .bind("first-settlement")
+    .run();
+  await settle("a", { kind: "waiver", reason: "Resettled" });
   await expect(settle("a", { kind: "package" })).rejects.toThrow(/UNIQUE constraint failed/u);
   await settle("b", { kind: "waiver", reason: "Teacher was late" });
 });
@@ -241,13 +255,19 @@ async function packaged() {
   return { db, entry };
 }
 
-test("lesson entries name their lesson and use it only once", async () => {
+test("lesson entries name their lesson, use fixed deltas, and consume once", async () => {
   const { entry } = await packaged();
   await entry("grant", 5, null);
   await entry("correct", -1, null);
-  for (const kind of ["reserve", "release", "consume"]) {
+  for (const [kind, delta] of [
+    ["reserve", -1],
+    ["release", 1],
+    ["consume", 0],
+  ] as const) {
     // oxlint-disable-next-line no-await-in-loop -- entries share one database
-    await expect(entry(kind, 0, null)).rejects.toThrow(/entry_lesson/u);
+    await expect(entry(kind, delta, null)).rejects.toThrow(/entry_lesson/u);
+    // oxlint-disable-next-line no-await-in-loop -- entries share one database
+    await expect(entry(kind, delta + 1, "a")).rejects.toThrow(/entry_lessons/u);
   }
   await expect(entry("reserve", -1, "nobody")).rejects.toThrow(/FOREIGN KEY/u);
   // A move to another package releases and reserves again.

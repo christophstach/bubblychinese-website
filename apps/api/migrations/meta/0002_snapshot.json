@@ -1535,6 +1535,10 @@
         "job_state": {
           "name": "job_state",
           "value": "\"calendar_jobs\".\"state\" in ('queued','done','failed','unclear')"
+        },
+        "job_rest_series": {
+          "name": "job_rest_series",
+          "value": "\"calendar_jobs\".\"kind\"<>'rest' or \"calendar_jobs\".\"series_id\" is not null"
         }
       }
     },
@@ -1812,10 +1816,17 @@
     "settlements": {
       "name": "settlements",
       "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
         "lesson_id": {
           "name": "lesson_id",
           "type": "text",
-          "primaryKey": true,
+          "primaryKey": false,
           "notNull": true,
           "autoincrement": false
         },
@@ -1861,6 +1872,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "voided_at": {
+          "name": "voided_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "void_reason": {
+          "name": "void_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -1869,7 +1894,14 @@
           "autoincrement": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "active_settlement": {
+          "name": "active_settlement",
+          "columns": ["lesson_id"],
+          "isUnique": true,
+          "where": "\"settlements\".\"voided_at\" is null"
+        }
+      },
       "foreignKeys": {
         "settlements_lesson_id_lessons_id_fk": {
           "name": "settlements_lesson_id_lessons_id_fk",
@@ -1903,6 +1935,10 @@
         "settlement_waiver": {
           "name": "settlement_waiver",
           "value": "\"settlements\".\"kind\"<>'waiver' or \"settlements\".\"reason\" is not null"
+        },
+        "settlement_void": {
+          "name": "settlement_void",
+          "value": "(\"settlements\".\"voided_at\" is null)=(\"settlements\".\"void_reason\" is null)"
         }
       }
     },

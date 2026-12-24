@@ -39,7 +39,8 @@ CREATE TABLE `calendar_jobs` (
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`lesson_id`) REFERENCES `lessons`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "job_kind" CHECK("calendar_jobs"."kind" in ('create','move','cancel','rest','zoom')),
-	CONSTRAINT "job_state" CHECK("calendar_jobs"."state" in ('queued','done','failed','unclear'))
+	CONSTRAINT "job_state" CHECK("calendar_jobs"."state" in ('queued','done','failed','unclear')),
+	CONSTRAINT "job_rest_series" CHECK("calendar_jobs"."kind"<>'rest' or "calendar_jobs"."series_id" is not null)
 );
 --> statement-breakpoint
 CREATE INDEX `due_job` ON `calendar_jobs` (`state`,`next_attempt`);--> statement-breakpoint
@@ -92,22 +93,27 @@ CREATE INDEX `lesson_series` ON `lessons` (`series_id`);--> statement-breakpoint
 CREATE INDEX `lesson_package` ON `lessons` (`package_id`);--> statement-breakpoint
 CREATE INDEX `lesson_event` ON `lessons` (`event_id`);--> statement-breakpoint
 CREATE TABLE `settlements` (
-	`lesson_id` text PRIMARY KEY NOT NULL,
+	`id` text PRIMARY KEY NOT NULL,
+	`lesson_id` text NOT NULL,
 	`kind` text NOT NULL,
 	`amount_cents` integer,
 	`currency` text,
 	`method` text,
 	`received_on` text,
 	`reason` text,
+	`voided_at` integer,
+	`void_reason` text,
 	`created_at` integer NOT NULL,
 	FOREIGN KEY (`lesson_id`) REFERENCES `lessons`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "settlement_kind" CHECK("settlements"."kind" in ('payment','package','waiver')),
 	CONSTRAINT "settlement_method" CHECK("settlements"."method" in ('wise','paypal','bank')),
 	CONSTRAINT "settlement_amount" CHECK("settlements"."amount_cents">0),
 	CONSTRAINT "settlement_payment" CHECK("settlements"."kind"<>'payment' or ("settlements"."amount_cents" is not null and "settlements"."currency" is not null and "settlements"."method" is not null and "settlements"."received_on" is not null)),
-	CONSTRAINT "settlement_waiver" CHECK("settlements"."kind"<>'waiver' or "settlements"."reason" is not null)
+	CONSTRAINT "settlement_waiver" CHECK("settlements"."kind"<>'waiver' or "settlements"."reason" is not null),
+	CONSTRAINT "settlement_void" CHECK(("settlements"."voided_at" is null)=("settlements"."void_reason" is null))
 );
 --> statement-breakpoint
+CREATE UNIQUE INDEX `active_settlement` ON `settlements` (`lesson_id`) WHERE "settlements"."voided_at" is null;--> statement-breakpoint
 CREATE TABLE `slots` (
 	`lesson_id` text NOT NULL,
 	`series_id` text,
@@ -120,7 +126,7 @@ CREATE TABLE `slots` (
 );
 --> statement-breakpoint
 CREATE INDEX `slot_time` ON `slots` (`starts_at`);--> statement-breakpoint
-ALTER TABLE `credit_entries` ADD `lesson_id` text REFERENCES lessons(id) CONSTRAINT "entry_lesson" CHECK("kind" not in ('reserve','release','consume') or "lesson_id" is not null);--> statement-breakpoint
+ALTER TABLE `credit_entries` ADD `lesson_id` text REFERENCES lessons(id) CONSTRAINT "entry_lesson" CHECK("kind" not in ('reserve','release','consume') or "lesson_id" is not null) CONSTRAINT "entry_lessons" CHECK(("kind"<>'reserve' or "lessons"=-1) and ("kind"<>'release' or "lessons"=1) and ("kind"<>'consume' or "lessons"=0));--> statement-breakpoint
 CREATE INDEX `credit_lesson` ON `credit_entries` (`lesson_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `single_consume` ON `credit_entries` (`lesson_id`) WHERE "credit_entries"."kind"='consume';--> statement-breakpoint
 CREATE TRIGGER slots_apart BEFORE INSERT ON slots

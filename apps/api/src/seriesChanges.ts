@@ -63,9 +63,13 @@ async function readRest(env: ApiEnv, id: string): Promise<Rest> {
   const first = await lessonRow(env, id);
   const { seriesId, studentId, startsAt, occurrenceAt } = first;
   if (seriesId === null || studentId === null) throw new Failure("Validation");
-  // Google drops every date from there on, so it is never in the past. A lesson that was moved from
-  // the past counts through its new time.
-  const from = Math.max(env.now(), Math.min(startsAt, occurrenceAt ?? startsAt));
+  // Google drops every date from there on, so it is never in the past. Round up to the next whole
+  // second so UNTIL (which truncates milliseconds) never cuts off a lesson that just began. A
+  // lesson that was moved from the past counts through its new time.
+  const from = Math.max(
+    Math.ceil(env.now() / 1000) * 1000,
+    Math.min(startsAt, occurrenceAt ?? startsAt),
+  );
   const [{ results: lessons }, open, student] = await Promise.all([
     env.DB.prepare(`${SELECT} WHERE ${AFFECTED} ORDER BY l.starts_at`)
       .bind(seriesId, env.now(), from)
@@ -250,7 +254,7 @@ const holdMoved = (
            NOT EXISTS (SELECT 1 FROM packages
              WHERE id=m.value->>'packageId' AND expires_at>m.value->>'startsAt')
            OR (l.package_id IS NULL
-             AND EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id))))
+             AND EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL))))
        AND NOT EXISTS (SELECT 1 FROM slots s JOIN json_each(?5) m
          ON s.starts_at<m.value->>'endsAt'+?7 AND s.ends_at+?7>m.value->>'startsAt'
          WHERE s.series_id=?1 AND s.lesson_id NOT IN (SELECT value->>'id' FROM json_each(?6)))`,

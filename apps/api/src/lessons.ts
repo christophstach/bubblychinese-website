@@ -48,7 +48,7 @@ export interface LessonRow {
 export const LESSON_FIELDS = `l.id,l.kind,l.starts_at AS startsAt,l.ends_at AS endsAt,l.timezone,l.state,
   l.outcome,l.series_id AS seriesId,l.student_id AS studentId,l.package_id AS packageId,
   l.cutoff_hours AS cutoffHours,l.occurrence_at AS occurrenceAt,
-  (SELECT kind FROM settlements WHERE lesson_id=l.id) AS settlement,
+  (SELECT kind FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL) AS settlement,
   coalesce((SELECT kind FROM calendar_jobs WHERE lesson_id=l.id AND kind IN ('move','cancel')
      AND state IN ('queued','unclear')),
    (SELECT 'move' FROM calendar_jobs j JOIN slots s ON s.lesson_id=l.id AND s.change_id=j.id

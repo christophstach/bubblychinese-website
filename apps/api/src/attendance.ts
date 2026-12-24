@@ -60,7 +60,7 @@ export async function markLesson(
 // Takes the lesson as l: ?1 is its ID. What was cancelled late still has to be paid.
 const OWED = `l.id=?1 AND l.package_id IS NULL
   AND (l.state='booked' OR (l.state='cancelled' AND l.outcome='late'))
-  AND NOT EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id) AND ${NOTHING_OPEN}`;
+  AND NOT EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL) AND ${NOTHING_OPEN}`;
 
 async function takeFromPackage(
   env: ApiEnv,
@@ -101,10 +101,11 @@ const recorded = (
   const paid = settlement.kind === "payment" ? settlement : null;
   return env.DB.prepare(
     `INSERT INTO settlements
-       (lesson_id,kind,amount_cents,currency,method,received_on,reason,created_at)
-     SELECT l.id,?2,?3,?4,?5,?6,?7,?8 FROM lessons l WHERE ${OWED} AND l.kind<>'call'`,
+       (id,lesson_id,kind,amount_cents,currency,method,received_on,reason,created_at)
+     SELECT ?2,l.id,?3,?4,?5,?6,?7,?8,?9 FROM lessons l WHERE ${OWED} AND l.kind<>'call'`,
   ).bind(
     id,
+    crypto.randomUUID(),
     settlement.kind,
     paid?.amountCents ?? null,
     paid?.currency ?? null,

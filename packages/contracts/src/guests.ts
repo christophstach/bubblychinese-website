@@ -78,8 +78,8 @@ export const GuestBookingSchema = Schema.Struct({
 });
 export type GuestBooking = typeof GuestBookingSchema.Type;
 
-// Always in the body, because addresses of requests end up in logs. Any length is only wrong.
-const token = Schema.String;
+// Always in the body, because addresses of requests end up in logs.
+const token = Schema.String.check(Schema.isMaxLength(200));
 const change = { headers: IdempotencyHeaders, success: GuestBookingSchema, error: ApiErrors };
 
 export const GuestLessonGroup = HttpApiGroup.make("guestLessons").add(

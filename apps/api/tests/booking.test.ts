@@ -213,8 +213,8 @@ test("without a lesson left a member can't book, unless Ines allows it", async (
   expect(await c.balances()).toEqual({ p: 0 });
   await c.f.db
     .prepare(
-      `INSERT INTO settlements (lesson_id,kind,reason,created_at)
-       SELECT id,'waiver','Gift',0 FROM lessons WHERE package_id IS NULL`,
+      `INSERT INTO settlements (id,lesson_id,kind,reason,created_at)
+       SELECT 's-'||id,id,'waiver','Gift',0 FROM lessons WHERE package_id IS NULL`,
     )
     .run();
   expect((await c.lessons()).map(({ outstanding }) => outstanding)).toEqual([false, false]);

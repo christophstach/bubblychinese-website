@@ -49,7 +49,7 @@ production deployment. An empty box means "not checked yet". Any failed item blo
 - [ ] Confirm `0002_lessons.sql` applied on staging.
 - [ ] Open **Hours** in the admin portal, enter hours and a Zoom link, connect a test Google
       Calendar, verify the OAuth return finishes in the browser, and choose the lessons calendar.
-- [ ] As a visitor, book a free call or trial on `/book/trial`, open the private `/booking#<token>`
+- [ ] As a visitor, book a free call on `/book/call` or a trial on `/book/trial`, open the private `/booking#<token>`
       link (verify reloading changes nothing), move it to another time, and cancel it.
 - [ ] As a member, book a single lesson and a weekly series. Verify a series sends **one**
       invitation (plus separate invitations only for replacement times), move one lesson, and cancel

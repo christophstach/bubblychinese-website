@@ -106,6 +106,7 @@ export const calendarJobs = sqliteTable(
       .where(sql`${t.kind}='rest' and ${t.state} in ('queued','unclear')`),
     check("job_kind", sql`${t.kind} in ('create','move','cancel','rest','zoom')`),
     check("job_state", sql`${t.state} in ('queued','done','failed','unclear')`),
+    check("job_rest_series", sql`${t.kind}<>'rest' or ${t.seriesId} is not null`),
   ],
 );
 export const calendarConnection = sqliteTable(
@@ -135,16 +136,22 @@ export const calendarConnection = sqliteTable(
 export const settlements = sqliteTable(
   "settlements",
   {
-    lessonId: lessonId().primaryKey(),
+    id: id(),
+    lessonId: lessonId().notNull(),
     kind: text("kind", { enum: ["payment", "package", "waiver"] }).notNull(),
     amountCents: integer("amount_cents"),
     currency: text("currency"),
     method: method(),
     receivedOn: text("received_on"),
     reason: text("reason"),
+    voidedAt: integer("voided_at"),
+    voidReason: text("void_reason"),
     createdAt: createdAt(),
   },
   (t) => [
+    uniqueIndex("active_settlement")
+      .on(t.lessonId)
+      .where(sql`${t.voidedAt} is null`),
     check("settlement_kind", sql`${t.kind} in ('payment','package','waiver')`),
     check("settlement_method", sql`${t.method} in ('wise','paypal','bank')`),
     check("settlement_amount", sql`${t.amountCents}>0`),
@@ -153,6 +160,7 @@ export const settlements = sqliteTable(
       sql`${t.kind}<>'payment' or (${t.amountCents} is not null and ${t.currency} is not null and ${t.method} is not null and ${t.receivedOn} is not null)`,
     ),
     check("settlement_waiver", sql`${t.kind}<>'waiver' or ${t.reason} is not null`),
+    check("settlement_void", sql`(${t.voidedAt} is null)=(${t.voidReason} is null)`),
   ],
 );
 // Who has had a free call or a trial.

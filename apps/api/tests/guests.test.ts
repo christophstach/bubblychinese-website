@@ -441,7 +441,6 @@ test("a wrong link is not found before anything is read", async () => {
     id + "." + code.slice(0, -2) + "AA",
     other.id + "." + code,
     token + "x",
-    "x".repeat(5000),
   ];
   const { DB } = c.f.env;
   c.f.env.DB = new Proxy(DB, {
@@ -449,16 +448,17 @@ test("a wrong link is not found before anything is read", async () => {
       throw new Error("The database was asked");
     },
   });
-  const answers = await Promise.all(
-    wrong.flatMap((value) => [
-      c.show(value),
-      c.moveIt(value, c.at(5, "10:00")),
-      c.cancelIt(value, true),
-      c.guest("/booking/times", { token: value, from: c.at(3, "00:00"), to: c.at(4, "00:00") }),
-    ]),
-  );
+  const askAll = (value: string) => [
+    c.show(value),
+    c.moveIt(value, c.at(5, "10:00")),
+    c.cancelIt(value, true),
+    c.guest("/booking/times", { token: value, from: c.at(3, "00:00"), to: c.at(4, "00:00") }),
+  ];
+  const answers = await Promise.all(wrong.flatMap((value) => askAll(value)));
+  const oversized = await Promise.all(askAll("x".repeat(5000)));
   c.f.env.DB = DB;
   expect(new Set(answers.map(({ status }) => status))).toEqual(new Set([404]));
+  expect(new Set(oversized.map(({ status }) => status))).toEqual(new Set([400]));
   expect((await c.show(token)).status).toBe(200);
 });
 
@@ -628,7 +628,7 @@ test("the eleventh attempt to book in ten minutes from one source has to wait", 
   expect((await next()).status).toBe(409);
 });
 
-test("one address gets three bookings a day, however often they are cancelled", async () => {
+test("one address gets two bookings a day, however often they are cancelled", async () => {
   const c = await website();
   const round = async (startsAt: number, change: object = {}) => {
     const answer = await c.book(startsAt, change);
@@ -639,7 +639,7 @@ test("one address gets three bookings a day, however often they are cancelled", 
     c.f.advance(11 * MINUTE);
     return { status: 200 };
   };
-  const writings = [ADDRESS, "LENA@example.test", "Lena@Example.test"];
+  const writings = [ADDRESS, "LENA@example.test"];
   for (const email of writings)
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     expect(await round(c.at(3, "10:00"), { email })).toEqual({ status: 200 });
@@ -663,7 +663,7 @@ const spelled = (part: string) => ({ email: `Lena${part}@example.test` });
 test("what follows a plus in an address doesn't make another one", async () => {
   const c = await website();
   c.f.env.STAGE = "production";
-  for (const part of ["+1", "+two+2", ""]) {
+  for (const part of ["+1", "+two+2"]) {
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     const { token, id } = await c.booked(c.at(3, "10:00"), spelled(part));
     // Typed addresses stay as they are, for the invitation too.
@@ -683,18 +683,45 @@ test("what follows a plus in an address doesn't make another one", async () => {
   expect((await c.rows("SELECT email_key FROM contacts")).map((row) => row.email_key)).toEqual([
     "lena+1@example.test",
     "lena+two+2@example.test",
-    ADDRESS,
   ]);
-  // The three of this day are used up.
-  expect((await c.book(c.at(3, "10:00"), spelled("+4"))).status).toBe(409);
+  // The two of this day are used up.
+  expect((await c.book(c.at(3, "10:00"), spelled(""))).status).toBe(409);
   c.f.advance(DAY);
-  expect((await c.book(c.at(5, "10:00"), spelled("+4"))).status).toBe(200);
+  expect((await c.book(c.at(5, "10:00"), spelled(""))).status).toBe(200);
+});
+
+test("Gmail and Googlemail dot-variants share one mailbox while invitations use the typed address", async () => {
+  const c = await website();
+  c.f.env.STAGE = "production";
+  const first = await c.booked(c.at(3, "10:00"), { email: "l.e.n.a+1@googlemail.com" });
+  expect((await eventOf(c, first.id))?.attendees).toEqual([{ email: "l.e.n.a+1@googlemail.com" }]);
+  expect(await c.used()).toMatchObject([{ email_key: "lena@gmail.com", kind: "call" }]);
+  expect((await c.book(c.at(4, "10:00"), { email: "lena@gmail.com" })).status).toBe(409);
+  expect((await c.cancelIt(first.token)).status).toBe(200);
+  // Outside production, the invitation redirects rather than using the typed address.
+  c.f.env.STAGE = "staging";
+  c.f.env.MAIL_REDIRECT = "inbox@example.test";
+  const second = await c.booked(c.at(4, "10:00"), { email: "lena@gmail.com" });
+  expect((await eventOf(c, second.id))?.attendees).toEqual([{ email: "inbox@example.test" }]);
+  expect(await c.used()).toMatchObject([{ email_key: "lena@gmail.com", kind: "call" }]);
+  expect((await c.cancelIt(second.token)).status).toBe(200);
+  // Both bookings of the day for lena@gmail.com are used up, even for a trial.
+  expect(
+    (await c.book(c.at(5, "10:00"), { ...TRIAL, email: "le.na+2@googlemail.com" })).status,
+  ).toBe(409);
+  c.f.advance(DAY);
+  expect(
+    (await c.book(c.at(6, "10:00"), { ...TRIAL, email: "le.na+2@googlemail.com" })).status,
+  ).toBe(200);
 });
 
 test.each([
   ["Lena+1@Example.test", "lena@example.test"],
   ["lena+a+b@example.test", "lena@example.test"],
   ["lena@example.test", "lena@example.test"],
+  ["l.e.n.a+1@googlemail.com", "lena@gmail.com"],
+  ["L.E.N.A@Gmail.COM", "lena@gmail.com"],
+  ["l.e.n.a+1@example.test", "l.e.n.a@example.test"],
   // Nothing would be left of these.
   ["+1@example.test", "+1@example.test"],
   ["+a+1@example.test", "+a@example.test"],
@@ -766,8 +793,8 @@ test("bookings at the same time don't get past the limits of a day", async () =>
   stop();
   expect(statuses(bySource)).toEqual([200, 429]);
 
-  const twice = [await c.booked(c.at(22, "10:00")), await c.booked(c.at(23, "10:00"), TRIAL)];
-  await Promise.all(twice.map(({ token }) => c.cancelIt(token)));
+  const first = await c.booked(c.at(22, "10:00"));
+  expect((await c.cancelIt(first.token)).status).toBe(200);
   const stopAgain = together(c, 2);
   const byAddress = await Promise.all([
     c.book(c.at(22, "10:00")),
@@ -777,7 +804,36 @@ test("bookings at the same time don't get past the limits of a day", async () =>
   expect(statuses(byAddress)).toEqual([200, 409]);
 });
 
-test("a visitor moves a booking five times a day, from wherever", async () => {
+test("at most twenty-five visitor bookings happen a day across distinct sources and addresses", async () => {
+  const c = await website();
+  const next = (index: number) =>
+    c.book(c.at(3 + index, "10:00"), { email: `visitor${index}@example.test` });
+  expect(await sorted(24, next)).toEqual(Array.from({ length: 24 }, () => 200));
+  // Refused bookings don't consume the global daily cap.
+  expect((await c.book(c.at(3, "10:00"), { email: "extra@example.test" })).status).toBe(409);
+  const stop = together(c, 2);
+  const raced = await Promise.all([
+    c.book(c.at(30, "10:00"), { email: "race-a@example.test" }, { key: "global-cap-race-a" }),
+    c.book(c.at(31, "10:00"), { email: "race-b@example.test" }, { key: "global-cap-race-b" }),
+  ]);
+  stop();
+  expect(statuses(raced)).toEqual([200, 429]);
+  const winnerKey = raced[0]?.status === 200 ? "global-cap-race-a" : "global-cap-race-b";
+  const winnerDay = winnerKey === "global-cap-race-a" ? 30 : 31;
+  const winnerEmail =
+    winnerKey === "global-cap-race-a" ? "race-a@example.test" : "race-b@example.test";
+  // Replay of the 25th succeeds, while a brand-new caller is throttled even for a taken slot.
+  expect(
+    (await c.book(c.at(winnerDay, "10:00"), { email: winnerEmail }, { key: winnerKey })).status,
+  ).toBe(200);
+  expect((await c.book(c.at(3, "10:00"), { email: "late@example.test" })).status).toBe(429);
+  expect((await c.book(c.at(35, "10:00"), { email: "late@example.test" })).status).toBe(429);
+  expect(await count(c, "lessons")).toBe(25);
+  c.f.advance(DAY);
+  expect((await c.book(c.at(35, "10:00"), { email: "late@example.test" })).status).toBe(200);
+});
+
+test("a visitor moves a booking three times a day, from wherever", async () => {
   const c = await website();
   const { token, id } = await c.booked(c.at(10, "10:00"));
   const other = await c.booked(c.at(11, "10:00"), { email: "bo@example.test" });
@@ -786,14 +842,14 @@ test("a visitor moves a booking five times a day, from wherever", async () => {
     c.f.advance(11 * MINUTE);
     return c.moveIt(token, c.at(12 + index, "10:00"));
   };
-  expect(await sorted(4, next)).toEqual([200, 200, 200, 200]);
+  expect(await sorted(2, next)).toEqual([200, 200]);
   // A refused one and a repeated one don't count.
   expect((await c.moveIt(token, c.at(11, "10:00"))).status).toBe(409);
-  const fifth = () => c.moveIt(token, c.at(20, "10:00"), { key });
-  expect((await fifth()).status).toBe(200);
-  expect((await fifth()).status).toBe(200);
+  const third = () => c.moveIt(token, c.at(20, "10:00"), { key });
+  expect((await third()).status).toBe(200);
+  expect((await third()).status).toBe(200);
   expect((await next(9)).status).toBe(429);
-  expect((await fifth()).status).toBe(200);
+  expect((await third()).status).toBe(200);
   expect(await c.shown(token)).toMatchObject({ startsAt: c.at(20, "10:00") });
   // Another booking has its own, and Ines isn't bound by it.
   expect((await c.moveIt(other.token, c.at(24, "10:00"))).status).toBe(200);

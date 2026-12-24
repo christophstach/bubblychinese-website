@@ -82,7 +82,7 @@ export const creditEntries = sqliteTable(
       .references(() => packages.id),
     kind: text("kind", { enum: ["grant", "reserve", "release", "consume", "correct"] }).notNull(),
     lessons: integer("lessons").notNull(),
-    // Required for reserve, release and consume. 0002 adds that check by hand.
+    // Required for reserve, release and consume, with fixed lesson deltas. 0002 adds those checks by hand.
     lessonId: text("lesson_id").references(() => lessons.id),
     reason: text("reason").notNull(),
     actor: text("actor").notNull(),

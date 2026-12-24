@@ -38,7 +38,7 @@ const LOOKS = 100;
 const SEARCHES = 60;
 // Every booking makes Google write to an address that anyone can type. Cancelling doesn't give
 // one of these back.
-const DAILY = { address: 3, source: 10 };
+const DAILY = { address: 2, source: 10, all: 25 };
 
 /* Booking */
 
@@ -126,41 +126,45 @@ export async function bookVisit(
   // The operation keeps only the ID. The link is written again for every answer.
   const booked = await replaySafe(env.DB, operation, async () => {
     await limitSource(request, env, "guest-book");
+    const byAll = await dailyLimit(env, "guest-book:all", "all", DAILY.all);
     const bySource = await dailyLimit(env, "guest-book:source", sourceOf(request), DAILY.source);
     // Without a word of its own, because it would tell that the address has booked.
     const byAddress = await dailyLimit(env, "guest-book:target", mailboxKey(email), DAILY.address);
     const [id, eventId, jobId] = [crypto.randomUUID(), newEventId(), crypto.randomUUID()];
-    const result = await bySource.guard(async () => {
-      const academy = await openAcademy(env);
-      try {
-        await requireFree(env, academy, kind, startsAt);
-      } catch (error) {
-        throw error instanceof Failure && error.tag === "Validation"
-          ? new Failure("Conflict")
-          : error;
-      }
-      const { zoomUrl, cutoffHours } = academy.rules;
-      const endsAt = startsAt + LESSON_MINUTES[kind] * 60_000;
-      const lesson = { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor: true };
-      const event = await lessonEvent(env, eventId, lesson, zoomUrl);
-      return commitChange(env.DB, {
-        ...operation,
-        reason: "Booked on the website",
-        now: env.now(),
-        writes: [
-          bySource.write,
-          byAddress.write,
-          ...holdVisit(env, visit, { id, eventId, endsAt, cutoffHours }),
-          queueJob(env, jobId, {
-            kind: "create",
-            seriesId: null,
-            lessonIds: [id],
-            events: [event],
-          }),
-        ],
-        result: id,
-      });
-    });
+    const result = await byAll.guard(() =>
+      bySource.guard(async () => {
+        const academy = await openAcademy(env);
+        try {
+          await requireFree(env, academy, kind, startsAt);
+        } catch (error) {
+          throw error instanceof Failure && error.tag === "Validation"
+            ? new Failure("Conflict")
+            : error;
+        }
+        const { zoomUrl, cutoffHours } = academy.rules;
+        const endsAt = startsAt + LESSON_MINUTES[kind] * 60_000;
+        const lesson = { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor: true };
+        const event = await lessonEvent(env, eventId, lesson, zoomUrl);
+        return commitChange(env.DB, {
+          ...operation,
+          reason: "Booked on the website",
+          now: env.now(),
+          writes: [
+            byAll.write,
+            bySource.write,
+            byAddress.write,
+            ...holdVisit(env, visit, { id, eventId, endsAt, cutoffHours }),
+            queueJob(env, jobId, {
+              kind: "create",
+              seriesId: null,
+              lessonIds: [id],
+              events: [event],
+            }),
+          ],
+          result: id,
+        });
+      }),
+    );
     await runJob(env, jobId);
     return result;
   });

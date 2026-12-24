@@ -362,3 +362,30 @@ test("a mark and a settlement at once still use the lesson once", async () => {
   expect(await c.balances()).toEqual({ p: 3 });
   expect(await c.entries()).toEqual([RESERVED, USED, RESERVED, USED]);
 });
+
+test("a voided settlement is ignored across reads, resettling, moves, and cancellations", async () => {
+  const c = await owing();
+  expect((await c.settle(c.id, PAYMENT)).status).toBe(200);
+  await c.run(
+    "UPDATE settlements SET voided_at=?,void_reason='Wrong lesson' WHERE lesson_id=?",
+    c.f.env.now(),
+    c.id,
+  );
+  expect(await c.lessonOf(c.id)).toMatchObject({ outstanding: true, covered: null });
+  expect((await c.today()).outstanding.items).toMatchObject([{ id: c.id }]);
+  // Moving into a valid package works again now that the payment is voided.
+  expect((await c.moveFor(c.id, c.at(4, "10:00"))).status).toBe(200);
+  expect(await c.lessonOf(c.id)).toMatchObject({ outstanding: false, covered: "package" });
+  expect((await c.cancelFor(c.id)).status).toBe(200);
+  expect(await c.concerns()).toEqual([]);
+
+  const second = await firstLesson(await c.bookFor(c.at(40, "10:00"), ["no-lesson"]));
+  expect((await c.settle(second.id, PAYMENT)).status).toBe(200);
+  await c.run(
+    "UPDATE settlements SET voided_at=?,void_reason='Reversed' WHERE lesson_id=?",
+    c.f.env.now(),
+    second.id,
+  );
+  expect((await c.settle(second.id, WAIVER)).status).toBe(200);
+  expect(await c.lessonOf(second.id)).toMatchObject({ outstanding: false, covered: "waiver" });
+});
