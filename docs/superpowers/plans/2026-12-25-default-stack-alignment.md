@@ -8,7 +8,9 @@
 
 **Tech Stack:** Node 24, pnpm 12.29.0, TypeScript 7 with Effect TSGo, Solid 2, TanStack Solid Router 2, Vite 8, Effect v4, Drizzle v1, Better Auth, D1, Alchemy v2, Vitest 5 and Playwright.
 
-**Spec:** [Approved design](../specs/2026-12-25-default-stack-alignment-design.md). Read it alongside the current default-stack skill, references/audit.md, references/ci-cd.md and AGENTS.md.
+**Spec:** [Approved design](../specs/2026-12-25-default-stack-alignment-design.md). Read it alongside the current default-stack skill and AGENTS.md.
+
+**Order:** Tasks 1 to 5, 17, 6 to 9, 18, 10 to 16. Tasks 17 and 18 and the amended tasks 7, 12, 14 and 15 follow the skill revision of 25 December 2026, 16:22. The owner approved them that day.
 
 ## Global Constraints
 
@@ -96,6 +98,18 @@
 - [ ] Remove asserted dummy bindings in warm-up by separating construction from first use of request capabilities. Verify Worker startup with tests/worker.test.ts and tests/identity/access.spec.ts via the built journey gate. Rerun the above tests, plus `pnpm --filter @bubblychinese/site-api test`.
 - [ ] Commit “Validate Worker inputs and scope identity services to requests”.
 
+### Task 17 — Refuse oversized and excessive requests early
+
+**Files:** packages/site-api/{src/forward.ts,tests/forward.test.ts}, packages/contracts/src/constants.ts, apps/api/src/{index,runtime,limits,authRoutes}.ts, apps/api/tests/{limits,worker,auth}.test.ts, infra/src/identity.ts, infra/tests/identity.test.ts and tests/identity/academy.ts.
+
+**Interfaces:** Export `MAX_BODY_BYTES: Record<Site, number>` from constants.ts with 16 KiB for the public site and 256 KiB for the portals. Declare one Cloudflare.RateLimit binding on the API Worker and require it in decodeBindings.
+
+- [ ] First write failing tests. A body one byte over the limit is refused without calling the API, both with a Content-Length and as a stream without one. A body exactly at the limit passes. The largest valid opening hours (366 exceptions with eight ranges each) still pass. A refused binding answers Throttled and writes no rate_limits row.
+- [ ] In forward.ts refuse a declared length over the limit at once, then count while reading and cancel the stream when it exceeds the limit. Check again at the API, which must not trust its caller. Answer with the existing Validation failure and status 400, so every client shows a known message.
+- [ ] Check the binding at the API before the body is decoded, for every public write and sign-in route, keyed by scope and the network from sourceOf. Choose a limit per minute above every D1 limit that a person can reach, so existing messages and limits stay the same. Keep the exact D1 windows and daily limits behind it, since the binding counts approximately and per location. If the binding itself fails, continue with the D1 limits and report it.
+- [ ] Give tests and local development a real or typed local binding, never an optional one. Run the site-api, infra and named API suites, the last in both modes.
+- [ ] Commit “Refuse oversized and excessive requests before the database”.
+
 ## Phase 4 — Student accounts and mail
 
 ### Task 6 — Move the student and invitation lifecycle
@@ -118,6 +132,7 @@
 - [ ] Run tests/{recovery,schedule,activation,report}.test.ts. Reuse “a reset link works once, only in time, and ends all sessions” and “changing the password ends every other session”. Verify stale method changes fail and the last usable method cannot be removed.
 - [ ] Migrate reset consumption, session invalidation, linked methods and mail state with their audit and cleanup writes. Decode stored delivery inputs before use. Preserve non-production diversion, idempotent delivery identifiers, retry scheduling and sequential cleanup. Never include an address or token in failure logs.
 - [ ] Rerun focused tests in both modes. Verify a failed mail step still lets cleanup, watch and jobs run using schedule.test.ts.
+- [ ] Give each send a timeout below the lease, so a hanging provider never outlives it. A timeout has an unclear outcome: follow the existing bounded retries. Record the last failure apart from failures that will be retried. In a test with a fixed clock check the timeout, each retry delay and that the last failure is reported exactly once.
 - [ ] Commit “Keep reset and mail delivery semantics in typed services”.
 
 ## Phase 5 — Orders, payments and credits
@@ -146,6 +161,19 @@
 - [ ] Run tests/{series,seriesChanges,lessonChanges,attendance}.test.ts. Reuse “the preview lists what was moved before, what each lesson becomes, and writes nothing”. Confirm old slots remain protected until reconciliation, earlier series dates stay untouched, and failed or cancelled lessons restore credits exactly once.
 - [ ] Convert move, cancel, change-rest and attendance producers together with any remaining settlement writes. Preserve original IDs, per-date warning confirmation, partial series behavior and idempotent retry results. Rerun the four suites in both modes and `pnpm --filter @bubblychinese/admin --filter @bubblychinese/members test`.
 - [ ] Commit “Keep lesson changes and settlement atomic across series”.
+
+### Task 18 — Protect public forms with Turnstile
+
+**Files:** packages/contracts/src/{orders,guests}.ts or their current equivalents and generated answers, new apps/api/src/turnstile.ts, apps/api/src/{orders,guests,runtime}.ts, new apps/api/tests/turnstile.test.ts, apps/api/tests/{orders,guests}.test.ts, apps/web/src/{components/{OrderForm,BookingForm}.tsx,lib/env.ts,server/http.ts,routes/privacy.tsx,styles}, web tests, infra/src/{identity,alchemy.run}.ts, infra/README.md, AGENTS.md and tests/identity.
+
+**Interfaces:** Order placement and visit booking take a required Turnstile token beside their input. `verifyHuman(env, request, token, action): Promise<void>` throws Failure("Forbidden") for a refused token and Failure("TemporaryFailure") if Cloudflare cannot be reached. Declare Cloudflare.Turnstile.Widget in managed mode per remote stage. Local development and tests use Cloudflare's documented test keys.
+
+- [ ] First write failing tests. A missing or refused token creates no order, lesson, job or mail. A token for another action or hostname is refused. A provider timeout is a TemporaryFailure. A repeated request with the same idempotency key still gets its first result although its token is spent. The token is absent from the fingerprint, database, logs and URLs.
+- [ ] Verify in apps/api only, with a timeout and a decoded answer. Look up the earlier result before verifying. Keep the size and rate limits in front, so refused requests cost no provider call. Pass the site key to the website as public configuration and the secret only to the API. A real stage without them must stop the deploy.
+- [ ] Load the script only on /buy and /book, with explicit rendering and the request's nonce. Extend CSP by exactly https://challenges.cloudflare.com for script-src and frame-src, only on these pages. Finished pages and portals keep their policy. Renew the token after a failure or expiry. If the script is blocked or fails, say so in the form and offer the contact by email. Keep keyboard use, focus, the axe checks and DESIGN.md. Follow Solid 2 cleanup rules.
+- [ ] Describe Turnstile truthfully in the privacy policy, checked against Cloudflare's current documentation. List it for the owner's review, since it is a legal text.
+- [ ] Document in infra/README.md that both deployment tokens need the Turnstile Sites Write permission. Never change remote tokens. Run the named suites, the web suites and the browser journeys for order and booking.
+- [ ] Commit “Protect public orders and bookings with Turnstile”.
 
 ### Task 10 — Validate persisted jobs and Google replies
 
@@ -180,6 +208,7 @@
 - [ ] Update report.test.ts to capture structured Effect output. Replace expectations for “no such table” and URLs with `expect(entry).toMatchObject({operation:"Auth.signIn",failure:"TemporaryFailure"})` on normalized log annotations. Assert `expect(written()).not.toMatch(/no such table|\/api\/|mei@|private password|sentinel-token/u)`. Preserve 401 vs 500, Google redirect behavior, request ID matching and mail redaction. Verify injected failures reach the logger once.
 - [ ] Provide Logger.layer([Logger.consoleJson]) to HTTP and scheduled effects. Add Effect.annotateLogs with only approved fields and named Effect.fn methods for each service. Avoid raw causes in defect logging. Remove console calls and check all five scheduled dependencies plus calendar jobs remain independent. Wire explicit observability into the public site and reuse the settings in stage.ts. Keep business audit inserts separate.
 - [ ] Rerun the three suites and `pnpm --filter @bubblychinese/infra test`. Verify no secret values in worker startup, redirects or failure output.
+- [ ] Log a retried mail as a warning and its last failure as an error with its own operation name, both without the address.
 - [ ] Commit “Use structured Effect logs with safe request correlation”.
 
 ### Task 13 — Verify all three hydration paths
@@ -202,6 +231,7 @@
 - [ ] Verify both packages currently lack a shared group. Review action SHA pins, three-day minimum release age, non-major automerge, dashboard approval for majors, other groups and the checked commands against the skill CI reference. Confirm manual production requires main with no override and staging accepts previews.
 - [ ] Add the group and correct only verified gaps. Verify stage URL rejection, single-level hostnames, missing configuration errors, unchanged Worker and database names, private bindings and state selection. Check environment restrictions and token scope via authorized read-only metadata when available. Record any unknowns, never print secrets.
 - [ ] Validate Renovate configuration with its config validator, inspect the workflow diff and run `pnpm --filter @bubblychinese/infra test`. Start `pnpm dev` with local settings, verify public and portal responses in workerd and stop it. No workflow triggers.
+- [ ] Document in infra/README.md to record a D1 Time Travel restore point before a destructive production migration.
 - [ ] Commit “Keep Drizzle updates together and enforce stage safeguards”.
 
 ## Phase 8 — Enforcement and final evidence
@@ -212,6 +242,7 @@
 
 **Interfaces:** Root `pnpm lint` runs `oxlint --type-aware --deny-warnings` extending `./lint/type-safety.json`. The two files must be byte-identical to the default-stack skill. Keep the existing generated and build exclusions.
 
+- [ ] Follow the lint files as they are now. They allow raw prepare in tests, console in scripts and a described ts-expect-error. Convert fixtures, CLI output and negative type tests only where another rule still fails or it makes a test clearer. The described ts-expect-error cases in request.test.ts may stay. Where the steps below are stricter, this one applies.
 - [ ] Run the standalone stack config against non-generated sources, record each file and rule, then group residual diagnostics by workspace. Require zero unexplained directives. Review each prepare call for actual database access. Inspect raw SQL embedded in test strings separately.
 - [ ] Replace untyped fixture reads, writes and hand-written rows with Drizzle and decoded projections. Preserve negative constraints and the real D1 path. Replace localD1's double cast with a structurally typed test implementation of the pinned D1 interface. Provide explicit unsupported-method failures for unused capabilities, verify transactions roll back and closed handles stay revoked. Keep native SQLite execution confined to the driver. Limit unavoidable driver directives to one rule with a specific inline reason. Rerun tests/{database,lessons.schema,worker}.test.ts in both modes. Commit “Type database fixtures and keep workerd parity”.
 - [ ] In request.test.ts replace all seven @ts-expect-error examples with type-level non-assignability checks against Route and RouteInput. Preserve missing endpoint, method, ID, key, unexpected key, calendar ID and range end checks. Replace console spies with captured structured events or scoped test spies. When changing logging in task 12 also update apps/api/tests/guests.test.ts so it observes the same sink. Use process.stdout.write for CLI status. Remove remaining assertions through inference and decoding. Retain one reason per necessary suppression. Run `pnpm typecheck` and affected suites before enabling the rules.

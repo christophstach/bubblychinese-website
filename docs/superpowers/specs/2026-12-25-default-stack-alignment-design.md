@@ -93,3 +93,13 @@ Finish with a cross-domain pass. Name service operations with Effect.fn("Service
 Copy the skill's lint folder unchanged and extend ./lint/type-safety.json in the root Oxlint configuration. Run type-aware Oxlint with warnings denied. Apply the rules to application, infrastructure, tests and scripts. Keep only the existing generated and build exclusions. Replace unsafe assertions, TS suppression comments and ad hoc console calls. Rename unrelated prepare methods when practical. For unavoidable test infrastructure such as a native SQLite driver call, use only a narrowly scoped, single-rule directive with a specific reason after verifying it is outside application D1 access. No blanket suppressions, lint evasion or exclusions for legacy code. Replace raw test fixture queries with typed builders where they operate on application data. Keep migration execution and real workerd coverage. Preserve negative type tests using compile-time type checks without suppressing errors.
 
 The builder chooses module boundaries, compatible exact package versions, test fixtures and internal names within these constraints. Validate from a frozen install with the patched compiler. Run pnpm check, pnpm --filter @bubblychinese/api test:d1 and pnpm test:identity against the builds. Exercise local Alchemy startup using local settings only. Reaudit against the complete skill independently of the migration checklist, including per-file findings, auth coverage, suppressions, CI and Renovate. Record evidence and outstanding limitations. A failed gate or unverified requirement stays open. Do not merge, push, deploy or destroy. Roll back unshipped changes by reverting the affected branch changes, leaving databases untouched.
+
+## Amendment of 25 December 2026
+
+The default-stack skill changed after approval. The owner approved these additions the same day. They take precedence over the scope above where the two differ.
+
+- **Size limit.** Sites and API refuse oversized bodies before reading them completely.
+- **Rate-limit binding.** A Workers rate-limit binding stands in front of the exact D1 limits, so refused floods cause no database writes.
+- **Turnstile.** Orders and bookings by visitors need a verified Turnstile token. This adds a Cloudflare script and frame on /buy and /book, a CSP entry for these pages and a paragraph in the privacy policy. Sign-in and recovery stay as they are, protected by the two rate limits. Sign-up needs an invitation.
+- **Mail.** Sending has a timeout, and the last failure is logged as an error of its own.
+- **Lint.** The current lint files apply unchanged. They allow raw prepare in tests, console in scripts and a described ts-expect-error.
