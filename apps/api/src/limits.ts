@@ -1,4 +1,10 @@
-import { AuthGroup, GuestGroup, GuestLessonGroup, InvitationGroup } from "@bubblychinese/contracts";
+import {
+  AuthGroup,
+  GuestGroup,
+  GuestLessonGroup,
+  InvitationGroup,
+  NavigationGroup,
+} from "@bubblychinese/contracts";
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
 import { FindMyWay } from "effect/http";
@@ -45,7 +51,7 @@ export async function limit(
   nowMs: number,
   max = MAX_ATTEMPTS,
 ): Promise<void> {
-  const counted = await countUp(openDb(db), await keyOf(scope, key), nowMs, WINDOW_MS)
+  const counted = await countUp(openDb(db), await keyOf(scope, key), nowMs, WINDOW_MS, max)
     .returning({ count: rateLimits.count })
     .get();
   if (!counted || counted.count > max) throw new Failure("Throttled");
@@ -127,8 +133,8 @@ export async function limitSignIn(request: Request, env: ApiEnv, email: string):
   await limit(env.DB, "sign-in:target", normalizeEmail(email), env.now());
 }
 
-// Everything a stranger may ask that is counted in the database. The router decides which one a
-// request means, because it accepts other spellings of the same path too.
+// Everything a stranger may ask that is counted in the database or finishes sign-in. The router
+// decides which one a request means, because it accepts other spellings of the same path too.
 const openRoutes = FindMyWay.make<string>();
 for (const { method, path, identifier } of [
   ...Object.values(GuestGroup.endpoints),
@@ -140,6 +146,7 @@ for (const { method, path, identifier } of [
   AuthGroup.endpoints.enrollWithPassword,
   AuthGroup.endpoints.requestRecovery,
   AuthGroup.endpoints.completeRecovery,
+  NavigationGroup.endpoints.googleReturn,
 ])
   openRoutes.on(method, path, identifier);
 

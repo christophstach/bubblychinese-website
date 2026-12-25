@@ -1,6 +1,9 @@
 import type { Site } from "@bubblychinese/contracts";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { REQUEST_LIMIT } from "../../../infra/src/stage";
+import { Failure } from "../src/failure";
+import { limit } from "../src/limits";
+import { fixture } from "./fixture";
 import { sorted, website } from "./visitors";
 
 test("one IPv6 network has one limit, for signing in and invitations too", async () => {
@@ -43,6 +46,7 @@ const OPEN: [Site, string, string][] = [
   ["members", "POST", "/api/v1/invitations/exchange"],
   ["members", "POST", "/api/auth/sign-in/email"],
   ["admin", "POST", "/api/auth/sign-in/google"],
+  ["members", "GET", "/api/auth/callback/google"],
   ["members", "POST", "/api/auth/enroll/google"],
   ["members", "POST", "/api/auth/enroll/password"],
   ["members", "POST", "/api/auth/recovery/request"],
@@ -56,6 +60,7 @@ const DISGUISED: [Site, string, string][] = [
   ["public", "POST", "/api/v1/guest//orders"],
   ["public", "POST", "/api/v1/guest/%6Frders"],
   ["public", "POST", "/api/v1/guest/orders;a=b"],
+  ["members", "GET", "/api/auth/callback/google?code=test&state=test"],
 ];
 
 test.each([...OPEN, ...DISGUISED])(
@@ -134,14 +139,48 @@ test("a person meets the exact limit first, even on both sides of its window", a
   expect(new Set(next.slice(0, 100))).toEqual(new Set([200]));
   expect(next[100]).toBe(429);
   const counts = await c.rows("SELECT count FROM rate_limits WHERE key LIKE 'guest-booking:%'");
-  expect(counts).toEqual([{ count: 101 }]);
+  expect(counts).toEqual([{ count: 100 }]);
+});
+
+test("limit stops writing once reached and resets when the window expires", async () => {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  await f.db.batch([
+    f.db.prepare("CREATE TABLE writes (n INTEGER NOT NULL)"),
+    f.db.prepare(
+      "CREATE TRIGGER rate_limit_write AFTER UPDATE ON rate_limits BEGIN INSERT INTO writes (n) VALUES (1); END",
+    ),
+  ]);
+  const start = f.env.now();
+  const windowMs = 10 * 60_000;
+  const hit = () => limit(f.db, "refusal-test", "192.0.2.1", f.env.now(), 3);
+  await hit();
+  await hit();
+  await hit();
+  const readRow = () =>
+    f.db
+      .prepare("SELECT count, expires_at FROM rate_limits WHERE key LIKE 'refusal-test:%'")
+      .first();
+  const writeCount = () => f.db.prepare("SELECT count(*) AS n FROM writes").first("n");
+  expect(await readRow()).toEqual({ count: 3, expires_at: start + windowMs });
+  expect(await writeCount()).toBe(2);
+
+  f.advance(5 * 60_000);
+  await expect(hit()).rejects.toMatchObject(new Failure("Throttled"));
+  await expect(hit()).rejects.toMatchObject(new Failure("Throttled"));
+  expect(await readRow()).toEqual({ count: 3, expires_at: start + windowMs });
+  expect(await writeCount()).toBe(2);
+
+  f.advance(5 * 60_000);
+  await hit();
+  expect(await readRow()).toEqual({ count: 1, expires_at: start + 2 * windowMs });
+  expect(await writeCount()).toBe(3);
 });
 
 test("a flood stops counting in the database, other networks and routes go on", async () => {
   const c = await website();
   const order = (source: string) => c.guest("/orders", { flood: true }, { source });
-  const { limit } = REQUEST_LIMIT;
-  const answers = await sorted(limit + 1, () => order("192.0.2.1"));
+  const answers = await sorted(REQUEST_LIMIT.limit + 1, () => order("192.0.2.1"));
   expect(answers.slice(-2)).toEqual([400, 429]);
   expect((await order("192.0.2.2")).status).toBe(400);
   expect((await c.read("/terms", "192.0.2.1")).status).toBe(200);
