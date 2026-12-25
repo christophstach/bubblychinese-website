@@ -3,6 +3,7 @@ import type {
   AdminBooking,
   AdminLesson,
   Attention,
+  Expiring,
   LessonsShown,
   Me,
   PlannedDate,
@@ -32,13 +33,13 @@ import {
   type TimesQuery,
 } from "./lessons";
 import { replaySafe } from "./operations";
-import { choosePackage, openLedger, packagesOn } from "./packages";
+import { choosePackage, expiringSoon, openLedger, packagesOn } from "./packages";
 import { readRules } from "./rules";
 import { checkDates, coverNew, planDates, readDraft, type Survey } from "./series";
 import { readSettings } from "./settings";
 
 const LISTED = 100;
-// Per group on the page for today, which has six.
+// Per group on the page for today, which has seven.
 const LISTED_TODAY = 30;
 
 interface AdminRow extends LessonRow {
@@ -161,24 +162,30 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
     );
   const open = `SELECT id,kind,details,seen_at AS seenAt,lesson_id AS lessonId FROM attention
     WHERE resolved_at IS NULL ORDER BY seen_at,rowid LIMIT ${LISTED_TODAY + 1}`;
-  const [lessons, toMark, unpaidTrials, outstanding, suspended, entries, concerned, doubts] =
-    await env.DB.batch([
-      list(
-        "l.state IN ('holding','booked') AND l.starts_at>=? AND l.starts_at<?",
-        day.from,
-        day.to,
-      ),
-      list(`l.state='booked' AND l.outcome IS NULL AND l.starts_at<=? AND ${NOTHING_OPEN}`, now),
-      list("l.kind='trial' AND " + OUTSTANDING),
-      list("l.kind='lesson' AND " + OUTSTANDING),
-      list("s.status='suspended' AND l.state IN ('holding','booked') AND l.ends_at>?", now),
-      env.DB.prepare(open),
-      env.DB.prepare(`${SELECT} WHERE l.id IN (SELECT lessonId FROM (${open}))`),
-      env.DB.prepare(
-        `SELECT id AS job,kind,lesson_id AS lessonId,payload
-         FROM calendar_jobs WHERE state='unclear' ORDER BY rowid`,
-      ),
-    ]);
+  const [
+    lessons,
+    toMark,
+    unpaidTrials,
+    outstanding,
+    suspended,
+    entries,
+    concerned,
+    doubts,
+    expiring,
+  ] = await env.DB.batch([
+    list("l.state IN ('holding','booked') AND l.starts_at>=? AND l.starts_at<?", day.from, day.to),
+    list(`l.state='booked' AND l.outcome IS NULL AND l.starts_at<=? AND ${NOTHING_OPEN}`, now),
+    list("l.kind='trial' AND " + OUTSTANDING),
+    list("l.kind='lesson' AND " + OUTSTANDING),
+    list("s.status='suspended' AND l.state IN ('holding','booked') AND l.ends_at>?", now),
+    env.DB.prepare(open),
+    env.DB.prepare(`${SELECT} WHERE l.id IN (SELECT lessonId FROM (${open}))`),
+    env.DB.prepare(
+      `SELECT id AS job,kind,lesson_id AS lessonId,payload
+       FROM calendar_jobs WHERE state='unclear' ORDER BY rowid`,
+    ),
+    expiringSoon(env, timezone, LISTED_TODAY + 1),
+  ]);
   const group = (result: D1Result | undefined): LessonsShown =>
     cut(rowsOf<AdminRow>(result), LISTED_TODAY, (row) => present(env, row, shared));
   const byId = new Map(rowsOf<AdminRow>(concerned).map((row) => [row.id, row]));
@@ -216,6 +223,7 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
     unpaidTrials: group(unpaidTrials),
     outstanding: group(outstanding),
     suspended: group(suspended),
+    expiring: cut(rowsOf<Expiring>(expiring), LISTED_TODAY, (row) => row),
     attention: cut(rowsOf<AttentionRow>(entries), LISTED_TODAY, describe),
   };
 }

@@ -14,6 +14,7 @@ export {
   TextField,
 } from "@bubblychinese/ui";
 export { PackageList, usable } from "./PackageList";
+export { expiryText } from "./expiry";
 export { LessonList, LessonState } from "./LessonList";
 export { DayLeaf, LessonTime } from "./DayLeaf";
 export { FocusNotice } from "./FocusNotice";

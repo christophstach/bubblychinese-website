@@ -91,6 +91,7 @@ export const today = (change: Partial<Today> = {}): Today => ({
   unpaidTrials: none,
   outstanding: none,
   suspended: none,
+  expiring: none,
   attention: none,
   ...change,
 });

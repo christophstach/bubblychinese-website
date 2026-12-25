@@ -1,12 +1,7 @@
 import type { LessonPackage } from "@bubblychinese/contracts";
 import type { JSX } from "@solidjs/web";
 import { For, Repeat, Show } from "solid-js";
-
-const longDate = (day: string) =>
-  new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(
-    Date.parse(day + "T00:00:00Z"),
-  );
-const lessons = (count: number) => count + (count === 1 ? " lesson" : " lessons");
+import { lessons, longDate } from "./expiry";
 
 // Lessons in packages that are over can no longer be booked.
 export const usable = (packages: readonly LessonPackage[]): number =>

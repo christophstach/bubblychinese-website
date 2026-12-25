@@ -199,6 +199,15 @@ export const BookingTermsSchema = Schema.Struct({
 });
 export type BookingTerms = typeof BookingTermsSchema.Type;
 
+// What a student loses after one day, in however many packages.
+export const MyExpiringSchema = Schema.Struct({
+  lessons: Schema.Finite,
+  lastDay: Schema.String,
+  // Only Ines can still book them, because she wants to know about a lesson some time before.
+  late: Schema.Boolean,
+});
+export type MyExpiring = typeof MyExpiringSchema.Type;
+
 const lessonId = Schema.Struct({ id: Schema.String });
 export const between = {
   from: Schema.FiniteFromString.check(Schema.isInt()),
@@ -222,6 +231,11 @@ export const LessonGroup = HttpApiGroup.make("lessons").add(
   // Upcoming ones in the order of their time, then the others with the newest first.
   HttpApiEndpoint.get("myLessons", "/api/v1/member/lessons", {
     success: Schema.Array(LessonSchema),
+    error: ApiErrors,
+  }),
+  // Lessons that expire soon and aren't booked. The first to expire come first.
+  HttpApiEndpoint.get("myExpiring", "/api/v1/member/expiring", {
+    success: Schema.Array(MyExpiringSchema),
     error: ApiErrors,
   }),
   HttpApiEndpoint.get("myTerms", "/api/v1/member/terms", {
@@ -328,6 +342,15 @@ export const AttentionSchema = Schema.Struct({
 });
 export type Attention = typeof AttentionSchema.Type;
 
+// The same for Ines, about one of her students.
+export const ExpiringSchema = Schema.Struct({
+  studentId: Schema.String,
+  name: Schema.String,
+  lessons: Schema.Finite,
+  lastDay: Schema.String,
+});
+export type Expiring = typeof ExpiringSchema.Type;
+
 export const TodaySchema = Schema.Struct({
   // The one that today's lessons are about.
   timezone: Schema.String,
@@ -339,6 +362,9 @@ export const TodaySchema = Schema.Struct({
   outstanding: lessonsShown,
   // Upcoming lessons of suspended students.
   suspended: lessonsShown,
+  // Lessons nobody has booked, in packages that end soon. The first to expire come first. Without
+  // suspended students.
+  expiring: Schema.Struct({ items: Schema.Array(ExpiringSchema), more: Schema.Boolean }),
   // The oldest first.
   attention: Schema.Struct({ items: Schema.Array(AttentionSchema), more: Schema.Boolean }),
 });

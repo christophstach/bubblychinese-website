@@ -177,6 +177,7 @@ const request = createRequest(answers);
 export const portalClient = {
   me: (signal: AbortSignal) => request("GET /api/v1/me", { signal }),
   profile: (signal: AbortSignal) => request("GET /api/v1/member/profile", { signal }),
+  expiring: (signal: AbortSignal) => request("GET /api/v1/member/expiring", { signal }),
   packages: (signal: AbortSignal) => request("GET /api/v1/member/packages", { signal }),
   lessons: (signal: AbortSignal) => request("GET /api/v1/member/lessons", { signal }),
   terms: (signal: AbortSignal) => request("GET /api/v1/member/terms", { signal }),
