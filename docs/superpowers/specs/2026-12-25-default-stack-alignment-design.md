@@ -100,6 +100,7 @@ The default-stack skill changed after approval. The owner approved these additio
 
 - **Size limit.** Sites and API refuse oversized bodies before reading them completely.
 - **Rate-limit binding.** A Workers rate-limit binding stands in front of the exact D1 limits, so refused floods cause no database writes.
-- **Turnstile.** Orders and bookings by visitors need a verified Turnstile token. This adds a Cloudflare script and frame on /buy and /book, a CSP entry for these pages and a paragraph in the privacy policy. Sign-in and recovery stay as they are, protected by the two rate limits. Sign-up needs an invitation.
+- **Public forms.** Orders, visitor bookings and recovery requests carry a honeypot field and a minimum fill time, both checked in the API. This replaces Turnstile, which the owner removed from the skill later that day. No external script, CSP entry or change to the privacy policy.
+- **Origin and accounts.** The API already refuses browser writes from a foreign origin, and tests keep it that way. New accounts need the personal invitation link, so there is no open sign-up to confirm.
 - **Mail.** Sending has a timeout, and the last failure is logged as an error of its own.
 - **Lint.** The current lint files apply unchanged. They allow raw prepare in tests, console in scripts and a described ts-expect-error.

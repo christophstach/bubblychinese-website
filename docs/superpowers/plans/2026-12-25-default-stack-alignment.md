@@ -10,7 +10,7 @@
 
 **Spec:** [Approved design](../specs/2026-12-25-default-stack-alignment-design.md). Read it alongside the current default-stack skill and AGENTS.md.
 
-**Order:** Tasks 1 to 5, 17, 6 to 9, 18, 10 to 16. Tasks 17 and 18 and the amended tasks 7, 12, 14 and 15 follow the skill revision of 25 December 2026, 16:22. The owner approved them that day.
+**Order:** Tasks 1 to 5, 17, 6 to 9, 18, 10 to 16. Tasks 17 and 18 and the amended tasks 7, 12, 14 and 15 follow the skill revisions of 25 December 2026. Its last one that day replaced Turnstile with a honeypot and a minimum fill time. The owner approved them that day.
 
 ## Global Constraints
 
@@ -162,18 +162,17 @@
 - [ ] Convert move, cancel, change-rest and attendance producers together with any remaining settlement writes. Preserve original IDs, per-date warning confirmation, partial series behavior and idempotent retry results. Rerun the four suites in both modes and `pnpm --filter @bubblychinese/admin --filter @bubblychinese/members test`.
 - [ ] Commit “Keep lesson changes and settlement atomic across series”.
 
-### Task 18 — Protect public forms with Turnstile
+### Task 18 — Stop simple bots at public forms
 
-**Files:** packages/contracts/src/{orders,guests}.ts or their current equivalents and generated answers, new apps/api/src/turnstile.ts, apps/api/src/{orders,guests,runtime}.ts, new apps/api/tests/turnstile.test.ts, apps/api/tests/{orders,guests}.test.ts, apps/web/src/{components/{OrderForm,BookingForm}.tsx,lib/env.ts,server/http.ts,routes/privacy.tsx,styles}, web tests, infra/src/{identity,alchemy.run}.ts, infra/README.md, AGENTS.md and tests/identity.
+**Files:** packages/contracts/src/{constants,orders,guests,auth}.ts and generated answers, new apps/api/src/formCheck.ts, apps/api/src/{orders,guests,authRoutes}.ts, new apps/api/tests/formCheck.unit.test.ts, apps/api/tests/{orders,guests,recovery,boundary}.test.ts, a shared hidden field in packages/ui, apps/web/src/components/{OrderForm,BookingForm}.tsx, the recovery request form in packages/portal-ui, their DOM tests, AGENTS.md and tests/identity.
 
-**Interfaces:** Order placement and visit booking take a required Turnstile token beside their input. `verifyHuman(env, request, token, action): Promise<void>` throws Failure("Forbidden") for a refused token and Failure("TemporaryFailure") if Cloudflare cannot be reached. Declare Cloudflare.Turnstile.Widget in managed mode per remote stage. Local development and tests use Cloudflare's documented test keys.
+**Interfaces:** Placing an order, booking a visit and requesting a recovery take a required `form: { website: string; filledMs: number }` beside their input. Export `MIN_FILL_MS = 2000` from constants.ts. `checkForm(form): void` throws Failure("Validation") if website is not empty or filledMs is below the minimum. No external service, script, CSP entry or stored data.
 
-- [ ] First write failing tests. A missing or refused token creates no order, lesson, job or mail. A token for another action or hostname is refused. A provider timeout is a TemporaryFailure. A repeated request with the same idempotency key still gets its first result although its token is spent. The token is absent from the fingerprint, database, logs and URLs.
-- [ ] Verify in apps/api only, with a timeout and a decoded answer. Look up the earlier result before verifying. Keep the size and rate limits in front, so refused requests cost no provider call. Pass the site key to the website as public configuration and the secret only to the API. A real stage without them must stop the deploy.
-- [ ] Load the script only on /buy and /book, with explicit rendering and the request's nonce. Extend CSP by exactly https://challenges.cloudflare.com for script-src and frame-src, only on these pages. Finished pages and portals keep their policy. Renew the token after a failure or expiry. If the script is blocked or fails, say so in the form and offer the contact by email. Keep keyboard use, focus, the axe checks and DESIGN.md. Follow Solid 2 cleanup rules.
-- [ ] Describe Turnstile truthfully in the privacy policy, checked against Cloudflare's current documentation. List it for the owner's review, since it is a legal text.
-- [ ] Document in infra/README.md that both deployment tokens need the Turnstile Sites Write permission. Never change remote tokens. Run the named suites, the web suites and the browser journeys for order and booking.
-- [ ] Commit “Protect public orders and bookings with Turnstile”.
+- [ ] First write failing tests. In Node check an empty and a filled honeypot, and a fill time just below, at and above the minimum. With one API case per form prove that a refused request creates no order, lesson, job, mail or daily count. A repeated request with the same idempotency key and a different fill time gets its first result. Keep the existing case that the API itself refuses a foreign Origin, and add one for each public form if it is missing.
+- [ ] Check in apps/api after the size and rate limits, and after looking up an earlier result. Leave the form object out of the operation fingerprint, because a retry has another fill time. Recovery answers a refusal the same way whether or not the account exists.
+- [ ] Hide the field from everyone who should not fill it: off screen with CSS from the layers, aria-hidden, tabindex -1 and autocomplete off, with a name that password managers do not fill. Measure the fill time with a monotonic clock from the moment the form works in the browser. If someone is faster, wait for the rest of the minimum before sending, so a person never sees this refusal. If a request is refused anyway, show the existing validation message and the way to Ines. Keep focus order and the axe checks. Follow Solid 2 cleanup rules.
+- [ ] Run the named suites, the web and portal suites and the browser journeys for order, booking and recovery.
+- [ ] Commit “Stop simple bots at public forms”.
 
 ### Task 10 — Validate persisted jobs and Google replies
 
