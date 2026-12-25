@@ -1,6 +1,7 @@
 import solidPlugin from "@solidjs/vite-plugin";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vite";
+import { prerender } from "./prerender.ts";
 
 export default defineConfig({
   plugins: [
@@ -16,6 +17,7 @@ export default defineConfig({
       },
       ssr: true,
     }),
+    prerender(),
   ],
   environments: {
     ssr: {

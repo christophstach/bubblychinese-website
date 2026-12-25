@@ -1,4 +1,5 @@
 import { SITE_META } from "../data/content";
+import { DEFAULT_SITE_URL } from "./site-url";
 
 function nonEmpty(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -10,10 +11,7 @@ export function getAppUrl(): string {
 }
 
 export function getSiteOrigin(): string {
-  return (nonEmpty(import.meta.env.VITE_SITE_URL) ?? "https://bubblychinese.academy").replace(
-    /\/+$/u,
-    "",
-  );
+  return (nonEmpty(import.meta.env.VITE_SITE_URL) ?? DEFAULT_SITE_URL).replace(/\/+$/u, "");
 }
 
 // Where students sign in and book their lessons.

@@ -70,7 +70,12 @@ export async function forward(
     if (cookies) headers.set("cookie", cookies);
   }
   try {
-    const response = await api.fetch(new Request(request, { headers, redirect: "manual" }));
+    // Read completely first. The API may answer without reading it, and Cloudflare reports an error
+    // if the rest is only read after the answer.
+    const body = request.body === null ? null : await request.arrayBuffer();
+    const response = await api.fetch(
+      new Request(request.url, { method: request.method, headers, body, redirect: "manual" }),
+    );
     const location = response.headers.get("location");
     if (location !== null && !allowedLocation(location, request, origin))
       return privateResponse(new Response(null, { status: 403 }));

@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { localPort, platform } from "./identity";
+import { WORKER_FIRST } from "./worker-first";
 
 export const INFRA_APP_NAME = "bubblychinese-website";
 
@@ -107,7 +108,7 @@ export const stack = Alchemy.Stack(
         lockfile: true,
       },
       assets: {
-        runWorkerFirst: ["/api/*", "/robots.txt", "/sitemap.xml"],
+        runWorkerFirst: WORKER_FIRST.public,
       },
       compatibility: {
         flags: ["nodejs_compat"],
@@ -115,6 +116,7 @@ export const stack = Alchemy.Stack(
       ...(stageDomain ? { domain: stageDomain } : {}),
       env: {
         STAGE: stage,
+        VITE_STAGE: stage,
         SITE_URL: academy.origins.public,
         VITE_SITE_URL: academy.origins.public,
         VITE_APP_URL: appUrl,
