@@ -1,37 +1,41 @@
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import type { ApiEnv } from "./index";
-import { seal } from "./secrets";
+import { eq, sql } from "drizzle-orm";
+import type { Write } from "./batch";
+import type { Db } from "./db";
+import { outbox } from "./schema/academy";
 
 interface InvitationMail {
+  id: string;
   invitationId: string;
   version: number;
-  token: string;
+  ciphertext: string;
+  now: number;
   expiresAt: number;
 }
 
-export async function queueInvitation(
-  env: ApiEnv,
-  mail: InvitationMail,
-): Promise<D1PreparedStatement> {
-  const id = crypto.randomUUID();
-  return env.DB.prepare(
-    `INSERT INTO outbox (id,delivery_key,invitation_id,purpose,version,ciphertext,next_attempt,created_at,expires_at)
-     VALUES (?1,?2,?3,'invitation',?4,?5,?6,?6,?7)`,
-  ).bind(
-    id,
-    "invitation:" + mail.invitationId,
-    mail.invitationId,
-    mail.version,
-    await seal(env.MAIL_SECRET, id, mail.token),
-    env.now(),
-    mail.expiresAt,
-  );
-}
+// Synchronous so the builder joins a batch instead of executing on await.
+export const queueInvitation = (db: Db, mail: InvitationMail): Write =>
+  db.insert(outbox).values({
+    id: mail.id,
+    deliveryKey: "invitation:" + mail.invitationId,
+    invitationId: mail.invitationId,
+    purpose: "invitation",
+    version: mail.version,
+    ciphertext: mail.ciphertext,
+    nextAttempt: mail.now,
+    createdAt: mail.now,
+    expiresAt: mail.expiresAt,
+  });
 
 // Stops unsent mail and forgets its secret.
-export const cancelInvitationMail = (env: ApiEnv, invitationId: string): D1PreparedStatement =>
-  env.DB.prepare(
-    `UPDATE outbox SET ciphertext=NULL,lease_id=NULL,lease_until=NULL,
-       state=CASE state WHEN 'queued' THEN 'cancelled' ELSE state END
-     WHERE invitation_id=?`,
-  ).bind(invitationId);
+export const cancelInvitationMail = (db: Db, invitationId: string): Write =>
+  db
+    .update(outbox)
+    .set({
+      ciphertext: null,
+      leaseId: null,
+      leaseUntil: null,
+      state: sql<
+        "queued" | "sent" | "failed" | "cancelled"
+      >`CASE ${outbox.state} WHEN 'queued' THEN 'cancelled' ELSE ${outbox.state} END`,
+    })
+    .where(eq(outbox.invitationId, invitationId));

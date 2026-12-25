@@ -3,15 +3,7 @@ import { AcademyApi } from "@bubblychinese/contracts";
 import { Context, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import {
-  changeStudent,
-  createStudent,
-  listStudents,
-  memberId,
-  memberProfile,
-  readStudent,
-  requireAdmin,
-} from "./directory";
+import { Directory, memberId, requireAdmin } from "./directory";
 import {
   adminLesson,
   adminTimes,
@@ -21,7 +13,7 @@ import {
   today,
 } from "./adminLessons";
 import { markLesson, settleLesson, undoSettlement } from "./attendance";
-import { exchange } from "./attempts";
+import { Attempts } from "./attempts";
 import {
   enroll,
   enrollWithGoogle,
@@ -50,7 +42,7 @@ import {
   visitTerms,
   visitTimes,
 } from "./guests";
-import { invitationHistory, issue, revoke } from "./invitations";
+import { Invitations } from "./invitations";
 import { cancelLesson, moveLesson } from "./lessonChanges";
 import { bookLessons, myLessons, myTerms, myTimes, planLessons } from "./lessons";
 import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
@@ -63,7 +55,7 @@ import {
   studentPackages,
 } from "./packages";
 import { createResetLink } from "./recovery";
-import { deleteStudent } from "./removal";
+import { Removal } from "./removal";
 import { report } from "./report";
 import { resolveAttention } from "./resolutions";
 import { readRules, saveRules } from "./rules";
@@ -86,10 +78,20 @@ const build = <A>(layer: Layer.Layer<A>): Context.Context<A> =>
   Effect.runSync(Effect.scoped(Layer.build(layer)));
 
 // Built once per environment. They hold its settings only, so requests can share them.
-type Services = Identity;
+type Services = Identity | Directory | Removal | Invitations | Attempts;
 const built = new WeakMap<ApiEnv, Context.Context<Services>>();
 function servicesOf(env: ApiEnv): Context.Context<Services> {
-  const services = built.get(env) ?? build(Identity.layer(env));
+  const services =
+    built.get(env) ??
+    build(
+      Layer.mergeAll(
+        Identity.layer(env),
+        Directory.layer(env),
+        Removal.layer(env),
+        Invitations.layer(env),
+        Attempts.layer(env),
+      ),
+    );
   built.set(env, services);
   return services;
 }
@@ -134,6 +136,9 @@ const sessionOf = (caller: CallerInfo): Effect.Effect<Current, Failure, Identity
     const identity = yield* Identity;
     return yield* identity.current(caller.request, portal);
   });
+
+const asSignedIn = <A>(operation: (me: Me) => Effect.Effect<A, Failure, Services>) =>
+  answered((caller) => Effect.flatMap(sessionOf(caller), ({ me }) => operation(me)));
 
 const signedIn = <A>(operation: (env: ApiEnv, me: Me) => Promise<A>) =>
   answered((caller) =>
@@ -185,40 +190,67 @@ const auth = HttpApiBuilder.group(AcademyApi, "auth", (handlers) =>
 
 const directory = HttpApiBuilder.group(AcademyApi, "directory", (handlers) =>
   handlers
-    .handle("profile", () => signedIn((env, me) => memberProfile(env.DB, me)))
+    .handle("profile", () =>
+      asSignedIn((me) => Effect.flatMap(Directory, (service) => service.profile(me))),
+    )
     .handle("students", ({ query }) =>
-      signedIn((env, me) => listStudents(env.DB, me, query.cursor ?? null)),
+      asSignedIn((me) =>
+        Effect.flatMap(Directory, (service) => service.list(me, query.cursor ?? null)),
+      ),
     )
     .handle("createStudent", ({ payload, headers }) =>
-      signedIn((env, me) => createStudent(env, me, payload, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(Directory, (service) =>
+          service.create(me, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
-    .handle("student", ({ params }) => signedIn((env, me) => readStudent(env.DB, me, params.id)))
+    .handle("student", ({ params }) =>
+      asSignedIn((me) => Effect.flatMap(Directory, (service) => service.read(me, params.id))),
+    )
     .handle("changeStudent", ({ params, payload, headers }) =>
-      signedIn((env, me) => changeStudent(env, me, params.id, payload, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(Directory, (service) =>
+          service.change(me, params.id, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("deleteStudent", ({ params, headers }) =>
-      signedIn((env, me) => deleteStudent(env, me, params.id, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(Removal, (service) =>
+          service.remove(me, params.id, headers["idempotency-key"]),
+        ),
+      ),
     ),
 );
 
 const invitations = HttpApiBuilder.group(AcademyApi, "invitations", (handlers) =>
   handlers
     .handle("invitationHistory", ({ params }) =>
-      signedIn((env, me) => invitationHistory(env, me, params.id)),
+      asSignedIn((me) => Effect.flatMap(Invitations, (service) => service.history(me, params.id))),
     )
     .handle("invite", ({ params, payload, headers }) =>
-      signedIn((env, me) => issue(env, me, params.id, payload, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(Invitations, (service) =>
+          service.issue(me, params.id, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("resetLink", ({ params }) => signedIn((env, me) => createResetLink(env, me, params.id)))
     .handle("revokeInvitation", ({ params, payload, headers }) =>
-      signedIn((env, me) => revoke(env, me, params.id, payload.reason, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(Invitations, (service) =>
+          service.revoke(me, params.id, payload.reason, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("exchange", ({ payload }) =>
       answered((caller) =>
         Effect.gen(function* () {
-          const { request, env, cookies } = caller;
+          const { request, cookies } = caller;
           const portal = yield* portalOf(caller);
-          const result = yield* fromPromise(() => exchange(env, request, portal, payload.token));
+          const attempts = yield* Attempts;
+          const result = yield* attempts.exchange(request, portal, payload.token);
           cookies.push(result.cookie);
           return result.exchange;
         }),

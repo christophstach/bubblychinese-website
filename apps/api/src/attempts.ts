@@ -1,7 +1,12 @@
 import type { Exchange, Portal } from "@bubblychinese/contracts";
+import { and, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { Context, type Effect, Layer } from "effect";
+import { openDb } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { digest, limitSource } from "./limits";
+import { fromPromise } from "./runtime";
+import { attempts, invitations, students } from "./schema/academy";
 import { randomToken } from "./secrets";
 
 const ATTEMPT_MS = 10 * 60_000;
@@ -17,8 +22,15 @@ export interface Attempt {
 const cookieName = (portal: Portal) => "__Host-" + portal + ".attempt";
 
 // Student invitations open the members portal. The admin invitation has no student.
-const USABLE = `i.revoked_at IS NULL AND i.accepted_at IS NULL AND i.expires_at>?2
-  AND ((?3='members' AND s.status IN ('pending','active')) OR (?3='admin' AND i.student_id IS NULL))`;
+const usable = (portal: Portal, now: number) =>
+  and(
+    isNull(invitations.revokedAt),
+    isNull(invitations.acceptedAt),
+    gt(invitations.expiresAt, now),
+    portal === "members"
+      ? inArray(students.status, ["pending", "active"])
+      : isNull(invitations.studentId),
+  );
 
 export async function exchange(
   env: ApiEnv,
@@ -29,31 +41,40 @@ export async function exchange(
   const now = env.now();
   await limitSource(request, env, "exchange");
   const secret = randomToken();
+  const [tokenDigest, browserDigest] = await Promise.all([digest(token), digest(secret)]);
+  const db = openDb(env.DB);
   // One statement, so a link replaced at the same moment cannot produce an attempt.
-  const created = await env.DB.prepare(
-    `INSERT INTO attempts (id,invitation_id,version,portal,browser_digest,created_at,expires_at)
-     SELECT ?4,i.id,i.version,?3,?5,?2,min(i.expires_at,?6)
-     FROM invitations i LEFT JOIN students s ON s.id=i.student_id
-     WHERE i.digest=?1 AND ${USABLE}
-     RETURNING invitation_id,expires_at`,
-  )
-    .bind(
-      await digest(token),
-      now,
-      portal,
-      crypto.randomUUID(),
-      await digest(secret),
-      now + ATTEMPT_MS,
+  const created = await db
+    .insert(attempts)
+    .select((qb) =>
+      qb
+        .select({
+          id: sql<string>`${crypto.randomUUID()}`.as("id"),
+          invitationId: invitations.id,
+          version: invitations.version,
+          portal: sql<"members" | "admin">`${portal}`.as("portal"),
+          browserDigest: sql<string>`${browserDigest}`.as("browser_digest"),
+          createdAt: sql<number>`${now}`.as("created_at"),
+          expiresAt: sql<number>`min(${invitations.expiresAt},${now + ATTEMPT_MS})`.as(
+            "expires_at",
+          ),
+        })
+        .from(invitations)
+        .leftJoin(students, eq(students.id, invitations.studentId))
+        .where(and(eq(invitations.digest, tokenDigest), usable(portal, now))),
     )
-    .first<{ invitation_id: string; expires_at: number }>();
+    .returning({ invitationId: attempts.invitationId, expiresAt: attempts.expiresAt })
+    .get();
   if (!created) throw new Failure("NotFound");
-  const email = await env.DB.prepare("SELECT email FROM invitations WHERE id=?")
-    .bind(created.invitation_id)
-    .first<string>("email");
-  if (email === null) throw new Failure("NotFound");
-  const maxAge = Math.floor((created.expires_at - now) / 1000);
+  const found = await db
+    .select({ email: invitations.email })
+    .from(invitations)
+    .where(eq(invitations.id, created.invitationId))
+    .get();
+  if (!found) throw new Failure("NotFound");
+  const maxAge = Math.floor((created.expiresAt - now) / 1000);
   return {
-    exchange: { email, expiresAt: created.expires_at },
+    exchange: { email: found.email, expiresAt: created.expiresAt },
     cookie: `${cookieName(portal)}=${secret}; Path=/; Max-Age=${maxAge}; Secure; HttpOnly; SameSite=Lax`,
   };
 }
@@ -71,21 +92,56 @@ export async function requireAttempt(
     .find((part) => part.startsWith(prefix))
     ?.slice(prefix.length);
   if (!secret) throw new Failure("NotFound");
-  const row = await env.DB.prepare(
-    `SELECT a.id,a.invitation_id AS invitationId,a.version,i.email,a.oauth_digest AS oauthDigest
-     FROM attempts a JOIN invitations i ON i.id=a.invitation_id AND i.version=a.version
-     LEFT JOIN students s ON s.id=i.student_id
-     WHERE a.browser_digest=?1 AND a.portal=?3 AND a.consumed_at IS NULL AND a.expires_at>?2 AND ${USABLE}`,
-  )
-    .bind(await digest(secret), env.now(), portal)
-    .first<Attempt>();
+  const now = env.now();
+  const row = await openDb(env.DB)
+    .select({
+      id: attempts.id,
+      invitationId: attempts.invitationId,
+      version: attempts.version,
+      email: invitations.email,
+      oauthDigest: attempts.oauthDigest,
+    })
+    .from(attempts)
+    .innerJoin(
+      invitations,
+      and(eq(invitations.id, attempts.invitationId), eq(invitations.version, attempts.version)),
+    )
+    .leftJoin(students, eq(students.id, invitations.studentId))
+    .where(
+      and(
+        eq(attempts.browserDigest, await digest(secret)),
+        eq(attempts.portal, portal),
+        isNull(attempts.consumedAt),
+        gt(attempts.expiresAt, now),
+        usable(portal, now),
+      ),
+    )
+    .get();
   if (!row) throw new Failure("NotFound");
   return row;
 }
 
 // Ties one trip to Google to this attempt. The callback must return the same state.
 export async function bindState(env: ApiEnv, attempt: Attempt, state: string): Promise<void> {
-  await env.DB.prepare("UPDATE attempts SET oauth_digest=? WHERE id=? AND consumed_at IS NULL")
-    .bind(await digest(state), attempt.id)
+  await openDb(env.DB)
+    .update(attempts)
+    .set({ oauthDigest: await digest(state) })
+    .where(and(eq(attempts.id, attempt.id), isNull(attempts.consumedAt)))
     .run();
+}
+
+interface AttemptsOperations {
+  readonly exchange: (
+    request: Request,
+    portal: Portal,
+    token: string,
+  ) => Effect.Effect<{ exchange: Exchange; cookie: string }, Failure>;
+}
+export class Attempts extends Context.Service<Attempts, AttemptsOperations>()("academy/Attempts") {
+  static layer(env: ApiEnv): Layer.Layer<Attempts> {
+    return Layer.succeed(Attempts, {
+      exchange: (request, portal, token) =>
+        fromPromise(() => exchange(env, request, portal, token)),
+    });
+  }
 }
