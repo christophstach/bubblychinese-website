@@ -1,23 +1,17 @@
-import type { Methods, Portal } from "@bubblychinese/contracts";
+import type { Methods } from "@bubblychinese/contracts";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { commitChange } from "./operations";
 import { hashPassword } from "./passwords";
 import { dropResets } from "./recovery";
-import { currentSession, type Current } from "./session";
+import type { Current } from "./session";
 
 const RECENT_MS = 5 * 60_000;
 const PROVIDERS = { google: "google", password: "credential" } as const;
 
 // Changing how someone signs in needs a sign-in from the last five minutes.
-export async function requireRecent(
-  request: Request,
-  env: ApiEnv,
-  portal: Portal,
-): Promise<Current> {
-  const current = await currentSession(request, env, portal);
-  if (env.now() - current.createdAt > RECENT_MS) throw new Failure("Forbidden");
-  return current;
+export function requireRecent(env: ApiEnv, { createdAt }: Current): void {
+  if (env.now() - createdAt > RECENT_MS) throw new Failure("Forbidden");
 }
 
 export async function methodsOf(env: ApiEnv, userId: string): Promise<Methods> {

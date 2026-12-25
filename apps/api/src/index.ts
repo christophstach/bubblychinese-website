@@ -1,6 +1,5 @@
 import { FAILURE_STATUS, NavigationGroup, type Site } from "@bubblychinese/contracts";
 import { privateResponse } from "@bubblychinese/site-api";
-import type { D1Database } from "@cloudflare/workers-types";
 import { ensureBootstrap } from "./acceptance";
 import { AUTH_ROUTES, finishGoogle, GOOGLE_RETURN } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
@@ -11,35 +10,9 @@ import { Failure } from "./failure";
 import { handler } from "./http";
 import { prepareRecoveries } from "./recovery";
 import { report } from "./report";
-import { cleanUp, deliverDue, mailer, type MailBinding, type SendMail } from "./mail";
+import { decodeBindings, type ApiBindings } from "./runtime";
+import { cleanUp, deliverDue, mailer, type SendMail } from "./mail";
 
-interface ApiBindings {
-  STAGE: string;
-  ORIGINS: Record<Site, string>;
-  DB: D1Database;
-  MEMBERS_AUTH_SECRET: string;
-  ADMIN_AUTH_SECRET: string;
-  MAIL_SECRET: string;
-  // Mixed into every password hash. Losing it makes all passwords unusable.
-  PASSWORD_PEPPER: string;
-  // Keep the old value here after a change until everyone has signed in again.
-  PASSWORD_PEPPER_PREVIOUS?: string;
-  // The administrator to invite while none exists.
-  ADMIN_EMAIL?: string;
-  // Required outside production. All mail goes here instead of to students.
-  MAIL_REDIRECT?: string;
-  MAIL_FROM?: string;
-  // Cloudflare Email Service. The free plan only reaches verified addresses of the account.
-  EMAIL?: MailBinding;
-  GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;
-  // A Google project of its own, so its warning and limits never touch sign-in.
-  CALENDAR_CLIENT_ID: string;
-  CALENDAR_CLIENT_SECRET: string;
-  // Seals the calendar's refresh token and signs visitors' links. After a change Ines has to
-  // connect again, and links sent before stop working.
-  CALENDAR_SECRET: string;
-}
 export interface ApiEnv extends ApiBindings {
   now: () => number;
 }
@@ -102,10 +75,25 @@ export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<v
   }
 }
 
+// Cloudflare hands every request of an instance the same object, so it is checked only once.
+const environments = new WeakMap<object, ApiEnv>();
+function environmentOf(bindings: object): ApiEnv {
+  const env = environments.get(bindings) ?? { ...decodeBindings(bindings), now: Date.now };
+  environments.set(bindings, env);
+  return env;
+}
+
 export default {
-  fetch: (request: Request, env: ApiBindings) => handle(request, { ...env, now: Date.now }),
-  scheduled: (_event: unknown, bindings: ApiBindings) => {
-    const env = { ...bindings, now: Date.now };
-    return runSchedule(env, mailer(env));
+  async fetch(request: Request, bindings: object): Promise<Response> {
+    try {
+      return await handle(request, environmentOf(bindings));
+    } catch (error) {
+      report("bindings", error);
+      return privateResponse(new Response(null, { status: 500 }));
+    }
+  },
+  async scheduled(_event: unknown, bindings: object): Promise<void> {
+    const env = environmentOf(bindings);
+    await runSchedule(env, mailer(env));
   },
 };

@@ -1,7 +1,9 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
-import { normalizeEmail } from "./db";
+import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
+import { normalizeEmail, openDb, type Db } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
+import { rateLimits } from "./schema/academy";
 
 const WINDOW_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
@@ -16,6 +18,23 @@ export async function digest(value: string): Promise<string> {
 // Keys are digested so addresses never reach the table in readable form.
 const keyOf = async (scope: string, key: string) => scope + ":" + (await digest(key));
 
+// Counts one more, or starts again once the window is over. With a max it never counts further.
+function countUp(db: Db, key: string, now: number, windowMs: number, max?: number) {
+  const over = lte(rateLimits.expiresAt, now);
+  const hasRoom = max === undefined ? undefined : or(over, lt(rateLimits.count, max));
+  return db
+    .insert(rateLimits)
+    .values({ key, count: 1, expiresAt: now + windowMs })
+    .onConflictDoUpdate({
+      target: rateLimits.key,
+      set: {
+        count: sql`CASE WHEN ${over} THEN 1 ELSE ${rateLimits.count}+1 END`,
+        expiresAt: sql`CASE WHEN ${over} THEN excluded.expires_at ELSE ${rateLimits.expiresAt} END`,
+      },
+      ...(hasRoom ? { setWhere: hasRoom } : {}),
+    });
+}
+
 export async function limit(
   db: D1Database,
   scope: string,
@@ -23,17 +42,10 @@ export async function limit(
   nowMs: number,
   max = MAX_ATTEMPTS,
 ): Promise<void> {
-  const count = await db
-    .prepare(
-      `INSERT INTO rate_limits (key,count,expires_at) VALUES (?1,1,?2)
-       ON CONFLICT(key) DO UPDATE SET
-         count=CASE WHEN expires_at<=?3 THEN 1 ELSE count+1 END,
-         expires_at=CASE WHEN expires_at<=?3 THEN ?2 ELSE expires_at END
-       RETURNING count`,
-    )
-    .bind(await keyOf(scope, key), nowMs + WINDOW_MS, nowMs)
-    .first<number>("count");
-  if (count === null || count > max) throw new Failure("Throttled");
+  const counted = await countUp(openDb(db), await keyOf(scope, key), nowMs, WINDOW_MS)
+    .returning({ count: rateLimits.count })
+    .get();
+  if (!counted || counted.count > max) throw new Failure("Throttled");
 }
 
 // Counts only what is committed, within a day from the first one. The count is a write of the same
@@ -50,20 +62,19 @@ export async function dailyLimit(
 }> {
   const id = await keyOf(scope + ":day", key);
   const now = env.now();
+  const db = openDb(env.DB);
   const check = async () => {
-    const count = await env.DB.prepare("SELECT count FROM rate_limits WHERE key=? AND expires_at>?")
-      .bind(id, now)
-      .first<number>("count");
-    if (count !== null && count >= max) throw new Failure("Throttled");
+    const counted = await db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(and(eq(rateLimits.key, id), gt(rateLimits.expiresAt, now)))
+      .get();
+    if (counted && counted.count >= max) throw new Failure("Throttled");
   };
+  // The batch it belongs to still takes raw statements.
+  const write = countUp(db, id, now, DAY_MS, max).toSQL();
   return {
-    write: env.DB.prepare(
-      `INSERT INTO rate_limits (key,count,expires_at) VALUES (?1,1,?2)
-       ON CONFLICT(key) DO UPDATE SET
-         count=CASE WHEN expires_at<=?3 THEN 1 ELSE count+1 END,
-         expires_at=CASE WHEN expires_at<=?3 THEN ?2 ELSE expires_at END
-       WHERE expires_at<=?3 OR count<?4`,
-    ).bind(id, now + DAY_MS, now, max),
+    write: env.DB.prepare(write.sql).bind(...write.params),
     guard: async (commit) => {
       await check();
       try {

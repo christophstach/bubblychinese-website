@@ -59,6 +59,30 @@ test("preserves an OAuth redirect and both cookies", async () => {
   expect(redirect.headers.get("location")).toBe(callback);
   expect(redirect.headers.get("cache-control")).toBe("private, no-store");
 });
+test("a sign-in keeps its status and each cookie, and never sends a sibling's", async () => {
+  const allowedCookies = [
+    "__Host-members.session_token=a.b; Path=/; Expires=Fri, 01 Jan 2027 00:00:00 GMT; Secure",
+    "__Host-members.attempt=; Path=/; Max-Age=0; Secure",
+  ];
+  const request = new Request(origin + "/api/auth/sign-in/email", {
+    method: "POST",
+    body: "{}",
+    headers: { origin, cookie: "__Host-admin.session_token=c; __Host-members.attempt=d" },
+  });
+  const response = await forward(request, "members", origin, {
+    fetch(forwarded) {
+      expect(forwarded.headers.get("cookie")).toBe("__Host-members.attempt=d");
+      return Promise.resolve(
+        new Response(null, {
+          status: 204,
+          headers: allowedCookies.map((cookie): [string, string] => ["set-cookie", cookie]),
+        }),
+      );
+    },
+  });
+  expect(response.status).toBe(204);
+  expect(response.headers.getSetCookie()).toEqual(allowedCookies);
+});
 test("passes on mutations and blocks external redirects", async () => {
   const response = await forward(
     new Request(origin + path, { method: "POST", body: "test", headers: { origin } }),

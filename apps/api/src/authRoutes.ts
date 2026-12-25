@@ -23,7 +23,7 @@ import { limit, limitSignIn, limitSource } from "./limits";
 import { methodsOf, requireRecent, setPassword, unlink } from "./methods";
 import { completeRecovery, requestRecovery } from "./recovery";
 import { report } from "./report";
-import { principal } from "./session";
+import type { Current } from "./session";
 
 const routeOf = ({ method, path }: { method: string; path: string }) => method + " " + path;
 export const GOOGLE_RETURN = routeOf(NavigationGroup.endpoints.googleReturn);
@@ -121,10 +121,10 @@ export async function enrollWithGoogle(call: AuthCall): Promise<{ url: string }>
   return { url };
 }
 
-export async function linkGoogle(call: AuthCall): Promise<{ url: string }> {
-  const { request, env, portal } = call;
-  const { me } = await requireRecent(request, env, portal);
-  if ((await methodsOf(env, me.userId)).google) throw new Failure("Conflict");
+export async function linkGoogle(call: AuthCall, current: Current): Promise<{ url: string }> {
+  const { env } = call;
+  requireRecent(env, current);
+  if ((await methodsOf(env, current.me.userId)).google) throw new Failure("Conflict");
   const pages = { done: "/settings", failed: "/settings" };
   const { url, cookies } = await toGoogle(call, "/link-social", pages);
   call.cookies.push(...cookies);
@@ -148,7 +148,6 @@ export async function signInWithPassword(call: AuthCall): Promise<void> {
 }
 
 export async function signOut({ request, env, portal, cookies }: AuthCall): Promise<void> {
-  await principal(request, env, portal);
   const response = await post(request, env, portal, "/sign-out", {});
   cookies.push(...response.headers.getSetCookie());
 }
@@ -157,19 +156,17 @@ export async function enroll({ request, env, portal }: AuthCall): Promise<void> 
   await enrollWithPassword(request, env, portal, await readBody(request, decodeEnrollment));
 }
 
-export async function readMethods({ request, env, portal }: AuthCall): Promise<Methods> {
-  const { userId } = await principal(request, env, portal);
-  return methodsOf(env, userId);
-}
+export const readMethods = ({ env }: AuthCall, { me }: Current): Promise<Methods> =>
+  methodsOf(env, me.userId);
 
-export async function savePassword({ request, env, portal }: AuthCall): Promise<void> {
-  const current = await requireRecent(request, env, portal);
+export async function savePassword({ request, env }: AuthCall, current: Current): Promise<void> {
+  requireRecent(env, current);
   await setPassword(env, current, (await readBody(request, decodeNewPassword)).password);
 }
 
-export async function removeMethod({ request, env, portal }: AuthCall): Promise<void> {
-  const { me } = await requireRecent(request, env, portal);
-  await unlink(env, me.userId, (await readBody(request, decodeMethod)).method);
+export async function removeMethod({ request, env }: AuthCall, current: Current): Promise<void> {
+  requireRecent(env, current);
+  await unlink(env, current.me.userId, (await readBody(request, decodeMethod)).method);
 }
 
 export async function startRecovery({ request, env, portal }: AuthCall): Promise<void> {

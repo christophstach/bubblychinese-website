@@ -1,6 +1,9 @@
 import type { Portal, Role } from "@bubblychinese/contracts";
-import { expect, onTestFinished, test } from "vitest";
+import { Effect } from "effect";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { SESSION_SECONDS } from "../src/auth";
+import api from "../src/index";
+import { Identity } from "../src/session";
 import { fixture, type Fixture } from "./fixture";
 import { googleUrl, signInWithGoogle } from "./google";
 
@@ -200,4 +203,64 @@ test("signing out answers without a body and passes on each cookie by itself", a
   const cookies = response.headers.getSetCookie();
   expect(cookies.length).toBeGreaterThan(1);
   for (const one of cookies) expect(one).toMatch(/^__Host-members\.[^,]+; Max-Age=0; /u);
+});
+
+test("a missing secret refuses every request before a session or a count is written", async () => {
+  const { f } = await academy();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => {
+    log.mockRestore();
+  });
+  const { MEMBERS_AUTH_SECRET: _, ...incomplete } = f.env;
+  const start = () =>
+    new Request(f.env.ORIGINS.members + "/api/auth/sign-in/google", {
+      method: "POST",
+      headers: { "x-academy-site": "members", origin: f.env.ORIGINS.members },
+    });
+  const refused = await api.fetch(start(), incomplete);
+  expect(refused.status).toBe(500);
+  expect(await refused.text()).toBe("");
+  expect(refused.headers.get("cache-control")).toBe("private, no-store");
+  expect(refused.headers.getSetCookie()).toEqual([]);
+  const written = JSON.stringify(log.mock.calls);
+  expect(written).toContain("MEMBERS_AUTH_SECRET");
+  expect(written).not.toContain(f.env.ADMIN_AUTH_SECRET);
+  for (const table of ["session", "verification", "rate_limits"])
+    // Each table is an independent case.
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await f.db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n")).toBe(0);
+  expect((await api.fetch(start(), f.env)).status).toBe(200);
+  await expect(api.scheduled(null, incomplete)).rejects.toThrow("MEMBERS_AUTH_SECRET");
+});
+
+test("the identity of a request is a typed answer, and a fault is not called a refusal", async () => {
+  const { f } = await academy();
+  const cookie = await cookieFor(f, "mei", "members");
+  const as = (portal: Portal, value = cookie) =>
+    Identity.pipe(
+      Effect.flatMap((identity) =>
+        identity.current(
+          new Request(f.env.ORIGINS[portal] + "/api/v1/me", { headers: { cookie: value } }),
+          portal,
+        ),
+      ),
+      Effect.provide(Identity.layer(f.env)),
+    );
+  const { me: known } = await Effect.runPromise(as("members"));
+  expect(known).toMatchObject({ userId: "mei", portal: "members" });
+  expect(await Effect.runPromise(Effect.flip(as("members", "")))).toMatchObject({
+    tag: "Unauthenticated",
+  });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  await f.db.prepare("ALTER TABLE roles RENAME TO away").run();
+  const [read, methods] = await Promise.all([
+    me(f, cookie, "members"),
+    f.request("/api/auth/methods", { headers: { cookie } }),
+  ]);
+  expect(read.status).toBe(503);
+  expect(await read.text()).toMatch(/^\{"_tag":"TemporaryFailure","requestId":"[\da-f-]{36}"\}$/u);
+  expect([methods.status, await methods.text()]).toEqual([500, ""]);
 });

@@ -11,7 +11,8 @@ export async function fixture(nowMs = Date.now()) {
   const { db, close: dispose } = await emptyDatabase();
   const orm = openDb(db);
   let time = nowMs;
-  const env: ApiEnv = {
+  // Tests may change it, unlike the API.
+  const env: { -readonly [Name in keyof ApiEnv]: ApiEnv[Name] } = {
     STAGE: "test",
     ORIGINS: {
       members: "https://members.example.test",

@@ -227,6 +227,38 @@ test("signing in has exactly these routes, and the API opens only them and the w
   expect([...AUTH_ROUTES].toSorted()).toEqual(["GET /api/auth/callback/google", ...SIGN_IN]);
 });
 
+// The browser keeps its answers after a POST without a key, unless Changes says otherwise. Whether
+// a new one changes something has to be decided here.
+test("every POST without a key says what it changes", () => {
+  const keyless = routes.flatMap(({ route, input, changes }) =>
+    route.startsWith("POST ") &&
+    !(typeof input === "object" && "fields" in input && "key" in input.fields)
+      ? [[route, changes] as const]
+      : [],
+  );
+  expect(Object.fromEntries(keyless)).toEqual({
+    "POST /api/auth/enroll/google": null,
+    "POST /api/auth/enroll/password": "data",
+    "POST /api/auth/methods/google": null,
+    "POST /api/auth/methods/password": "data",
+    "POST /api/auth/methods/unlink": "data",
+    "POST /api/auth/recovery/complete": "session",
+    "POST /api/auth/recovery/request": null,
+    "POST /api/auth/sign-in/email": "session",
+    "POST /api/auth/sign-in/google": null,
+    "POST /api/auth/sign-out": "session",
+    "POST /api/v1/admin/calendar/connect": null,
+    "POST /api/v1/admin/introductions": null,
+    "POST /api/v1/admin/lessons/:id/rest/plan": null,
+    "POST /api/v1/admin/students/:id/lessons/plan": null,
+    "POST /api/v1/admin/students/:id/reset-link": null,
+    "POST /api/v1/guest/booking": null,
+    "POST /api/v1/guest/booking/times": null,
+    "POST /api/v1/invitations/exchange": null,
+    "POST /api/v1/member/lessons/plan": null,
+  });
+});
+
 // Each site loads only what it can ask for.
 const isGuest = (route: string) => route.includes(" /api/v1/guest/");
 const isAdmin = (route: string) => route.includes(" /api/v1/admin/");

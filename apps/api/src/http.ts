@@ -68,7 +68,8 @@ import { report } from "./report";
 import { resolveAttention } from "./resolutions";
 import { readRules, saveRules } from "./rules";
 import { changeRest, planRest } from "./seriesChanges";
-import { principal } from "./session";
+import { fromPromise, noEnvironment } from "./runtime";
+import { Identity, type Current } from "./session";
 import { readSettings, saveSettings } from "./settings";
 
 interface CallerInfo {
@@ -81,33 +82,62 @@ interface CallerInfo {
 // Supplied per request, so no layer ever holds a signed-in person.
 class Caller extends Context.Service<Caller, CallerInfo>()("academy/Caller") {}
 
-// Runs an operation for this request. Unexpected errors stay private.
-const attempt = <A>(operation: (caller: CallerInfo) => Promise<A>) =>
-  Caller.pipe(
-    Effect.flatMap((caller) =>
-      Effect.tryPromise({
-        try: () => operation(caller),
-        catch: (error) => {
-          const requestId = crypto.randomUUID();
-          if (error instanceof Unconfirmed)
-            return { _tag: "Conflict" as const, requestId, warnings: error.warnings };
-          if (error instanceof Failure) return { _tag: error.tag, requestId };
-          report(new URL(caller.request.url).pathname, error, requestId);
-          return { _tag: "TemporaryFailure" as const, requestId };
-        },
-      }),
-    ),
-  );
+const build = <A>(layer: Layer.Layer<A>): Context.Context<A> =>
+  Effect.runSync(Effect.scoped(Layer.build(layer)));
 
-// The website has no accounts. Its requests end here even if a route is opened by mistake.
-function portalOf({ site }: CallerInfo): Portal {
-  if (site === "public") throw new Failure("Forbidden");
-  return site;
+// Built once per environment. They hold its settings only, so requests can share them.
+type Services = Identity;
+const built = new WeakMap<ApiEnv, Context.Context<Services>>();
+function servicesOf(env: ApiEnv): Context.Context<Services> {
+  const services = built.get(env) ?? build(Identity.layer(env));
+  built.set(env, services);
+  return services;
 }
 
+const withServices = <A>(operation: (caller: CallerInfo) => Effect.Effect<A, Failure, Services>) =>
+  Effect.flatMap(Caller, (caller) =>
+    Effect.provideContext(operation(caller), servicesOf(caller.env)),
+  );
+
+const reported = (error: unknown, requestId?: string) =>
+  Effect.map(Caller, ({ request }) => {
+    report(new URL(request.url).pathname, error, requestId);
+  });
+
+// Runs an operation for this request. Unexpected errors stay private.
+const answered = <A>(operation: (caller: CallerInfo) => Effect.Effect<A, Failure, Services>) =>
+  withServices(operation).pipe(
+    Effect.mapError((failure) => {
+      const requestId = crypto.randomUUID();
+      return failure instanceof Unconfirmed
+        ? { _tag: "Conflict" as const, requestId, warnings: failure.warnings }
+        : { _tag: failure.tag, requestId };
+    }),
+    Effect.catchDefect((error) => {
+      const requestId = crypto.randomUUID();
+      return Effect.andThen(
+        reported(error, requestId),
+        Effect.fail({ _tag: "TemporaryFailure" as const, requestId }),
+      );
+    }),
+  );
+const attempt = <A>(operation: (caller: CallerInfo) => Promise<A>) =>
+  answered((caller) => fromPromise(() => operation(caller)));
+
+// The website has no accounts. Its requests end here even if a route is opened by mistake.
+const portalOf = ({ site }: CallerInfo): Effect.Effect<Portal, Failure> =>
+  site === "public" ? Effect.fail(new Failure("Forbidden")) : Effect.succeed(site);
+
+const sessionOf = (caller: CallerInfo): Effect.Effect<Current, Failure, Identity> =>
+  Effect.gen(function* () {
+    const portal = yield* portalOf(caller);
+    const identity = yield* Identity;
+    return yield* identity.current(caller.request, portal);
+  });
+
 const signedIn = <A>(operation: (env: ApiEnv, me: Me) => Promise<A>) =>
-  attempt(async (caller) =>
-    operation(caller.env, await principal(caller.request, caller.env, portalOf(caller))),
+  answered((caller) =>
+    Effect.flatMap(sessionOf(caller), ({ me }) => fromPromise(() => operation(caller.env, me))),
   );
 
 const identity = HttpApiBuilder.group(AcademyApi, "identity", (handlers) =>
@@ -116,35 +146,39 @@ const identity = HttpApiBuilder.group(AcademyApi, "identity", (handlers) =>
 
 // Signing in answers a failure with its status alone. These operations read the body by themselves,
 // because some of them ask for the session first.
+const answeredByStatus = <A>(
+  operation: (caller: CallerInfo) => Effect.Effect<A, Failure, Services>,
+) =>
+  withServices(operation).pipe(
+    Effect.mapError(({ tag }) => ({ _tag: tag })),
+    Effect.catchDefect((error) =>
+      Effect.as(reported(error), HttpServerResponse.empty({ status: 500 })),
+    ),
+  );
 const signingIn = <A>(operation: (call: AuthCall) => Promise<A>) =>
-  Caller.pipe(
-    Effect.flatMap((caller) =>
-      Effect.tryPromise({
-        try: () => operation({ ...caller, portal: portalOf(caller) }),
-        catch: (error) => {
-          if (error instanceof Failure) return { _tag: error.tag };
-          report(new URL(caller.request.url).pathname, error);
-          return { _tag: "Unexpected" as const };
-        },
-      }).pipe(
-        Effect.catchTag("Unexpected", () =>
-          Effect.succeed(HttpServerResponse.empty({ status: 500 })),
-        ),
-      ),
+  answeredByStatus((caller) =>
+    Effect.flatMap(portalOf(caller), (portal) =>
+      fromPromise(() => operation({ ...caller, portal })),
+    ),
+  );
+const withSession = <A>(operation: (call: AuthCall, current: Current) => Promise<A>) =>
+  answeredByStatus((caller) =>
+    Effect.flatMap(sessionOf(caller), (current) =>
+      fromPromise(() => operation({ ...caller, portal: current.me.portal }, current)),
     ),
   );
 
 const auth = HttpApiBuilder.group(AcademyApi, "auth", (handlers) =>
   handlers
-    .handleRaw("methods", () => signingIn(readMethods))
+    .handleRaw("methods", () => withSession(readMethods))
     .handleRaw("signInWithPassword", () => signingIn(signInWithPassword))
     .handleRaw("signInWithGoogle", () => signingIn(signInWithGoogle))
-    .handleRaw("signOut", () => signingIn(signOut))
+    .handleRaw("signOut", () => withSession(signOut))
     .handleRaw("enrollWithGoogle", () => signingIn(enrollWithGoogle))
     .handleRaw("enrollWithPassword", () => signingIn(enroll))
-    .handleRaw("linkGoogle", () => signingIn(linkGoogle))
-    .handleRaw("setPassword", () => signingIn(savePassword))
-    .handleRaw("unlinkMethod", () => signingIn(removeMethod))
+    .handleRaw("linkGoogle", () => withSession(linkGoogle))
+    .handleRaw("setPassword", () => withSession(savePassword))
+    .handleRaw("unlinkMethod", () => withSession(removeMethod))
     .handleRaw("requestRecovery", () => signingIn(startRecovery))
     .handleRaw("completeRecovery", () => signingIn(finishRecovery)),
 );
@@ -180,12 +214,15 @@ const invitations = HttpApiBuilder.group(AcademyApi, "invitations", (handlers) =
       signedIn((env, me) => revoke(env, me, params.id, payload.reason, headers["idempotency-key"])),
     )
     .handle("exchange", ({ payload }) =>
-      attempt(async (caller) => {
-        const { request, env, cookies } = caller;
-        const result = await exchange(env, request, portalOf(caller), payload.token);
-        cookies.push(result.cookie);
-        return result.exchange;
-      }),
+      answered((caller) =>
+        Effect.gen(function* () {
+          const { request, env, cookies } = caller;
+          const portal = yield* portalOf(caller);
+          const result = yield* fromPromise(() => exchange(env, request, portal, payload.token));
+          cookies.push(result.cookie);
+          return result.exchange;
+        }),
+      ),
     ),
 );
 
@@ -275,10 +312,10 @@ const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
   handlers
     .handle("calendar", () => signedIn((env, me) => calendarStatus(env, me)))
     .handle("connectCalendar", () =>
-      attempt((caller) => {
+      attempt(({ request, env, site }) => {
         // Only Ines's portal has a calendar.
-        if (portalOf(caller) !== "admin") throw new Failure("Forbidden");
-        return startConnection(caller.request, caller.env);
+        if (site !== "admin") throw new Failure("Forbidden");
+        return startConnection(request, env);
       }),
     )
     .handle("chooseCalendar", ({ payload }) =>
@@ -400,17 +437,18 @@ const routes = HttpApiBuilder.layer(AcademyApi).pipe(
 );
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
 
-// The library builds the routes with the first request. This one matches none of them.
+// Much of the work is only done with the first request. This one lacks what its route asks for, so
+// it gets its refusal before any operation runs.
 export async function warmUpRoutes(): Promise<void> {
   const nobody: CallerInfo = {
-    request: new Request("https://start.invalid/"),
-    // Never read, because no operation runs.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    env: {} as ApiEnv,
+    request: new Request("https://start.invalid/api/v1/member/times"),
+    get env() {
+      return noEnvironment();
+    },
     site: "public",
     cookies: [],
   };
-  await effectHandler(nobody.request, Context.make(Caller, nobody));
+  await effectHandler(nobody.request, build(Layer.succeed(Caller, nobody)));
 }
 
 export async function handler(request: Request, env: ApiEnv, site: Site): Promise<Response> {
