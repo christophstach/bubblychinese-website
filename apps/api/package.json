@@ -5,7 +5,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:d1": "vitest run --mode workerd"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.30",

@@ -45,6 +45,9 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: API tests on the real D1
+        run: pnpm --filter @bubblychinese/api test:d1
+
       - name: Build
         run: pnpm build
 

@@ -29,6 +29,7 @@ Package-filtered commands
 ```bash
 pnpm --filter @bubblychinese/web preview      # Preview production build
 pnpm --filter @bubblychinese/web test         # Run apps/web/tests/*.test.{ts,tsx} (Vitest via vitest.config.ts)
+pnpm --filter @bubblychinese/api test:d1      # Run the API tests on the real D1 in workerd (slow, CI does it). `test` uses SQLite in Node
 pnpm --filter @bubblychinese/ui typecheck     # Typecheck @bubblychinese/ui
 pnpm --filter @bubblychinese/infra typecheck  # Typecheck @bubblychinese/infra
 pnpm --filter @bubblychinese/infra dev        # Run local Cloudflare Workers dev via alchemy dev (workerd)
@@ -122,5 +123,5 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
 
 ## CI/CD
 
-- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `lint:design`, `typecheck`, `test`, `build` and `test:identity` on Node 24 for PRs and pushes to `main`.
+- **CI (`.github/workflows/ci.yml`):** Runs `pnpm install --frozen-lockfile`, `format:check`, `lint`, `lint:design`, `typecheck`, `test`, `test:d1`, `build` and `test:identity` on Node 24 for PRs and pushes to `main`.
 - **Deploy (`.github/workflows/deploy.yml`):** Any repository branch can deploy manually to `staging` (the default). Use `staging_branch` from the `main` workflow for older branches. The workflow runs its own checks on Node 24, verifies the Cloudflare account, computes stage URLs (including the `STAGING_SITE_URL` override), and runs `alchemy deploy --stage` (which builds and deploys `apps/web` via `Cloudflare.Website.Vite`). Pushes to `main` deploy `staging` automatically except changes confined to the deploy workflow, `AGENTS.md`, `DESIGN.md` and `infra/README.md`. Production requires a manual dispatch from `main` without a branch override.
