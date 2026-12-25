@@ -117,7 +117,9 @@ test("the portal changes pages without loading anew and shows what it knows at o
   await expect(tom).toBeVisible();
   await ines.unroute("**/api/v1/**");
   await tom.click();
-  await expect(ines.getByLabel("Email")).toHaveValue("tom@example.test");
+  // The page before stays until the next one is ready.
+  await expect(ines).toHaveTitle(/^Student \|/u);
+  await expect(ines.getByLabel("Email", { exact: true })).toHaveValue("tom@example.test");
   await ines.goBack();
   await expect(tom).toBeVisible();
   await expect(ines).toHaveTitle(/^Students/u);

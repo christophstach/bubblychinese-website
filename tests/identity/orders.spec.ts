@@ -41,7 +41,8 @@ test("a visitor orders on a phone, pays and finds the lessons in the portal", as
   await ines.getByRole("link", { name: /Lena Vogt/u }).click();
   await expectFits(ines);
   await ines.getByRole("link", { name: "Enter your payment details" }).click();
-  await ines.getByLabel("Wise").fill(PAY);
+  // The order stays until the next page is ready, and it has a field of this name too.
+  await ines.getByRole("textbox", { name: "Wise" }).fill(PAY);
   await expectFits(ines);
   await button(ines, "Save").click();
   await ines.getByText("Saved.").waitFor();
