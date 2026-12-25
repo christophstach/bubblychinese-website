@@ -101,6 +101,12 @@ export const adminClient = {
     request("POST /api/v1/admin/lessons/:id/mark", { params: { id }, body: { outcome }, key }),
   settleLesson: (id: string, settlement: Settlement, key: string) =>
     request("POST /api/v1/admin/lessons/:id/settle", { params: { id }, body: settlement, key }),
+  undoSettlement: (id: string, reason: string, key: string) =>
+    request("POST /api/v1/admin/lessons/:id/settle/undo", {
+      params: { id },
+      body: { reason },
+      key,
+    }),
   resolve: (id: string, resolution: Resolution, key: string) =>
     request("POST /api/v1/admin/attention/:id/resolve", { params: { id }, body: resolution, key }),
   everyStudent: (signal: AbortSignal) => everyStudent(signal),

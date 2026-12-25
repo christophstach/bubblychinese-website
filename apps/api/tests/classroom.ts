@@ -261,6 +261,8 @@ export async function office(now?: number) {
       post("/lessons/" + id + "/mark", { outcome }, key),
     settle: (id: string, settlement: object, key?: string) =>
       post("/lessons/" + id + "/settle", settlement, key),
+    undo: (id: string, reason = "Wrong amount", key?: string) =>
+      post("/lessons/" + id + "/settle/undo", { reason }, key),
     resolve: (id: string, doubt: { job: string; answer: string } | null = null, key?: string) =>
       post("/attention/" + id + "/resolve", { doubt }, key),
     lessonOf: async (id: string): Promise<AdminLesson> =>

@@ -98,7 +98,7 @@ Tuesdays at 10:00, 4 lessons
 - **After a lesson:** mark it attended or missed. Until then the lesson stays reserved. The platform never guesses attendance.
 - **Overrides:** move or cancel late without using a lesson, with a written reason.
 - **Settings:** weekly hours, days off, exceptional hours, minimum notice, how far ahead people can book, cancellation window, Zoom link and Google connection. Nobody can book until hours, Zoom link and calendar are set.
-- **Outstanding lessons:** settle with a later package, a recorded payment, or a waiver with a reason.
+- **Outstanding lessons:** settle with a later package, a recorded payment, or a waiver with a reason. She can undo a payment or waiver entered by mistake, also with a reason.
 
 ## Google Calendar
 

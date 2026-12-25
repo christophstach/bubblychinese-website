@@ -579,6 +579,7 @@ test("only Ines, in her own portal, reaches any of this", async () => {
     ["POST", "/admin/lessons/" + id + "/cancel", { reason: "x", useLesson: false }],
     ["POST", "/admin/lessons/" + id + "/mark", { outcome: "attended" }],
     ["POST", "/admin/lessons/" + id + "/settle", WAIVER],
+    ["POST", "/admin/lessons/" + id + "/settle/undo", { reason: "x" }],
     ["POST", "/admin/attention/a/resolve", { doubt: null }],
   ];
   const visitor =

@@ -1,5 +1,6 @@
 import type { Attendance, Me, Settlement } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { resolve } from "./attention";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
@@ -141,4 +142,33 @@ export async function settleLesson(
           : [recorded(env, id, input)],
     });
   });
+}
+
+// The entry stays in the records, but nothing counts it any more.
+export async function undoSettlement(
+  env: ApiEnv,
+  actor: Me,
+  id: string,
+  reason: string,
+  key: string,
+): Promise<void> {
+  requireAdmin(actor);
+  const request = { actor, action: "lesson.settle.undo", target: id, key, input: { reason } };
+  await lessonRow(env, id);
+  await replaySafe(env.DB, request, () =>
+    commitChange(env.DB, {
+      ...request,
+      reason,
+      now: env.now(),
+      writes: [
+        // A change that is under way relies on the lesson being settled.
+        env.DB.prepare(
+          `UPDATE settlements SET voided_at=?2 WHERE lesson_id=?1 AND voided_at IS NULL
+             AND EXISTS (SELECT 1 FROM lessons l WHERE l.id=?1 AND ${NOTHING_OPEN})`,
+        ).bind(id, env.now()),
+      ],
+      // There is no payment left to agree on.
+      cleanup: [resolve(env, "paid-cancellation", id)],
+    }),
+  );
 }

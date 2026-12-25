@@ -363,13 +363,13 @@ test("a mark and a settlement at once still use the lesson once", async () => {
   expect(await c.entries()).toEqual([RESERVED, USED, RESERVED, USED]);
 });
 
-test("a voided settlement is ignored across reads, resettling, moves, and cancellations", async () => {
+test("a settlement taken back is ignored across reads, resettling, moves, and cancellations", async () => {
   const c = await owing();
   expect((await c.settle(c.id, PAYMENT)).status).toBe(200);
-  await c.run("UPDATE settlements SET voided_at=? WHERE lesson_id=?", c.f.env.now(), c.id);
+  expect((await c.undo(c.id)).status).toBe(200);
   expect(await c.lessonOf(c.id)).toMatchObject({ outstanding: true, covered: null });
   expect((await c.today()).outstanding.items).toMatchObject([{ id: c.id }]);
-  // Moving into a valid package works again now that the payment is voided.
+  // Moving into a valid package works again now that the payment is taken back.
   expect((await c.moveFor(c.id, c.at(4, "10:00"))).status).toBe(200);
   expect(await c.lessonOf(c.id)).toMatchObject({ outstanding: false, covered: "package" });
   expect((await c.cancelFor(c.id)).status).toBe(200);
@@ -377,7 +377,68 @@ test("a voided settlement is ignored across reads, resettling, moves, and cancel
 
   const second = await firstLesson(await c.bookFor(c.at(40, "10:00"), ["no-lesson"]));
   expect((await c.settle(second.id, PAYMENT)).status).toBe(200);
-  await c.run("UPDATE settlements SET voided_at=? WHERE lesson_id=?", c.f.env.now(), second.id);
+  expect((await c.undo(second.id)).status).toBe(200);
   expect((await c.settle(second.id, WAIVER)).status).toBe(200);
   expect(await c.lessonOf(second.id)).toMatchObject({ outstanding: false, covered: "waiver" });
 });
+
+test.each([PAYMENT, WAIVER])(
+  "a settlement is taken back once and stays on record (%s)",
+  async (as) => {
+    const c = await owing();
+    expect((await c.settle(c.id, as)).status).toBe(200);
+    const undo = () => c.undo(c.id, "Entered twice", "same-key-1");
+    const open = readAdminLesson(await (await undo()).json());
+    expect(open).toMatchObject({ outstanding: true, covered: null });
+    // Entered again. Repeating the first request must not take that back too.
+    expect((await c.settle(c.id, as)).status).toBe(200);
+    expect((await undo()).status).toBe(200);
+    expect(await c.lessonOf(c.id)).toMatchObject({ outstanding: false, covered: as.kind });
+    expect(
+      await c.rows("SELECT kind,voided_at IS NULL AS counts FROM settlements ORDER BY rowid"),
+    ).toEqual([
+      { kind: as.kind, counts: 0 },
+      { kind: as.kind, counts: 1 },
+    ]);
+    expect(
+      await c.rows("SELECT actor,reason FROM audit WHERE action='lesson.settle.undo'"),
+    ).toEqual([{ actor: "ines", reason: "Entered twice" }]);
+  },
+);
+
+test("only a payment or waiver can be taken back, with a reason", async () => {
+  const c = await owing();
+  expect((await c.undo(c.id)).status).toBe(409);
+  expect((await c.undo("nothing")).status).toBe(404);
+  await c.settle(c.id, inPackage());
+  expect((await c.undo(c.id)).status).toBe(409);
+  expect(await c.lessonOf(c.id)).toMatchObject({ covered: "package" });
+  const second = await firstLesson(await c.bookFor(c.at(40, "10:00"), ["no-lesson"]));
+  await c.settle(second.id, PAYMENT);
+  expect((await c.undo(second.id, " ")).status).toBe(400);
+  expect(await c.lessonOf(second.id)).toMatchObject({ covered: "payment" });
+});
+
+test("nothing is taken back while the lesson changes", async () => {
+  const c = await owing();
+  await c.settle(c.id, PAYMENT);
+  await openRest(c);
+  expect((await c.undo(c.id)).status).toBe(409);
+  expect(await c.lessonOf(c.id)).toMatchObject({ covered: "payment" });
+  await c.run("UPDATE calendar_jobs SET state='done'");
+  expect((await c.undo(c.id)).status).toBe(200);
+});
+
+test.each([true, false])(
+  "taking back the payment of a cancelled lesson closes the note about it (used up: %s)",
+  async (used) => {
+    const c = await owing();
+    await c.settle(c.id, PAYMENT);
+    expect((await c.cancelFor(c.id, used)).status).toBe(200);
+    expect(await c.concerns()).toEqual([{ kind: "paid-cancellation", lesson_id: c.id }]);
+    expect((await c.undo(c.id)).status).toBe(200);
+    expect(await c.concerns()).toEqual([]);
+    // Only a lesson that is used up still has to be paid.
+    expect(await c.lessonOf(c.id)).toMatchObject({ outstanding: used, covered: null });
+  },
+);

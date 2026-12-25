@@ -55,6 +55,7 @@ export const answers = {
   "POST /api/v1/admin/lessons/:id/cancel": shape10,
   "POST /api/v1/admin/lessons/:id/mark": shape10,
   "POST /api/v1/admin/lessons/:id/settle": shape10,
+  "POST /api/v1/admin/lessons/:id/settle/undo": shape10,
   "POST /api/v1/admin/attention/:id/resolve": { fields: { resolved: "boolean" } },
   "POST /api/v1/admin/introductions": shape14,
   "PATCH /api/v1/admin/introductions": shape14,
