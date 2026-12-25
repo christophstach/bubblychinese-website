@@ -4,13 +4,18 @@ import {
   type CalendarStatus,
   type Me,
 } from "@bubblychinese/contracts";
-import { Result, Schema } from "effect";
+import { and, eq, gt, inArray, isNull, notExists, or, sql } from "drizzle-orm";
+import { Context, type Effect, Layer, Result, Schema } from "effect";
+import { commitChange } from "../batch";
+import { openDb, type Db } from "../db";
 import { requireAdmin } from "../directory";
 import { Failure } from "../failure";
 import type { ApiEnv } from "../index";
 import { digest } from "../limits";
-import { commitChange } from "../operations";
 import { report } from "../report";
+import { fromPromise } from "../runtime";
+import { verification } from "../schema/auth";
+import { calendarConnection, calendarJobs, lessons } from "../schema/lessons";
 import { randomToken, seal, unseal } from "../secrets";
 import { currentSession } from "../session";
 import {
@@ -29,24 +34,34 @@ const TOKEN_CONTEXT = "calendar";
 const redirectUri = (env: ApiEnv) =>
   env.ORIGINS.admin + NavigationGroup.endpoints.calendarReturn.path;
 
-interface Connection {
-  account: string;
-  calendarId: string | null;
-  calendarName: string | null;
-  sealed: string;
-  state: "connected" | "disconnected";
-}
 const stored = (env: ApiEnv) =>
-  env.DB.prepare(
-    `SELECT google_account AS account,calendar_id AS calendarId,calendar_name AS calendarName,
-       sealed_token AS sealed,state FROM calendar_connection WHERE id=1`,
-  ).first<Connection>();
+  openDb(env.DB)
+    .select({
+      account: calendarConnection.googleAccount,
+      calendarId: calendarConnection.calendarId,
+      calendarName: calendarConnection.calendarName,
+      sealed: calendarConnection.sealedToken,
+      state: calendarConnection.state,
+    })
+    .from(calendarConnection)
+    .where(eq(calendarConnection.id, 1))
+    .get();
+type Connection = NonNullable<Awaited<ReturnType<typeof stored>>>;
 
 // Lessons ahead have events in the chosen calendar, and open jobs still write to it, so it can't
-// change under them. Uses ?1 as now.
-const NOTHING_DEPENDS = `NOT EXISTS (
-    SELECT 1 FROM lessons WHERE state IN ('holding','booked') AND ends_at>?1
-  ) AND NOT EXISTS (SELECT 1 FROM calendar_jobs WHERE state IN ('queued','unclear'))`;
+// change under them.
+const nothingDepends = (db: Db, now: number) =>
+  sql`${notExists(
+    db
+      .select({ id: lessons.id })
+      .from(lessons)
+      .where(and(inArray(lessons.state, ["holding", "booked"]), gt(lessons.endsAt, now))),
+  )} AND ${notExists(
+    db
+      .select({ id: calendarJobs.id })
+      .from(calendarJobs)
+      .where(inArray(calendarJobs.state, ["queued", "unclear"])),
+  )}`;
 
 // Asks Google for access and notices when the connection has ended.
 async function access(env: ApiEnv, sealed: string): Promise<string> {
@@ -58,10 +73,10 @@ async function access(env: ApiEnv, sealed: string): Promise<string> {
   } catch (error) {
     // Only this token has ended. Ines may have connected again in the meantime.
     if (error instanceof CalendarError && error.kind === "disconnected")
-      await env.DB.prepare(
-        "UPDATE calendar_connection SET state='disconnected' WHERE id=1 AND sealed_token=?",
-      )
-        .bind(sealed)
+      await openDb(env.DB)
+        .update(calendarConnection)
+        .set({ state: "disconnected" })
+        .where(and(eq(calendarConnection.id, 1), eq(calendarConnection.sealedToken, sealed)))
         .run();
     throw error;
   }
@@ -107,24 +122,47 @@ export async function chooseCalendar(
   const { calendars } = await ownedCalendars(await access(env, connection.sealed));
   const choice = calendars.find(({ id }) => id === calendarId);
   if (!choice) throw new Failure("Validation");
-  await commitChange(env.DB, {
+  const db = openDb(env.DB);
+  const now = env.now();
+  await commitChange(db, {
     actor,
     action: "calendar.choose",
     target: "calendar",
     key: crypto.randomUUID(),
     input: { calendarId },
     reason: "Chosen by the administrator",
-    now: env.now(),
+    now,
     writes: [
       // Changes nothing, and so fails, if something depends on the old one or the account changed.
-      env.DB.prepare(
-        `UPDATE calendar_connection SET calendar_id=?2,calendar_name=?3,
-           checked_at=iif(calendar_id=?2,checked_at,NULL),
-           watch_since=iif(calendar_id=?2,watch_since,NULL),
-           watch_page=iif(calendar_id=?2,watch_page,NULL)
-         WHERE id=1 AND google_account=?4
-           AND (calendar_id IS NULL OR calendar_id=?2 OR (${NOTHING_DEPENDS}))`,
-      ).bind(env.now(), choice.id, choice.name, connection.account),
+      db
+        .update(calendarConnection)
+        .set({
+          calendarId: choice.id,
+          calendarName: choice.name,
+          checkedAt:
+            sql`iif(${calendarConnection.calendarId}=${choice.id}, ${calendarConnection.checkedAt}, NULL)`.mapWith(
+              calendarConnection.checkedAt,
+            ),
+          watchSince:
+            sql`iif(${calendarConnection.calendarId}=${choice.id}, ${calendarConnection.watchSince}, NULL)`.mapWith(
+              calendarConnection.watchSince,
+            ),
+          watchPage:
+            sql`iif(${calendarConnection.calendarId}=${choice.id}, ${calendarConnection.watchPage}, NULL)`.mapWith(
+              calendarConnection.watchPage,
+            ),
+        })
+        .where(
+          and(
+            eq(calendarConnection.id, 1),
+            eq(calendarConnection.googleAccount, connection.account),
+            or(
+              isNull(calendarConnection.calendarId),
+              eq(calendarConnection.calendarId, choice.id),
+              nothingDepends(db, now),
+            ),
+          ),
+        ),
     ],
   });
   return shown({ ...connection, calendarId: choice.id, calendarName: choice.name }, calendars);
@@ -136,11 +174,17 @@ export async function startConnection(request: Request, env: ApiEnv): Promise<{ 
   requireAdmin(me);
   const state = randomToken();
   const now = env.now();
-  await env.DB.prepare(
-    `INSERT INTO verification (id,identifier,value,expires_at,created_at,updated_at)
-     VALUES (?1,?2,?3,?4,?5,?5)`,
-  )
-    .bind(crypto.randomUUID(), await stateKey(state), sessionId, now + STATE_MS, now)
+  const timestamp = new Date(now);
+  await openDb(env.DB)
+    .insert(verification)
+    .values({
+      id: crypto.randomUUID(),
+      identifier: await stateKey(state),
+      value: sessionId,
+      expiresAt: new Date(now + STATE_MS),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    })
     .run();
   const query = new URLSearchParams({
     client_id: env.CALENDAR_CLIENT_ID,
@@ -158,36 +202,66 @@ export async function startConnection(request: Request, env: ApiEnv): Promise<{ 
 const stateKey = async (state: string) => "calendar:" + (await digest(state));
 
 async function useState(env: ApiEnv, state: string, sessionId: string): Promise<boolean> {
-  const used = await env.DB.prepare(
-    "DELETE FROM verification WHERE identifier=? AND value=? AND expires_at>? RETURNING id",
-  )
-    .bind(await stateKey(state), sessionId, env.now())
-    .first();
-  return used !== null;
+  const used = await openDb(env.DB)
+    .delete(verification)
+    .where(
+      and(
+        eq(verification.identifier, await stateKey(state)),
+        eq(verification.value, sessionId),
+        gt(verification.expiresAt, new Date(env.now())),
+      ),
+    )
+    .returning({ id: verification.id })
+    .get();
+  return used !== undefined;
 }
 
 async function save(env: ApiEnv, actor: Me, account: string, token: string): Promise<void> {
-  await commitChange(env.DB, {
+  const db = openDb(env.DB);
+  const now = env.now();
+  const sealedToken = await seal(env.CALENDAR_SECRET, TOKEN_CONTEXT, token);
+  await commitChange(db, {
     actor,
     action: "calendar.connect",
     target: "calendar",
     key: crypto.randomUUID(),
     input: { account },
     reason: "Connected by the administrator",
-    now: env.now(),
+    now,
     writes: [
       // The same account keeps its calendar. Another one replaces it only if nothing depends on it.
-      env.DB.prepare(
-        `INSERT INTO calendar_connection (id,google_account,sealed_token,state)
-         VALUES (1,?2,?3,'connected')
-         ON CONFLICT(id) DO UPDATE SET google_account=?2,sealed_token=?3,state='connected',
-           calendar_id=iif(google_account=?2,calendar_id,NULL),
-           calendar_name=iif(google_account=?2,calendar_name,NULL),
-           checked_at=iif(google_account=?2,checked_at,NULL),
-           watch_since=iif(google_account=?2,watch_since,NULL),
-           watch_page=iif(google_account=?2,watch_page,NULL)
-         WHERE google_account=?2 OR (${NOTHING_DEPENDS})`,
-      ).bind(env.now(), account, await seal(env.CALENDAR_SECRET, TOKEN_CONTEXT, token)),
+      db
+        .insert(calendarConnection)
+        .values({ id: 1, googleAccount: account, sealedToken, state: "connected" })
+        .onConflictDoUpdate({
+          target: calendarConnection.id,
+          set: {
+            googleAccount: account,
+            sealedToken,
+            state: "connected",
+            calendarId:
+              sql`iif(${calendarConnection.googleAccount}=${account}, ${calendarConnection.calendarId}, NULL)`.mapWith(
+                calendarConnection.calendarId,
+              ),
+            calendarName:
+              sql`iif(${calendarConnection.googleAccount}=${account}, ${calendarConnection.calendarName}, NULL)`.mapWith(
+                calendarConnection.calendarName,
+              ),
+            checkedAt:
+              sql`iif(${calendarConnection.googleAccount}=${account}, ${calendarConnection.checkedAt}, NULL)`.mapWith(
+                calendarConnection.checkedAt,
+              ),
+            watchSince:
+              sql`iif(${calendarConnection.googleAccount}=${account}, ${calendarConnection.watchSince}, NULL)`.mapWith(
+                calendarConnection.watchSince,
+              ),
+            watchPage:
+              sql`iif(${calendarConnection.googleAccount}=${account}, ${calendarConnection.watchPage}, NULL)`.mapWith(
+                calendarConnection.watchPage,
+              ),
+          },
+          setWhere: sql`${calendarConnection.googleAccount}=${account} OR (${nothingDepends(db, now)})`,
+        }),
     ],
   });
 }
@@ -225,4 +299,22 @@ export async function finishConnection(request: Request, env: ApiEnv): Promise<R
   });
   const location = env.ORIGINS.admin + "/hours" + (problem === null ? "" : "?error=" + problem);
   return new Response(null, { status: 302, headers: { location } });
+}
+
+interface CalendarConnectionOperations {
+  readonly status: (actor: Me) => Effect.Effect<CalendarStatus, Failure>;
+  readonly start: (request: Request) => Effect.Effect<{ url: string }, Failure>;
+  readonly choose: (actor: Me, calendarId: string) => Effect.Effect<CalendarStatus, Failure>;
+}
+export class CalendarConnection extends Context.Service<
+  CalendarConnection,
+  CalendarConnectionOperations
+>()("academy/CalendarConnection") {
+  static layer(env: ApiEnv): Layer.Layer<CalendarConnection> {
+    return Layer.succeed(CalendarConnection, {
+      status: (actor) => fromPromise(() => calendarStatus(env, actor)),
+      start: (request) => fromPromise(() => startConnection(request, env)),
+      choose: (actor, calendarId) => fromPromise(() => chooseCalendar(env, actor, calendarId)),
+    });
+  }
 }

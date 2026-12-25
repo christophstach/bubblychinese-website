@@ -1,5 +1,6 @@
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import type { D1Database } from "@cloudflare/workers-types";
 import { and, eq } from "drizzle-orm";
+import type { Write } from "./batch";
 import { openDb, type Db } from "./db";
 import { Failure } from "./failure";
 import { digest } from "./limits";
@@ -31,40 +32,6 @@ export async function firstResult(db: Db, op: Operation): Promise<string | null>
   return prior?.result ?? null;
 }
 
-// For callers that still write raw SQL. The others use batch.ts, which follows the same rules.
-// Callers supply a canonical payload digest and a nonsecret resource ID.
-// Each statement in writes must change at least one row. Include audit in writes.
-// Statements in cleanup may match nothing.
-export async function commitOnce(
-  db: D1Database,
-  op: Operation,
-  writes: D1PreparedStatement[],
-  result: string,
-  cleanup: D1PreparedStatement[] = [],
-): Promise<string> {
-  const insert = db
-    .prepare(
-      "INSERT INTO operations (actor,action,target,key,fingerprint,result,created_at) VALUES (?,?,?,?,?,?,?)",
-    )
-    .bind(op.actor, op.action, op.target, op.key, op.fingerprint, result, Date.now());
-  const guard = db.prepare("INSERT INTO write_guard (affected) VALUES (changes())");
-  try {
-    await db.batch([
-      insert,
-      ...writes.flatMap((write) => [write, guard]),
-      db.prepare("DELETE FROM write_guard"),
-      ...cleanup,
-    ]);
-    return result;
-  } catch (error) {
-    const prior = await firstResult(openDb(db), op);
-    if (prior !== null) return prior;
-    if (error instanceof Error && /constraint failed/iu.test(error.message))
-      throw new Failure("Conflict");
-    throw error;
-  }
-}
-
 // Whoever does something on the website has no account.
 export const GUEST = { userId: "guest" } as const;
 
@@ -76,8 +43,8 @@ export interface Change {
   input: unknown;
   reason: string;
   now: number;
-  writes: D1PreparedStatement[];
-  cleanup?: D1PreparedStatement[];
+  writes: Write[];
+  cleanup?: Write[];
   result?: string;
 }
 
@@ -110,19 +77,4 @@ export async function replaySafe(
     if (result !== null) return result;
     throw error;
   }
-}
-
-// Like commitChange in batch.ts, for callers that still write raw SQL.
-export async function commitChange(db: D1Database, change: Change): Promise<string> {
-  const { actor, action, target, reason, now } = change;
-  const audit = db
-    .prepare("INSERT INTO audit (id,actor,action,target,reason,created_at) VALUES (?,?,?,?,?,?)")
-    .bind(crypto.randomUUID(), actor.userId, action, target, reason, now);
-  return commitOnce(
-    db,
-    await operationOf(change),
-    [...change.writes, audit],
-    change.result ?? target,
-    change.cleanup,
-  );
 }

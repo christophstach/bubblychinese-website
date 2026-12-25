@@ -93,7 +93,9 @@ const holdVisit = (env: ApiEnv, db: Db, visit: Visit, hold: Hold): Write[] => {
     db
       .insert(contacts)
       .values({
-        id: sql<string>`coalesce((${findContact(db, emailKey, name)}), ${newContactId})`,
+        id: sql`coalesce((${findContact(db, emailKey, name)}), ${newContactId})`.mapWith(
+          contacts.id,
+        ),
         name,
         email: visit.email,
         emailKey,
@@ -103,7 +105,7 @@ const holdVisit = (env: ApiEnv, db: Db, visit: Visit, hold: Hold): Write[] => {
     db.insert(lessons).values({
       id,
       kind,
-      contactId: sql<string>`(${findContact(db, emailKey, name)})`,
+      contactId: sql`(${findContact(db, emailKey, name)})`.mapWith(contacts.id),
       startsAt,
       endsAt,
       timezone,
@@ -286,7 +288,7 @@ export async function readIntroductions(
         kind: introductions.kind,
         id: lessons.id,
         startsAt: lessons.startsAt,
-        ahead: sql<number>`coalesce(${ahead(env.now())}, 0)`.mapWith(Number),
+        ahead: sql`coalesce(${ahead(env.now())}, 0)`.mapWith(Number),
       })
       .from(introductions)
       .leftJoin(lessons, eq(lessons.id, introductions.lessonId))

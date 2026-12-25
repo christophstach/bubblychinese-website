@@ -3,12 +3,12 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { describe, expect, test, vi } from "vitest";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import type { D1Database } from "@cloudflare/workers-types";
 import { fixture } from "./fixture";
 import { migrate } from "./migrate";
-import * as typed from "../src/batch";
+import { commitChange, commitOnce, type Write } from "../src/batch";
 import { openDb } from "../src/db";
-import * as raw from "../src/operations";
+import { operationOf } from "../src/operations";
 import { audit, operations, students, writeGuard } from "../src/schema/academy";
 
 const op = { actor: "actor", action: "claim", target: "s", key: "key", fingerprint: "digest" };
@@ -25,38 +25,20 @@ const failed = (message: string) =>
   new DrizzleQueryError("insert", undefined, new Error("D1_ERROR", { cause: new Error(message) }));
 const nowhere = sqliteTable("nowhere", { id: text("id") });
 
-interface Writes<W> {
-  activate: (id: string) => W;
-  remove: (id: string) => W;
-  record: () => W;
-  broken: () => W;
+interface Writes {
+  activate: (id: string) => Write;
+  remove: (id: string) => Write;
+  record: () => Write;
+  broken: () => Write;
 }
-type Choose = <W>(from: Writes<W>) => W[];
+type Choose = (from: Writes) => Write[];
 
-// The same writes for both ways to commit, until the last caller has left the raw one.
-const rawProtocol = (db: D1Database) => {
-  const writes: Writes<D1PreparedStatement> = {
-    activate: (id: string) =>
-      db.prepare("UPDATE students SET status='active' WHERE id=? AND status='pending'").bind(id),
-    remove: (id: string) => db.prepare("DELETE FROM students WHERE id=?").bind(id),
-    record: () =>
-      db
-        .prepare(
-          "INSERT INTO audit (id,actor,action,target,reason,created_at) VALUES (?,'actor','claim','s','test',0)",
-        )
-        .bind(crypto.randomUUID()),
-    broken: () => db.prepare("DELETE FROM nowhere"),
-  };
-  return {
-    once: (by: typeof op, pick: Choose, result: string, cleanup?: Choose) =>
-      raw.commitOnce(db, by, pick(writes), result, cleanup?.(writes)),
-    change: (pick: Choose, result: string) =>
-      raw.commitChange(db, { ...change, writes: pick(writes), result }),
-  };
-};
-const typedProtocol = (db: D1Database) => {
-  const orm = openDb(db);
-  const writes: Writes<typed.Write> = {
+const start = async (onTestFinished: (dispose: () => Promise<void>) => void) => {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  await f.seedStudent("s");
+  const orm = openDb(f.db);
+  const writes: Writes = {
     activate: (id: string) =>
       orm
         .update(students)
@@ -75,10 +57,13 @@ const typedProtocol = (db: D1Database) => {
     broken: () => orm.delete(nowhere),
   };
   return {
-    once: (by: typeof op, pick: Choose, result: string, cleanup?: Choose) =>
-      typed.commitOnce(orm, by, pick(writes), result, cleanup?.(writes)),
-    change: (pick: Choose, result: string) =>
-      typed.commitChange(orm, { ...change, writes: pick(writes), result }),
+    orm,
+    commit: {
+      once: (by: typeof op, pick: Choose, result: string, cleanup?: Choose) =>
+        commitOnce(orm, by, pick(writes), result, cleanup?.(writes)),
+      change: (pick: Choose, result: string) =>
+        commitChange(orm, { ...change, writes: pick(writes), result }),
+    },
   };
 };
 test("one user cannot own two students", async ({ onTestFinished }) => {
@@ -100,16 +85,7 @@ test("a test starts empty, and an ended one cannot write anymore", async ({ onTe
   expect(() => ended.db.prepare("DELETE FROM students")).toThrow("revoked");
   expect(await f.db.prepare("SELECT count(*) AS n FROM students").first("n")).toBe(0);
 });
-describe.each([
-  { name: "raw", protocol: rawProtocol },
-  { name: "typed", protocol: typedProtocol },
-])("$name batch", ({ protocol }) => {
-  const start = async (onTestFinished: (dispose: () => Promise<void>) => void) => {
-    const f = await fixture();
-    onTestFinished(f.dispose);
-    await f.seedStudent("s");
-    return { orm: openDb(f.db), commit: protocol(f.db) };
-  };
+describe("batch", () => {
   test("a failed precondition rolls back the batch", async ({ onTestFinished }) => {
     const { orm, commit } = await start(onTestFinished);
     await expect(
@@ -134,7 +110,7 @@ describe.each([
   }) => {
     const { orm, commit } = await start(onTestFinished);
     expect(await commit.change((w) => [w.activate("s")], "done")).toBe("done");
-    const { actor, action, target, key, fingerprint } = await raw.operationOf(change);
+    const { actor, action, target, key, fingerprint } = await operationOf(change);
     const done = { actor, action, target };
     expect(await orm.select().from(operations)).toMatchObject([
       { ...done, key, fingerprint, result: "done" },
@@ -174,31 +150,16 @@ describe.each([
     expect(await orm.$count(operations)).toBe(0);
   });
 });
-test("both batches recognise what the other one committed", async ({ onTestFinished }) => {
-  const f = await fixture();
-  onTestFinished(f.dispose);
-  await f.seedStudent("s");
-  await f.seedStudent("t");
-  const [first, second] = [rawProtocol(f.db), typedProtocol(f.db)];
-  expect(await first.change((w) => [w.activate("s")], "raw")).toBe("raw");
-  expect(await second.change((w) => [w.activate("s")], "typed")).toBe("raw");
-  expect(await second.once(op, (w) => [w.activate("t")], "typed").catch(String)).toMatch(
-    /Conflict/u,
-  );
-  const other = { ...op, key: "other" };
-  expect(await second.once(other, (w) => [w.activate("t")], "typed")).toBe("typed");
-  expect(await first.once(other, (w) => [w.activate("t")], "raw")).toBe("typed");
-});
 test("a constraint failure inside a wrapped error is a conflict", async ({ onTestFinished }) => {
   const f = await fixture();
   onTestFinished(f.dispose);
   const orm = openDb(f.db);
   const batch = vi.spyOn(orm, "batch");
   batch.mockRejectedValueOnce(failed("CHECK constraint failed: write_matched"));
-  await expect(typed.commitOnce(orm, op, [], "s")).rejects.toMatchObject({ tag: "Conflict" });
+  await expect(commitOnce(orm, op, [], "s")).rejects.toMatchObject({ tag: "Conflict" });
   const lost = failed("Network connection lost");
   batch.mockRejectedValueOnce(lost);
-  await expect(typed.commitOnce(orm, op, [], "s")).rejects.toBe(lost);
+  await expect(commitOnce(orm, op, [], "s")).rejects.toBe(lost);
 });
 test("contacts can share a search key and retain their original address", async ({
   onTestFinished,

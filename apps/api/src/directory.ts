@@ -152,9 +152,9 @@ export async function changeStudent(
           ? students.status
           : suspended
             ? "suspended"
-            : sql<
-                "pending" | "active"
-              >`CASE WHEN ${students.userId} IS NULL THEN 'pending' ELSE 'active' END`,
+            : sql`CASE WHEN ${students.userId} IS NULL THEN 'pending' ELSE 'active' END`.mapWith(
+                students.status,
+              ),
     })
     .where(eq(students.id, id));
   const studentUser = db

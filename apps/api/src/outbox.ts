@@ -16,6 +16,7 @@ const PurposeSchema = Schema.Literals([
   "google-help:admin",
 ]);
 const FlagSchema = Schema.Literals([0, 1]);
+const decodeNullableText = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));
 const DeliveryInputSchema = Schema.Struct({
   id: Schema.NonEmptyString,
   purpose: PurposeSchema,
@@ -80,9 +81,10 @@ export const cancelInvitationMail = (db: Db, invitationId: string): Write =>
       ciphertext: null,
       leaseId: null,
       leaseUntil: null,
-      state: sql<
-        "queued" | "sent" | "failed" | "cancelled"
-      >`CASE ${outbox.state} WHEN 'queued' THEN 'cancelled' ELSE ${outbox.state} END`,
+      state:
+        sql`CASE ${outbox.state} WHEN 'queued' THEN 'cancelled' ELSE ${outbox.state} END`.mapWith(
+          outbox.state,
+        ),
     })
     .where(eq(outbox.invitationId, invitationId));
 
@@ -122,9 +124,12 @@ export function readLeasedMail(db: Db, lease: string, now: number) {
       purpose: outbox.purpose,
       ciphertext: outbox.ciphertext,
       retries: outbox.retries,
-      email: sql<unknown>`coalesce(${invitations.email}, ${user.email})`,
-      admin: sql<unknown>`${invitations.studentId} IS NULL`,
-      usable: sql<unknown>`${outbox.expiresAt} > ${now} AND ${invitations.revokedAt} IS NULL AND ${invitations.acceptedAt} IS NULL`,
+      email: sql`coalesce(${invitations.email}, ${user.email})`.mapWith(decodeNullableText),
+      admin: sql`${invitations.studentId} IS NULL`.mapWith(Number),
+      usable:
+        sql`${outbox.expiresAt} > ${now} AND ${invitations.revokedAt} IS NULL AND ${invitations.acceptedAt} IS NULL`.mapWith(
+          Number,
+        ),
     })
     .from(outbox)
     .leftJoin(

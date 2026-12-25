@@ -1,10 +1,24 @@
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { and, asc, eq, exists, gt, gte, inArray, notExists, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lte,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { raise, settleUnclear } from "../attention";
+import type { Write } from "../batch";
 import { openDb, type Db } from "../db";
 import type { ApiEnv } from "../index";
 import { report } from "../report";
+import { writeGuard } from "../schema/academy";
 import { calendarJobs, lessons, slots } from "../schema/lessons";
 import { openCalendar } from "./connection";
 import { CalendarError, type Calendar } from "./google";
@@ -35,16 +49,16 @@ class Paused extends Error {}
 class Superseded extends Error {}
 
 const restLessonId = (db: Db, id: string, seriesId: string) =>
-  sql<string | null>`(${db
+  sql`(${db
     .select({ id: lessons.id })
     .from(lessons)
     .innerJoin(slots, eq(slots.lessonId, lessons.id))
     .where(and(eq(lessons.seriesId, seriesId), eq(slots.changeId, id)))
     .orderBy(asc(lessons.startsAt))
-    .limit(1)})`;
+    .limit(1)})`.mapWith(calendarJobs.lessonId);
 
 const zoomLessonId = (db: Db, eventId: string, now: number) =>
-  sql<string | null>`(${db
+  sql`(${db
     .select({ id: lessons.id })
     .from(lessons)
     .where(
@@ -55,7 +69,7 @@ const zoomLessonId = (db: Db, eventId: string, now: number) =>
       ),
     )
     .orderBy(asc(lessons.startsAt))
-    .limit(1)})`;
+    .limit(1)})`.mapWith(calendarJobs.lessonId);
 
 // Ending the old event takes every date from there on, also those moved ahead of it. Dates that
 // are dropped were cancelled in the same commit, before this.
@@ -76,7 +90,7 @@ const restPayload = (db: Db, id: string, job: Extract<Job, { kind: "rest" }>, no
     .from(slots)
     .where(and(eq(slots.lessonId, lessons.id), eq(slots.changeId, id)));
   const affectedIds = db
-    .select({ ids: sql<string>`json_group_array(${lessons.id})` })
+    .select({ ids: sql`json_group_array(${lessons.id})`.mapWith(String) })
     .from(lessons)
     .where(
       and(
@@ -91,7 +105,9 @@ const restPayload = (db: Db, id: string, job: Extract<Job, { kind: "rest" }>, no
         ),
       ),
     );
-  return sql<string>`json_set(${JSON.stringify(job)}, '$.lessonIds', json((${affectedIds})))`;
+  return sql`json_set(${JSON.stringify(job)}, '$.lessonIds', json((${affectedIds})))`.mapWith(
+    calendarJobs.payload,
+  );
 };
 
 // Belongs behind the statements that write the job's lessons and slots.
@@ -119,12 +135,12 @@ export function queueJob(env: ApiEnv, id: string, job: Job) {
     seriesId: "seriesId" in job ? job.seriesId : null,
     payload: job.kind === "rest" ? restPayload(db, id, job, now) : JSON.stringify(job),
     nextAttempt: now,
-    deadline: sql<number>`(SELECT min(moment) FROM (
+    deadline: sql`(SELECT min(moment) FROM (
       SELECT ${now + GIVE_UP_MS} AS moment
       UNION ALL SELECT value FROM json_each(${JSON.stringify(starts)})
       UNION ALL SELECT ${lessons.startsAt} FROM ${lessons}
         WHERE ${lessons.id} IN (SELECT value FROM json_each(${JSON.stringify(lessonIds)}))
-    ) WHERE moment > ${now})`,
+    ) WHERE moment > ${now})`.mapWith(calendarJobs.deadline),
     createdAt: now,
   });
 }
@@ -143,9 +159,9 @@ export function queueZoomJobs(env: ApiEnv) {
   return db.insert(calendarJobs).select((qb) =>
     qb
       .select({
-        id: sql<string>`lower(hex(randomblob(16)))`.as("id"),
-        kind: sql<"zoom">`'zoom'`.as("kind"),
-        lessonId: sql<string | null>`(${qb
+        id: sql`lower(hex(randomblob(16)))`.mapWith(calendarJobs.id).as("id"),
+        kind: sql`'zoom'`.mapWith(calendarJobs.kind).as("kind"),
+        lessonId: sql`(${qb
           .select({ id: firstLesson.id })
           .from(firstLesson)
           .where(
@@ -156,44 +172,65 @@ export function queueZoomJobs(env: ApiEnv) {
             ),
           )
           .orderBy(asc(firstLesson.startsAt))
-          .limit(1)})`.as("lesson_id"),
-        seriesId: sql<string | null>`NULL`.as("series_id"),
-        payload: sql<string>`json_object('kind','zoom','eventId',${events.eventId})`.as("payload"),
-        state: sql<"queued">`'queued'`.as("state"),
-        retries: sql<number>`0`.as("retries"),
-        nextAttempt: sql<number>`${now}`.as("next_attempt"),
-        leaseId: sql<string | null>`NULL`.as("lease_id"),
-        leaseUntil: sql<number | null>`NULL`.as("lease_until"),
-        deadline: sql<number>`${now + GIVE_UP_MS}`.as("deadline"),
-        createdAt: sql<number>`${now}`.as("created_at"),
+          .limit(1)})`
+          .mapWith(calendarJobs.lessonId)
+          .as("lesson_id"),
+        seriesId: sql`NULL`.mapWith(calendarJobs.seriesId).as("series_id"),
+        payload: sql`json_object('kind','zoom','eventId',${events.eventId})`
+          .mapWith(calendarJobs.payload)
+          .as("payload"),
+        state: sql`'queued'`.mapWith(calendarJobs.state).as("state"),
+        retries: sql`0`.mapWith(calendarJobs.retries).as("retries"),
+        nextAttempt: sql`${now}`.mapWith(calendarJobs.nextAttempt).as("next_attempt"),
+        leaseId: sql`NULL`.mapWith(calendarJobs.leaseId).as("lease_id"),
+        leaseUntil: sql`NULL`.mapWith(calendarJobs.leaseUntil).as("lease_until"),
+        deadline: sql`${now + GIVE_UP_MS}`.mapWith(calendarJobs.deadline).as("deadline"),
+        createdAt: sql`${now}`.mapWith(calendarJobs.createdAt).as("created_at"),
       })
       .from(events),
   );
 }
 
-interface Row {
-  lessonId: string | null;
-  payload: string;
-  state: "queued" | "unclear";
-  retries: number;
-  deadline: number;
-}
 // Its next turn comes when the lease ends, so a job that breaks every time goes behind the others.
-const claim = (env: ApiEnv, id: string, lease: string) =>
-  env.DB.prepare(
-    `UPDATE calendar_jobs SET lease_id=?1,lease_until=?2,next_attempt=?2
-     WHERE id=?3 AND state IN ('queued','unclear') AND next_attempt<=?4
-       AND (lease_until IS NULL OR lease_until<=?4)
-     RETURNING lesson_id AS lessonId,payload,state,retries,deadline`,
-  )
-    .bind(lease, env.now() + LEASE_MS, id, env.now())
-    .first<Row>();
+const claim = (env: ApiEnv, id: string, lease: string) => {
+  const now = env.now();
+  const leaseUntil = now + LEASE_MS;
+  return openDb(env.DB)
+    .update(calendarJobs)
+    .set({ leaseId: lease, leaseUntil, nextAttempt: leaseUntil })
+    .where(
+      and(
+        eq(calendarJobs.id, id),
+        inArray(calendarJobs.state, ["queued", "unclear"]),
+        lte(calendarJobs.nextAttempt, now),
+        or(isNull(calendarJobs.leaseUntil), lte(calendarJobs.leaseUntil, now)),
+      ),
+    )
+    .returning({
+      lessonId: calendarJobs.lessonId,
+      payload: calendarJobs.payload,
+      state: calendarJobs.state,
+      retries: calendarJobs.retries,
+      deadline: calendarJobs.deadline,
+    })
+    .get();
+};
 
 async function resultOf(env: ApiEnv, id: string): Promise<JobResult> {
-  const state = await env.DB.prepare("SELECT state FROM calendar_jobs WHERE id=?")
-    .bind(id)
-    .first<string>("state");
-  return state === "done" || state === "failed" ? state : "waiting";
+  const row = await openDb(env.DB)
+    .select({ state: calendarJobs.state })
+    .from(calendarJobs)
+    .where(eq(calendarJobs.id, id))
+    .get();
+  return row?.state === "done" || row?.state === "failed" ? row.state : "waiting";
+}
+
+// Drizzle and D1 may each wrap the error that SQLite reported.
+function isWriteGuardFailure(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error.message.includes("write_matched") || isWriteGuardFailure(error.cause))
+  );
 }
 
 interface Session {
@@ -253,10 +290,11 @@ interface Verdict {
   state: "queued" | "unclear" | "done" | "failed";
   nextAttempt: number;
   retries: number;
-  writes: D1PreparedStatement[];
+  writes: Write[];
 }
 
 async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobResult> {
+  const db = openDb(env.DB);
   const lease = crypto.randomUUID();
   const row = await claim(env, id, lease);
   if (!row) return resultOf(env, id);
@@ -270,31 +308,42 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
     const over = state === "done" || state === "failed";
     const closes = state === "done" && job.kind === "zoom" ? job.eventId : null;
     try {
-      await env.DB.batch([
-        env.DB.prepare(
-          `INSERT INTO write_guard (affected)
-           SELECT count(*) FROM calendar_jobs WHERE id=? AND lease_id=?`,
-        ).bind(id, lease),
-        env.DB.prepare("DELETE FROM write_guard"),
+      await db.batch([
+        db.insert(writeGuard).select((qb) =>
+          qb
+            .select({ affected: sql`count(*)`.mapWith(writeGuard.affected).as("affected") })
+            .from(calendarJobs)
+            .where(and(eq(calendarJobs.id, id), eq(calendarJobs.leaseId, lease))),
+        ),
+        db.delete(writeGuard),
         ...writes,
         // What was sent can hold a visitor's link, so it goes once nobody needs it.
-        env.DB.prepare(
-          `UPDATE calendar_jobs SET state=?2,next_attempt=?3,retries=?4,
-             payload=iif(?5,'{}',json_set(payload,'$.progress',json(?6))),
-             lease_id=NULL,lease_until=NULL WHERE id=?1`,
-        ).bind(id, state, nextAttempt, retries, over ? 1 : 0, JSON.stringify(progress)),
+        db
+          .update(calendarJobs)
+          .set({
+            state,
+            nextAttempt,
+            retries,
+            payload: over
+              ? "{}"
+              : sql`json_set(${calendarJobs.payload}, '$.progress', json(${JSON.stringify(progress)}))`.mapWith(
+                  calendarJobs.payload,
+                ),
+            leaseId: null,
+            leaseUntil: null,
+          })
+          .where(eq(calendarJobs.id, id)),
         ...(over && (row.state === "unclear" || closes !== null)
           ? [settleUnclear(env, row.lessonId, closes)]
           : []),
       ]);
     } catch (error) {
-      if (error instanceof Error && error.message.includes("write_matched"))
-        throw new Superseded("Another run has this job");
+      if (isWriteGuardFailure(error)) throw new Superseded("Another run has this job");
       throw error;
     }
     return over ? state : "waiting";
   };
-  const finish = (writes: D1PreparedStatement[] | null) =>
+  const finish = (writes: Write[] | null) =>
     save({
       state: writes ? "done" : "failed",
       nextAttempt: env.now(),
@@ -329,19 +378,24 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
     });
   };
 
-  const work = async (): Promise<D1PreparedStatement[] | null> => {
+  const work = async (): Promise<Write[] | null> => {
     // Google never heard of it, so there is nothing to look up.
     if (expired && progress.step === "new" && job.kind !== "cancel" && job.kind !== "zoom")
       return null;
     const calendar = await session.calendar();
     if (!calendar) throw new CalendarError("disconnected", "not_connected");
     const store = async (stored: Progress) => {
-      const kept = await env.DB.prepare(
-        `UPDATE calendar_jobs SET payload=json_set(payload,'$.progress',json(?))
-         WHERE id=? AND lease_id=? RETURNING id`,
-      )
-        .bind(JSON.stringify(stored), id, lease)
-        .first();
+      const kept = await db
+        .update(calendarJobs)
+        .set({
+          payload:
+            sql`json_set(${calendarJobs.payload}, '$.progress', json(${JSON.stringify(stored)}))`.mapWith(
+              calendarJobs.payload,
+            ),
+        })
+        .where(and(eq(calendarJobs.id, id), eq(calendarJobs.leaseId, lease)))
+        .returning({ id: calendarJobs.id })
+        .get();
       if (!kept) throw new Superseded("Another run has this job");
     };
     const state: Work = {
@@ -366,7 +420,7 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
     return perform(state, job);
   };
 
-  let outcome: D1PreparedStatement[] | null;
+  let outcome: Write[] | null;
   try {
     outcome = await work();
   } catch (error) {
@@ -417,12 +471,19 @@ export async function runJobs(
 
 export async function runDueJobs(env: ApiEnv, requestBudget = JOB_REQUESTS): Promise<void> {
   const now = env.now();
-  const { results } = await env.DB.prepare(
-    `SELECT id FROM calendar_jobs WHERE state IN ('queued','unclear') AND next_attempt<=?1
-       AND (lease_until IS NULL OR lease_until<=?1) ORDER BY next_attempt LIMIT ?2`,
-  )
-    .bind(now, BATCH)
-    .all<{ id: string }>();
+  const results = await openDb(env.DB)
+    .select({ id: calendarJobs.id })
+    .from(calendarJobs)
+    .where(
+      and(
+        inArray(calendarJobs.state, ["queued", "unclear"]),
+        lte(calendarJobs.nextAttempt, now),
+        or(isNull(calendarJobs.leaseUntil), lte(calendarJobs.leaseUntil, now)),
+      ),
+    )
+    .orderBy(asc(calendarJobs.nextAttempt))
+    .limit(BATCH)
+    .all();
   await runJobs(
     env,
     results.map(({ id }) => id),

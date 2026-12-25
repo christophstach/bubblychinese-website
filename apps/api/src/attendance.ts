@@ -1,6 +1,7 @@
 import type { Attendance, Me, Settlement } from "@bubblychinese/contracts";
 import { and, eq, exists, gt, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { Context, type Effect, Layer } from "effect";
+import { resolve } from "./attention";
 import { commitChange, type Write } from "./batch";
 import { openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
@@ -10,7 +11,7 @@ import { isOutstanding, lessonRow, nothingOpen, type LessonRow } from "./lessons
 import { replaySafe } from "./operations";
 import { creditEntry, packagesOn } from "./packages";
 import { fromPromise } from "./runtime";
-import { attention, lessons, settlements } from "./schema/lessons";
+import { lessons, settlements } from "./schema/lessons";
 import { packages } from "./schema/orders";
 import { readSettings } from "./settings";
 
@@ -141,15 +142,19 @@ const recorded = (
   return db.insert(settlements).select((qb) =>
     qb
       .select({
-        id: sql<string>`${settlementId}`.as("id"),
+        id: sql`${settlementId}`.mapWith(settlements.id).as("id"),
         lessonId: lessons.id,
-        kind: sql<"payment" | "waiver">`${settlement.kind}`.as("kind"),
-        amountCents: sql<number | null>`${paid?.amountCents ?? null}`.as("amount_cents"),
-        currency: sql<string | null>`${paid?.currency ?? null}`.as("currency"),
-        method: sql<"wise" | "paypal" | "bank" | null>`${paid?.method ?? null}`.as("method"),
-        receivedOn: sql<string | null>`${paid?.receivedOn ?? null}`.as("received_on"),
-        reason: sql<string | null>`${reason}`.as("reason"),
-        createdAt: sql<number>`${now}`.as("created_at"),
+        kind: sql`${settlement.kind}`.mapWith(settlements.kind).as("kind"),
+        amountCents: sql`${paid?.amountCents ?? null}`
+          .mapWith(settlements.amountCents)
+          .as("amount_cents"),
+        currency: sql`${paid?.currency ?? null}`.mapWith(settlements.currency).as("currency"),
+        method: sql`${paid?.method ?? null}`.mapWith(settlements.method).as("method"),
+        receivedOn: sql`${paid?.receivedOn ?? null}`
+          .mapWith(settlements.receivedOn)
+          .as("received_on"),
+        reason: sql`${reason}`.mapWith(settlements.reason).as("reason"),
+        createdAt: sql`${now}`.mapWith(settlements.createdAt).as("created_at"),
       })
       .from(lessons)
       .where(and(owed(db, id), ne(lessons.kind, "call"))),
@@ -228,18 +233,7 @@ export async function undoSettlement(
           ),
       ],
       // There is no payment left to agree on.
-      cleanup: [
-        db
-          .update(attention)
-          .set({ resolvedAt: now })
-          .where(
-            and(
-              eq(attention.kind, "paid-cancellation"),
-              eq(attention.lessonId, id),
-              isNull(attention.resolvedAt),
-            ),
-          ),
-      ],
+      cleanup: [resolve(env, "paid-cancellation", id)],
     });
   });
 }

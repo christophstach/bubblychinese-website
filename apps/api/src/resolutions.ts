@@ -1,29 +1,34 @@
-import type { Attention, Me, Resolution } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import type { Me, Resolution } from "@bubblychinese/contracts";
+import { and, eq, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { Context, type Effect, Layer } from "effect";
 import { settleUnclear } from "./attention";
+import { commitChange, type Write } from "./batch";
 import { openCalendar } from "./calendar/connection";
 import { hasTimes } from "./calendar/events";
 import { CalendarError } from "./calendar/google";
 import { decodeJob } from "./calendar/payload";
 import { answered, eventOf, placeOf, type Answer } from "./calendar/writes";
+import { openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { lessonRow } from "./lessons";
-import { commitChange, replaySafe } from "./operations";
+import { replaySafe } from "./operations";
+import { fromPromise } from "./runtime";
+import { attention, calendarJobs } from "./schema/lessons";
 
-interface Entry {
-  id: string;
-  kind: Attention["kind"];
-  lessonId: string | null;
-  resolvedAt: number | null;
-}
 const entryOf = (env: ApiEnv, id: string) =>
-  env.DB.prepare(
-    `SELECT id,kind,lesson_id AS lessonId,resolved_at AS resolvedAt FROM attention WHERE id=?`,
-  )
-    .bind(id)
-    .first<Entry>();
+  openDb(env.DB)
+    .select({
+      id: attention.id,
+      kind: attention.kind,
+      lessonId: attention.lessonId,
+      resolvedAt: attention.resolvedAt,
+    })
+    .from(attention)
+    .where(eq(attention.id, id))
+    .get();
+type Entry = NonNullable<Awaited<ReturnType<typeof entryOf>>>;
 
 // Whether the platform and Google still differ about a lesson that is ahead.
 async function differs(env: ApiEnv, lessonId: string): Promise<boolean> {
@@ -60,12 +65,31 @@ async function persists(env: ApiEnv, { kind, lessonId }: Entry): Promise<boolean
   );
 }
 
-const close = (env: ApiEnv, id: string): D1PreparedStatement =>
-  env.DB.prepare(
-    `UPDATE attention SET resolved_at=?2 WHERE id=?1 AND resolved_at IS NULL
-       AND (kind<>'unclear-event' OR NOT EXISTS (SELECT 1 FROM calendar_jobs j
-         WHERE j.lesson_id IS attention.lesson_id AND j.state='unclear'))`,
-  ).bind(id, env.now());
+// Synchronous so the builder joins a batch instead of executing on await.
+const close = (db: Db, id: string, now: number): Write =>
+  db
+    .update(attention)
+    .set({ resolvedAt: now })
+    .where(
+      and(
+        eq(attention.id, id),
+        isNull(attention.resolvedAt),
+        or(
+          ne(attention.kind, "unclear-event"),
+          notExists(
+            db
+              .select({ id: calendarJobs.id })
+              .from(calendarJobs)
+              .where(
+                and(
+                  sql`${calendarJobs.lessonId} IS ${attention.lessonId}`,
+                  eq(calendarJobs.state, "unclear"),
+                ),
+              ),
+          ),
+        ),
+      ),
+    );
 
 const REASONS: Record<Answer, string> = {
   done: "Google Calendar has the change, says the administrator",
@@ -76,15 +100,23 @@ const REASONS: Record<Answer, string> = {
 // lost its lease.
 async function settle(
   env: ApiEnv,
+  db: Db,
   { id, lessonId }: Entry,
   jobId: string,
   answer: Answer,
-): Promise<{ writes: D1PreparedStatement[]; cleanup: D1PreparedStatement[] }> {
-  const row = await env.DB.prepare(
-    `SELECT payload FROM calendar_jobs WHERE id=? AND lesson_id IS ? AND state='unclear'`,
-  )
-    .bind(jobId, lessonId)
-    .first<{ payload: string }>();
+  now: number,
+): Promise<{ writes: Write[]; cleanup: Write[] }> {
+  const row = await db
+    .select({ payload: calendarJobs.payload })
+    .from(calendarJobs)
+    .where(
+      and(
+        eq(calendarJobs.id, jobId),
+        lessonId === null ? isNull(calendarJobs.lessonId) : eq(calendarJobs.lessonId, lessonId),
+        eq(calendarJobs.state, "unclear"),
+      ),
+    )
+    .get();
   if (!row) throw new Failure("Conflict");
   const job = decodeJob(row.payload);
   const results = await answered(env, jobId, job, lessonId, answer);
@@ -93,21 +125,37 @@ async function settle(
     writes: [
       // Nothing happens while a run has the job, or if one has changed it since. What was sent last
       // may still arrive for a moment, so it is too early to look.
-      env.DB.prepare(
-        `UPDATE calendar_jobs SET state=?2,payload='{}',next_attempt=?3,lease_id=NULL,lease_until=NULL
-         WHERE id=?1 AND state='unclear' AND payload=?4 AND (lease_until IS NULL OR lease_until<=?3)
-           AND coalesce(payload->>'$.progress.landedBy',0)<=?3`,
-      ).bind(jobId, answer === "done" ? "done" : "failed", env.now(), row.payload),
+      db
+        .update(calendarJobs)
+        .set({
+          state: answer === "done" ? "done" : "failed",
+          payload: "{}",
+          nextAttempt: now,
+          leaseId: null,
+          leaseUntil: null,
+        })
+        .where(
+          and(
+            eq(calendarJobs.id, jobId),
+            eq(calendarJobs.state, "unclear"),
+            eq(calendarJobs.payload, row.payload),
+            or(isNull(calendarJobs.leaseUntil), lte(calendarJobs.leaseUntil, now)),
+            sql`coalesce(${calendarJobs.payload}->>'$.progress.landedBy', 0) <= ${now}`,
+          ),
+        ),
     ],
     // These may match nothing, for example a release of a lesson without a package.
     cleanup: [
       ...results,
       ...(job.kind === "zoom" && answer === "undone"
         ? [
-            env.DB.prepare("UPDATE attention SET details=? WHERE id=?").bind(
-              "This event doesn't have the current Zoom link. Enter it in Google Calendar yourself.",
-              id,
-            ),
+            db
+              .update(attention)
+              .set({
+                details:
+                  "This event doesn't have the current Zoom link. Enter it in Google Calendar yourself.",
+              })
+              .where(eq(attention.id, id)),
           ]
         : []),
       settleUnclear(env, lessonId, job.kind === "zoom" && answer === "done" ? job.eventId : null),
@@ -130,15 +178,36 @@ export async function resolveAttention(
     if (entry.resolvedAt !== null || (doubt !== null && entry.kind !== "unclear-event"))
       throw new Failure("Conflict");
     if (doubt === null && (await persists(env, entry))) throw new Failure("Conflict");
-    return commitChange(env.DB, {
+    const db = openDb(env.DB);
+    const now = env.now();
+    return commitChange(db, {
       ...request,
       reason: doubt === null ? "Closed by the administrator" : REASONS[doubt.answer],
-      now: env.now(),
+      now,
       ...(doubt === null
-        ? { writes: [close(env, id)] }
-        : await settle(env, entry, doubt.job, doubt.answer)),
+        ? { writes: [close(db, id, now)] }
+        : await settle(env, db, entry, doubt.job, doubt.answer, now)),
     });
   });
   const after = await entryOf(env, id);
   return { resolved: after?.resolvedAt !== null };
+}
+
+interface ResolutionsOperations {
+  readonly resolve: (
+    actor: Me,
+    id: string,
+    resolution: Resolution,
+    key: string,
+  ) => Effect.Effect<{ resolved: boolean }, Failure>;
+}
+export class Resolutions extends Context.Service<Resolutions, ResolutionsOperations>()(
+  "academy/Resolutions",
+) {
+  static layer(env: ApiEnv): Layer.Layer<Resolutions> {
+    return Layer.succeed(Resolutions, {
+      resolve: (actor, id, resolution, key) =>
+        fromPromise(() => resolveAttention(env, actor, id, resolution, key)),
+    });
+  }
 }

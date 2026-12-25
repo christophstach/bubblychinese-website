@@ -312,6 +312,54 @@ test("a run that died is taken over, and its late result is ignored", async () =
   expect(await c.job()).toEqual({ state: "done", retries: 0 });
 });
 
+test("a superseded run attempting to save progress leaves the active winner's lease unchanged", async () => {
+  const c = await calendar();
+  await c.book({ a: TUESDAY, b: TUESDAY + DAY });
+  const answered = globalThis.fetch;
+  onTestFinished(() => {
+    vi.stubGlobal("fetch", answered);
+  });
+  let posts = 0;
+  const winnerPayload = JSON.stringify({
+    kind: "create",
+    seriesId: null,
+    lessonIds: ["a", "b"],
+    events: [event("ea", TUESDAY), event("eb", TUESDAY + DAY)],
+    progress: { step: "sent", landedBy: NOW + 99 * MINUTE, live: ["ea"], undo: null, ended: [] },
+  });
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await answered(input, init);
+    if (init?.method === "POST" && new Request(input).url.includes("/events")) {
+      posts += 1;
+      if (posts === 2) {
+        c.f.advance(3 * MINUTE);
+        await c.f.db
+          .prepare(
+            "UPDATE calendar_jobs SET lease_id='winner',lease_until=?,payload=? WHERE id='job'",
+          )
+          .bind(c.f.env.now() + 2 * MINUTE, winnerPayload)
+          .run();
+        return Response.json({}, { status: 403 });
+      }
+    }
+    return response;
+  });
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  expect(
+    await c.f.db
+      .prepare(
+        "SELECT state,lease_id AS leaseId,lease_until AS leaseUntil,payload FROM calendar_jobs WHERE id='job'",
+      )
+      .first(),
+  ).toEqual({
+    state: "queued",
+    leaseId: "winner",
+    leaseUntil: c.f.env.now() + 2 * MINUTE,
+    payload: winnerPayload,
+  });
+  expect(await c.states()).toEqual({ a: "holding", b: "holding" });
+});
+
 test("a write is tried again after 1, 2, 4 and 7 minutes and given up after 15", async () => {
   const c = await calendar();
   await c.book({ a: TUESDAY });

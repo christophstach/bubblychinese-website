@@ -47,11 +47,11 @@ export async function invitationHistory(
       expiresAt: invitations.expiresAt,
       revokedAt: invitations.revokedAt,
       acceptedAt: invitations.acceptedAt,
-      delivery: sql<unknown>`(
+      delivery: sql`(
         SELECT ${outbox.state} FROM ${outbox}
         WHERE ${outbox.invitationId}=${invitations.id}
         ORDER BY ${outbox.createdAt} DESC LIMIT 1
-      )`,
+      )`.mapWith(decodeDelivery),
     })
     .from(invitations)
     .where(eq(invitations.studentId, studentId))
@@ -63,7 +63,7 @@ export async function invitationHistory(
     email: row.email,
     expiresAt: row.expiresAt,
     state: stateOf(row, now),
-    delivery: decodeDelivery(row.delivery) ?? "cancelled",
+    delivery: row.delivery ?? "cancelled",
   }));
 }
 
@@ -121,14 +121,14 @@ export async function openInvitation(
       : db.insert(invitations).select((qb) =>
           qb
             .select({
-              id: sql<string>`${id}`.as("id"),
+              id: sql`${id}`.mapWith(invitations.id).as("id"),
               studentId: students.id,
-              purpose: sql<string>`'member'`.as("purpose"),
-              email: sql<string>`${email}`.as("email"),
-              version: sql<number>`${version}`.as("version"),
-              digest: sql<string>`${tokenDigest}`.as("digest"),
-              createdAt: sql<number>`${now}`.as("created_at"),
-              expiresAt: sql<number>`${expiresAt}`.as("expires_at"),
+              purpose: sql`'member'`.mapWith(invitations.purpose).as("purpose"),
+              email: sql`${email}`.mapWith(invitations.email).as("email"),
+              version: sql`${version}`.mapWith(invitations.version).as("version"),
+              digest: sql`${tokenDigest}`.mapWith(invitations.digest).as("digest"),
+              createdAt: sql`${now}`.mapWith(invitations.createdAt).as("created_at"),
+              expiresAt: sql`${expiresAt}`.mapWith(invitations.expiresAt).as("expires_at"),
             })
             .from(students)
             .where(and(eq(students.id, studentId), ne(students.status, "suspended"))),

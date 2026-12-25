@@ -21,7 +21,7 @@ import {
   startRecovery,
   type AuthCall,
 } from "./authRoutes";
-import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
+import { CalendarConnection } from "./calendar/connection";
 import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
 import { GuestLessons, IntroductionsService } from "./guests";
@@ -33,7 +33,7 @@ import { Packages } from "./packages";
 import { createResetLink } from "./recovery";
 import { Removal } from "./removal";
 import { report } from "./report";
-import { resolveAttention } from "./resolutions";
+import { Resolutions } from "./resolutions";
 import { Rules } from "./rules";
 import { SeriesChanges } from "./seriesChanges";
 import { fromPromise, noEnvironment } from "./runtime";
@@ -70,7 +70,9 @@ type Services =
   | GuestLessons
   | IntroductionsService
   | LessonChanges
-  | SeriesChanges;
+  | SeriesChanges
+  | CalendarConnection
+  | Resolutions;
 const built = new WeakMap<ApiEnv, Context.Context<Services>>();
 function servicesOf(env: ApiEnv): Context.Context<Services> {
   const services =
@@ -93,6 +95,8 @@ function servicesOf(env: ApiEnv): Context.Context<Services> {
         IntroductionsService.layer(env),
         LessonChanges.layer(env),
         SeriesChanges.layer(env),
+        CalendarConnection.layer(env),
+        Resolutions.layer(env),
       ),
     );
   built.set(env, services);
@@ -126,8 +130,6 @@ const answered = <A>(operation: (caller: CallerInfo) => Effect.Effect<A, Failure
       );
     }),
   );
-const attempt = <A>(operation: (caller: CallerInfo) => Promise<A>) =>
-  answered((caller) => fromPromise(() => operation(caller)));
 
 // The website has no accounts. Its requests end here even if a route is opened by mistake.
 const portalOf = ({ site }: CallerInfo): Effect.Effect<Portal, Failure> =>
@@ -397,16 +399,20 @@ const rules = HttpApiBuilder.group(AcademyApi, "rules", (handlers) =>
 
 const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
   handlers
-    .handle("calendar", () => signedIn((env, me) => calendarStatus(env, me)))
+    .handle("calendar", () =>
+      asSignedIn((me) => Effect.flatMap(CalendarConnection, (service) => service.status(me))),
+    )
     .handle("connectCalendar", () =>
-      attempt(({ request, env, site }) => {
+      answered(({ request, site }) => {
         // Only Ines's portal has a calendar.
-        if (site !== "admin") throw new Failure("Forbidden");
-        return startConnection(request, env);
+        if (site !== "admin") return Effect.fail(new Failure("Forbidden"));
+        return Effect.flatMap(CalendarConnection, (service) => service.start(request));
       }),
     )
     .handle("chooseCalendar", ({ payload }) =>
-      signedIn((env, me) => chooseCalendar(env, me, payload.calendarId)),
+      asSignedIn((me) =>
+        Effect.flatMap(CalendarConnection, (service) => service.choose(me, payload.calendarId)),
+      ),
     ),
 );
 
@@ -560,8 +566,10 @@ const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers)
       ),
     )
     .handle("resolveAttention", ({ params, payload, headers }) =>
-      signedIn((env, me) =>
-        resolveAttention(env, me, params.id, payload, headers["idempotency-key"]),
+      asSignedIn((me) =>
+        Effect.flatMap(Resolutions, (service) =>
+          service.resolve(me, params.id, payload, headers["idempotency-key"]),
+        ),
       ),
     ),
 );

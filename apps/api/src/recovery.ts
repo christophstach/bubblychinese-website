@@ -102,10 +102,10 @@ export async function prepareRecoveries(env: ApiEnv): Promise<void> {
       id: verification.id,
       identifier: verification.identifier,
       userId: user.id,
-      hasPassword: sql<number>`EXISTS (
+      hasPassword: sql`EXISTS (
         SELECT 1 FROM ${account}
         WHERE ${account.userId}=${user.id} AND ${account.providerId}='credential'
-      )`,
+      )`.mapWith(Number),
     })
     .from(verification)
     .leftJoin(user, eq(user.email, verification.value))
@@ -133,10 +133,10 @@ export async function createResetLink(
     .select({
       status: students.status,
       userId: students.userId,
-      hasPassword: sql<number>`EXISTS (
+      hasPassword: sql`EXISTS (
         SELECT 1 FROM ${account}
         WHERE ${account.userId}=${students.userId} AND ${account.providerId}='credential'
-      )`,
+      )`.mapWith(Number),
     })
     .from(students)
     .where(eq(students.id, studentId))

@@ -6,7 +6,6 @@ import type {
   NewPackage,
   PackageChange,
 } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import {
   and,
   asc,
@@ -48,9 +47,9 @@ export async function packagesOf(env: ApiEnv, studentId: string): Promise<Lesson
       startsOn: packages.startsOn,
       lastDay: packages.lastDay,
       expiresAt: packages.expiresAt,
-      available: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+      available: sql`sum(${creditEntries.lessons})`.mapWith(Number),
       granted:
-        sql<number>`sum(CASE ${creditEntries.kind} WHEN 'grant' THEN ${creditEntries.lessons} ELSE 0 END)`.mapWith(
+        sql`sum(CASE ${creditEntries.kind} WHEN 'grant' THEN ${creditEntries.lessons} ELSE 0 END)`.mapWith(
           Number,
         ),
     })
@@ -86,7 +85,7 @@ export const expiringSoon = (env: ApiEnv, timezone: string, limit: number) =>
     .select({
       studentId: students.id,
       name: students.name,
-      lessons: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+      lessons: sql`sum(${creditEntries.lessons})`.mapWith(Number),
       lastDay: packages.lastDay,
     })
     .from(students)
@@ -112,7 +111,7 @@ export async function myExpiring(env: ApiEnv, actor: Me): Promise<MyExpiring[]> 
   const [rules, { timezone }] = await Promise.all([readRules(env), readSettings(env)]);
   const rows = await openDb(env.DB)
     .select({
-      lessons: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+      lessons: sql`sum(${creditEntries.lessons})`.mapWith(Number),
       lastDay: packages.lastDay,
     })
     .from(packages)
@@ -160,7 +159,7 @@ function packagesFrom(env: ApiEnv, studentId: string, time: number): Promise<Val
       id: packages.id,
       startsOn: packages.startsOn,
       expiresAt: packages.expiresAt,
-      available: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+      available: sql`sum(${creditEntries.lessons})`.mapWith(Number),
     })
     .from(packages)
     .innerJoin(creditEntries, eq(creditEntries.packageId, packages.id))
@@ -251,14 +250,14 @@ export const creditEntry = (env: ApiEnv, entry: Entry) => {
   return db.insert(creditEntries).select((qb) =>
     qb
       .select({
-        id: sql<string>`${id}`.as("id"),
-        packageId: sql<string>`${entry.packageId}`.as("package_id"),
-        kind: sql<Entry["kind"]>`${entry.kind}`.as("kind"),
-        lessons: sql<number>`${entry.lessons}`.as("lessons"),
-        reason: sql<string>`${entry.reason}`.as("reason"),
-        actor: sql<string>`${entry.actor}`.as("actor"),
-        createdAt: sql<number>`${now}`.as("created_at"),
-        lessonId: sql<string | null>`${lessonId}`.as("lesson_id"),
+        id: sql`${id}`.mapWith(creditEntries.id).as("id"),
+        packageId: sql`${entry.packageId}`.mapWith(creditEntries.packageId).as("package_id"),
+        kind: sql`${entry.kind}`.mapWith(creditEntries.kind).as("kind"),
+        lessons: sql`${entry.lessons}`.mapWith(creditEntries.lessons).as("lessons"),
+        reason: sql`${entry.reason}`.mapWith(creditEntries.reason).as("reason"),
+        actor: sql`${entry.actor}`.mapWith(creditEntries.actor).as("actor"),
+        createdAt: sql`${now}`.mapWith(creditEntries.createdAt).as("created_at"),
+        lessonId: sql`${lessonId}`.mapWith(creditEntries.lessonId).as("lesson_id"),
       })
       .from(packages)
       .where(
@@ -285,13 +284,13 @@ export const releaseLessons = (
   return db.insert(creditEntries).select((qb) =>
     qb
       .select({
-        id: sql<string>`lower(hex(randomblob(16)))`.as("id"),
+        id: sql`lower(hex(randomblob(16)))`.mapWith(creditEntries.id).as("id"),
         packageId: creditEntries.packageId,
-        kind: sql<"release">`'release'`.as("kind"),
-        lessons: sql<number>`1`.as("lessons"),
-        reason: sql<string>`${reason}`.as("reason"),
-        actor: sql<string>`${actor}`.as("actor"),
-        createdAt: sql<number>`${now}`.as("created_at"),
+        kind: sql`'release'`.mapWith(creditEntries.kind).as("kind"),
+        lessons: sql`1`.mapWith(creditEntries.lessons).as("lessons"),
+        reason: sql`${reason}`.mapWith(creditEntries.reason).as("reason"),
+        actor: sql`${actor}`.mapWith(creditEntries.actor).as("actor"),
+        createdAt: sql`${now}`.mapWith(creditEntries.createdAt).as("created_at"),
         lessonId: creditEntries.lessonId,
       })
       .from(creditEntries)
@@ -310,22 +309,6 @@ export const releaseLessons = (
       ),
   );
 };
-
-// Temporary for unmigrated Task 11 calendar/writes.ts; remove once it moves to batch.ts.
-export const legacyReleaseLessons = (
-  env: ApiEnv,
-  lessonIds: readonly string[],
-  reason: string,
-  actor: string,
-  packageId: string | null = null,
-): D1PreparedStatement =>
-  env.DB.prepare(
-    `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at,lesson_id)
-     SELECT lower(hex(randomblob(16))),package_id,'release',1,?2,?3,?4,lesson_id
-     FROM credit_entries WHERE lesson_id IN (SELECT value FROM json_each(?1))
-       AND (?5 IS NULL OR package_id=?5)
-     GROUP BY package_id,lesson_id HAVING sum(lessons)<0 AND sum(kind='consume')=0`,
-  ).bind(JSON.stringify(lessonIds), reason, actor, env.now(), packageId);
 
 // For lessons bought before the platform, or given without an order.
 export async function addPackage(
@@ -380,7 +363,7 @@ export async function addPackage(
 // moves, that is its old and its new one.
 const reservedIn = (db: Db, packageId: string) =>
   db
-    .select({ lessonId: sql<string>`${creditEntries.lessonId}`.as("lesson_id") })
+    .select({ lessonId: sql`${creditEntries.lessonId}`.mapWith(String).as("lesson_id") })
     .from(creditEntries)
     .where(and(eq(creditEntries.packageId, packageId), isNotNull(creditEntries.lessonId)))
     .groupBy(creditEntries.lessonId)

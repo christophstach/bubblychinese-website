@@ -108,7 +108,7 @@ async function readRest(env: ApiEnv, id: string): Promise<Rest> {
       .orderBy(asc(lessons.startsAt))
       .all(),
     db
-      .select({ open: sql<number>`${unsettled(db, seriesId)}`.mapWith(Number) })
+      .select({ open: sql`${unsettled(db, seriesId)}`.mapWith(Number) })
       .from(sql`(SELECT 1)`)
       .get(),
     db
@@ -294,11 +294,11 @@ const holdMoved = (
   return db.insert(slots).select((qb) =>
     qb
       .select({
-        lessonId: sql<string>`value->>'id'`.as("lesson_id"),
-        seriesId: sql<string | null>`${seriesId}`.as("series_id"),
-        startsAt: sql<number>`value->>'startsAt'`.as("starts_at"),
-        endsAt: sql<number>`value->>'endsAt'`.as("ends_at"),
-        changeId: sql<string | null>`${jobId}`.as("change_id"),
+        lessonId: sql`value->>'id'`.mapWith(slots.lessonId).as("lesson_id"),
+        seriesId: sql`${seriesId}`.mapWith(slots.seriesId).as("series_id"),
+        startsAt: sql`value->>'startsAt'`.mapWith(slots.startsAt).as("starts_at"),
+        endsAt: sql`value->>'endsAt'`.mapWith(slots.endsAt).as("ends_at"),
+        changeId: sql`${jobId}`.mapWith(slots.changeId).as("change_id"),
       })
       .from(sql`json_each(${movedJson})`)
       .where(

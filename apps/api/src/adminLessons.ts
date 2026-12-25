@@ -71,12 +71,8 @@ const selectAdminLessons = (db: Db) =>
       contactId: lessons.contactId,
       goals: lessons.goals,
       paymentMethod: lessons.paymentMethod,
-      name: sql<string>`coalesce(${students.name}, ${contacts.name})`
-        .mapWith(decodeText)
-        .as("name"),
-      email: sql<string>`coalesce(${students.email}, ${contacts.email})`
-        .mapWith(decodeText)
-        .as("email"),
+      name: sql`coalesce(${students.name}, ${contacts.name})`.mapWith(decodeText).as("name"),
+      email: sql`coalesce(${students.email}, ${contacts.email})`.mapWith(decodeText).as("email"),
       studentStatus: students.status,
       amountCents: paidSettlement.amountCents,
       currency: paidSettlement.currency,

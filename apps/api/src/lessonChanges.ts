@@ -246,9 +246,9 @@ export async function moveLesson(
             .select({
               lessonId: lessons.id,
               seriesId: lessons.seriesId,
-              startsAt: sql<number>`${to.from}`.as("starts_at"),
-              endsAt: sql<number>`${to.to}`.as("ends_at"),
-              changeId: sql<string | null>`NULL`.as("change_id"),
+              startsAt: sql`${to.from}`.mapWith(slots.startsAt).as("starts_at"),
+              endsAt: sql`${to.to}`.mapWith(slots.endsAt).as("ends_at"),
+              changeId: sql`NULL`.mapWith(slots.changeId).as("change_id"),
             })
             .from(lessons)
             .where(and(unchanged(db, env, lesson), rights.allowed(db), packageCheck)),

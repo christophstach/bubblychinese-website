@@ -49,15 +49,15 @@ export async function exchange(
     .select((qb) =>
       qb
         .select({
-          id: sql<string>`${crypto.randomUUID()}`.as("id"),
+          id: sql`${crypto.randomUUID()}`.mapWith(attempts.id).as("id"),
           invitationId: invitations.id,
           version: invitations.version,
-          portal: sql<"members" | "admin">`${portal}`.as("portal"),
-          browserDigest: sql<string>`${browserDigest}`.as("browser_digest"),
-          createdAt: sql<number>`${now}`.as("created_at"),
-          expiresAt: sql<number>`min(${invitations.expiresAt},${now + ATTEMPT_MS})`.as(
-            "expires_at",
-          ),
+          portal: sql`${portal}`.mapWith(attempts.portal).as("portal"),
+          browserDigest: sql`${browserDigest}`.mapWith(attempts.browserDigest).as("browser_digest"),
+          createdAt: sql`${now}`.mapWith(attempts.createdAt).as("created_at"),
+          expiresAt: sql`min(${invitations.expiresAt},${now + ATTEMPT_MS})`
+            .mapWith(attempts.expiresAt)
+            .as("expires_at"),
         })
         .from(invitations)
         .leftJoin(students, eq(students.id, invitations.studentId))

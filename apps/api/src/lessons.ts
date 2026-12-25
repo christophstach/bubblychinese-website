@@ -73,7 +73,7 @@ export const lessonFields = (db: Db) => {
       ),
     );
   const seriesMove = db
-    .select({ kind: sql<"move">`'move'`.as("kind") })
+    .select({ kind: sql`'move'`.mapWith(calendarJobs.kind).as("kind") })
     .from(calendarJobs)
     .innerJoin(slots, and(eq(slots.lessonId, lessons.id), eq(slots.changeId, calendarJobs.id)))
     .where(
@@ -97,10 +97,8 @@ export const lessonFields = (db: Db) => {
     packageId: lessons.packageId,
     cutoffHours: lessons.cutoffHours,
     occurrenceAt: lessons.occurrenceAt,
-    settlement: sql<"package" | "payment" | "waiver" | null>`(${activeSettlement})`
-      .mapWith(decodeSettlement)
-      .as("settlement"),
-    changing: sql<"move" | "cancel" | null>`coalesce((${directChange}), (${seriesMove}))`
+    settlement: sql`(${activeSettlement})`.mapWith(decodeSettlement).as("settlement"),
+    changing: sql`coalesce((${directChange}), (${seriesMove}))`
       .mapWith(decodeChanging)
       .as("changing"),
   };
@@ -289,23 +287,23 @@ const holdLesson = (env: ApiEnv, db: Db, hold: Hold) => [
   db.insert(lessons).select((qb) =>
     qb
       .select({
-        id: sql<string>`${hold.id}`.as("id"),
-        kind: sql<"lesson">`'lesson'`.as("kind"),
+        id: sql`${hold.id}`.mapWith(lessons.id).as("id"),
+        kind: sql`'lesson'`.mapWith(lessons.kind).as("kind"),
         studentId: students.id,
-        contactId: sql<string | null>`NULL`.as("contact_id"),
-        startsAt: sql<number>`${hold.startsAt}`.as("starts_at"),
-        endsAt: sql<number>`${hold.endsAt}`.as("ends_at"),
-        timezone: sql<string>`${hold.timezone}`.as("timezone"),
-        cutoffHours: sql<number>`${hold.cutoffHours}`.as("cutoff_hours"),
-        goals: sql<string | null>`NULL`.as("goals"),
-        paymentMethod: sql<"wise" | "paypal" | "bank" | null>`NULL`.as("payment_method"),
-        seriesId: sql<string | null>`${hold.seriesId}`.as("series_id"),
-        packageId: sql<string | null>`${hold.packageId}`.as("package_id"),
-        eventId: sql<string>`${hold.eventId}`.as("event_id"),
-        occurrenceAt: sql<number | null>`${hold.occurrenceAt}`.as("occurrence_at"),
-        state: sql<"holding">`'holding'`.as("state"),
-        outcome: sql<"attended" | "missed" | "late" | null>`NULL`.as("outcome"),
-        createdAt: sql<number>`${env.now()}`.as("created_at"),
+        contactId: sql`NULL`.mapWith(lessons.contactId).as("contact_id"),
+        startsAt: sql`${hold.startsAt}`.mapWith(lessons.startsAt).as("starts_at"),
+        endsAt: sql`${hold.endsAt}`.mapWith(lessons.endsAt).as("ends_at"),
+        timezone: sql`${hold.timezone}`.mapWith(lessons.timezone).as("timezone"),
+        cutoffHours: sql`${hold.cutoffHours}`.mapWith(lessons.cutoffHours).as("cutoff_hours"),
+        goals: sql`NULL`.mapWith(lessons.goals).as("goals"),
+        paymentMethod: sql`NULL`.mapWith(lessons.paymentMethod).as("payment_method"),
+        seriesId: sql`${hold.seriesId}`.mapWith(lessons.seriesId).as("series_id"),
+        packageId: sql`${hold.packageId}`.mapWith(lessons.packageId).as("package_id"),
+        eventId: sql`${hold.eventId}`.mapWith(lessons.eventId).as("event_id"),
+        occurrenceAt: sql`${hold.occurrenceAt}`.mapWith(lessons.occurrenceAt).as("occurrence_at"),
+        state: sql`'holding'`.mapWith(lessons.state).as("state"),
+        outcome: sql`NULL`.mapWith(lessons.outcome).as("outcome"),
+        createdAt: sql`${env.now()}`.mapWith(lessons.createdAt).as("created_at"),
       })
       .from(students)
       .where(

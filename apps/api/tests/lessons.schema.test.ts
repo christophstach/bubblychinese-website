@@ -2,7 +2,9 @@ import { LESSON_MINUTES, STEP_MS } from "@bubblychinese/contracts/booking";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { expect, onTestFinished, test } from "vitest";
-import { commitOnce } from "../src/operations";
+import { commitOnce } from "../src/batch";
+import { openDb } from "../src/db";
+import { slots } from "../src/schema/lessons";
 import { fixture } from "./fixture";
 import { migrate } from "./migrate";
 
@@ -195,10 +197,16 @@ test("an email address has each introduction once", async () => {
 test("a taken slot answers a repeat-safe write with a conflict", async () => {
   const db = await database();
   await db.batch([lesson(db, "a"), lesson(db, "b"), slot(db, "a", NOON, 50)]);
+  const orm = openDb(db);
   const op = { actor: "mei", action: "book", target: "b", key: "key", fingerprint: "digest" };
-  await expect(commitOnce(db, op, [slot(db, "b", NOON, 50)], "b")).rejects.toMatchObject({
-    tag: "Conflict",
-  });
+  await expect(
+    commitOnce(
+      orm,
+      op,
+      [orm.insert(slots).values({ lessonId: "b", startsAt: NOON, endsAt: NOON + 50 * MINUTE })],
+      "b",
+    ),
+  ).rejects.toMatchObject({ tag: "Conflict" });
 });
 
 test("a held slot can't be changed, only removed and held again", async () => {

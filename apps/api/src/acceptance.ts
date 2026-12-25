@@ -36,9 +36,9 @@ const adminWrites = (db: Db, now: number, userId: string): Write[] => [
   db.insert(roles).select((qb) =>
     qb
       .select({
-        userId: sql<string>`${userId}`.as("user_id"),
-        role: sql<"admin">`'admin'`.as("role"),
-        createdAt: sql<number>`${now}`.as("created_at"),
+        userId: sql`${userId}`.mapWith(roles.userId).as("user_id"),
+        role: sql`'admin'`.mapWith(roles.role).as("role"),
+        createdAt: sql`${now}`.mapWith(roles.createdAt).as("created_at"),
       })
       .from(sql`(SELECT 1)`)
       .where(noAdmin(db)),
@@ -153,10 +153,10 @@ export async function ensureBootstrap(
       expiresAt: invitations.expiresAt,
       revokedAt: invitations.revokedAt,
       acceptedAt: invitations.acceptedAt,
-      undelivered: sql<number>`EXISTS (
+      undelivered: sql`EXISTS (
         SELECT 1 FROM ${outbox}
         WHERE ${outbox.invitationId}=${invitations.id} AND ${outbox.state}='failed'
-      )`,
+      )`.mapWith(Number),
     })
     .from(invitations)
     .where(isNull(invitations.studentId))

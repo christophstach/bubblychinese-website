@@ -1,8 +1,12 @@
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { and, asc, eq, gt, gte, inArray, notExists, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { raise } from "../attention";
+import type { Write } from "../batch";
+import { openDb } from "../db";
 import type { ApiEnv } from "../index";
-import { legacyReleaseLessons as releaseLessons } from "../packages";
+import { releaseLessons } from "../packages";
 import { readRules } from "../rules";
+import { calendarJobs, introductions, lessons, slots } from "../schema/lessons";
 import { compactTime, eventTimes, instanceId } from "./events";
 import { CalendarError, type Calendar } from "./google";
 import type { GoogleEvent, Job, PackageMove, Progress } from "./payload";
@@ -29,7 +33,7 @@ function ensureLanded({ env, progress }: Work): void {
 
 // The changes to commit, or null if Google definitely has nothing of it.
 // Anything still open is thrown.
-type Outcome = D1PreparedStatement[] | null;
+type Outcome = Write[] | null;
 type JobOf<Kind extends Job["kind"]> = Extract<Job, { kind: Kind }>;
 
 const isLive = (event: GoogleEvent | null): event is GoogleEvent =>
@@ -117,11 +121,16 @@ async function create(work: Work, job: JobOf<"create">): Promise<Outcome> {
   }
   return (await createAll(work, job.events)) ? created(work.env, job) : null;
 }
-const created = (env: ApiEnv, { lessonIds }: JobOf<"create">): D1PreparedStatement[] => [
-  env.DB.prepare(
-    `UPDATE lessons SET state='booked'
-     WHERE state='holding' AND id IN (SELECT value FROM json_each(?))`,
-  ).bind(JSON.stringify(lessonIds)),
+const created = (env: ApiEnv, { lessonIds }: JobOf<"create">): Write[] => [
+  openDb(env.DB)
+    .update(lessons)
+    .set({ state: "booked" })
+    .where(
+      and(
+        eq(lessons.state, "holding"),
+        sql`${lessons.id} IN (SELECT value FROM json_each(${JSON.stringify(lessonIds)}))`,
+      ),
+    ),
 ];
 
 export interface Placed {
@@ -135,11 +144,15 @@ export async function placeOf(
   env: ApiEnv,
   lessonId: string,
 ): Promise<Placed & { timezone: string }> {
-  const lesson = await env.DB.prepare(
-    "SELECT event_id AS eventId,occurrence_at AS occurrenceAt,timezone FROM lessons WHERE id=?",
-  )
-    .bind(lessonId)
-    .first<Placed & { timezone: string }>();
+  const lesson = await openDb(env.DB)
+    .select({
+      eventId: lessons.eventId,
+      occurrenceAt: lessons.occurrenceAt,
+      timezone: lessons.timezone,
+    })
+    .from(lessons)
+    .where(eq(lessons.id, lessonId))
+    .get();
   if (!lesson) throw new Error("The lesson of a calendar job is missing");
   return lesson;
 }
@@ -164,15 +177,18 @@ async function move(work: Work, job: JobOf<"move">): Promise<Outcome> {
   }
   return moved(env, job);
 }
-function moved(
-  env: ApiEnv,
-  { lessonId, from, to, packages }: JobOf<"move">,
-): D1PreparedStatement[] {
+function moved(env: ApiEnv, { lessonId, from, to, packages }: JobOf<"move">): Write[] {
+  const db = openDb(env.DB);
   return [
-    env.DB.prepare("DELETE FROM slots WHERE lesson_id=? AND starts_at=?").bind(lessonId, from.from),
-    env.DB.prepare(
-      "UPDATE lessons SET starts_at=?,ends_at=?,package_id=iif(?,?,package_id) WHERE id=?",
-    ).bind(to.from, to.to, packages ? 1 : 0, packages?.to ?? null, lessonId),
+    db.delete(slots).where(and(eq(slots.lessonId, lessonId), eq(slots.startsAt, from.from))),
+    db
+      .update(lessons)
+      .set({
+        startsAt: to.from,
+        endsAt: to.to,
+        ...(packages ? { packageId: packages.to } : {}),
+      })
+      .where(eq(lessons.id, lessonId)),
     ...(typeof packages?.from === "string"
       ? [releaseLessons(env, [lessonId], "Moved out of this package", "system", packages.from)]
       : []),
@@ -183,10 +199,13 @@ async function cancel({ env, calendar }: Work, job: JobOf<"cancel">): Promise<Ou
   await cancelEvent(calendar, eventOf(await placeOf(env, job.lessonId)));
   return cancelled(env, job);
 }
-const cancelled = (env: ApiEnv, { lessonId }: JobOf<"cancel">): D1PreparedStatement[] => [
-  env.DB.prepare("UPDATE lessons SET state='cancelled' WHERE id=?").bind(lessonId),
-  env.DB.prepare("DELETE FROM slots WHERE lesson_id=?").bind(lessonId),
-];
+const cancelled = (env: ApiEnv, { lessonId }: JobOf<"cancel">): Write[] => {
+  const db = openDb(env.DB);
+  return [
+    db.update(lessons).set({ state: "cancelled" }).where(eq(lessons.id, lessonId)),
+    db.delete(slots).where(eq(slots.lessonId, lessonId)),
+  ];
+};
 
 interface Change extends Placed {
   id: string;
@@ -199,20 +218,21 @@ interface Change extends Placed {
 
 // The lessons a change to the rest of a series is about, with their old events and new times.
 // queueJob chose them. Whatever joins the series later is none of its business.
-async function changesOf(
-  env: ApiEnv,
-  jobId: string,
-  lessonIds: readonly string[],
-): Promise<Change[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT l.id,l.starts_at AS leavesAt,l.event_id AS eventId,l.occurrence_at AS occurrenceAt,
-       s.starts_at AS startsAt,s.ends_at AS endsAt
-     FROM lessons l LEFT JOIN slots s ON s.lesson_id=l.id AND s.change_id=?1
-     WHERE l.id IN (SELECT value FROM json_each(?2)) ORDER BY l.starts_at`,
-  )
-    .bind(jobId, JSON.stringify(lessonIds))
-    .all<Change>();
-  return results;
+function changesOf(env: ApiEnv, jobId: string, lessonIds: readonly string[]): Promise<Change[]> {
+  return openDb(env.DB)
+    .select({
+      id: lessons.id,
+      leavesAt: lessons.startsAt,
+      eventId: lessons.eventId,
+      occurrenceAt: lessons.occurrenceAt,
+      startsAt: slots.startsAt,
+      endsAt: slots.endsAt,
+    })
+    .from(lessons)
+    .leftJoin(slots, and(eq(slots.lessonId, lessons.id), eq(slots.changeId, jobId)))
+    .where(sql`${lessons.id} IN (SELECT value FROM json_each(${JSON.stringify(lessonIds)}))`)
+    .orderBy(asc(lessons.startsAt))
+    .all();
 }
 
 // The event a new lesson belongs to: one of its own, or else a date of the repeating one.
@@ -249,18 +269,38 @@ async function pastDates(
   changes: readonly Change[],
   from: number,
 ): Promise<Map<string, number>> {
+  const db = openDb(env.DB);
+  const cancelJobs = alias(calendarJobs, "c");
+  const changesJson = JSON.stringify(changes);
   // Those that were dropped with the change have a cancellation of their own.
-  const { results } = await env.DB.prepare(
-    `SELECT l.event_id AS eventId,max(l.occurrence_at) AS last FROM lessons l
-     WHERE l.state='booked' AND l.occurrence_at>=?1
-       AND l.event_id IN (SELECT value->>'eventId' FROM json_each(?2))
-       AND l.id NOT IN (SELECT value->>'id' FROM json_each(?2))
-       AND NOT EXISTS (SELECT 1 FROM calendar_jobs c WHERE c.lesson_id=l.id
-         AND c.kind='cancel' AND c.state IN ('queued','unclear'))
-     GROUP BY l.event_id`,
-  )
-    .bind(from, JSON.stringify(changes))
-    .all<{ eventId: string; last: number }>();
+  const results = await db
+    .select({
+      eventId: lessons.eventId,
+      last: sql`max(${lessons.occurrenceAt})`.mapWith(Number),
+    })
+    .from(lessons)
+    .where(
+      and(
+        eq(lessons.state, "booked"),
+        gte(lessons.occurrenceAt, from),
+        sql`${lessons.eventId} IN (SELECT value->>'eventId' FROM json_each(${changesJson}))`,
+        sql`${lessons.id} NOT IN (SELECT value->>'id' FROM json_each(${changesJson}))`,
+        notExists(
+          db
+            .select({ id: cancelJobs.id })
+            .from(cancelJobs)
+            .where(
+              and(
+                eq(cancelJobs.lessonId, lessons.id),
+                eq(cancelJobs.kind, "cancel"),
+                inArray(cancelJobs.state, ["queued", "unclear"]),
+              ),
+            ),
+        ),
+      ),
+    )
+    .groupBy(lessons.eventId)
+    .all();
   return new Map(results.map(({ eventId, last }) => [eventId, last]));
 }
 
@@ -330,11 +370,12 @@ function releaseFrom(
   moves: readonly PackageMove[],
   side: "from" | "to",
   reason: string,
-): D1PreparedStatement[] {
-  const lessons = new Map<string, string[]>();
+): Write[] {
+  const byPackage = new Map<string, string[]>();
   for (const { lessonId, [side]: packageId } of moves)
-    if (packageId !== null) lessons.set(packageId, [...(lessons.get(packageId) ?? []), lessonId]);
-  return Array.from(lessons, ([packageId, ids]) =>
+    if (packageId !== null)
+      byPackage.set(packageId, [...(byPackage.get(packageId) ?? []), lessonId]);
+  return Array.from(byPackage, ([packageId, ids]) =>
     releaseLessons(env, ids, reason, "system", packageId),
   );
 }
@@ -344,45 +385,75 @@ function rearranged(
   jobId: string,
   { events, packages = [] }: JobOf<"rest">,
   placed: readonly Rearranged[],
-): D1PreparedStatement[] {
-  const lessons = JSON.stringify(placed);
+): Write[] {
+  const db = openDb(env.DB);
+  const placedJson = JSON.stringify(placed);
+  const packagesJson = JSON.stringify(packages);
+  // All new events share one timezone.
+  const timeZone = events[0]?.start?.timeZone ?? null;
   return [
-    env.DB.prepare(
-      `UPDATE lessons SET (starts_at,ends_at,event_id,occurrence_at)=(
-         SELECT value->>'startsAt',value->>'endsAt',value->>'eventId',value->>'occurrenceAt'
-         FROM json_each(?1) WHERE value->>'id'=lessons.id)
-       WHERE id IN (SELECT value->>'id' FROM json_each(?1))`,
-    ).bind(lessons),
-    // All new events share one timezone.
-    env.DB.prepare(
-      `UPDATE lessons SET timezone=coalesce(?2,timezone)
-       WHERE id IN (SELECT value->>'id' FROM json_each(?1))`,
-    ).bind(lessons, events[0]?.start?.timeZone ?? null),
+    db
+      .update(lessons)
+      .set({
+        startsAt:
+          sql`(SELECT value->>'startsAt' FROM json_each(${placedJson}) WHERE value->>'id'=${lessons.id})`.mapWith(
+            lessons.startsAt,
+          ),
+        endsAt:
+          sql`(SELECT value->>'endsAt' FROM json_each(${placedJson}) WHERE value->>'id'=${lessons.id})`.mapWith(
+            lessons.endsAt,
+          ),
+        eventId:
+          sql`(SELECT value->>'eventId' FROM json_each(${placedJson}) WHERE value->>'id'=${lessons.id})`.mapWith(
+            lessons.eventId,
+          ),
+        occurrenceAt:
+          sql`(SELECT value->>'occurrenceAt' FROM json_each(${placedJson}) WHERE value->>'id'=${lessons.id})`.mapWith(
+            lessons.occurrenceAt,
+          ),
+        ...(timeZone === null ? {} : { timezone: timeZone }),
+      })
+      .where(sql`${lessons.id} IN (SELECT value->>'id' FROM json_each(${placedJson}))`),
     ...(packages.length === 0
       ? []
       : [
-          env.DB.prepare(
-            `UPDATE lessons SET package_id=(SELECT value->>'to' FROM json_each(?1)
-               WHERE value->>'lessonId'=lessons.id)
-             WHERE id IN (SELECT value->>'lessonId' FROM json_each(?1))`,
-          ).bind(JSON.stringify(packages)),
+          db
+            .update(lessons)
+            .set({
+              packageId:
+                sql`(SELECT value->>'to' FROM json_each(${packagesJson}) WHERE value->>'lessonId'=${lessons.id})`.mapWith(
+                  lessons.packageId,
+                ),
+            })
+            .where(
+              sql`${lessons.id} IN (SELECT value->>'lessonId' FROM json_each(${packagesJson}))`,
+            ),
           ...releaseFrom(env, packages, "from", "Moved out of this package"),
         ]),
-    env.DB.prepare(
-      `DELETE FROM slots WHERE change_id IS NOT ?1
-         AND lesson_id IN (SELECT value->>'id' FROM json_each(?2))`,
-    ).bind(jobId, lessons),
+    db
+      .delete(slots)
+      .where(
+        and(
+          sql`${slots.changeId} IS NOT ${jobId}`,
+          sql`${slots.lessonId} IN (SELECT value->>'id' FROM json_each(${placedJson}))`,
+        ),
+      ),
   ];
 }
 
 async function zoom(work: Work, { eventId }: JobOf<"zoom">): Promise<Outcome> {
   const { env, calendar } = work;
-  const { results } = await env.DB.prepare(
-    `SELECT DISTINCT state FROM lessons
-     WHERE event_id=? AND state IN ('holding','booked') AND ends_at>?`,
-  )
-    .bind(eventId, env.now())
-    .all<{ state: string }>();
+  const results = await openDb(env.DB)
+    .selectDistinct({ state: lessons.state })
+    .from(lessons)
+    .where(
+      and(
+        eq(lessons.eventId, eventId),
+        inArray(lessons.state, ["holding", "booked"]),
+        gt(lessons.endsAt, env.now()),
+      ),
+    )
+    .all();
   if (results.length === 0) return [];
   if (results.some(({ state }) => state === "holding"))
     throw new CalendarError("unclear", "event_not_confirmed");
@@ -406,22 +477,19 @@ export function perform(work: Work, job: Job): Promise<Outcome> {
 }
 
 // What to undo once Google definitely has nothing of a job. A cancellation never gets here.
-export function failureOf(
-  env: ApiEnv,
-  jobId: string,
-  job: Job,
-  lessonId: string | null,
-): D1PreparedStatement[] {
+export function failureOf(env: ApiEnv, jobId: string, job: Job, lessonId: string | null): Write[] {
+  const db = openDb(env.DB);
   switch (job.kind) {
     case "create": {
       const ids = JSON.stringify(job.lessonIds);
-      const among = "(SELECT value FROM json_each(?))";
+      const among = sql`(SELECT value FROM json_each(${ids}))`;
       return [
-        env.DB.prepare(
-          `UPDATE lessons SET state='failed' WHERE state='holding' AND id IN ${among}`,
-        ).bind(ids),
-        env.DB.prepare(`DELETE FROM slots WHERE lesson_id IN ${among}`).bind(ids),
-        env.DB.prepare(`DELETE FROM introductions WHERE lesson_id IN ${among}`).bind(ids),
+        db
+          .update(lessons)
+          .set({ state: "failed" })
+          .where(and(eq(lessons.state, "holding"), sql`${lessons.id} IN ${among}`)),
+        db.delete(slots).where(sql`${slots.lessonId} IN ${among}`),
+        db.delete(introductions).where(sql`${introductions.lessonId} IN ${among}`),
         releaseLessons(env, job.lessonIds, "Google Calendar didn't take the booking", "system"),
         raise(
           env,
@@ -433,10 +501,9 @@ export function failureOf(
     }
     case "move":
       return [
-        env.DB.prepare("DELETE FROM slots WHERE lesson_id=? AND starts_at=?").bind(
-          job.lessonId,
-          job.to.from,
-        ),
+        db
+          .delete(slots)
+          .where(and(eq(slots.lessonId, job.lessonId), eq(slots.startsAt, job.to.from))),
         ...(typeof job.packages?.to === "string"
           ? [
               releaseLessons(
@@ -458,11 +525,21 @@ export function failureOf(
     case "rest":
       return [
         // A lesson that keeps its time has only this one slot.
-        env.DB.prepare(
-          `DELETE FROM slots WHERE change_id=?1
-             AND lesson_id IN (SELECT id FROM lessons WHERE series_id=?2)
-             AND starts_at<>(SELECT l.starts_at FROM lessons l WHERE l.id=slots.lesson_id)`,
-        ).bind(jobId, job.seriesId),
+        db
+          .delete(slots)
+          .where(
+            and(
+              eq(slots.changeId, jobId),
+              inArray(
+                slots.lessonId,
+                db
+                  .select({ id: lessons.id })
+                  .from(lessons)
+                  .where(eq(lessons.seriesId, job.seriesId)),
+              ),
+              sql`${slots.startsAt} <> (SELECT ${lessons.startsAt} FROM ${lessons} WHERE ${lessons.id} = ${slots.lessonId})`,
+            ),
+          ),
         ...releaseFrom(env, job.packages ?? [], "to", "Google Calendar didn't take the new times"),
         raise(
           env,
@@ -509,7 +586,7 @@ export async function answered(
   job: Job & { progress?: Progress },
   lessonId: string | null,
   answer: Answer,
-): Promise<D1PreparedStatement[] | null> {
+): Promise<Write[] | null> {
   if (!(await answersTo(env, jobId, job)).includes(answer)) return null;
   if (answer === "undone") return failureOf(env, jobId, job, lessonId);
   switch (job.kind) {

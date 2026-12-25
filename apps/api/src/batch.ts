@@ -5,10 +5,6 @@ import { firstResult, operationOf, type Change, type Operation } from "./operati
 import { audit, operations, writeGuard } from "./schema/academy";
 
 export type Write = Parameters<Db["batch"]>[0][number];
-export type TypedChange = Omit<Change, "writes" | "cleanup"> & {
-  writes: Write[];
-  cleanup?: Write[];
-};
 
 // Drizzle and D1 may each wrap the error that SQLite reported.
 function isConstraintFailure(error: unknown): boolean {
@@ -47,7 +43,7 @@ export async function commitOnce(
 }
 
 // Commits one audited, replay-safe change made by a known person or the schedule.
-export async function commitChange(db: Db, change: TypedChange): Promise<string> {
+export async function commitChange(db: Db, change: Change): Promise<string> {
   const { actor, action, target, reason, now } = change;
   const entry = db.insert(audit).values({
     id: crypto.randomUUID(),

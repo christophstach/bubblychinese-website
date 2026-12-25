@@ -1,9 +1,13 @@
 import { BookingRulesSchema, GAP_MS, type Range } from "@bubblychinese/contracts";
-import type { D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { Result, Schema } from "effect";
 import { raise, resolve, type AttentionKind } from "../attention";
+import type { Write } from "../batch";
+import { openDb, type Db } from "../db";
 import type { ApiEnv } from "../index";
 import { report } from "../report";
+import { attention, calendarConnection, calendarJobs, lessons } from "../schema/lessons";
+import { settings } from "../schema/orders";
 import { openCalendar } from "./connection";
 import { eventRange, hasTimes, isValidDay } from "./events";
 import { CalendarError, type Calendar } from "./google";
@@ -32,32 +36,20 @@ const LESSON_WATCH_KINDS: readonly AttentionKind[] = [
   "overlap",
 ];
 
-interface ConnectionRow {
-  account: string;
-  calendarId: string | null;
-  state: "connected" | "disconnected";
-  checkedAt: number | null;
-  watchSince: number | null;
-  watchPage: string | null;
-}
 interface LessonRow {
   id: string;
   startsAt: number;
   endsAt: number;
   eventId: string;
   occurrenceAt: number | null;
-  state: "holding" | "booked";
+  state: "holding" | "booked" | "cancelled" | "failed";
   seriesId: string | null;
 }
 interface JobRow {
-  kind: "move" | "cancel" | "rest";
+  kind: "create" | "move" | "cancel" | "rest" | "zoom";
   lessonId: string | null;
   seriesId: string | null;
   payload: string | null;
-}
-interface OpenAttentionRow {
-  kind: AttentionKind;
-  lessonId: string | null;
 }
 interface UnreachableReset {
   clearPage: boolean;
@@ -65,10 +57,7 @@ interface UnreachableReset {
 }
 
 const decodeRules = Schema.decodeUnknownResult(Schema.fromJsonString(BookingRulesSchema));
-
-const rowsOf = <Row>(result: D1Result | undefined): Row[] =>
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  (result?.results ?? []) as Row[];
+const decodeNullableText = Schema.decodeUnknownSync(Schema.NullOr(Schema.String));
 
 function parseWatchPage(raw: string | null): WatchPage | null {
   if (raw === null) return null;
@@ -181,23 +170,36 @@ function markUnreachable(
   calendarId: string,
   reset: UnreachableReset = KEEP_WATCH_STATE,
 ): Promise<unknown> {
-  return env.DB.batch([
+  const db = openDb(env.DB);
+  return db.batch([
     raise(env, "calendar-unreachable", null, "Google Calendar could not be reached."),
-    env.DB.prepare(
-      `UPDATE calendar_connection SET checked_at=?1,
-         watch_page=iif(?3,NULL,watch_page),
-         watch_since=iif(?4,NULL,watch_since)
-       WHERE id=1 AND calendar_id=?2`,
-    ).bind(env.now(), calendarId, reset.clearPage ? 1 : 0, reset.clearSince ? 1 : 0),
+    db
+      .update(calendarConnection)
+      .set({
+        checkedAt: env.now(),
+        ...(reset.clearPage ? { watchPage: null } : {}),
+        ...(reset.clearSince ? { watchSince: null } : {}),
+      })
+      .where(and(eq(calendarConnection.id, 1), eq(calendarConnection.calendarId, calendarId))),
   ]);
 }
 
-function rotateOverlap(env: ApiEnv, lessonId: string): D1PreparedStatement {
-  return env.DB.prepare(
-    `UPDATE attention
-     SET seen_at=max(?1,coalesce((SELECT max(seen_at) FROM attention WHERE kind='overlap' AND resolved_at IS NULL),0)+1)
-     WHERE kind='overlap' AND lesson_id=?2 AND resolved_at IS NULL`,
-  ).bind(env.now(), lessonId);
+function rotateOverlap(db: Db, now: number, lessonId: string): Write {
+  return db
+    .update(attention)
+    .set({
+      seenAt:
+        sql`max(${now}, coalesce((SELECT max(${attention.seenAt}) FROM ${attention} WHERE ${attention.kind}='overlap' AND ${attention.resolvedAt} IS NULL), 0) + 1)`.mapWith(
+          attention.seenAt,
+        ),
+    })
+    .where(
+      and(
+        eq(attention.kind, "overlap"),
+        eq(attention.lessonId, lessonId),
+        isNull(attention.resolvedAt),
+      ),
+    );
 }
 
 async function stillOverlaps(
@@ -225,32 +227,56 @@ async function stillOverlaps(
 
 async function runWatch(env: ApiEnv): Promise<number> {
   const now = env.now();
-  const [connResult, lessonsResult, jobsResult, attentionResult, rulesResult] = await env.DB.batch([
-    env.DB.prepare(
-      `SELECT google_account AS account,calendar_id AS calendarId,state,
-         checked_at AS checkedAt,watch_since AS watchSince,watch_page AS watchPage
-       FROM calendar_connection WHERE id=1`,
-    ),
-    env.DB.prepare(
-      `SELECT id,starts_at AS startsAt,ends_at AS endsAt,event_id AS eventId,
-         occurrence_at AS occurrenceAt,state,series_id AS seriesId
-       FROM lessons WHERE state IN ('holding','booked') AND ends_at>?1`,
-    ).bind(now),
-    env.DB.prepare(
-      `SELECT kind,lesson_id AS lessonId,series_id AS seriesId,
-         iif(kind='rest',payload,NULL) AS payload
-       FROM calendar_jobs WHERE state IN ('queued','unclear') AND kind IN ('move','cancel','rest')`,
-    ),
-    env.DB.prepare(
-      `SELECT kind,lesson_id AS lessonId FROM attention
-       WHERE resolved_at IS NULL
-         AND kind IN ('moved-in-google','deleted-in-google','declined','overlap','calendar-unreachable')
-       ORDER BY seen_at,rowid`,
-    ),
-    env.DB.prepare("SELECT value FROM settings WHERE key='booking'"),
+  const db = openDb(env.DB);
+  const [connections, activeLessons, openJobs, openAttention, rulesRows] = await db.batch([
+    db
+      .select({
+        account: calendarConnection.googleAccount,
+        calendarId: calendarConnection.calendarId,
+        state: calendarConnection.state,
+        checkedAt: calendarConnection.checkedAt,
+        watchSince: calendarConnection.watchSince,
+        watchPage: calendarConnection.watchPage,
+      })
+      .from(calendarConnection)
+      .where(eq(calendarConnection.id, 1)),
+    db
+      .select({
+        id: lessons.id,
+        startsAt: lessons.startsAt,
+        endsAt: lessons.endsAt,
+        eventId: lessons.eventId,
+        occurrenceAt: lessons.occurrenceAt,
+        state: lessons.state,
+        seriesId: lessons.seriesId,
+      })
+      .from(lessons)
+      .where(and(inArray(lessons.state, ["holding", "booked"]), gt(lessons.endsAt, now))),
+    db
+      .select({
+        kind: calendarJobs.kind,
+        lessonId: calendarJobs.lessonId,
+        seriesId: calendarJobs.seriesId,
+        payload: sql`iif(${calendarJobs.kind}='rest', ${calendarJobs.payload}, NULL)`.mapWith(
+          decodeNullableText,
+        ),
+      })
+      .from(calendarJobs)
+      .where(
+        and(
+          inArray(calendarJobs.state, ["queued", "unclear"]),
+          inArray(calendarJobs.kind, ["move", "cancel", "rest"]),
+        ),
+      ),
+    db
+      .select({ kind: attention.kind, lessonId: attention.lessonId })
+      .from(attention)
+      .where(and(isNull(attention.resolvedAt), inArray(attention.kind, WATCH_KINDS)))
+      .orderBy(asc(attention.seenAt), sql`"attention"."rowid"`),
+    db.select({ value: settings.value }).from(settings).where(eq(settings.key, "booking")),
   ]);
 
-  const connection = rowsOf<ConnectionRow>(connResult)[0];
+  const connection = connections[0];
   if (!connection || connection.calendarId === null) return 0;
   const { calendarId } = connection;
   if (connection.state !== "connected") {
@@ -269,9 +295,7 @@ async function runWatch(env: ApiEnv): Promise<number> {
     spent += 1;
   };
 
-  const activeLessons = rowsOf<LessonRow>(lessonsResult);
-  const openJobs = rowsOf<JobRow>(jobsResult);
-  const weeksAhead = weeksAheadOf(rowsOf<{ value: string }>(rulesResult)[0]?.value ?? null);
+  const weeksAhead = weeksAheadOf(rulesRows[0]?.value ?? null);
 
   const busyLessonIds = new Set<string>();
   const busySeriesIds = new Set<string>();
@@ -306,8 +330,7 @@ async function runWatch(env: ApiEnv): Promise<number> {
   const openByKind = new Map<AttentionKind, Set<string | null>>(
     WATCH_KINDS.map((kind) => [kind, new Set()]),
   );
-  for (const entry of rowsOf<OpenAttentionRow>(attentionResult))
-    openByKind.get(entry.kind)?.add(entry.lessonId);
+  for (const entry of openAttention) openByKind.get(entry.kind)?.add(entry.lessonId);
 
   const pageState = parseWatchPage(connection.watchPage);
   const latestEnd = activeLessons.reduce((max, { endsAt }) => Math.max(max, endsAt), now);
@@ -351,7 +374,7 @@ async function runWatch(env: ApiEnv): Promise<number> {
     throw error;
   }
 
-  const writes: D1PreparedStatement[] = [];
+  const writes: Write[] = [];
   const ensureRaised = (kind: AttentionKind, lessonId: string | null, details: string) => {
     const open = openByKind.get(kind);
     if (!open || open.has(lessonId)) return;
@@ -425,7 +448,7 @@ async function runWatch(env: ApiEnv): Promise<number> {
         // never clears the warning while the other remains. Still-open rows rotate to the back.
         // oxlint-disable-next-line no-await-in-loop
         if (await stillOverlaps(calendar, lesson, isLessonEvent))
-          writes.push(rotateOverlap(env, lessonId));
+          writes.push(rotateOverlap(db, env.now(), lessonId));
         else ensureResolved("overlap", lessonId);
       }
     }
@@ -441,18 +464,24 @@ async function runWatch(env: ApiEnv): Promise<number> {
   // continues immediately with the same updatedMin and original query window.
   const updateConnection =
     nextToken === null
-      ? env.DB.prepare(
-          `UPDATE calendar_connection SET checked_at=?1,watch_since=?2,watch_page=NULL
-           WHERE id=1 AND calendar_id=?3`,
-        ).bind(env.now(), startedAt, calendarId)
-      : env.DB.prepare(
-          `UPDATE calendar_connection SET watch_page=?1 WHERE id=1 AND calendar_id=?2`,
-        ).bind(
-          JSON.stringify({ token: nextToken, startedAt, from: range.from, to: range.to }),
-          calendarId,
-        );
+      ? db
+          .update(calendarConnection)
+          .set({ checkedAt: env.now(), watchSince: startedAt, watchPage: null })
+          .where(and(eq(calendarConnection.id, 1), eq(calendarConnection.calendarId, calendarId)))
+      : db
+          .update(calendarConnection)
+          .set({
+            watchPage: JSON.stringify({
+              token: nextToken,
+              startedAt,
+              from: range.from,
+              to: range.to,
+            }),
+          })
+          .where(and(eq(calendarConnection.id, 1), eq(calendarConnection.calendarId, calendarId)));
 
-  await env.DB.batch([...writes, updateConnection]);
+  const first = writes[0];
+  await db.batch(first ? [first, ...writes.slice(1), updateConnection] : [updateConnection]);
   return spent;
 }
 
@@ -466,9 +495,14 @@ export async function watchCalendar(env: ApiEnv): Promise<void> {
 // after errors, and continues incomplete multi-page scans on the next minute. Returns how many
 // outgoing requests were spent.
 export async function watchCalendarIfDue(env: ApiEnv): Promise<number> {
-  const connection = await env.DB.prepare(
-    "SELECT calendar_id AS calendarId,checked_at AS checkedAt FROM calendar_connection WHERE id=1",
-  ).first<{ calendarId: string | null; checkedAt: number | null }>();
+  const connection = await openDb(env.DB)
+    .select({
+      calendarId: calendarConnection.calendarId,
+      checkedAt: calendarConnection.checkedAt,
+    })
+    .from(calendarConnection)
+    .where(eq(calendarConnection.id, 1))
+    .get();
   if (!connection || connection.calendarId === null) return 0;
   if (connection.checkedAt !== null && env.now() - connection.checkedAt < WATCH_INTERVAL_MS)
     return 0;
