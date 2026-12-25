@@ -20,7 +20,7 @@ import type { ApiEnv } from "./index";
 import { limit, limitSource } from "./limits";
 import { GUEST, replaySafe } from "./operations";
 import { creditEntry } from "./packages";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { students } from "./schema/academy";
 import { orders, packages, payments } from "./schema/orders";
 import { readSettings } from "./settings";
@@ -267,13 +267,13 @@ export class Orders extends Context.Service<Orders, OrdersOperations>()("academy
   static layer(env: ApiEnv): Layer.Layer<Orders> {
     return Layer.succeed(Orders, {
       place: (request, input, form, key) =>
-        fromPromise(() => placeOrder(request, env, input, form, key)),
-      list: (actor) => fromPromise(() => listOrders(env, actor)),
-      read: (actor, id) => fromPromise(() => readOrder(env, actor, id)),
+        named("Orders.place", () => placeOrder(request, env, input, form, key)),
+      list: (actor) => named("Orders.list", () => listOrders(env, actor)),
+      read: (actor, id) => named("Orders.read", () => readOrder(env, actor, id)),
       confirm: (actor, id, receipt, key) =>
-        fromPromise(() => confirmOrder(env, actor, id, receipt, key)),
+        named("Orders.confirm", () => confirmOrder(env, actor, id, receipt, key)),
       cancel: (actor, id, reason, key) =>
-        fromPromise(() => cancelOrder(env, actor, id, reason, key)),
+        named("Orders.cancel", () => cancelOrder(env, actor, id, reason, key)),
     });
   }
 }

@@ -36,7 +36,7 @@ import {
 } from "./lessons";
 import { dailyLimit, digest, limitSource, sourceOf } from "./limits";
 import { GUEST, replaySafe } from "./operations";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { contacts } from "./schema/academy";
 import { introductions, lessons, slots } from "./schema/lessons";
 
@@ -394,15 +394,17 @@ export class GuestLessons extends Context.Service<GuestLessons, GuestLessonsOper
 ) {
   static layer(env: ApiEnv): Layer.Layer<GuestLessons> {
     return Layer.succeed(GuestLessons, {
-      terms: (request) => fromPromise(() => visitTerms(request, env)),
-      times: (request, query) => fromPromise(() => visitTimes(request, env, query)),
+      terms: (request) => named("GuestLessons.terms", () => visitTerms(request, env)),
+      times: (request, query) => named("GuestLessons.times", () => visitTimes(request, env, query)),
       book: (request, visit, form, key) =>
-        fromPromise(() => bookVisit(request, env, visit, form, key)),
-      read: (request, token) => fromPromise(() => readVisit(request, env, token)),
+        named("GuestLessons.book", () => bookVisit(request, env, visit, form, key)),
+      read: (request, token) => named("GuestLessons.read", () => readVisit(request, env, token)),
       moveTimes: (request, token, range) =>
-        fromPromise(() => visitMoveTimes(request, env, token, range)),
-      move: (request, input, key) => fromPromise(() => moveVisit(request, env, input, key)),
-      cancel: (request, input, key) => fromPromise(() => cancelVisit(request, env, input, key)),
+        named("GuestLessons.moveTimes", () => visitMoveTimes(request, env, token, range)),
+      move: (request, input, key) =>
+        named("GuestLessons.move", () => moveVisit(request, env, input, key)),
+      cancel: (request, input, key) =>
+        named("GuestLessons.cancel", () => cancelVisit(request, env, input, key)),
     });
   }
 }
@@ -421,8 +423,10 @@ export class IntroductionsService extends Context.Service<
 >()("academy/Introductions") {
   static layer(env: ApiEnv): Layer.Layer<IntroductionsService> {
     return Layer.succeed(IntroductionsService, {
-      read: (actor, email) => fromPromise(() => readIntroductions(env, actor, email)),
-      set: (actor, input, key) => fromPromise(() => setIntroduction(env, actor, input, key)),
+      read: (actor, email) =>
+        named("Introductions.read", () => readIntroductions(env, actor, email)),
+      set: (actor, input, key) =>
+        named("Introductions.set", () => setIntroduction(env, actor, input, key)),
     });
   }
 }

@@ -6,23 +6,20 @@ import { deliverDue, LEASE_MS, mailer, SEND_TIMEOUT_MS, type SendMail } from "..
 import { fixture } from "./fixture";
 import { signInWithGoogle } from "./google";
 import { begin, mailbox, tokenIn } from "./mailbox";
+import { captureLogs } from "./logs";
 
 const MINUTE = 60_000;
 const FIXED_NOW = Date.UTC(2026, 11, 25, 12, 0, 0);
 
-function reported() {
-  const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    spy.mockRestore();
-  });
-  return () =>
-    spy.mock.calls.flatMap((call) => {
-      const entry: unknown = call[0];
-      return typeof entry === "object" && entry !== null && "where" in entry
-        ? [String(entry.where)]
-        : [];
-    });
-}
+// Four more attempts and then the end.
+const RETRIED = { level: "WARN", operation: "Mail.retry", failure: "TemporaryFailure" };
+const FAILED_MAIL = [
+  RETRIED,
+  RETRIED,
+  RETRIED,
+  RETRIED,
+  { level: "ERROR", operation: "Mail.fail", failure: "TemporaryFailure" },
+];
 
 async function empty(nowMs?: number) {
   const f = await fixture(nowMs);
@@ -92,7 +89,7 @@ test("a run that dies leaves the message for a later run", async () => {
 
 test("failures retry with growing delays and then stop", async () => {
   const { f, outbox } = await empty(FIXED_NOW);
-  const where = reported();
+  const { entries } = captureLogs();
   await ensureBootstrap(f.env);
   const ids: string[] = [];
   const failing: SendMail = (_message, deliveryId) => {
@@ -115,15 +112,13 @@ test("failures retry with growing delays and then stop", async () => {
   }
   expect(new Set(ids).size).toBe(1);
   expect(await outbox()).toMatchObject({ state: "failed", ciphertext: null });
-  const deliveryId = ids[0] ?? "";
-  expect(where().filter((label) => label === "mail delivery retry " + deliveryId)).toHaveLength(4);
-  expect(where().filter((label) => label === "mail delivery failed " + deliveryId)).toHaveLength(1);
+  expect(entries()).toMatchObject(FAILED_MAIL);
 });
 
 test("a hanging provider times out below the lease, retries on schedule, and reports the last failure once", async () => {
   expect(SEND_TIMEOUT_MS).toBeLessThan(LEASE_MS);
   const { f, outbox } = await empty(FIXED_NOW);
-  const where = reported();
+  const { entries, written } = captureLogs();
   await ensureBootstrap(f.env);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   onTestFinished(() => {
@@ -172,25 +167,22 @@ test("a hanging provider times out below the lease, retries on schedule, and rep
   }
   expect(new Set(ids).size).toBe(1);
   expect(await outbox()).toMatchObject({ state: "failed", ciphertext: null });
-  const deliveryId = ids[0] ?? "";
-  expect(where().filter((label) => label === "mail delivery retry " + deliveryId)).toHaveLength(4);
-  expect(where().filter((label) => label === "mail delivery failed " + deliveryId)).toHaveLength(1);
-  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(/ines@|\/activate#/u);
+  expect(entries()).toMatchObject(FAILED_MAIL);
+  expect(written()).not.toMatch(/ines@|\/activate#/u);
 });
 
 test("malformed stored delivery input fails without calling send or leaking secrets", async () => {
   const { f, messages, send, outbox } = await empty(FIXED_NOW);
-  const where = reported();
+  const { entries, written } = captureLogs();
   await ensureBootstrap(f.env);
   await f.db.prepare("UPDATE outbox SET purpose='unexpected:members'").run();
   expect(await deliverDue(f.env, send)).toBe(0);
   expect(messages).toHaveLength(0);
   expect(await outbox()).toMatchObject({ state: "failed", ciphertext: null });
-  expect(where()).toHaveLength(1);
-  expect(where()[0]).toMatch(/^mail delivery failed /u);
-  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toMatch(
-    /ines@|unexpected:members/u,
-  );
+  expect(entries()).toMatchObject([
+    { level: "ERROR", operation: "Mail.fail", failure: "Validation" },
+  ]);
+  expect(written()).not.toMatch(/ines@|unexpected:members/u);
 });
 
 test("stages other than production write only to the test inbox", async () => {
@@ -258,10 +250,7 @@ test.each(["roles", "invitations", "outbox", "rate_limits"])(
   "without the table %s the other steps of the schedule still run",
   async (table) => {
     const { f } = await empty();
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    onTestFinished(() => {
-      errors.mockRestore();
-    });
+    const { entries } = captureLogs();
     await f.db.batch([
       f.db.prepare("PRAGMA defer_foreign_keys=on"),
       f.db.prepare(`ALTER TABLE ${table} RENAME TO gone`),
@@ -271,7 +260,7 @@ test.each(["roles", "invitations", "outbox", "rate_limits"])(
       ),
     ]);
     await runSchedule(f.env, () => Promise.resolve());
-    expect(errors).toHaveBeenCalled();
+    expect(entries().length).toBeGreaterThan(0);
     // Without a connection it can only end up unclear, but it had its turn.
     expect(await f.db.prepare("SELECT state FROM calendar_jobs").first("state")).toBe("unclear");
   },
@@ -279,7 +268,7 @@ test.each(["roles", "invitations", "outbox", "rate_limits"])(
 
 test("a failed mail step still lets cleanup, watch and jobs run", async () => {
   const { f } = await empty(FIXED_NOW);
-  const where = reported();
+  const { operations } = captureLogs();
   const watch = vi.spyOn(calendarWatch, "watchCalendarIfDue").mockResolvedValue(0);
   onTestFinished(() => {
     watch.mockRestore();
@@ -296,10 +285,7 @@ test("a failed mail step still lets cleanup, watch and jobs run", async () => {
     f.db.prepare("ALTER TABLE invitations RENAME TO gone"),
   ]);
   await runSchedule(f.env, () => Promise.resolve());
-  expect(where()).toContain("schedule: mail");
-  expect(where()).not.toContain("schedule: cleanup");
-  expect(where()).not.toContain("schedule: calendar watch");
-  expect(where()).not.toContain("schedule: calendar jobs");
+  expect(operations()).toEqual(["Schedule.bootstrap", "Schedule.mail", "CalendarJobs.attempt"]);
   expect(await f.db.prepare("SELECT count(*) AS n FROM rate_limits").first("n")).toBe(0);
   expect(watch).toHaveBeenCalledTimes(1);
   expect(await f.db.prepare("SELECT state FROM calendar_jobs").first("state")).toBe("unclear");

@@ -6,7 +6,7 @@ import { openDb } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { settings } from "./schema/orders";
 
 const DEFAULTS: AcademySettings = { timezone: "Asia/Taipei", wise: "", paypal: "", bank: "" };
@@ -60,11 +60,11 @@ export class Settings extends Context.Service<Settings, SettingsOperations>()("a
   static layer(env: ApiEnv): Layer.Layer<Settings> {
     return Layer.succeed(Settings, {
       read: (actor) =>
-        fromPromise(() => {
+        named("Settings.read", () => {
           requireAdmin(actor);
           return readSettings(env);
         }),
-      save: (actor, input) => fromPromise(() => saveSettings(env, actor, input)),
+      save: (actor, input) => named("Settings.save", () => saveSettings(env, actor, input)),
     });
   }
 }

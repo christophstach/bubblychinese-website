@@ -6,6 +6,7 @@ import { unseal } from "../src/secrets";
 import { academy } from "./academy";
 import { ACCOUNT, LESSONS, type Mishap } from "./calendarGoogle";
 import { googleCalendar, googleUrl, signInWithGoogle } from "./google";
+import { captureLogs } from "./logs";
 
 const DAY = 86_400_000;
 const NOON = Date.parse("2027-01-05T12:00:00Z");
@@ -46,10 +47,7 @@ const choose = (person: Person, calendarId: string) =>
 async function visit() {
   const google = googleCalendar();
   const { f, ines, mei } = await academy();
-  const written = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    written.mockRestore();
-  });
+  const { entries, written } = captureLogs();
   const page = (error?: string) => ({
     status: 302,
     location: f.env.ORIGINS.admin + "/hours" + (error === undefined ? "" : "?error=" + error),
@@ -73,7 +71,8 @@ async function visit() {
     row,
     connect,
     book,
-    logs: () => JSON.stringify(written.mock.calls),
+    entries,
+    logs: written,
   };
 }
 
@@ -179,7 +178,7 @@ test.each(SCOPES)("a connection without %s is refused", async (missing) => {
 });
 
 test("a cancelled or failed trip to Google changes nothing and logs nothing private", async () => {
-  const { google, ines, page, row, connect, logs } = await visit();
+  const { google, ines, page, row, connect, entries, logs } = await visit();
   const cancelled = new URL(google.consent(await start(ines)));
   cancelled.searchParams.delete("code");
   cancelled.searchParams.set("error", "access_denied");
@@ -189,7 +188,10 @@ test("a cancelled or failed trip to Google changes nothing and logs nothing priv
   google.failNext({ status: 403 });
   expect(await connect()).toEqual(page("calendar_failed"));
   expect(await row()).toBeNull();
-  expect(logs()).toContain("CalendarError");
+  expect(entries()).toMatchObject([
+    { operation: "CalendarConnection.returnFromGoogle", failure: "TemporaryFailure" },
+    { operation: "CalendarConnection.returnFromGoogle", failure: "TemporaryFailure" },
+  ]);
   expect(logs()).not.toMatch(/simulated-|@example/u);
 });
 

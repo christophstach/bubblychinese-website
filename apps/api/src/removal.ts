@@ -9,7 +9,7 @@ import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { replaySafe } from "./operations";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { attempts, invitations, outbox, roles, students } from "./schema/academy";
 import { session, user, verification } from "./schema/auth";
 import {
@@ -234,7 +234,7 @@ interface RemovalOperations {
 export class Removal extends Context.Service<Removal, RemovalOperations>()("academy/Removal") {
   static layer(env: ApiEnv): Layer.Layer<Removal> {
     return Layer.succeed(Removal, {
-      remove: (actor, id, key) => fromPromise(() => deleteStudent(env, actor, id, key)),
+      remove: (actor, id, key) => named("Removal.remove", () => deleteStudent(env, actor, id, key)),
     });
   }
 }

@@ -41,7 +41,7 @@ import { limit } from "./limits";
 import { replaySafe, type Change } from "./operations";
 import { choosePackage, creditEntry, openLedger, packagesOn } from "./packages";
 import { readRules } from "./rules";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { students } from "./schema/academy";
 import { calendarJobs, lessons, settlements, slots } from "./schema/lessons";
 import { packages } from "./schema/orders";
@@ -533,12 +533,12 @@ interface LessonsOperations {
 export class Lessons extends Context.Service<Lessons, LessonsOperations>()("academy/Lessons") {
   static layer(env: ApiEnv): Layer.Layer<Lessons> {
     return Layer.succeed(Lessons, {
-      mine: (actor) => fromPromise(() => myLessons(env, actor)),
-      terms: (actor) => fromPromise(() => myTerms(env, actor)),
-      times: (actor, query) => fromPromise(() => myTimes(env, actor, query)),
+      mine: (actor) => named("Lessons.mine", () => myLessons(env, actor)),
+      terms: (actor) => named("Lessons.terms", () => myTerms(env, actor)),
+      times: (actor, query) => named("Lessons.times", () => myTimes(env, actor, query)),
       book: (actor, studentId, input, key) =>
-        fromPromise(() => bookLessons(env, actor, studentId, input, key)),
-      plan: (actor, draft) => fromPromise(() => planLessons(env, actor, draft)),
+        named("Lessons.book", () => bookLessons(env, actor, studentId, input, key)),
+      plan: (actor, draft) => named("Lessons.plan", () => planLessons(env, actor, draft)),
     });
   }
 }

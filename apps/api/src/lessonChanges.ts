@@ -24,7 +24,7 @@ import {
 import { dailyLimit, limit } from "./limits";
 import { GUEST, replaySafe } from "./operations";
 import { choosePackage, creditEntry, packagesOn, releaseLessons } from "./packages";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { students } from "./schema/academy";
 import { introductions, lessons, settlements, slots } from "./schema/lessons";
 import { packages as packagesTable } from "./schema/orders";
@@ -360,8 +360,9 @@ export class LessonChanges extends Context.Service<LessonChanges, LessonChangesO
 ) {
   static layer(env: ApiEnv): Layer.Layer<LessonChanges> {
     return Layer.succeed(LessonChanges, {
-      move: (by, id, startsAt, key) => fromPromise(() => moveLesson(env, by, id, startsAt, key)),
-      cancel: (by, id, key) => fromPromise(() => cancelLesson(env, by, id, key)),
+      move: (by, id, startsAt, key) =>
+        named("LessonChanges.move", () => moveLesson(env, by, id, startsAt, key)),
+      cancel: (by, id, key) => named("LessonChanges.cancel", () => cancelLesson(env, by, id, key)),
     });
   }
 }

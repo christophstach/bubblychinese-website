@@ -5,7 +5,7 @@ import { openDb } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { digest, limitSource } from "./limits";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { attempts, invitations, students } from "./schema/academy";
 import { randomToken } from "./secrets";
 
@@ -141,7 +141,7 @@ export class Attempts extends Context.Service<Attempts, AttemptsOperations>()("a
   static layer(env: ApiEnv): Layer.Layer<Attempts> {
     return Layer.succeed(Attempts, {
       exchange: (request, portal, token) =>
-        fromPromise(() => exchange(env, request, portal, token)),
+        named("Attempts.exchange", () => exchange(env, request, portal, token)),
     });
   }
 }

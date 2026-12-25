@@ -53,24 +53,29 @@ export const REQUEST_LIMIT = { limit: 240, period: 60 } as const;
 const limitNamespace = (stage: string) =>
   stage === "production" ? 1001 : stage === "staging" ? 1002 : 1003;
 
+// For every Worker. Request logs would hold addresses with one-time sign-in codes. Reported errors
+// are still kept.
+export const OBSERVABILITY = {
+  enabled: true,
+  logs: { enabled: true, invocationLogs: false },
+} as const;
+
 // Names and addresses of the private platform. The API is reachable only through bindings.
 export function platformLayout(stage: string, origins: Origins) {
   const suffix = stage === "production" ? "" : `-${stage}`;
-  // Request logs would hold addresses with one-time sign-in codes. Reported errors are still kept.
-  const observability = { enabled: true, logs: { enabled: true, invocationLogs: false } };
   const portal = (site: "members" | "admin") => {
     const host = new URL(origins[site]).hostname;
     const workersDev = host === "localhost" || host.endsWith(".workers.dev");
     return {
       name: `bubblychinese-${site}${suffix}`,
       workersDev,
-      observability,
+      observability: OBSERVABILITY,
       ...(workersDev ? {} : { domain: host }),
     };
   };
   return {
     database: `bubblychinese-db${suffix}`,
-    api: { name: `bubblychinese-api${suffix}`, workersDev: false, observability },
+    api: { name: `bubblychinese-api${suffix}`, workersDev: false, observability: OBSERVABILITY },
     requestLimit: { namespaceId: limitNamespace(stage), simple: REQUEST_LIMIT },
     members: portal("members"),
     admin: portal("admin"),

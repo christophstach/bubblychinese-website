@@ -1,3 +1,4 @@
+import type { FailureTag } from "@bubblychinese/contracts";
 import { and, eq, inArray, lte, notExists } from "drizzle-orm";
 import { Result } from "effect";
 import { openDb, type Db } from "./db";
@@ -11,7 +12,7 @@ import {
   retryMail,
   type RecoveryPurpose,
 } from "./outbox";
-import { report } from "./report";
+import { tagOf, reportNow } from "./report";
 import { attempts, outbox, rateLimits, roles, students } from "./schema/academy";
 import { session, user, verification } from "./schema/auth";
 import { unseal } from "./secrets";
@@ -39,14 +40,6 @@ export const SEND_TIMEOUT_MS = 30_000;
 const RETRY_MINUTES = [1, 5, 15, 60];
 // Small batches keep a scheduled run within the free plan's CPU limit.
 const BATCH = 5;
-
-class InvalidDeliveryError extends Error {
-  readonly code = "E_INVALID_DELIVERY";
-  constructor() {
-    super("Invalid stored mail delivery");
-    this.name = "InvalidDeliveryError";
-  }
-}
 
 class MailTimeoutError extends Error {
   readonly code = "E_MAIL_TIMEOUT";
@@ -148,9 +141,9 @@ function recoveryMessage(
 
 type DueRow = Awaited<ReturnType<typeof readLeasedMail>>[number];
 
-async function failDelivery(db: Db, id: string, lease: string, error: unknown): Promise<void> {
+async function failDelivery(db: Db, id: string, lease: string, failure: FailureTag): Promise<void> {
   const updated = await finishMail(db, id, lease, "failed").returning({ id: outbox.id }).get();
-  if (updated) report("mail delivery failed " + id, error);
+  if (updated) reportNow("Mail.fail", failure);
 }
 
 async function deliver(
@@ -166,7 +159,7 @@ async function deliver(
   }
   const decoded = decodeDeliveryInput(row);
   if (Result.isFailure(decoded)) {
-    await failDelivery(db, row.id, lease, new InvalidDeliveryError());
+    await failDelivery(db, row.id, lease, "Validation");
     return false;
   }
   const delivery = decoded.success;
@@ -182,12 +175,12 @@ async function deliver(
   } catch (error) {
     const minutes = RETRY_MINUTES[delivery.retries];
     if (minutes === undefined) {
-      await failDelivery(db, delivery.id, lease, error);
+      await failDelivery(db, delivery.id, lease, tagOf(error));
     } else {
       const updated = await retryMail(db, delivery.id, lease, env.now() + minutes * MINUTE)
         .returning({ id: outbox.id })
         .get();
-      if (updated) report("mail delivery retry " + delivery.id, error);
+      if (updated) reportNow("Mail.retry", tagOf(error));
     }
     return false;
   }

@@ -10,7 +10,7 @@ import type { ApiEnv } from "./index";
 import { isOutstanding, lessonRow, nothingOpen, type LessonRow } from "./lessons";
 import { replaySafe } from "./operations";
 import { creditEntry, packagesOn } from "./packages";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { lessons, settlements } from "./schema/lessons";
 import { packages } from "./schema/orders";
 import { readSettings } from "./settings";
@@ -264,11 +264,11 @@ export class AttendanceService extends Context.Service<AttendanceService, Attend
   static layer(env: ApiEnv): Layer.Layer<AttendanceService> {
     return Layer.succeed(AttendanceService, {
       mark: (actor, id, outcome, key) =>
-        fromPromise(() => markLesson(env, actor, id, outcome, key)),
+        named("Attendance.mark", () => markLesson(env, actor, id, outcome, key)),
       settle: (actor, id, input, key) =>
-        fromPromise(() => settleLesson(env, actor, id, input, key)),
+        named("Attendance.settle", () => settleLesson(env, actor, id, input, key)),
       undo: (actor, id, reason, key) =>
-        fromPromise(() => undoSettlement(env, actor, id, reason, key)),
+        named("Attendance.undo", () => undoSettlement(env, actor, id, reason, key)),
     });
   }
 }

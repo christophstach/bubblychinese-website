@@ -23,7 +23,7 @@ import type { ApiEnv } from "./index";
 import { limit, limitSignIn, limitSource } from "./limits";
 import { methodsOf, requireRecent, setPassword, unlink } from "./methods";
 import { completeRecovery, requestRecovery } from "./recovery";
-import { report } from "./report";
+import { tagOf, reportNow } from "./report";
 import type { Current } from "./session";
 
 const routeOf = ({ method, path }: { method: string; path: string }) => method + " " + path;
@@ -184,15 +184,27 @@ export async function finishRecovery({ request, env, portal }: AuthCall): Promis
   await completeRecovery(env, portal, token, password);
 }
 
+// The library catches these itself and only tells the browser. Others are the visitor's doing.
+const FAULTS: ReadonlySet<string> = new Set([
+  "internal_server_error",
+  "unable_to_create_user",
+  "unable_to_get_user_info",
+]);
+
 // Google sends the browser itself here, so every answer is a redirect.
 export async function finishGoogle(request: Request, env: ApiEnv, portal: Portal) {
   const response = await authFor(env, portal)
     .handler(request)
     .catch((error: unknown) => {
-      report("return from Google", error);
+      reportNow("Auth.returnFromGoogle", tagOf(error));
       return new Response(null, { status: 500 });
     });
-  if (response.status < 400) return response;
+  if (response.status < 400) {
+    const target = URL.parse(response.headers.get("location") ?? "", env.ORIGINS[portal]);
+    if (FAULTS.has(target?.searchParams.get("error") ?? ""))
+      reportNow("Auth.returnFromGoogle", "TemporaryFailure");
+    return response;
+  }
   const body: unknown = await response.json().catch(() => null);
   const code =
     typeof body === "object" && body !== null && "code" in body && typeof body.code === "string"

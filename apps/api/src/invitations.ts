@@ -14,7 +14,7 @@ import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { digest } from "./limits";
 import { cancelInvitationMail, queueInvitation } from "./outbox";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { attempts, invitations, operations, outbox, students } from "./schema/academy";
 import { randomToken, seal } from "./secrets";
 
@@ -256,10 +256,12 @@ export class Invitations extends Context.Service<Invitations, InvitationsOperati
 ) {
   static layer(env: ApiEnv): Layer.Layer<Invitations> {
     return Layer.succeed(Invitations, {
-      history: (actor, studentId) => fromPromise(() => invitationHistory(env, actor, studentId)),
+      history: (actor, studentId) =>
+        named("Invitations.history", () => invitationHistory(env, actor, studentId)),
       issue: (actor, studentId, input, key) =>
-        fromPromise(() => issue(env, actor, studentId, input, key)),
-      revoke: (actor, id, reason, key) => fromPromise(() => revoke(env, actor, id, reason, key)),
+        named("Invitations.issue", () => issue(env, actor, studentId, input, key)),
+      revoke: (actor, id, reason, key) =>
+        named("Invitations.revoke", () => revoke(env, actor, id, reason, key)),
     });
   }
 }

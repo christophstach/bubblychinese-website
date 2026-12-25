@@ -5,7 +5,7 @@ import { raise, resolve, type AttentionKind } from "../attention";
 import type { Write } from "../batch";
 import { openDb, type Db } from "../db";
 import type { ApiEnv } from "../index";
-import { report } from "../report";
+import { reportNow } from "../report";
 import { attention, calendarConnection, calendarJobs, lessons } from "../schema/lessons";
 import { settings } from "../schema/orders";
 import { openCalendar } from "./connection";
@@ -63,8 +63,8 @@ function parseWatchPage(raw: string | null): WatchPage | null {
   if (raw === null) return null;
   try {
     return decodeWatchPage(raw);
-  } catch (error) {
-    report("calendar watch page", error);
+  } catch {
+    reportNow("CalendarWatch.readPage", "Validation");
     return null;
   }
 }
@@ -80,8 +80,8 @@ function decodeRestEvents(payload: string): readonly GoogleEvent[] | null {
   try {
     const job = decodeJob(payload);
     return job.kind === "rest" ? job.events : null;
-  } catch (error) {
-    report("calendar watch rest job", error);
+  } catch {
+    reportNow("CalendarWatch.readRestJob", "Validation");
     return null;
   }
 }
@@ -129,7 +129,7 @@ function safeEventRange(event: GoogleEvent, timezone: string): Range | null {
     return eventRange(event, timezone);
   } catch (error) {
     if (error instanceof CalendarError && error.code === "bad_event_time") {
-      report("calendar watch event time", error);
+      reportNow("CalendarWatch.readEventTime", "Validation");
       return null;
     }
     throw error;

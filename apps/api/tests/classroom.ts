@@ -8,7 +8,6 @@ import {
 } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Schema } from "effect";
-import { onTestFinished, vi } from "vitest";
 import type { GoogleEvent } from "../src/calendar/google";
 import { runDueJobs } from "../src/calendar/jobs";
 import { openDb } from "../src/db";
@@ -17,6 +16,7 @@ import { packages } from "../src/schema/orders";
 import { academy } from "./academy";
 import type { Fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";
+import { captureLogs } from "./logs";
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -55,10 +55,7 @@ export async function classroom({
   const a = await academy(now);
   const { f, mei } = a;
   const google = googleCalendar(f.env.now);
-  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    errors.mockRestore();
-  });
+  const logs = captureLogs();
   if (connected) await connectCalendar(f, google);
 
   const today = Math.floor(f.env.now() / DAY) * DAY;
@@ -94,6 +91,7 @@ export async function classroom({
   return {
     ...a,
     google,
+    logs,
     day,
     rules,
     rows,

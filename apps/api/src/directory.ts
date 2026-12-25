@@ -14,7 +14,7 @@ import { commitChange } from "./batch";
 import { normalizeEmail, openDb } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { attempts, invitations, students } from "./schema/academy";
 import { session, user } from "./schema/auth";
 
@@ -208,12 +208,13 @@ export class Directory extends Context.Service<Directory, DirectoryOperations>()
 ) {
   static layer(env: ApiEnv): Layer.Layer<Directory> {
     return Layer.succeed(Directory, {
-      profile: (actor) => fromPromise(() => memberProfile(env.DB, actor)),
-      list: (actor, cursor) => fromPromise(() => listStudents(env.DB, actor, cursor)),
-      read: (actor, id) => fromPromise(() => readStudent(env.DB, actor, id)),
-      create: (actor, input, key) => fromPromise(() => createStudent(env, actor, input, key)),
+      profile: (actor) => named("Directory.profile", () => memberProfile(env.DB, actor)),
+      list: (actor, cursor) => named("Directory.list", () => listStudents(env.DB, actor, cursor)),
+      read: (actor, id) => named("Directory.read", () => readStudent(env.DB, actor, id)),
+      create: (actor, input, key) =>
+        named("Directory.create", () => createStudent(env, actor, input, key)),
       change: (actor, id, input, key) =>
-        fromPromise(() => changeStudent(env, actor, id, input, key)),
+        named("Directory.change", () => changeStudent(env, actor, id, input, key)),
     });
   }
 }

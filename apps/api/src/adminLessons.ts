@@ -52,7 +52,7 @@ import {
 import { replaySafe } from "./operations";
 import { choosePackage, expiringSoon, openLedger, packagesOn } from "./packages";
 import { readRules } from "./rules";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { contacts, students } from "./schema/academy";
 import { attention, calendarJobs, lessons, settlements } from "./schema/lessons";
 import { checkDates, coverNew, planDates, readDraft, type Survey } from "./series";
@@ -448,14 +448,14 @@ export class AdminLessons extends Context.Service<AdminLessons, AdminLessonsOper
 ) {
   static layer(env: ApiEnv): Layer.Layer<AdminLessons> {
     return Layer.succeed(AdminLessons, {
-      today: (actor) => fromPromise(() => today(env, actor)),
-      list: (actor, query) => fromPromise(() => lessonsBetween(env, actor, query)),
-      read: (actor, id) => fromPromise(() => adminLesson(env, actor, id)),
-      times: (actor, query) => fromPromise(() => adminTimes(env, actor, query)),
+      today: (actor) => named("AdminLessons.today", () => today(env, actor)),
+      list: (actor, query) => named("AdminLessons.list", () => lessonsBetween(env, actor, query)),
+      read: (actor, id) => named("AdminLessons.read", () => adminLesson(env, actor, id)),
+      times: (actor, query) => named("AdminLessons.times", () => adminTimes(env, actor, query)),
       book: (actor, studentId, input, key) =>
-        fromPromise(() => bookForStudent(env, actor, studentId, input, key)),
+        named("AdminLessons.book", () => bookForStudent(env, actor, studentId, input, key)),
       plan: (actor, studentId, draft) =>
-        fromPromise(() => planForStudent(env, actor, studentId, draft)),
+        named("AdminLessons.plan", () => planForStudent(env, actor, studentId, draft)),
     });
   }
 }

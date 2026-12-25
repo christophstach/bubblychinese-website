@@ -12,7 +12,7 @@ import { openDb } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { settings } from "./schema/orders";
 
 // Without hours, nobody can book.
@@ -92,11 +92,11 @@ export class Rules extends Context.Service<Rules, RulesOperations>()("academy/Ru
   static layer(env: ApiEnv): Layer.Layer<Rules> {
     return Layer.succeed(Rules, {
       read: (actor) =>
-        fromPromise(() => {
+        named("Rules.read", () => {
           requireAdmin(actor);
           return readRules(env);
         }),
-      save: (actor, input) => fromPromise(() => saveRules(env, actor, input)),
+      save: (actor, input) => named("Rules.save", () => saveRules(env, actor, input)),
     });
   }
 }

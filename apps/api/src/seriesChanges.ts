@@ -32,7 +32,7 @@ import {
 } from "./lessons";
 import { replaySafe } from "./operations";
 import { creditEntry, openLedger, releaseLessons } from "./packages";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { students } from "./schema/academy";
 import { calendarJobs, lessons, settlements, slots } from "./schema/lessons";
 import { packages as packagesTable } from "./schema/orders";
@@ -481,9 +481,9 @@ export class SeriesChanges extends Context.Service<SeriesChanges, SeriesChangesO
   static layer(env: ApiEnv): Layer.Layer<SeriesChanges> {
     return Layer.succeed(SeriesChanges, {
       planRest: (actor, lessonId, input) =>
-        fromPromise(() => planRest(env, actor, lessonId, input)),
+        named("SeriesChanges.planRest", () => planRest(env, actor, lessonId, input)),
       changeRest: (actor, lessonId, input, key) =>
-        fromPromise(() => changeRest(env, actor, lessonId, input, key)),
+        named("SeriesChanges.changeRest", () => changeRest(env, actor, lessonId, input, key)),
     });
   }
 }

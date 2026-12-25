@@ -12,8 +12,8 @@ import { requireAdmin } from "../directory";
 import { Failure } from "../failure";
 import type { ApiEnv } from "../index";
 import { digest } from "../limits";
-import { report } from "../report";
-import { fromPromise } from "../runtime";
+import { tagOf, reportNow } from "../report";
+import { named } from "../runtime";
 import { verification } from "../schema/auth";
 import { calendarConnection, calendarJobs, lessons } from "../schema/lessons";
 import { randomToken, seal, unseal } from "../secrets";
@@ -106,7 +106,7 @@ export async function calendarStatus(env: ApiEnv, actor: Me): Promise<CalendarSt
   } catch (error) {
     if (!(error instanceof CalendarError)) throw error;
     if (error.kind === "disconnected") return shown({ ...connection, state: "disconnected" }, null);
-    report("calendar list", error);
+    reportNow("CalendarConnection.list", tagOf(error));
     return shown(connection, null);
   }
 }
@@ -294,7 +294,7 @@ export async function finishConnection(request: Request, env: ApiEnv): Promise<R
   const problem = await finish(request, env).catch((error: unknown): Problem => {
     if (error instanceof Failure)
       return error.tag === "Conflict" ? "calendar_in_use" : "calendar_failed";
-    report("return from Google Calendar", error);
+    reportNow("CalendarConnection.returnFromGoogle", tagOf(error));
     return "calendar_failed";
   });
   const location = env.ORIGINS.admin + "/hours" + (problem === null ? "" : "?error=" + problem);
@@ -312,9 +312,10 @@ export class CalendarConnection extends Context.Service<
 >()("academy/CalendarConnection") {
   static layer(env: ApiEnv): Layer.Layer<CalendarConnection> {
     return Layer.succeed(CalendarConnection, {
-      status: (actor) => fromPromise(() => calendarStatus(env, actor)),
-      start: (request) => fromPromise(() => startConnection(request, env)),
-      choose: (actor, calendarId) => fromPromise(() => chooseCalendar(env, actor, calendarId)),
+      status: (actor) => named("CalendarConnection.status", () => calendarStatus(env, actor)),
+      start: (request) => named("CalendarConnection.start", () => startConnection(request, env)),
+      choose: (actor, calendarId) =>
+        named("CalendarConnection.choose", () => chooseCalendar(env, actor, calendarId)),
     });
   }
 }

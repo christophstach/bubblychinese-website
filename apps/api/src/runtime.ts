@@ -3,6 +3,7 @@ import { Effect, Result, Schema, SchemaIssue } from "effect";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import type { MailBinding } from "./mail";
+import type { OperationName } from "./report";
 
 const hasMethods = <Name extends string>(
   value: unknown,
@@ -59,7 +60,7 @@ export type ApiBindings = typeof Bindings.Type;
 const decode = Schema.decodeUnknownResult(Bindings, { errors: "all" });
 const issuesOf = SchemaIssue.makeFormatterStandardSchemaV1();
 
-// Holds names only. The code is what report() writes to the log.
+// Holds names only, never values. The scheduled run fails with it, which Cloudflare logs.
 export class InvalidBindings extends Error {
   readonly code: string;
   constructor(names: readonly string[]) {
@@ -97,3 +98,9 @@ export const fromPromise = <A>(operation: () => Promise<A>): Effect.Effect<A, Fa
       error instanceof Failure ? Effect.fail(error) : Effect.die(error),
     ),
   );
+
+// Runs an operation of a service. Its name also appears in traces.
+export const named = <A>(
+  name: OperationName,
+  operation: () => Promise<A>,
+): Effect.Effect<A, Failure> => Effect.withSpan(fromPromise(operation), name);

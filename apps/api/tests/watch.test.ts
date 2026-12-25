@@ -8,6 +8,7 @@ import { runSchedule } from "../src/index";
 import { ACCOUNT } from "./calendarGoogle";
 import { firstLesson, HOUR, MINUTE, office } from "./classroom";
 import { connectCalendar } from "./google";
+import { captureLogs } from "./logs";
 
 type Office = Awaited<ReturnType<typeof office>>;
 const LENGTH = 50 * MINUTE;
@@ -908,10 +909,7 @@ test("malformed all-day end.date and bad personal event times never crash or rai
 
 test("corrupt stored watch page and pending rest job payload recover without logging raw values", async () => {
   const c = await office();
-  const written = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    written.mockRestore();
-  });
+  const { entries, written } = captureLogs();
   const marker = "watch-secret-marker";
   await c.run(
     "UPDATE calendar_connection SET watch_page=? WHERE id=1",
@@ -928,8 +926,9 @@ test("corrupt stored watch page and pending rest job payload recover without log
   expect(new URL(watchCalls(c)[0]?.url ?? "").searchParams.get("pageToken")).toBeNull();
   expect(await openAttention(c)).toEqual([]);
   expect((await connection(c))?.watchPage).toBeNull();
-  const logged = JSON.stringify(written.mock.calls);
-  expect(logged).toContain("InvalidWatchPageError");
-  expect(logged).toContain("InvalidJobPayloadError");
-  expect(logged).not.toContain(marker);
+  expect(entries()).toMatchObject([
+    { operation: "CalendarWatch.readRestJob", failure: "Validation" },
+    { operation: "CalendarWatch.readPage", failure: "Validation" },
+  ]);
+  expect(written()).not.toContain(marker);
 });

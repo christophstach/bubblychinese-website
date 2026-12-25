@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { localPort, platform } from "./identity";
+import { OBSERVABILITY } from "./stage";
 import { WORKER_FIRST } from "./worker-first";
 
 const INFRA_APP_NAME = "bubblychinese-website";
@@ -74,6 +75,7 @@ const stack = Alchemy.Stack(
 
     const web = yield* Cloudflare.Website.Vite("Web", {
       name: workerName,
+      observability: OBSERVABILITY,
       ...localPort(academy.origins.public),
       rootDir: "../apps/web",
       memo: {

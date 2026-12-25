@@ -1,11 +1,12 @@
 import type { Portal, Role } from "@bubblychinese/contracts";
 import { Effect } from "effect";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { SESSION_SECONDS } from "../src/auth";
 import api from "../src/index";
 import { Identity } from "../src/session";
 import { fixture, type Fixture } from "./fixture";
 import { googleUrl, signInWithGoogle } from "./google";
+import { captureLogs } from "./logs";
 
 async function academy() {
   const f = await fixture();
@@ -207,10 +208,7 @@ test("signing out answers without a body and passes on each cookie by itself", a
 
 test("a missing secret refuses every request before a session or a count is written", async () => {
   const { f } = await academy();
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    log.mockRestore();
-  });
+  const { entries, written } = captureLogs();
   const { MEMBERS_AUTH_SECRET: _, ...incomplete } = f.env;
   const start = () =>
     new Request(f.env.ORIGINS.members + "/api/auth/sign-in/google", {
@@ -222,9 +220,12 @@ test("a missing secret refuses every request before a session or a count is writ
   expect(await refused.text()).toBe("");
   expect(refused.headers.get("cache-control")).toBe("private, no-store");
   expect(refused.headers.getSetCookie()).toEqual([]);
-  const written = JSON.stringify(log.mock.calls);
-  expect(written).toContain("MEMBERS_AUTH_SECRET");
-  expect(written).not.toContain(f.env.ADMIN_AUTH_SECRET);
+  expect(entries()).toMatchObject([{ operation: "Api.readBindings", failure: "Validation" }]);
+  expect(written()).not.toContain(f.env.ADMIN_AUTH_SECRET);
+  // The scheduled run fails with the names, so Cloudflare shows what is missing.
+  await expect(api.scheduled(null, incomplete)).rejects.toThrow(
+    "Missing or invalid bindings: MEMBERS_AUTH_SECRET",
+  );
   for (const table of ["session", "verification", "rate_limits"])
     // Each table is an independent case.
     // oxlint-disable-next-line no-await-in-loop
@@ -251,10 +252,7 @@ test("the identity of a request is a typed answer, and a fault is not called a r
   expect(await Effect.runPromise(Effect.flip(as("members", "")))).toMatchObject({
     tag: "Unauthenticated",
   });
-  vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    vi.restoreAllMocks();
-  });
+  const { operations } = captureLogs();
   await f.db.prepare("ALTER TABLE roles RENAME TO away").run();
   const [read, methods] = await Promise.all([
     me(f, cookie, "members"),
@@ -263,4 +261,5 @@ test("the identity of a request is a typed answer, and a fault is not called a r
   expect(read.status).toBe(503);
   expect(await read.text()).toMatch(/^\{"_tag":"TemporaryFailure","requestId":"[\da-f-]{36}"\}$/u);
   expect([methods.status, await methods.text()]).toEqual([500, ""]);
+  expect(new Set(operations())).toEqual(new Set(["Auth.methods", "Identity.me"]));
 });

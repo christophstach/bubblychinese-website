@@ -17,7 +17,7 @@ import { raise, settleUnclear } from "../attention";
 import type { Write } from "../batch";
 import { openDb, type Db } from "../db";
 import type { ApiEnv } from "../index";
-import { report } from "../report";
+import { reportNow, tagOf } from "../report";
 import { writeGuard } from "../schema/academy";
 import { calendarJobs, lessons, slots } from "../schema/lessons";
 import { openCalendar } from "./connection";
@@ -434,7 +434,7 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
         retries: row.retries,
         writes: [],
       });
-    report("calendar job " + id, error);
+    reportNow("CalendarJobs.attempt", tagOf(error));
     return postpone(error);
   }
   return finish(outcome);
@@ -446,7 +446,7 @@ async function run(env: ApiEnv, id: string, session: Session): Promise<JobResult
   } catch (error) {
     if (error instanceof Superseded) return resultOf(env, id);
     // The lease ends by itself, and a later run tries again.
-    report("calendar job " + id, error);
+    reportNow("CalendarJobs.run", tagOf(error));
     return "waiting";
   }
 }

@@ -1,5 +1,5 @@
 import { LESSON_MINUTES, type Me } from "@bubblychinese/contracts";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { lessonLink } from "../src/calendar/events";
 import { queueJob, runJob } from "../src/calendar/jobs";
 import { mailboxKey } from "../src/db";
@@ -343,7 +343,6 @@ test("bot-like booking submissions are refused without creating records or daily
 
 test("the link's code is kept nowhere and never logged", async () => {
   const c = await website();
-  const log = vi.mocked(console.error);
   failEvent(c, DOWN);
   const { token } = await c.booked(c.at(3, "10:00"));
   await c.minutes(1);
@@ -353,8 +352,8 @@ test("the link's code is kept nowhere and never logged", async () => {
   await c.minutes(1);
   expect(await c.show(token)).toMatchObject({ status: 404 });
   const code = token.slice(token.indexOf(".") + 1);
-  expect(log.mock.calls.length).toBeGreaterThan(0);
-  expect(JSON.stringify(log.mock.calls)).not.toContain(code);
+  expect(c.logs.operations()).toContain("CalendarJobs.attempt");
+  expect(c.logs.written()).not.toContain(code);
   expect(JSON.stringify(await c.everything())).not.toContain(code);
 });
 

@@ -1,5 +1,6 @@
 import { FAILURE_STATUS, NavigationGroup, type Site } from "@bubblychinese/contracts";
 import { privateResponse, readBody, refusal } from "@bubblychinese/site-api";
+import { Effect } from "effect";
 import { ensureBootstrap } from "./acceptance";
 import { AUTH_ROUTES, finishGoogle, GOOGLE_RETURN } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
@@ -10,7 +11,7 @@ import { Failure } from "./failure";
 import { handler } from "./http";
 import { isFlood } from "./limits";
 import { prepareRecoveries } from "./recovery";
-import { report } from "./report";
+import { tagOf, LOGGING, report, reportNow, type OperationName } from "./report";
 import { decodeBindings, type ApiBindings } from "./runtime";
 import { cleanUp, deliverDue, mailer, type SendMail } from "./mail";
 
@@ -18,10 +19,10 @@ export interface ApiEnv extends ApiBindings {
   now: () => number;
 }
 
-function failureStatus(request: Request, error: unknown) {
+function failureStatus(error: unknown) {
   if (error instanceof InvalidCaller) return 403;
   if (error instanceof Failure) return FAILURE_STATUS[error.tag];
-  report(new URL(request.url).pathname, error);
+  reportNow("Api.answer", tagOf(error));
   return 500;
 }
 
@@ -50,36 +51,35 @@ export async function handle(request: Request, env: ApiEnv): Promise<Response> {
     const read = body === null ? request : new Request(url, { method, headers, body });
     return privateResponse(await answer(read, env, site));
   } catch (error) {
-    return privateResponse(new Response(null, { status: failureStatus(request, error) }));
+    return privateResponse(new Response(null, { status: failureStatus(error) }));
   }
 }
 
 export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<void> {
   // None of them may stop another. Calendar jobs come last, because they can take a minute.
   let watchSpent = 0;
-  const steps: [string, () => Promise<unknown>][] = [
-    ["bootstrap", () => ensureBootstrap(env)],
-    ["recoveries", () => prepareRecoveries(env)],
-    ["mail", () => (send ? deliverDue(env, send) : Promise.resolve())],
-    ["cleanup", () => cleanUp(env)],
+  const steps: [OperationName, () => Promise<unknown>][] = [
+    ["Schedule.bootstrap", () => ensureBootstrap(env)],
+    ["Schedule.recoveries", () => prepareRecoveries(env)],
+    ["Schedule.mail", () => (send ? deliverDue(env, send) : Promise.resolve())],
+    ["Schedule.cleanUp", () => cleanUp(env)],
     [
-      "calendar watch",
+      "Schedule.calendarWatch",
       async () => {
         watchSpent = WATCH_REQUEST_BUDGET;
         watchSpent = await watchCalendarIfDue(env);
       },
     ],
-    ["calendar jobs", () => runDueJobs(env, Math.max(0, JOB_REQUESTS - watchSpent))],
+    ["Schedule.calendarJobs", () => runDueJobs(env, Math.max(0, JOB_REQUESTS - watchSpent))],
   ];
-  for (const [name, step] of steps) {
-    try {
-      // Later steps send what earlier ones prepare.
-      // oxlint-disable-next-line no-await-in-loop
-      await step();
-    } catch (error) {
-      report("schedule: " + name, error);
-    }
-  }
+  // One after another, because later steps send what earlier ones prepare.
+  const all = Effect.forEach(
+    steps,
+    ([name, step]) =>
+      Effect.catchDefect(Effect.promise(step), (error) => report(name, tagOf(error))),
+    { discard: true },
+  );
+  await Effect.runPromise(Effect.provideContext(all, LOGGING));
 }
 
 // Cloudflare hands every request of an instance the same object, so it is checked only once.
@@ -94,8 +94,8 @@ export default {
   async fetch(request: Request, bindings: object): Promise<Response> {
     try {
       return await handle(request, environmentOf(bindings));
-    } catch (error) {
-      report("bindings", error);
+    } catch {
+      reportNow("Api.readBindings", "Validation");
       return privateResponse(new Response(null, { status: 500 }));
     }
   },

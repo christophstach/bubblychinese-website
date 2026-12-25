@@ -11,7 +11,7 @@ import { FindMyWay } from "effect/http";
 import { normalizeEmail, openDb, type Db } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { report } from "./report";
+import { tagOf, reportNow } from "./report";
 import { rateLimits } from "./schema/academy";
 
 const WINDOW_MS = 10 * 60_000;
@@ -161,7 +161,7 @@ export async function isFlood(request: Request, env: ApiEnv): Promise<boolean> {
     const key = route.handler + ":" + sourceOf(request);
     return !(await env.REQUEST_LIMIT.limit({ key })).success;
   } catch (error) {
-    report("request limit", error);
+    reportNow("RequestLimit.check", tagOf(error));
     return false;
   }
 }

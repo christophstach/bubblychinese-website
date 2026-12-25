@@ -30,7 +30,7 @@ import { Failure } from "./failure";
 import { firstStart } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { readRules } from "./rules";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { students } from "./schema/academy";
 import { slots } from "./schema/lessons";
 import { creditEntries, orders, packages } from "./schema/orders";
@@ -492,15 +492,16 @@ interface PackagesOperations {
 export class Packages extends Context.Service<Packages, PackagesOperations>()("academy/Packages") {
   static layer(env: ApiEnv): Layer.Layer<Packages> {
     return Layer.succeed(Packages, {
-      myExpiring: (actor) => fromPromise(() => myExpiring(env, actor)),
-      mine: (actor) => fromPromise(() => myPackages(env, actor)),
-      forStudent: (actor, studentId) => fromPromise(() => studentPackages(env, actor, studentId)),
+      myExpiring: (actor) => named("Packages.myExpiring", () => myExpiring(env, actor)),
+      mine: (actor) => named("Packages.mine", () => myPackages(env, actor)),
+      forStudent: (actor, studentId) =>
+        named("Packages.forStudent", () => studentPackages(env, actor, studentId)),
       add: (actor, studentId, input, key) =>
-        fromPromise(() => addPackage(env, actor, studentId, input, key)),
+        named("Packages.add", () => addPackage(env, actor, studentId, input, key)),
       change: (actor, packageId, input, key) =>
-        fromPromise(() => changePackage(env, actor, packageId, input, key)),
+        named("Packages.change", () => changePackage(env, actor, packageId, input, key)),
       beyond: (actor, packageId, lastDay) =>
-        fromPromise(() => lessonsBeyond(env, actor, packageId, lastDay)),
+        named("Packages.beyond", () => lessonsBeyond(env, actor, packageId, lastDay)),
     });
   }
 }

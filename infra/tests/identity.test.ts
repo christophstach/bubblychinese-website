@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import { expect, test } from "vitest";
 import { platformSettings } from "../src/identity";
 import { copyMigrations } from "../src/migrations";
-import { platformLayout, stageOrigins } from "../src/stage";
+import { OBSERVABILITY, platformLayout, stageOrigins } from "../src/stage";
 
 const production = {
   public: "https://bubblychinese.academy",
@@ -164,8 +164,8 @@ test("the API gets a rate limit whose counters no other stage shares", async () 
   });
 });
 
-test("request addresses stay out of the logs of the private Workers", () => {
+test("request addresses stay out of the logs of every Worker", () => {
   const { api, members, admin } = platformLayout("production", production);
-  for (const worker of [api, members, admin])
-    expect(worker.observability.logs).toEqual({ enabled: true, invocationLogs: false });
+  for (const worker of [api, members, admin]) expect(worker.observability).toBe(OBSERVABILITY);
+  expect(OBSERVABILITY).toEqual({ enabled: true, logs: { enabled: true, invocationLogs: false } });
 });

@@ -12,6 +12,7 @@ import { lessons, slots } from "../src/schema/lessons";
 import { packages as packagesTable } from "../src/schema/orders";
 import { fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";
+import { captureLogs } from "./logs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -39,10 +40,7 @@ async function calendar({ connected = true } = {}) {
   const f = await fixture(NOW);
   onTestFinished(f.dispose);
   const google = googleCalendar(f.env.now);
-  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    errors.mockRestore();
-  });
+  const logs = captureLogs();
   await f.seedStudent("s");
   const db = openDb(f.db);
   await db.batch([
@@ -116,7 +114,7 @@ async function calendar({ connected = true } = {}) {
   return {
     f,
     google,
-    errors,
+    logs,
     lesson,
     holdSlot,
     queue,
@@ -1227,9 +1225,10 @@ test("malformed active progress fails closed without calling Google or releasing
   expect(await c.balance()).toBe(29);
   expect(await c.job()).toMatchObject({ state: "queued" });
   expect(await c.concerns()).toEqual([]);
-  const logged = JSON.stringify(c.errors.mock.calls);
-  expect(logged).toContain("InvalidJobPayloadError");
-  expect(logged).not.toContain(marker);
+  expect(c.logs.entries()).toMatchObject([
+    { operation: "CalendarJobs.run", failure: "Validation" },
+  ]);
+  expect(c.logs.written()).not.toContain(marker);
 });
 
 test("a problem stays listed until every job behind it is settled", async () => {
@@ -1283,5 +1282,7 @@ test("the schedule runs jobs, and their failure stops neither mail nor cleanup",
   ]);
   await runSchedule(c.f.env, null);
   expect(await c.rows("SELECT * FROM rate_limits")).toEqual([]);
-  expect(JSON.stringify(c.errors.mock.calls)).toContain("calendar jobs");
+  expect(c.logs.operations()).toContain("Schedule.calendarJobs");
+  expect(c.logs.operations()).not.toContain("Schedule.mail");
+  expect(c.logs.operations()).not.toContain("Schedule.cleanUp");
 });

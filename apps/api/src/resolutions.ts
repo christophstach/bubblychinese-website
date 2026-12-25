@@ -14,7 +14,7 @@ import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { lessonRow } from "./lessons";
 import { replaySafe } from "./operations";
-import { fromPromise } from "./runtime";
+import { named } from "./runtime";
 import { attention, calendarJobs } from "./schema/lessons";
 
 const entryOf = (env: ApiEnv, id: string) =>
@@ -207,7 +207,7 @@ export class Resolutions extends Context.Service<Resolutions, ResolutionsOperati
   static layer(env: ApiEnv): Layer.Layer<Resolutions> {
     return Layer.succeed(Resolutions, {
       resolve: (actor, id, resolution, key) =>
-        fromPromise(() => resolveAttention(env, actor, id, resolution, key)),
+        named("Resolutions.resolve", () => resolveAttention(env, actor, id, resolution, key)),
     });
   }
 }

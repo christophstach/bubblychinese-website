@@ -1,10 +1,11 @@
 import type { Site } from "@bubblychinese/contracts";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { REQUEST_LIMIT } from "../../../infra/src/stage";
 import { Failure } from "../src/failure";
 import { limit } from "../src/limits";
 import { fixture } from "./fixture";
 import { sorted, website } from "./visitors";
+import { captureLogs } from "./logs";
 
 test("one IPv6 network has one limit, for signing in and invitations too", async () => {
   const c = await website();
@@ -190,10 +191,7 @@ test("a flood stops counting in the database, other networks and routes go on", 
 
 test("without an answer from Cloudflare the exact limits still hold, and it is reported", async () => {
   const c = await website();
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    log.mockRestore();
-  });
+  const { operations, written } = captureLogs();
   c.f.env.REQUEST_LIMIT = { limit: () => Promise.reject(new Error("private 192.0.2.1")) };
   const exchange = () =>
     c.f.request("/api/v1/invitations/exchange", {
@@ -204,10 +202,8 @@ test("without an answer from Cloudflare the exact limits still hold, and it is r
   const answers = await sorted(11, exchange);
   expect(answers).toEqual([...Array.from({ length: 10 }, () => answers[0]), 429]);
   expect(answers[0]).not.toBe(429);
-  expect(log).toHaveBeenCalledTimes(11);
-  const written = JSON.stringify(log.mock.calls);
-  expect(written).toContain("request limit");
-  expect(written).not.toContain("192.0.2.1");
+  expect(operations()).toEqual(Array.from({ length: 11 }, () => "RequestLimit.check"));
+  expect(written()).not.toContain("192.0.2.1");
 });
 
 test("the API refuses a large body itself, and strangers stay unknown", async () => {
