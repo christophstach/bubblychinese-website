@@ -665,11 +665,30 @@ test("something settled elsewhere closes the form and says so", async () => {
   expect(screen.queryByRole("group", { name: "Is this right?" })).toBeNull();
 });
 
+test("a lesson that was paid shows how much, how and when", async () => {
+  const euros = { amountCents: 4050, currency: "EUR", receivedOn: "2027-01-03" };
+  for (const [as, text] of [
+    [lesson({ covered: "payment" }), "US$45 with Wise, received on Monday 4 January 2027"],
+    [
+      lesson({ covered: "payment", payment: { ...euros, method: "paypal" } }),
+      "40.50 EUR with PayPal, received on Sunday 3 January 2027",
+    ],
+  ] as const) {
+    const { unmount } = showLesson(as);
+    // One page after another.
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await screen.findByText(text)).toBeVisible();
+    unmount();
+    forgetAnswers();
+  }
+});
+
 test("a payment entered by mistake is taken back with a reason", async () => {
   answersWith("settle/undo", owed());
   const { container } = showLesson(lesson({ covered: "payment" }));
   await press("Correct the payment");
   expect(await screen.findByRole("heading", { name: "Undo the recorded payment?" })).toHaveFocus();
+  expect(screen.getByText(/^You entered US\$45 with Wise/u)).toBeVisible();
   expect(screen.getByText(/No money is paid back/u)).toBeVisible();
   await expectAccessible(container);
   await press("Undo it");

@@ -4,6 +4,7 @@ import type {
   AdminLesson,
   Attention,
   Expiring,
+  LessonPayment,
   LessonsShown,
   Me,
   PlannedDate,
@@ -49,11 +50,17 @@ interface AdminRow extends LessonRow {
   suspended: number;
   goals: string | null;
   paymentMethod: AdminLesson["paymentMethod"];
+  amountCents: number | null;
+  currency: string | null;
+  paidWith: LessonPayment["method"] | null;
+  receivedOn: string | null;
 }
 const SELECT = `SELECT ${LESSON_FIELDS},l.contact_id AS contactId,l.goals,
   l.payment_method AS paymentMethod,coalesce(s.name,c.name) AS name,
-  coalesce(s.email,c.email) AS email,coalesce(s.status='suspended',0) AS suspended
-  FROM lessons l LEFT JOIN students s ON s.id=l.student_id LEFT JOIN contacts c ON c.id=l.contact_id`;
+  coalesce(s.email,c.email) AS email,coalesce(s.status='suspended',0) AS suspended,
+  p.amount_cents AS amountCents,p.currency,p.method AS paidWith,p.received_on AS receivedOn
+  FROM lessons l LEFT JOIN students s ON s.id=l.student_id LEFT JOIN contacts c ON c.id=l.contact_id
+  LEFT JOIN settlements p ON p.lesson_id=l.id AND p.kind='payment' AND p.voided_at IS NULL`;
 
 // The same as isOutstanding in lessons.ts, without lessons that Google hasn't confirmed yet.
 const OUTSTANDING = `l.package_id IS NULL
@@ -71,6 +78,13 @@ async function readShared(env: ApiEnv): Promise<Shared & { timezone: string }> {
   return { zoomUrl, payments, timezone: payments.timezone };
 }
 
+function paymentOf(row: AdminRow): LessonPayment | null {
+  const { amountCents, currency, paidWith: method, receivedOn } = row;
+  return amountCents === null || currency === null || method === null || receivedOn === null
+    ? null
+    : { amountCents, currency, method, receivedOn };
+}
+
 function present(env: ApiEnv, row: AdminRow, { zoomUrl, payments }: Shared): AdminLesson {
   const { studentId, contactId, name, email, goals, packageId, paymentMethod } = row;
   const lesson = shown(env, row, zoomUrl);
@@ -86,6 +100,7 @@ function present(env: ApiEnv, row: AdminRow, { zoomUrl, payments }: Shared): Adm
     packageId,
     paymentMethod,
     instructions: unpaid ? payments[paymentMethod] : "",
+    payment: paymentOf(row),
   };
 }
 

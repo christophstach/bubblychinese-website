@@ -46,6 +46,10 @@ export const lesson = (change: Partial<AdminLesson> = {}): AdminLesson => {
     packageId: "p-1",
     paymentMethod: null,
     instructions: "",
+    payment:
+      change.covered === "payment"
+        ? { amountCents: 4500, currency: "USD", method: "wise", receivedOn: "2027-01-04" }
+        : null,
     ...change,
   };
 };

@@ -1,5 +1,5 @@
 import type { AdminLesson, LessonPackage, Settlement } from "@bubblychinese/contracts";
-import { METHOD_NAMES, PAYMENT_METHODS, TRIAL_CENTS } from "@bubblychinese/contracts/offers";
+import { PAYMENT_METHODS, TRIAL_CENTS } from "@bubblychinese/contracts/offers";
 import {
   ChoiceField,
   createLeft,
@@ -16,7 +16,7 @@ import { createSignal, flush, Match, onSettled, Show, Switch, untrack } from "so
 import { adminClient } from "../client";
 import { CloseButton, FormTitle, lostText, type ChangeFormProps } from "./ChangeForms";
 import { ReasonField, reasonProblem } from "./confirmation";
-import { dollars, readAmount } from "./money";
+import { paymentText, readAmount } from "./money";
 import { ReceiptFields } from "./ReceiptFields";
 
 const [PAYMENT, WAIVER] = ["payment", "waiver"];
@@ -80,12 +80,10 @@ export function SettleForm(props: SettleFormProps) {
         setProblem("Enter the day on which the money arrived. It can’t be in the future.");
         return undefined;
       }
-      const amount =
-        currency === "USD" ? dollars(amountCents) : (amountCents / 100).toFixed(2) + " " + currency;
+      const payment = { amountCents, currency, method, receivedOn };
       return {
-        settlement: { kind: "payment", amountCents, currency, method, receivedOn },
-        summary:
-          amount + " with " + METHOD_NAMES[method] + ", received on " + dayText(receivedOn) + ".",
+        settlement: { kind: "payment", ...payment },
+        summary: paymentText(payment) + ".",
         confirm: "Record payment",
       };
     }

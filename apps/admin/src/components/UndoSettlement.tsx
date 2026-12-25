@@ -11,6 +11,7 @@ import { createSignal, Show, untrack } from "solid-js";
 import { adminClient } from "../client";
 import { CloseButton, FormTitle, lostText, type ChangeFormProps } from "./ChangeForms";
 import { ReasonField, reasonProblem } from "./confirmation";
+import { paymentText } from "./money";
 
 interface UndoSettlementProps extends ChangeFormProps {
   onUndone: (lesson: AdminLesson) => void;
@@ -18,7 +19,7 @@ interface UndoSettlementProps extends ChangeFormProps {
 
 // Takes back a payment or waiver that was entered by mistake.
 export function UndoSettlement(props: UndoSettlementProps) {
-  const { id, state, outcome, covered } = untrack(() => props.lesson);
+  const { id, state, outcome, covered, payment } = untrack(() => props.lesson);
   const owed = state === "booked" || outcome === "late";
   const [problem, setProblem] = createSignal<string>();
   const [reasonError, setReasonError] = createSignal<string>();
@@ -64,6 +65,7 @@ export function UndoSettlement(props: UndoSettlementProps) {
       <FormTitle id="undo-title">
         {covered === "payment" ? "Undo the recorded payment?" : "Undo the waiver?"}
       </FormTitle>
+      <Show when={payment}>{(entry) => <p>You entered {paymentText(entry())}.</p>}</Show>
       <p>
         {owed
           ? "The payment is open again afterwards, and you can enter it correctly."
