@@ -155,7 +155,10 @@ test.each([
   const c = await owing();
   const settle = () => c.settle(c.id, settlement, "same-key-1");
   const settled = readAdminLesson(await (await settle()).json());
-  expect(settled).toMatchObject({ outstanding: false, covered });
+  const { amountCents, currency, method, receivedOn } = PAYMENT;
+  const receipt = { amountCents, currency, method, receivedOn };
+  const payment = covered === "payment" ? receipt : null;
+  expect(settled).toMatchObject({ outstanding: false, covered, payment });
   expect((await settle()).status).toBe(200);
   for (const again of [PAYMENT, WAIVER, inPackage()])
     // One after another, so that each is refused for its own reason.
@@ -389,7 +392,7 @@ test.each([PAYMENT, WAIVER])(
     expect((await c.settle(c.id, as)).status).toBe(200);
     const undo = () => c.undo(c.id, "Entered twice", "same-key-1");
     const open = readAdminLesson(await (await undo()).json());
-    expect(open).toMatchObject({ outstanding: true, covered: null });
+    expect(open).toMatchObject({ outstanding: true, covered: null, payment: null });
     // Entered again. Repeating the first request must not take that back too.
     expect((await c.settle(c.id, as)).status).toBe(200);
     expect((await undo()).status).toBe(200);

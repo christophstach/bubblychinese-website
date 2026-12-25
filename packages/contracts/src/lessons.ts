@@ -273,9 +273,12 @@ export const LessonGroup = HttpApiGroup.make("lessons").add(
 
 const method = Schema.Literals(PAYMENT_METHODS);
 const { amountCents, currency, receivedOn } = ReceiptSchema.fields;
+// What was paid for one lesson by itself.
+const LessonPaymentSchema = Schema.Struct({ amountCents, currency, method, receivedOn });
+export type LessonPayment = typeof LessonPaymentSchema.Type;
 // How a lesson or trial that is outstanding gets covered.
 export const SettlementSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("payment"), amountCents, currency, method, receivedOn }),
+  Schema.Struct({ kind: Schema.Literal("payment"), ...LessonPaymentSchema.fields }),
   // Valid on the lesson's day and with a lesson left. Not for trials.
   Schema.Struct({ kind: Schema.Literal("package"), packageId: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("waiver"), reason: Reason }),
@@ -297,6 +300,8 @@ export const AdminLessonSchema = Schema.Struct({
   paymentMethod: Schema.NullOr(method),
   // While a trial is outstanding, what Ines entered for that method. Otherwise empty.
   instructions: Schema.String,
+  // Null unless covered is payment.
+  payment: Schema.NullOr(LessonPaymentSchema),
 });
 export type AdminLesson = typeof AdminLessonSchema.Type;
 

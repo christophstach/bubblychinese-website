@@ -23,6 +23,7 @@ import { PaymentMessage } from "./CopyMessage";
 import { IntroductionPanel } from "./Introductions";
 import { MarkButtons } from "./MarkButtons";
 import { trialMessage } from "./messages";
+import { paymentText } from "./money";
 import { RestChangeForm } from "./RestChangeForm";
 import { SettleForm } from "./SettleForm";
 import { UndoSettlement } from "./UndoSettlement";
@@ -52,10 +53,10 @@ function canOpen(lesson: AdminLesson, form: Form, now: number): boolean {
   return isStanding(lesson) && lesson.startsAt > now;
 }
 
-function paymentText({ kind, covered, outstanding }: AdminLesson): string {
+function coverText({ kind, covered, outstanding, payment }: AdminLesson): string {
   if (outstanding) return "Still open";
   if (covered === "package") return "From a package";
-  if (covered === "payment") return "Paid separately";
+  if (payment) return paymentText(payment);
   return covered === "waiver" || kind === "call" ? "Nothing to pay" : "None";
 }
 
@@ -245,7 +246,7 @@ function Lesson(props: {
               </Show>
               <div>
                 <dt>Payment</dt>
-                <dd>{paymentText(props.lesson)}</dd>
+                <dd>{coverText(props.lesson)}</dd>
               </div>
               <Show when={webAddress(props.lesson.zoomUrl)}>
                 {(url) => (

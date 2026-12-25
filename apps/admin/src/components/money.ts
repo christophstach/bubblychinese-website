@@ -1,5 +1,16 @@
+import type { LessonPayment } from "@bubblychinese/contracts";
+import { METHOD_NAMES } from "@bubblychinese/contracts/offers";
+import { dayText } from "@bubblychinese/ui";
+
 export const dollars = (cents: number): string =>
   "US$" + (cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2));
+
+export const paymentText = ({ amountCents, currency, method, receivedOn }: LessonPayment) =>
+  (currency === "USD" ? dollars(amountCents) : (amountCents / 100).toFixed(2) + " " + currency) +
+  " with " +
+  METHOD_NAMES[method] +
+  ", received on " +
+  dayText(receivedOn);
 
 // Accepts 400, 400.50 and 400,50. Anything unclear, such as 1,000, is refused.
 export function readAmount(text: string): number | null {
