@@ -75,7 +75,7 @@ function ImprintPage() {
               rel="noopener noreferrer"
               class="bc-inline-link"
             >
-              {appUrl}
+              {new URL(appUrl).host}
             </a>
             .
           </p>
