@@ -438,8 +438,8 @@ const routes = HttpApiBuilder.layer(AcademyApi).pipe(
 const { handler: effectHandler } = HttpRouter.toWebHandler(routes, { disableLogger: true });
 
 // Much of the work is only done with the first request. This one lacks what its route asks for, so
-// it gets its refusal before any operation runs.
-export async function warmUpRoutes(): Promise<void> {
+// it gets its refusal before any operation runs. A test checks the status it returns.
+export async function warmUpRoutes(): Promise<number> {
   const nobody: CallerInfo = {
     request: new Request("https://start.invalid/api/v1/member/times"),
     get env() {
@@ -448,7 +448,8 @@ export async function warmUpRoutes(): Promise<void> {
     site: "public",
     cookies: [],
   };
-  await effectHandler(nobody.request, build(Layer.succeed(Caller, nobody)));
+  const { status } = await effectHandler(nobody.request, build(Layer.succeed(Caller, nobody)));
+  return status;
 }
 
 export async function handler(request: Request, env: ApiEnv, site: Site): Promise<Response> {

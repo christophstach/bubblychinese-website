@@ -1,6 +1,7 @@
 import type { Me, Portal } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
 import { eq } from "drizzle-orm";
+import { QueryBuilder } from "drizzle-orm/sqlite-core";
 import { Context, Effect, Layer } from "effect";
 import { authBeforeRequests, authFor, SESSION_SECONDS } from "./auth";
 import { openDb } from "./db";
@@ -78,4 +79,13 @@ export async function warmUpIdentity(): Promise<void> {
   const stranger = new Request("https://start.invalid/");
   const answer = readCurrent(authBeforeRequests(), noEnvironment, stranger, "members");
   await Effect.runPromise(Effect.flip(answer));
+  // A stranger has no roles to read, and the first query takes about 2 ms to write. Without a
+  // database, this one is only written.
+  new QueryBuilder()
+    .select({ role: roles.role, status: students.status })
+    .from(roles)
+    .leftJoin(students, eq(students.userId, roles.userId))
+    .where(eq(roles.userId, ""))
+    .orderBy(roles.role)
+    .toSQL();
 }

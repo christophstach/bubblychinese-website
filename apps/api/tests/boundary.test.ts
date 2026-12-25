@@ -1,5 +1,6 @@
 import { handle } from "../src/index";
 import { expect, onTestFinished, test } from "vitest";
+import { warmUpRoutes } from "../src/http";
 import { decodeBindings } from "../src/runtime";
 import { fixture } from "./fixture";
 test.each([
@@ -75,4 +76,8 @@ test("a refused configuration names everything that is wrong, and no value", asy
     expect(text).toContain(name);
   expect(text).not.toMatch(/private-value|members|PASSWORD_PEPPER/u);
   expect(refusal(null)).not.toBe("accepted");
+});
+
+test("the request made while starting is refused before it reaches an operation", async () => {
+  expect(await warmUpRoutes()).toBe(400);
 });
