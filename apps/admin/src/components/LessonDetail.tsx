@@ -182,8 +182,8 @@ function Lesson(props: {
             </Match>
             <Match when={typeof entry === "object" && entry.kind === "rest" ? entry : undefined}>
               {(rest) => {
-                const updated = () =>
-                  rest().kind === "rest" ? rest().lessons : ([] as readonly AdminLesson[]);
+                const updated = (): readonly AdminLesson[] =>
+                  rest().kind === "rest" ? rest().lessons : [];
                 const waiting = () =>
                   updated().some(({ state, changing }) => state === "holding" || changing !== null);
                 return (

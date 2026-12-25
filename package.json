@@ -7,7 +7,7 @@
     "dev": "pnpm --filter @bubblychinese/infra dev",
     "dev:web": "pnpm --filter @bubblychinese/web dev",
     "build": "pnpm --filter @bubblychinese/web --filter @bubblychinese/members --filter @bubblychinese/admin --filter @bubblychinese/api build",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxlint --type-aware --deny-warnings",
     "lint:design": "designmd lint --format markdown DESIGN.md",
     "format": "oxfmt --write .",
     "format:check": "oxfmt --check .",

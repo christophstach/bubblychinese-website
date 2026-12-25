@@ -93,8 +93,7 @@ test("valid auth payloads are sent as typed, and success has no value", async ()
   ]);
   const password = "correct horse battery";
   for (const enrolled of [{ password }, { password, name: "Ines" }])
-    // One after the other.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
     expect(await request("POST /api/auth/enroll/password", { body: enrolled })).toMatchObject({
       ok: true,
     });
@@ -116,7 +115,7 @@ test("a foreign Google URL is refused", async () => {
     ["https://accounts.google.com/"],
   ]) {
     answer(200, { url });
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each takes the answer prepared for it
     const result = await request("POST /api/auth/sign-in/google", {});
     expect(result).toEqual(failed("TemporaryFailure"));
   }
@@ -156,7 +155,7 @@ test("only a conflict with known warnings can be confirmed", async () => {
     null,
   ]) {
     answer(409, body);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each takes the answer prepared for it
     expect(await ask()).toEqual(failed("Conflict"));
   }
   answer(400, { ...conflict, warnings: ["late"] });

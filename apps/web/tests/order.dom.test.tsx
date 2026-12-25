@@ -24,8 +24,9 @@ beforeEach(() => {
   answer = reply(200, { reference: "BCA-7K4M9Q" });
   vi.stubGlobal("fetch", (path: string, init: RequestInit) => {
     expect([path, init.method]).toEqual(["/api/v1/guest/orders", "POST"]);
+    const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
     sent.push({
-      body: typeof init.body === "string" ? (JSON.parse(init.body) as unknown) : undefined,
+      body,
       key: new Headers(init.headers).get("idempotency-key"),
     });
     return answer();

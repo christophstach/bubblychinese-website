@@ -12,6 +12,15 @@ interface BuiltSite {
   default: { fetch: (request: Request) => Promise<Response> };
 }
 
+const isBuiltSite = (site: unknown): site is BuiltSite =>
+  typeof site === "object" &&
+  site !== null &&
+  "default" in site &&
+  typeof site.default === "object" &&
+  site.default !== null &&
+  "fetch" in site.default &&
+  typeof site.default.fetch === "function";
+
 // The deployment passes its settings as `define`, a plain build reads them from the environment.
 function siteOrigin(config: ResolvedConfig): string {
   const defined: unknown = config.define?.["import.meta.env.VITE_SITE_URL"];
@@ -61,9 +70,9 @@ export function prerender(): Plugin {
         if (!ssr.isBuilt) await builder.build(ssr);
         const folder = path.resolve(config.root, client.config.build.outDir);
         const server = path.resolve(config.root, ssr.config.build.outDir, "server.js");
-        // The file only exists after the build, so its type can't be checked.
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        const site = (await import(pathToFileURL(server).href)) as BuiltSite;
+        // The file only exists after the build, so its type is unknown until now.
+        const site: unknown = await import(pathToFileURL(server).href);
+        if (!isBuiltSite(site)) throw new Error("The built server answers no requests");
         const origin = siteOrigin(config);
         const rules = await Promise.all(
           PAGES.map(async (page) => {

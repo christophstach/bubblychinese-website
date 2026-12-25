@@ -169,11 +169,12 @@ export function openOffice() {
   );
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     const url = new URL(path, "https://admin.example.test");
+    const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     const request = {
       route: (init?.method ?? "GET") + " " + url.pathname,
       query: url.searchParams,
       key: new Headers(init?.headers).get("idempotency-key"),
-      body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined,
+      body,
     };
     requests.push(request);
     return Promise.resolve((routes.get(request.route) ?? status(500))(request));

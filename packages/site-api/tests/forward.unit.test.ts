@@ -1,6 +1,9 @@
 import type { Site } from "@bubblychinese/contracts";
 import { expect, test } from "vitest";
 import { forward } from "../src/index";
+
+// Vitest types it as `any`.
+const ANY_TEXT: unknown = expect.any(String);
 const origin = "https://members.invalid";
 const path = "/api/v1/me";
 test("rejects forged callers and sibling origins", async () => {
@@ -196,7 +199,7 @@ test.each([
       // oxlint-disable-next-line no-await-in-loop -- each answer is a case of its own
       expect(await response.json()).toEqual({
         _tag: "Validation",
-        requestId: expect.any(String) as unknown,
+        requestId: ANY_TEXT,
       });
     }
   },

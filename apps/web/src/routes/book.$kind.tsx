@@ -13,8 +13,7 @@ const kindOf = (kind: string): Introduction | undefined =>
 
 export const Route = createFileRoute("/book/$kind")({
   loader: ({ params }) => {
-    // The router recognizes its own object here, which is not an Error.
-    // oxlint-disable-next-line typescript/only-throw-error
+    // oxlint-disable-next-line typescript/only-throw-error -- the router's own object, which is not an Error
     if (!kindOf(params.kind)) throw notFound();
   },
   component: BookPage,

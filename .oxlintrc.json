@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./lint/type-safety.json"],
   "plugins": ["typescript", "jsx-a11y", "unicorn", "oxc"],
   "options": {
     "typeAware": true,
@@ -43,5 +44,5 @@
     "unicorn/no-negated-condition": "off",
     "unicorn/prefer-query-selector": "off"
   },
-  "ignorePatterns": ["dist/**", ".alchemy/**", ".worktrees/**", "**/*.gen.ts"]
+  "ignorePatterns": ["dist/**", ".alchemy/**", ".worktrees/**", "**/*.gen.ts", "lint/**"]
 }

@@ -142,9 +142,10 @@ test("staging needs every value and stops without one", async () => {
     ADMIN_EMAIL: "ines@example.test",
     MAIL_REDIRECT: "inbox@example.test",
   });
+  const complete: Record<string, string> = COMPLETE;
   await Promise.all(
-    Object.keys(COMPLETE).map(async (name) => {
-      const { [name]: _missing, ...rest } = COMPLETE as Record<string, string>;
+    Object.keys(complete).map(async (name) => {
+      const { [name]: _missing, ...rest } = complete;
       await expect(settings("staging", rest)).rejects.toThrow(name);
     }),
   );

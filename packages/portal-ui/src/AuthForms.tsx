@@ -161,9 +161,9 @@ export function ResetForm(_props: PortalProps) {
       setProblem(passwordProblem(password));
       if (passwordProblem(password) !== undefined) return;
       const secret = token();
-      const result = secret
+      const result: { ok: true } | { ok: false; failure: FailureTag } = secret
         ? await portalClient.completeRecovery(secret, password)
-        : { ok: false as const, failure: "NotFound" as FailureTag };
+        : { ok: false, failure: "NotFound" };
       if (result.ok) setOutcome("saved");
       else if (result.failure === "NotFound") setOutcome("unusable");
       else setProblem(failureMessage(result.failure));

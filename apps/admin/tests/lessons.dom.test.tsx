@@ -357,8 +357,7 @@ test("only what is possible now is offered", async () => {
   ];
   for (const [as, expected] of cases) {
     const { unmount } = showLesson(as);
-    // One page after another.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
     await screen.findByText("lena@example.test");
     expect(names()).toEqual(expected);
     unmount();
@@ -639,7 +638,7 @@ test("odd amounts, currencies and dates never reach the summary", async () => {
   ] as const) {
     const before = screen.getByLabelText<HTMLInputElement>(label).value;
     // One field after another.
-    /* oxlint-disable no-await-in-loop */
+    /* oxlint-disable no-await-in-loop -- one person clicks one thing after the other */
     type("Amount received", "40");
     await pick("Wise");
     type(label, value);
@@ -675,8 +674,7 @@ test("a lesson that was paid shows how much, how and when", async () => {
     ],
   ] as const) {
     const { unmount } = showLesson(as);
-    // One page after another.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one page after another
     expect(await screen.findByText(text)).toBeVisible();
     unmount();
     forgetAnswers();
