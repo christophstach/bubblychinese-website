@@ -1,4 +1,4 @@
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, RateLimit } from "@cloudflare/workers-types";
 import { Effect, Result, Schema, SchemaIssue } from "effect";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
@@ -15,6 +15,7 @@ const hasMethods = <Name extends string>(
 const Database = Schema.declare((value): value is D1Database =>
   hasMethods(value, ["prepare", "batch"]),
 );
+const RequestLimit = Schema.declare((value): value is RateLimit => hasMethods(value, ["limit"]));
 const Mail = Schema.declare((value): value is MailBinding => hasMethods(value, ["send"]));
 // Exactly what browsers send as their origin, because requests are compared with it.
 const Origin = Schema.String.check(
@@ -28,6 +29,8 @@ const Bindings = Schema.Struct({
   STAGE: Text,
   ORIGINS: Schema.Struct({ public: Origin, members: Origin, admin: Origin }),
   DB: Database,
+  // Stops floods before they reach the database. The exact limits are kept there.
+  REQUEST_LIMIT: RequestLimit,
   MEMBERS_AUTH_SECRET: Text,
   ADMIN_AUTH_SECRET: Text,
   MAIL_SECRET: Text,

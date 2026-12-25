@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { build } from "vite";
+import { REQUEST_LIMIT } from "../../../infra/src/stage";
 import { tokensFor } from "./google";
 
 export const ORIGINS = {
@@ -41,6 +42,9 @@ export async function builtWorker() {
             name: "api",
             script,
             d1Databases: ["DB"],
+            ratelimits: {
+              REQUEST_LIMIT: { namespace_id: "1", simple: REQUEST_LIMIT },
+            },
             // The only address the API may call here is the simulated Google.
             outboundService: async (request: { url: string; text: () => Promise<string> }) =>
               request.url === "https://oauth2.googleapis.com/token"

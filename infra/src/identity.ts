@@ -66,6 +66,10 @@ export const platformSettings = (
     const env = {
       STAGE: stage,
       ORIGINS: origins,
+      REQUEST_LIMIT: Cloudflare.RateLimit(
+        "REQUEST_LIMIT",
+        platformLayout(stage, origins).requestLimit,
+      ),
       MEMBERS_AUTH_SECRET: yield* strongSecret(dev, "MEMBERS_AUTH_SECRET"),
       ADMIN_AUTH_SECRET: yield* strongSecret(dev, "ADMIN_AUTH_SECRET"),
       MAIL_SECRET: yield* strongSecret(dev, "MAIL_SECRET"),

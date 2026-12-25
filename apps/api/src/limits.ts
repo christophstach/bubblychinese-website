@@ -1,8 +1,11 @@
+import { AuthGroup, GuestGroup, GuestLessonGroup, InvitationGroup } from "@bubblychinese/contracts";
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
+import { FindMyWay } from "effect/http";
 import { normalizeEmail, openDb, type Db } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
+import { report } from "./report";
 import { rateLimits } from "./schema/academy";
 
 const WINDOW_MS = 10 * 60_000;
@@ -122,4 +125,38 @@ export const limitSource = (
 export async function limitSignIn(request: Request, env: ApiEnv, email: string): Promise<void> {
   await limitSource(request, env, "sign-in");
   await limit(env.DB, "sign-in:target", normalizeEmail(email), env.now());
+}
+
+// Everything a stranger may ask that is counted in the database. The router decides which one a
+// request means, because it accepts other spellings of the same path too.
+const openRoutes = FindMyWay.make<string>();
+for (const { method, path, identifier } of [
+  ...Object.values(GuestGroup.endpoints),
+  ...Object.values(GuestLessonGroup.endpoints),
+  InvitationGroup.endpoints.exchange,
+  AuthGroup.endpoints.signInWithPassword,
+  AuthGroup.endpoints.signInWithGoogle,
+  AuthGroup.endpoints.enrollWithGoogle,
+  AuthGroup.endpoints.enrollWithPassword,
+  AuthGroup.endpoints.requestRecovery,
+  AuthGroup.endpoints.completeRecovery,
+])
+  openRoutes.on(method, path, identifier);
+
+// Stops a flood from one network before it costs a write. Cloudflare counts roughly and in each
+// location by itself, so this only stands in front of the exact limits.
+export async function isFlood(request: Request, env: ApiEnv): Promise<boolean> {
+  // The API answers HEAD like GET.
+  const method = request.method === "HEAD" ? "GET" : request.method;
+  const { pathname } = new URL(request.url);
+  // oxlint-disable-next-line unicorn/no-array-callback-reference -- a router, not a list
+  const route = openRoutes.find(method, pathname);
+  if (route === undefined) return false;
+  try {
+    const key = route.handler + ":" + sourceOf(request);
+    return !(await env.REQUEST_LIMIT.limit({ key })).success;
+  } catch (error) {
+    report("request limit", error);
+    return false;
+  }
 }

@@ -1,6 +1,7 @@
 import type { Role, Site } from "@bubblychinese/contracts";
 import { CALENDAR_CLIENT } from "./calendarGoogle";
 import { emptyDatabase } from "./emptyDatabase";
+import { localRateLimit } from "./localRateLimit";
 import { handle, type ApiEnv } from "../src/index";
 import { normalizeEmail, openDb } from "../src/db";
 import { contacts, roles, students } from "../src/schema/academy";
@@ -20,6 +21,7 @@ export async function fixture(nowMs = Date.now()) {
       public: "https://public.example.test",
     },
     DB: db,
+    REQUEST_LIMIT: localRateLimit(() => time),
     MEMBERS_AUTH_SECRET: "members-test-secret-members-test-secret",
     ADMIN_AUTH_SECRET: "admin-test-secret-admin-test-secret-xx",
     PASSWORD_PEPPER: "test-pepper-test-pepper-test-xxxx",

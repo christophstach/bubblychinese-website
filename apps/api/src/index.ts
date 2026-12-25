@@ -1,5 +1,5 @@
 import { FAILURE_STATUS, NavigationGroup, type Site } from "@bubblychinese/contracts";
-import { privateResponse } from "@bubblychinese/site-api";
+import { privateResponse, readBody, refusal } from "@bubblychinese/site-api";
 import { ensureBootstrap } from "./acceptance";
 import { AUTH_ROUTES, finishGoogle, GOOGLE_RETURN } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
@@ -8,6 +8,7 @@ import { JOB_REQUESTS, runDueJobs } from "./calendar/jobs";
 import { WATCH_REQUEST_BUDGET, watchCalendarIfDue } from "./calendar/watch";
 import { Failure } from "./failure";
 import { handler } from "./http";
+import { isFlood } from "./limits";
 import { prepareRecoveries } from "./recovery";
 import { report } from "./report";
 import { decodeBindings, type ApiBindings } from "./runtime";
@@ -41,7 +42,13 @@ function answer(request: Request, env: ApiEnv, site: Site): Promise<Response> {
 export async function handle(request: Request, env: ApiEnv): Promise<Response> {
   try {
     const site = caller(request, env.ORIGINS);
-    return privateResponse(await answer(request, env, site));
+    if (await isFlood(request, env)) return refusal(request, "Throttled");
+    // The sites check this too, but the API doesn't rely on them.
+    const body = await readBody(request, site);
+    if (body === "too-large") return refusal(request, "Validation");
+    const { url, method, headers } = request;
+    const read = body === null ? request : new Request(url, { method, headers, body });
+    return privateResponse(await answer(read, env, site));
   } catch (error) {
     return privateResponse(new Response(null, { status: failureStatus(request, error) }));
   }

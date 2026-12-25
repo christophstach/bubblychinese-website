@@ -1,3 +1,4 @@
+import type { Site } from "@bubblychinese/contracts";
 import { expect, test } from "vitest";
 import { forward } from "../src/index";
 const origin = "https://members.invalid";
@@ -109,4 +110,120 @@ test("reads the whole request even if the API doesn't", async () => {
     },
   });
   expect(readBefore).toBe(true);
+});
+
+const KIB = 1024;
+const LARGEST = { public: 16 * KIB, members: 256 * KIB, admin: 256 * KIB };
+const CHUNK = 1000;
+// Without a declared length, like a chunked upload. Says how much of it was read.
+function upload(bytes: number) {
+  const seen = { read: 0, cancelled: false };
+  const stream = new ReadableStream<Uint8Array<ArrayBuffer>>(
+    {
+      pull(controller) {
+        const size = Math.min(CHUNK, bytes - seen.read);
+        if (size === 0) {
+          controller.close();
+          return;
+        }
+        controller.enqueue(new Uint8Array(size).fill(seen.read / CHUNK));
+        seen.read += size;
+      },
+      cancel() {
+        seen.cancelled = true;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  return { stream, seen };
+}
+const send = async (
+  site: Site,
+  url: string,
+  body: BodyInit,
+  headers: Record<string, string> = {},
+) => {
+  const received: Uint8Array[] = [];
+  const response = await forward(
+    // Node asks for duplex if the body is a stream.
+    new Request(origin + url, {
+      method: "POST",
+      body,
+      headers: { origin, ...headers },
+      ...(body instanceof ReadableStream ? { duplex: "half" } : {}),
+    }),
+    site,
+    origin,
+    {
+      async fetch(request) {
+        received.push(new Uint8Array(await request.arrayBuffer()));
+        return new Response(null, { status: 204 });
+      },
+    },
+  );
+  return { response, received };
+};
+
+test.each([
+  ["public", "/api/v1/guest/orders"],
+  ["members", "/api/v1/member/lessons"],
+  ["admin", "/api/v1/admin/hours"],
+] as const)(
+  "the largest body for %s passes unchanged, one byte more never leaves",
+  async (site, url) => {
+    const max = LARGEST[site];
+    const whole = await send(site, url, new Uint8Array(max).fill(7), {
+      "content-length": String(max),
+    });
+    expect(whole.response.status).toBe(204);
+    expect(whole.received).toEqual([new Uint8Array(max).fill(7)]);
+    const streamed = await send(site, url, upload(max).stream);
+    expect(streamed.response.status).toBe(204);
+    expect(streamed.received).toEqual([
+      new Uint8Array(await new Response(upload(max).stream).arrayBuffer()),
+    ]);
+
+    const { stream, seen } = upload(max + 1);
+    const undeclared = await send(site, url, stream);
+    expect(seen).toEqual({ read: max + 1, cancelled: true });
+    const declared = await send(site, url, new Uint8Array(max + 1), {
+      "content-length": String(max + 1),
+    });
+    for (const { response, received } of [undeclared, declared]) {
+      expect(received).toHaveLength(0);
+      expect(response.status).toBe(400);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      // oxlint-disable-next-line no-await-in-loop -- each answer is a case of its own
+      expect(await response.json()).toEqual({
+        _tag: "Validation",
+        requestId: expect.any(String) as unknown,
+      });
+    }
+  },
+);
+
+test("a declared length is refused unread, and an endless upload soon after the limit", async () => {
+  const promised = upload(CHUNK);
+  const { response } = await send("public", "/api/v1/guest/orders", promised.stream, {
+    "content-length": String(LARGEST.public + 1),
+  });
+  expect(response.status).toBe(400);
+  expect(promised.seen).toEqual({ read: 0, cancelled: true });
+  // A length that is too small doesn't help either.
+  const endless = upload(Number.MAX_SAFE_INTEGER);
+  const lied = await send("public", "/api/v1/guest/orders", endless.stream, {
+    "content-length": "1",
+  });
+  expect(lied.response.status).toBe(400);
+  expect(lied.received).toHaveLength(0);
+  expect(endless.seen.cancelled).toBe(true);
+  expect(endless.seen.read).toBeLessThanOrEqual(LARGEST.public + CHUNK);
+});
+
+test("signing in refuses a large body with the status alone", async () => {
+  const body = new Uint8Array(LARGEST.members + 1);
+  const { response, received } = await send("members", "/api/auth/sign-in/email", body);
+  expect(received).toHaveLength(0);
+  expect(response.status).toBe(400);
+  expect(await response.text()).toBe("");
 });

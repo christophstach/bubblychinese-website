@@ -65,6 +65,7 @@ test("staging and production share no identity resources", () => {
     layout.api.name,
     layout.members.name,
     layout.admin.name,
+    layout.requestLimit.namespaceId,
   ];
   expect(names(live).filter((name) => names(trial).includes(name))).toEqual([]);
   expect(names(live)).toEqual([
@@ -72,6 +73,7 @@ test("staging and production share no identity resources", () => {
     "bubblychinese-api",
     "bubblychinese-members",
     "bubblychinese-admin",
+    1001,
   ]);
 });
 
@@ -151,6 +153,15 @@ test("staging needs every value and stops without one", async () => {
       expect(settings("staging", { ...COMPLETE, [name]: "short" })).rejects.toThrow(/at least 32/u),
     ),
   );
+});
+
+test("the API gets a rate limit whose counters no other stage shares", async () => {
+  const { env } = await settings("staging", COMPLETE);
+  expect(env.REQUEST_LIMIT).toMatchObject({
+    name: "REQUEST_LIMIT",
+    namespaceId: "1002",
+    simple: { limit: 240, period: 60 },
+  });
 });
 
 test("request addresses stay out of the logs of the private Workers", () => {

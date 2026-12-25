@@ -1,4 +1,5 @@
 import type { Site } from "@bubblychinese/contracts";
+import { readBody, refusal } from "./body";
 import { privateResponse } from "./headers";
 interface Fetcher {
   fetch(request: Request): Promise<Response>;
@@ -72,7 +73,8 @@ export async function forward(
   try {
     // Read completely first. The API may answer without reading it, and Cloudflare reports an error
     // if the rest is only read after the answer.
-    const body = request.body === null ? null : await request.arrayBuffer();
+    const body = await readBody(request, site);
+    if (body === "too-large") return refusal(request, "Validation");
     const response = await api.fetch(
       new Request(request.url, { method: request.method, headers, body, redirect: "manual" }),
     );

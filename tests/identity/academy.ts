@@ -7,6 +7,7 @@ import { build } from "vite";
 import { CALENDAR_CLIENT, SimulatedCalendar } from "../../apps/api/tests/calendarGoogle";
 import { tokensFor } from "../../apps/api/tests/googleAnswers";
 import { migrate } from "../../apps/api/tests/migrate";
+import { REQUEST_LIMIT } from "../../infra/src/stage";
 import { WORKER_FIRST } from "../../infra/src/worker-first";
 
 const SITES = ["public", "members", "admin"] as const;
@@ -143,6 +144,7 @@ export async function startAcademy() {
           name: "api",
           script: script.api,
           d1Databases: ["DB"],
+          ratelimits: { REQUEST_LIMIT: { namespace_id: "1", simple: REQUEST_LIMIT } },
           outboundService: async (request: {
             url: string;
             method: string;

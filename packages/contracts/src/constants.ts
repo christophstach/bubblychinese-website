@@ -1,3 +1,5 @@
+import type { Site } from "./identity";
+
 // Free of Effect, so browser code can import these without loading it.
 export type FailureTag =
   | "Validation"
@@ -16,6 +18,13 @@ export const FAILURE_STATUS: Record<FailureTag, number> = {
   Conflict: 409,
   Throttled: 429,
   TemporaryFailure: 503,
+};
+
+// The largest request. A year of special hours takes about 100 KiB, a booking with long goals 6 KiB.
+export const MAX_BODY_BYTES: Record<Site, number> = {
+  public: 16 * 1024,
+  members: 256 * 1024,
+  admin: 256 * 1024,
 };
 
 // What a request changes for the browser that sent it. After "session", nothing it remembers may

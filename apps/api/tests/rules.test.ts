@@ -39,6 +39,22 @@ test("nobody can book until Ines sets hours, and what she saves is kept", async 
   expect(await f.db.prepare("SELECT action FROM audit").first("action")).toBe("booking.rules");
 });
 
+test("a whole year of the most detailed special hours fits into one request", async () => {
+  const { ines } = await academy();
+  const hours = Array.from({ length: 8 }, (_, index) => ({
+    from: `${10 + index}:00`,
+    to: `${10 + index}:30`,
+  }));
+  const exceptions = Array.from({ length: 366 }, (_, index) => ({
+    day: new Date(Date.UTC(2028, 0, 1 + index)).toISOString().slice(0, 10),
+    hours,
+  }));
+  const saved = { ...DEFAULTS, exceptions, zoomUrl: "https://z.test/" + "x".repeat(480) };
+  const answer = await ines("/admin/hours", "PATCH", saved);
+  expect(answer.status).toBe(200);
+  expect(await answer.json()).toEqual(saved);
+});
+
 test.each<[string, object]>([
   ["overlapping hours", { weekly: monday(["10:00", "12:00"], ["11:00", "13:00"]) }],
   ["reversed hours", { weekly: monday(["12:00", "10:00"]) }],
