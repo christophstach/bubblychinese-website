@@ -7,6 +7,7 @@ import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import { copyMigrations } from "./migrations";
 import { platformLayout, stageOrigins } from "./stage";
+import { WORKER_FIRST } from "./worker-first";
 
 const LOCAL = {
   public: "http://localhost:1337",
@@ -119,7 +120,7 @@ export const platform = (stage: string, publicUrl: string, domain: string | unde
         ...localPort(origins[site]),
         rootDir: `../apps/${site}`,
         memo: { include: ["**/*", "../../packages/*/src/**"], lockfile: true },
-        assets: { runWorkerFirst: ["/api/*", "/robots.txt"] },
+        assets: { runWorkerFirst: WORKER_FIRST.portal },
         compatibility: { flags: ["nodejs_compat"] },
         env: { STAGE: stage, SITE_URL: origins[site], VITE_SITE_URL: origins.public, API: api },
       });

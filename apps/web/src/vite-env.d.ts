@@ -4,6 +4,7 @@ interface ViteTypeOptions {
 
 interface ImportMetaEnv {
   readonly VITE_SITE_URL?: string;
+  readonly VITE_STAGE?: string;
   readonly VITE_APP_URL?: string;
   readonly VITE_MEMBERS_URL?: string;
 }

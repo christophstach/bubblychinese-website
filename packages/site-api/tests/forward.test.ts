@@ -59,7 +59,7 @@ test("preserves an OAuth redirect and both cookies", async () => {
   expect(redirect.headers.get("location")).toBe(callback);
   expect(redirect.headers.get("cache-control")).toBe("private, no-store");
 });
-test("streams mutations and blocks external redirects", async () => {
+test("passes on mutations and blocks external redirects", async () => {
   const response = await forward(
     new Request(origin + path, { method: "POST", body: "test", headers: { origin } }),
     "members",
@@ -74,4 +74,15 @@ test("streams mutations and blocks external redirects", async () => {
     },
   );
   expect(response.status).toBe(403);
+});
+test("reads the whole request even if the API doesn't", async () => {
+  const request = new Request(origin + path, { method: "POST", body: "{}", headers: { origin } });
+  let readBefore = false;
+  await forward(request, "members", origin, {
+    fetch() {
+      readBefore = request.bodyUsed;
+      return Promise.resolve(new Response(null, { status: 204 }));
+    },
+  });
+  expect(readBefore).toBe(true);
 });

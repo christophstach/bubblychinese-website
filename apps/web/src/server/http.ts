@@ -37,6 +37,8 @@ export async function readRuntimeEnv(overrides?: RuntimeEnv): Promise<RuntimeEnv
   const cloudflareEnv = await readCloudflareWorkersEnv();
 
   return {
+    // Finished pages are written while building, before the Worker has its settings.
+    STAGE: import.meta.env.VITE_STAGE,
     ...nodeEnv,
     ...cloudflareEnv,
     ...overrides,

@@ -1,13 +1,13 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { build } from "vite";
 import { CALENDAR_CLIENT, SimulatedCalendar } from "../../apps/api/tests/calendarGoogle";
 import { tokensFor } from "../../apps/api/tests/googleAnswers";
 import { migrate } from "../../apps/api/tests/migrate";
+import { WORKER_FIRST } from "../../infra/src/worker-first";
 
 const SITES = ["public", "members", "admin"] as const;
 type Site = (typeof SITES)[number];
@@ -32,17 +32,6 @@ const EDGE = `export default { fetch(request, env) {
   const sites = { 4390: env.PUBLIC, 4391: env.MEMBERS, 4392: env.ADMIN };
   return sites[new URL(request.url).port].fetch(new Request(request, { headers, redirect: "manual" }));
 } }`;
-const TYPES: Record<string, string> = {
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".svg": "image/svg+xml",
-  ".woff2": "font/woff2",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-  ".ico": "image/x-icon",
-};
-
 const siteDir = (site: Site) => appDir(site === "public" ? "web" : site);
 
 // Passes on only the site itself. The local runtime refuses the shared values that the build
@@ -92,13 +81,6 @@ const loadScripts = async () => ({
   api: await readFile(appDir("api") + "dist/index.js", "utf8"),
 });
 
-async function asset(site: Site, path: string): Promise<string | null> {
-  if (extname(path) === "" || path.startsWith("/api/")) return null;
-  const file = join(siteDir(site), "dist/client", path);
-  const found = await stat(file).catch(() => null);
-  return found?.isFile() ? file : null;
-}
-
 const HOP = new Set(["connection", "content-length", "transfer-encoding", "accept-encoding"]);
 
 async function answer(
@@ -108,12 +90,6 @@ async function answer(
   response: ServerResponse,
 ) {
   const url = new URL(request.url ?? "/", ORIGINS[site]);
-  const file = await asset(site, url.pathname);
-  if (file !== null) {
-    response.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream");
-    response.end(await readFile(file));
-    return;
-  }
   const chunks: Uint8Array[] = [];
   for await (const chunk of request as AsyncIterable<Uint8Array>) chunks.push(chunk);
   const headers = Object.entries(request.headers).flatMap(([name, value]) =>
@@ -154,6 +130,11 @@ export async function startAcademy() {
           ...compatibility,
           name: site,
           script: script[site],
+          assets: {
+            directory: siteDir(site) + "dist/client",
+            run_worker_first: site === "public" ? WORKER_FIRST.public : WORKER_FIRST.portal,
+            routerConfig: { has_user_worker: true },
+          },
           serviceBindings: { API: "api" },
           bindings: { SITE_URL: ORIGINS[site] },
         })),
