@@ -328,6 +328,15 @@ export const AttentionSchema = Schema.Struct({
 });
 export type Attention = typeof AttentionSchema.Type;
 
+// What one student loses after one day, in however many packages.
+export const ExpiringSchema = Schema.Struct({
+  studentId: Schema.String,
+  name: Schema.String,
+  lessons: Schema.Finite,
+  lastDay: Schema.String,
+});
+export type Expiring = typeof ExpiringSchema.Type;
+
 export const TodaySchema = Schema.Struct({
   // The one that today's lessons are about.
   timezone: Schema.String,
@@ -339,6 +348,9 @@ export const TodaySchema = Schema.Struct({
   outstanding: lessonsShown,
   // Upcoming lessons of suspended students.
   suspended: lessonsShown,
+  // Lessons nobody has booked, in packages that end soon. The first to expire come first. Without
+  // suspended students.
+  expiring: Schema.Struct({ items: Schema.Array(ExpiringSchema), more: Schema.Boolean }),
   // The oldest first.
   attention: Schema.Struct({ items: Schema.Array(AttentionSchema), more: Schema.Boolean }),
 });

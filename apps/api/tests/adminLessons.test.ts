@@ -462,6 +462,54 @@ test("today says when a list is cut", async () => {
   expect((await c.today()).toMark).toMatchObject({ more: false });
 });
 
+test("today names lessons that expire within two weeks", async () => {
+  const c = await office();
+  await c.f.seedStudent("s-out");
+  await c.run("UPDATE students SET status='suspended' WHERE id='s-out'");
+  await c.run("UPDATE students SET name='Mei Chen' WHERE id='s-mei'");
+  await c.run("UPDATE students SET name='Tom Weber' WHERE id='s-tom'");
+  expect((await c.today()).expiring).toEqual({ items: [], more: false });
+  await c.pack("ends-today", -30, 0, 1);
+  await c.pack("in-14-days", -30, 14, 3, "s-tom");
+  await c.pack("in-15-days", -30, 15, 4);
+  await c.pack("expired", -30, -1, 5);
+  await c.pack("used-up", -30, 7, 1);
+  await c.run(
+    `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at)
+     VALUES ('x','used-up','correct',-1,'','ines',0)`,
+  );
+  await c.pack("suspended", -30, 5, 6, "s-out");
+  expect((await c.today()).expiring).toEqual({
+    items: [
+      { studentId: "s-mei", name: "Mei Chen", lessons: 1, lastDay: c.day(0) },
+      { studentId: "s-tom", name: "Tom Weber", lessons: 3, lastDay: c.day(14) },
+    ],
+    more: false,
+  });
+});
+
+test("lessons of one student that expire on the same day are counted together", async () => {
+  const c = await office();
+  await c.pack("one", -30, 5, 2);
+  await c.pack("two", -10, 5, 3);
+  await c.pack("other-day", -10, 6, 1);
+  expect((await c.today()).expiring.items).toMatchObject([
+    { studentId: "s-mei", lessons: 5, lastDay: c.day(5) },
+    { studentId: "s-mei", lessons: 1, lastDay: c.day(6) },
+  ]);
+});
+
+test("the two weeks before lessons expire are counted in Ines's timezone", async () => {
+  const c = await office();
+  await c.run("UPDATE settings SET value='Asia/Taipei' WHERE key='timezone'");
+  await c.pack("p", -30, 15, 2);
+  await c.until(c.at(0, "15:59"));
+  expect((await c.today()).expiring.items).toEqual([]);
+  // Midnight in Taipei.
+  await c.until(c.at(0, "16:00"));
+  expect((await c.today()).expiring.items).toMatchObject([{ lessons: 2, lastDay: c.day(15) }]);
+});
+
 test("lessons between two moments come in order, whatever became of them", async () => {
   const c = await office();
   await c.put("b", c.at(4, "10:00"), { who: "s-tom" });

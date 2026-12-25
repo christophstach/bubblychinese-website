@@ -1,8 +1,9 @@
-import type { AdminLesson, Today as TodayData } from "@bubblychinese/contracts";
+import type { AdminLesson, Expiring, Today as TodayData } from "@bubblychinese/contracts";
 import {
   createCached,
   createWatch,
   DayLeaf,
+  expiryText,
   isUpcoming,
   LessonsPaused,
   LessonState,
@@ -169,6 +170,39 @@ function LessonGroup(props: LessonGroupProps) {
   );
 }
 
+function ExpiringLessons(props: { items: readonly Expiring[]; more: boolean }) {
+  return (
+    <Show when={props.items.length > 0}>
+      <Group
+        id="today-expiring"
+        title="Lessons that expire soon"
+        hint="They aren’t booked yet. Open a student to see the package or change its last day."
+      >
+        <ul class="bc-lesson-list bc-attention">
+          <For each={props.items} keyed={(entry) => entry.studentId + "-" + entry.lastDay}>
+            {(entry) => (
+              <li>
+                <h3>
+                  <a
+                    id={"today-expiring-" + entry().studentId + "-" + entry().lastDay}
+                    href={"/students/" + encodeURIComponent(entry().studentId)}
+                  >
+                    {entry().name}
+                  </a>
+                </h3>
+                <p>{expiryText(entry())}</p>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={props.more}>
+          <p>There are more. They appear here once these are booked or over.</p>
+        </Show>
+      </Group>
+    </Show>
+  );
+}
+
 const GROUPS = ["lessons", "toMark", "unpaidTrials", "outstanding", "suspended"] as const;
 
 function Orders(props: { orders: ReturnType<typeof createOrders> }) {
@@ -251,6 +285,7 @@ export function Today() {
   const isEmpty = (current: TodayData) =>
     GROUPS.every((group) => current[group].items.length === 0) &&
     current.attention.items.length === 0 &&
+    current.expiring.items.length === 0 &&
     marked().size === 0;
 
   const [notice, setNotice] = createSignal<{ text: string }>();
@@ -450,6 +485,7 @@ export function Today() {
                 now={now()}
                 more={current().suspended.more && <AllLessons id="today-suspended" />}
               />
+              <ExpiringLessons items={current().expiring.items} more={current().expiring.more} />
               <Orders orders={orders} />
             </div>
           </div>

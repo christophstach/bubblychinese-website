@@ -614,3 +614,34 @@ test("moved-in-google and overlap entries show formatted times in the teaching t
   expect(container.querySelector("img")).toBeNull();
   await expectAccessible(container);
 });
+
+const expiring = (name: string, lessons: number, lastDay: string) => ({
+  studentId: "s-" + name,
+  name,
+  lessons,
+  lastDay,
+});
+
+test("lessons that expire soon name the student, how many and when", async () => {
+  const items = [expiring("Ana", 1, "2027-01-04"), expiring("Bo", 3, "2027-01-18")];
+  routes.set(TODAY, json(today({ expiring: shown(...items) })));
+  const { container } = show();
+  const list = await group("Lessons that expire soon");
+  expect(list.getByRole("link", { name: "Ana" })).toHaveAttribute("href", "/students/s-Ana");
+  expect(list.getByRole("link", { name: "Bo" })).toHaveAttribute("href", "/students/s-Bo");
+  expect(list.getByText("1 lesson expires on 4 January 2027.")).toBeVisible();
+  expect(list.getByText("3 lessons expire on 18 January 2027.")).toBeVisible();
+  expect(list.queryByText(/There are more/u)).toBeNull();
+  expect(screen.queryByText(/nothing is waiting for you/u)).toBeNull();
+  await expectAccessible(container);
+});
+
+test("a cut list of expiring lessons says so, and one student can be in it twice", async () => {
+  const items = [expiring("Ana", 1, "2027-01-05"), expiring("Ana", 2, "2027-01-06")];
+  routes.set(TODAY, json(today({ expiring: { items, more: true } })));
+  show();
+  const list = await group("Lessons that expire soon");
+  const names = list.getAllByRole("link", { name: "Ana" });
+  expect(new Set(names.map(({ id }) => id)).size).toBe(2);
+  expect(list.getByText(/There are more/u)).toBeVisible();
+});
