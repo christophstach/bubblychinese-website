@@ -52,7 +52,7 @@ interface Rights {
 // A member may be suspended after the request was let in.
 const memberRights: Rights = {
   allowed: "EXISTS (SELECT 1 FROM students WHERE id=l.student_id AND status='active')",
-  uncovered: "EXISTS (SELECT 1 FROM students WHERE id=l.student_id AND enforce_credits=0)",
+  uncovered: "0",
 };
 // Ines may also change the lessons of suspended students and visitors.
 const adminRights: Rights = { allowed: "1", uncovered: "1" };
@@ -79,11 +79,11 @@ async function readOwn(env: ApiEnv, by: Mover | Canceller, id: string): Promise<
     const lesson = await lessonRow(env, id);
     return { me, lesson, mayBeOutstanding: true, rights: adminRights, name: "administrator" };
   }
-  const { enforceCredits } = await activeStudent(env, memberId(me));
+  await activeStudent(env, memberId(me));
   return {
     me,
     lesson: await ownLesson(env, me, id),
-    mayBeOutstanding: enforceCredits === 0,
+    mayBeOutstanding: false,
     rights: memberRights,
     name: "student",
   };

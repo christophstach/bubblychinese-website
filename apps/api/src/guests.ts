@@ -60,7 +60,7 @@ export async function visitTimes(
 
 // The contact of the same person, if there is one. Another name with the same address is a new
 // one, so nobody can rename someone whose address they know.
-const CONTACT = `SELECT id FROM contacts WHERE email_key=?1 AND name=?2 AND student_id IS NULL
+const CONTACT = `SELECT id FROM contacts WHERE email_key=?1 AND name=?2
   ORDER BY created_at,rowid LIMIT 1`;
 
 interface Hold {

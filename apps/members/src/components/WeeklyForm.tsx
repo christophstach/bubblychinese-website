@@ -178,9 +178,6 @@ function WeeklyDates(props: { planner: SeriesPlannerState }) {
                   />
                 </Show>
               </div>
-              <Show when={date().outstanding && reason() === undefined}>
-                <p class="bc-field__hint">Not part of a package. You pay Ines later.</p>
-              </Show>
               <Show when={reason()}>
                 {(text) => (
                   <>

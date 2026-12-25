@@ -2,7 +2,18 @@ import type { Me } from "@bubblychinese/contracts";
 import { expect, test } from "vitest";
 import { instanceId } from "../src/calendar/events";
 import { changePackage } from "../src/packages";
-import { classroom, DAY, DOWN, MINUTE, NO, readLesson, statuses, holdCommits } from "./classroom";
+import {
+  classroom,
+  DAY,
+  DOWN,
+  firstLesson,
+  MINUTE,
+  NO,
+  office,
+  readLesson,
+  statuses,
+  holdCommits,
+} from "./classroom";
 
 type Classroom = Awaited<ReturnType<typeof classroom>>;
 
@@ -253,66 +264,25 @@ test("a day off in Ines's calendar is a day in that calendar's timezone", async 
   expect((await c.move(c.lesson.id, c.at(6, "00:15"))).status).toBe(200);
 });
 
-// Ines lets Mei book without a lesson left. The package ends before most of these days.
-async function trusted() {
-  const c = await classroom();
-  const enforce = (value: 0 | 1) =>
-    c.f.db.prepare("UPDATE students SET enforce_credits=? WHERE id='s-mei'").bind(value).run();
-  await enforce(0);
+// The package ends before most of these days. Only Ines can book lessons there.
+async function shortPackage() {
+  const c = await office();
   await c.pack("short", 0, 5);
-  return { ...c, enforce, lesson: await c.booked(c.at(3, "10:00")) };
+  const lesson = await c.booked(c.at(3, "10:00"));
+  const owed = async (startsAt: number) => firstLesson(await c.bookFor(startsAt, ["no-lesson"]));
+  return { ...c, lesson, owed };
 }
 
-test("a trusted student's lesson becomes outstanding when no package covers the new day", async () => {
-  const c = await trusted();
-  const { id } = c.lesson;
-  c.google.failNext("none");
-  c.google.failNext("none");
-  c.google.failNext(DOWN);
-  expect(readLesson(await (await c.move(id, c.at(6, "10:00"))).json())).toEqual({
-    ...c.lesson,
-    changing: "move",
-  });
-  expect(await c.balances()).toEqual({ short: 4 });
-  await c.minutes(1);
-  expect(await c.lessons()).toMatchObject([
-    { startsAt: c.at(6, "10:00"), outstanding: true, changing: null },
-  ]);
-  expect(await c.rows("SELECT package_id FROM lessons")).toEqual([{ package_id: null }]);
-  expect(await c.balances()).toEqual({ short: 5 });
-});
-
-test("the same goes for a day whose package has no lesson left", async () => {
-  const c = await trusted();
-  await c.pack("empty", 0, 10, 1);
-  await c.booked(c.at(7, "10:00"));
-  const moved = readLesson(await (await c.move(c.lesson.id, c.at(6, "10:00"))).json());
-  expect(moved).toMatchObject({ startsAt: c.at(6, "10:00"), outstanding: true });
-  expect(await c.balances()).toEqual({ short: 5, empty: 0 });
-});
-
-test("a move to an uncovered day that Google refuses keeps the lesson's package", async () => {
-  const c = await trusted();
-  c.google.failNext("none");
-  c.google.failNext("none");
-  c.google.failNext(NO);
-  const answer = await c.move(c.lesson.id, c.at(6, "10:00"));
-  expect(readLesson(await answer.json())).toEqual(c.lesson);
-  expect(await c.balances()).toEqual({ short: 4 });
-});
-
-test("without that trust, a lesson never becomes outstanding", async () => {
-  const c = await trusted();
-  c.beforeCommit(() => c.enforce(1));
-  expect((await c.move(c.lesson.id, c.at(6, "10:00"))).status).toBe(409);
+test("a member can't move a lesson to a day no package covers", async () => {
+  const c = await shortPackage();
   expect((await c.move(c.lesson.id, c.at(6, "10:00"))).status).toBe(400);
   expect(await c.lessons()).toEqual([c.lesson]);
   expect(await c.balances()).toEqual({ short: 4 });
 });
 
 test("an outstanding lesson takes one from the package of its new day, if there is any", async () => {
-  const c = await trusted();
-  const { id } = await c.booked(c.at(7, "10:00"));
+  const c = await shortPackage();
+  const { id } = await c.owed(c.at(7, "10:00"));
   const move = async (startsAt: number) => readLesson(await (await c.move(id, startsAt)).json());
   expect(await move(c.at(8, "10:00"))).toMatchObject({
     startsAt: c.at(8, "10:00"),
@@ -335,8 +305,8 @@ test("an outstanding lesson takes one from the package of its new day, if there 
 });
 
 test("an outstanding lesson that was settled costs nothing more when it moves", async () => {
-  const c = await trusted();
-  const { id } = await c.booked(c.at(7, "10:00"));
+  const c = await shortPackage();
+  const { id } = await c.owed(c.at(7, "10:00"));
   const settle = () =>
     c.f.db
       .prepare(
@@ -443,10 +413,9 @@ test("a repeated change returns the lesson as it is", async () => {
 });
 
 test("an outstanding lesson has no entries, and stays outstanding if cancelled late", async () => {
-  const c = await classroom();
-  await c.f.db.prepare("UPDATE students SET enforce_credits=0 WHERE id='s-mei'").run();
-  const early = await c.booked(c.at(3, "10:00"));
-  const late = await c.booked(c.at(3, "12:00"));
+  const c = await office();
+  const early = await firstLesson(await c.bookFor(c.at(3, "10:00"), ["no-lesson"]));
+  const late = await firstLesson(await c.bookFor(c.at(3, "12:00"), ["no-lesson"]));
   expect((await c.move(early.id, c.at(3, "14:00"))).status).toBe(200);
   const free = readLesson(await (await c.cancel(early.id)).json());
   expect(free).toMatchObject({ outcome: null, outstanding: false });

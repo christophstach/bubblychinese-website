@@ -8,11 +8,16 @@ import { adminLessonsIn, nth, planner, queriesOf, type Planner } from "./planner
 async function weekly(
   count = 4,
   prepare: (c: Planner) => Promise<unknown> = (c) => c.pack("p", 0, 110, 10),
+  // Only Ines can book more lessons than the packages have.
+  byInes = false,
 ) {
   const c = await planner();
   await prepare(c);
   const dates = c.weeks(3, "10:00", count);
-  const lessons = await c.bookedWeekly(c.rule(3, "10:00", count), dates);
+  const rule = c.rule(3, "10:00", count);
+  const lessons = byInes
+    ? await adminLessonsIn(await c.bookWeeklyFor(rule, dates, ["no-lesson"]))
+    : await c.bookedWeekly(rule, dates);
   const [event] = await c.rows("SELECT DISTINCT event_id AS id FROM lessons");
   c.google.requests.length = 0;
   // Whatever has begun when the rest changes stays in Google, also once all jobs have run.
@@ -183,10 +188,13 @@ test("starting with a lesson that was moved ahead takes everything after it", as
 });
 
 test("dropped lessons are cancelled as if Ines had done it one by one", async () => {
-  const c = await weekly(6, async (o) => {
-    await o.pack("p", 0, 25, 4);
-    await o.run("UPDATE students SET enforce_credits=0");
-  });
+  const c = await weekly(
+    6,
+    async (o) => {
+      await o.pack("p", 0, 25, 4);
+    },
+    true,
+  );
   // The last two are outstanding. One of them is paid, the other isn't.
   const [paid, owed] = [nth(c.ids, 4), nth(c.ids, 5)];
   expect((await c.settle(paid, PAYMENT)).status).toBe(200);
@@ -208,11 +216,14 @@ test("dropped lessons are cancelled as if Ines had done it one by one", async ()
 });
 
 test("a lesson that a dropped date gives back pays for another in the same change", async () => {
-  const c = await weekly(3, async (o) => {
-    await o.pack("p", 0, 30, 2);
-    await o.run("UPDATE students SET enforce_credits=0");
-    await o.pack("short", 0, 4, 1);
-  });
+  const c = await weekly(
+    3,
+    async (o) => {
+      await o.pack("p", 0, 30, 2);
+      await o.pack("short", 0, 4, 1);
+    },
+    true,
+  );
   // short pays the first, p the others. The third becomes outstanding when p loses one.
   expect(await c.balances()).toEqual({ p: 0, short: 0 });
   await c.run("DELETE FROM rate_limits");
@@ -398,9 +409,7 @@ test("past every package a lesson becomes outstanding, after a warning", async (
 });
 
 test("a settled lesson never takes one from a package, even if settled right before", async () => {
-  const c = await weekly(3, async (o) => {
-    await o.run("UPDATE students SET enforce_credits=0");
-  });
+  const c = await weekly(3, () => Promise.resolve(), true);
   await c.settle(nth(c.ids, 1), WAIVER);
   await c.pack("p", 0, 60, 5);
   const { rule, starts } = later(c);
@@ -411,9 +420,7 @@ test("a settled lesson never takes one from a package, even if settled right bef
 });
 
 test("a lesson that gets a package right before the commit takes no other one", async () => {
-  const c = await weekly(3, async (o) => {
-    await o.run("UPDATE students SET enforce_credits=0");
-  });
+  const c = await weekly(3, () => Promise.resolve(), true);
   await c.pack("soon", 0, 30, 1);
   await c.pack("q", 0, 60, 5);
   const { rule, starts } = later(c);

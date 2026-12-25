@@ -5,14 +5,12 @@ import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import {
   changeStudent,
-  createContact,
   createStudent,
   listStudents,
   memberId,
   memberProfile,
   readStudent,
   requireAdmin,
-  searchContacts,
 } from "./directory";
 import {
   adminLesson,
@@ -105,12 +103,6 @@ const identity = HttpApiBuilder.group(AcademyApi, "identity", (handlers) =>
 const directory = HttpApiBuilder.group(AcademyApi, "directory", (handlers) =>
   handlers
     .handle("profile", () => signedIn((env, me) => memberProfile(env.DB, me)))
-    .handle("contacts", ({ query }) =>
-      signedIn((env, me) => searchContacts(env.DB, me, query.search)),
-    )
-    .handle("createContact", ({ payload, headers }) =>
-      signedIn((env, me) => createContact(env, me, payload, headers["idempotency-key"])),
-    )
     .handle("students", ({ query }) =>
       signedIn((env, me) => listStudents(env.DB, me, query.cursor ?? null)),
     )

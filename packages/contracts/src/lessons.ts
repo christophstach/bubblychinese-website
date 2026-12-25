@@ -190,8 +190,6 @@ export type Lesson = typeof LessonSchema.Type;
 
 // What a booking page has to know about one student before they choose a time.
 export const BookingTermsSchema = Schema.Struct({
-  // Otherwise lessons without a package are booked too and stay outstanding.
-  needsPackage: Schema.Boolean,
   // The days of a package are days in this timezone.
   timezone: Schema.String,
   // Nothing after this moment can be booked yet.

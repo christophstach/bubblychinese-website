@@ -3,6 +3,7 @@ import { ensureBootstrap } from "../src/acceptance";
 import { deliverDue } from "../src/mail";
 import { academy } from "./academy";
 import { meStatus, PASSWORD, postAuth, signIn } from "./accounts";
+import { holdCommits } from "./classroom";
 import { fixture } from "./fixture";
 import { begin, mailbox, openLink, tokenIn } from "./mailbox";
 
@@ -12,11 +13,9 @@ async function invited(studentId = "s-tom", email = EMAIL) {
   const base = await academy();
   const { f, ines } = base;
   f.env.STAGE = "production";
-  await f.seedContact("c-one", email);
   const { messages, send } = mailbox();
   const response = await ines("/admin/students/" + studentId + "/invitations", "POST", {
     email,
-    contactIds: ["c-one"],
     reason: "New student",
   });
   expect(response.status).toBe(200);
@@ -26,14 +25,12 @@ async function invited(studentId = "s-tom", email = EMAIL) {
   const enroll = async (password: string, cookie = attempt) =>
     (await postAuth(f, "/enroll/password", { password }, { cookie })).status;
   const users = () => f.db.prepare("SELECT count(*) AS n FROM user").first("n");
-  const owner = () => f.db.prepare("SELECT student_id FROM contacts WHERE id='c-one'").first();
-  return { ...base, token, attempt, enroll, users, owner };
+  return { ...base, token, attempt, enroll, users };
 }
 
 test("an invited student chooses a password and signs in with it", async () => {
-  const { f, enroll, owner } = await invited();
+  const { f, enroll } = await invited();
   expect(await enroll(PASSWORD)).toBe(204);
-  expect(await owner()).toEqual({ student_id: "s-tom" });
   const { status, cookie } = await signIn(f, " Tom@Example.test ");
   expect(status).toBe(204);
   const me = await f.request("/api/v1/me", { headers: { cookie } });
@@ -46,13 +43,11 @@ test("an invited student chooses a password and signs in with it", async () => {
 });
 
 test("without a usable invitation no password account is created", async () => {
-  const { f, enroll, users } = await invited();
+  const { enroll, users } = await invited();
   const before = await users();
   expect(await enroll(PASSWORD, "")).toBe(404);
   expect(await enroll("too short")).toBe(400);
   expect(await enroll("x".repeat(129))).toBe(400);
-  await f.db.prepare("UPDATE contacts SET student_id='s-mei' WHERE id='c-one'").run();
-  expect(await enroll(PASSWORD)).toBe(409);
   expect(await users()).toBe(before);
 });
 
@@ -71,29 +66,29 @@ test("an existing Google student cannot be taken over with a new password", asyn
   expect((await signIn(f, "mei@example.test")).status).toBe(401);
 });
 
-test("an existing student accepts more records with the current password only", async () => {
+test("an existing student accepts another invitation with the current password only", async () => {
   const { f, ines, enroll } = await invited();
   expect(await enroll(PASSWORD)).toBe(204);
-  await f.seedContact("c-two", EMAIL);
   const { messages, send } = mailbox();
   await ines("/admin/students/s-tom/invitations", "POST", {
     email: EMAIL,
-    contactIds: ["c-two"],
     reason: "Second course",
   });
   await deliverDue(f.env, send);
   const attempt = await openLink(f, "members", tokenIn(messages[0]));
   expect(await enroll("a different password", attempt)).toBe(401);
   expect(await enroll(PASSWORD, attempt)).toBe(204);
-  const owner = await f.db.prepare("SELECT student_id FROM contacts WHERE id='c-two'").first();
-  expect(owner).toEqual({ student_id: "s-tom" });
 });
 
 test("a Google trip that never finished does not block a password", async () => {
-  const { f, token, enroll } = await invited();
-  await f.db.prepare("UPDATE contacts SET student_id='s-mei' WHERE id='c-one'").run();
-  await (await begin(f, "members", token)).finish({ id: "tom" });
-  await f.db.prepare("UPDATE contacts SET student_id=NULL WHERE id='c-one'").run();
+  const { f, token, enroll, users } = await invited();
+  const before = Number(await users());
+  const trip = await begin(f, "members", token);
+  // The account exists by then, but the commit that grants access fails.
+  const release = holdCommits(f, () => Promise.reject(new Error("D1 is down")));
+  expect((await trip.finish({ id: "tom" })).cookie).toBe("");
+  release();
+  expect(await users()).toBe(before + 1);
   expect(await enroll(PASSWORD)).toBe(204);
   expect((await signIn(f, EMAIL)).status).toBe(204);
 });

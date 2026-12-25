@@ -6,10 +6,8 @@ import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { commitChange, replaySafe } from "./operations";
 
-// Everything below uses ?1 as the student. Calls and trials belong to a visitor's record that the
-// student may have claimed.
-const LESSONS = `SELECT id FROM lessons WHERE student_id=?1
-  OR contact_id IN (SELECT id FROM contacts WHERE student_id=?1)`;
+// Everything below uses ?1 as the student.
+const LESSONS = "SELECT id FROM lessons WHERE student_id=?1";
 const PACKAGES = "SELECT id FROM packages WHERE student_id=?1";
 const JOBS = `lesson_id IN (${LESSONS})
   OR series_id IN (SELECT series_id FROM lessons WHERE student_id=?1)`;
@@ -102,12 +100,7 @@ export async function deleteStudent(
         about(`UPDATE user SET pending_attempt_id=NULL WHERE pending_attempt_id IN (${ATTEMPTS})`),
         about(`DELETE FROM attempts WHERE invitation_id IN (${INVITATIONS})`),
         about(`DELETE FROM outbox WHERE invitation_id IN (${INVITATIONS})`),
-        about(
-          `DELETE FROM invitation_contacts WHERE invitation_id IN (${INVITATIONS})
-             OR contact_id IN (SELECT id FROM contacts WHERE student_id=?1)`,
-        ),
         about("DELETE FROM invitations WHERE student_id=?1"),
-        about("DELETE FROM contacts WHERE student_id=?1"),
         about("DELETE FROM students WHERE id=?1"),
         ...(userId === null
           ? []

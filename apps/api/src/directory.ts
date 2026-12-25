@@ -32,50 +32,6 @@ export async function memberProfile(db: D1Database, actor: Me): Promise<Contact>
   return row;
 }
 
-export async function searchContacts(db: D1Database, actor: Me, search = ""): Promise<Contact[]> {
-  requireAdmin(actor);
-  const term = search.trim().toLowerCase();
-  const { results } = await db
-    .prepare(
-      `SELECT id,name,email FROM contacts
-       WHERE student_id IS NULL AND (instr(email_key,?1)>0 OR instr(lower(name),?1)>0)
-       ORDER BY created_at DESC,id LIMIT 50`,
-    )
-    .bind(term)
-    .all<Contact>();
-  return results;
-}
-
-export async function createContact(
-  env: ApiEnv,
-  actor: Me,
-  input: NewPerson,
-  key: string,
-): Promise<Contact> {
-  requireAdmin(actor);
-  const newId = crypto.randomUUID();
-  const id = await commitChange(env.DB, {
-    actor,
-    action: "contact.create",
-    target: "contacts",
-    key,
-    input,
-    reason: "Contact added by the administrator",
-    now: env.now(),
-    writes: [
-      env.DB.prepare(
-        "INSERT INTO contacts (id,name,email,email_key,created_at) VALUES (?1,?2,?3,?4,?5)",
-      ).bind(newId, input.name, input.email, normalizeEmail(input.email), env.now()),
-    ],
-    result: newId,
-  });
-  const row = await env.DB.prepare("SELECT id,name,email FROM contacts WHERE id=?")
-    .bind(id)
-    .first<Contact>();
-  if (!row) throw new Failure("NotFound");
-  return row;
-}
-
 // Students who use this address, for contact or to sign in.
 export async function studentsUsing(db: D1Database, email: string): Promise<StudentSummary[]> {
   const { results } = await db
@@ -127,13 +83,12 @@ export async function listStudents(
 
 interface StudentRow extends Contact {
   status: Student["status"];
-  enforce_credits: number;
 }
 
 export async function readStudent(db: D1Database, actor: Me, id: string): Promise<Student> {
   requireAdmin(actor);
   const row = await db
-    .prepare("SELECT id,name,email,status,enforce_credits FROM students WHERE id=?")
+    .prepare("SELECT id,name,email,status FROM students WHERE id=?")
     .bind(id)
     .first<StudentRow>();
   if (!row) throw new Failure("NotFound");
@@ -142,7 +97,6 @@ export async function readStudent(db: D1Database, actor: Me, id: string): Promis
     name: row.name,
     email: row.email,
     status: row.status,
-    enforceCredits: row.enforce_credits === 1,
   };
 }
 
@@ -186,7 +140,7 @@ export async function changeStudent(
   const { suspended } = input;
   // Only acceptance activates a student. Lifting a suspension restores the earlier state.
   const update = env.DB.prepare(
-    `UPDATE students SET name=coalesce(?2,name), email=coalesce(?5,email), enforce_credits=coalesce(?3,enforce_credits),
+    `UPDATE students SET name=coalesce(?2,name), email=coalesce(?3,email),
        status=CASE ?4 WHEN 1 THEN 'suspended'
          WHEN 0 THEN CASE WHEN user_id IS NULL THEN 'pending' ELSE 'active' END
          ELSE status END
@@ -194,9 +148,8 @@ export async function changeStudent(
   ).bind(
     id,
     input.name ?? null,
-    input.enforceCredits === undefined ? null : Number(input.enforceCredits),
-    suspended === undefined ? null : Number(suspended),
     input.email ?? null,
+    suspended === undefined ? null : Number(suspended),
   );
   await commitChange(env.DB, {
     actor,

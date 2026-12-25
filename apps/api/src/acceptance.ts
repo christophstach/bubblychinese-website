@@ -6,12 +6,7 @@ import { Failure } from "./failure";
 import { commitChange } from "./operations";
 import { dropProofs, openInvitation } from "./invitations";
 
-interface Claim {
-  studentId: string | null;
-  contactIds: string[];
-}
-
-function memberWrites(env: ApiEnv, userId: string, studentId: string, contactIds: string[]) {
+function memberWrites(env: ApiEnv, userId: string, studentId: string) {
   return [
     env.DB.prepare(
       `UPDATE students SET user_id=?1,status='active'
@@ -21,12 +16,6 @@ function memberWrites(env: ApiEnv, userId: string, studentId: string, contactIds
       `INSERT INTO roles (user_id,role,created_at) VALUES (?,'member',?)
        ON CONFLICT(user_id,role) DO UPDATE SET role=excluded.role`,
     ).bind(userId, env.now()),
-    ...contactIds.map((contactId) =>
-      env.DB.prepare("UPDATE contacts SET student_id=? WHERE id=? AND student_id IS NULL").bind(
-        studentId,
-        contactId,
-      ),
-    ),
   ];
 }
 
@@ -42,7 +31,7 @@ function adminWrites(env: ApiEnv, userId: string) {
   ];
 }
 
-// Grants access and claims every selected record, or changes nothing.
+// Grants access, or changes nothing.
 // Writes in account create the user first, in the same batch.
 export async function accept(
   env: ApiEnv,
@@ -51,21 +40,11 @@ export async function accept(
   account: D1PreparedStatement[] = [],
 ): Promise<void> {
   const now = env.now();
-  const [invitation, contacts] = await env.DB.batch<{
-    student_id?: string | null;
-    contact_id?: string;
-  }>([
-    env.DB.prepare("SELECT student_id FROM invitations WHERE id=?").bind(attempt.invitationId),
-    env.DB.prepare("SELECT contact_id FROM invitation_contacts WHERE invitation_id=?").bind(
-      attempt.invitationId,
-    ),
-  ]);
-  const found = invitation?.results[0];
-  if (!found) throw new Failure("NotFound");
-  const claim: Claim = {
-    studentId: found.student_id ?? null,
-    contactIds: (contacts?.results ?? []).flatMap((row) => row.contact_id ?? []),
-  };
+  const invitation = await env.DB.prepare("SELECT student_id FROM invitations WHERE id=?")
+    .bind(attempt.invitationId)
+    .first<{ student_id: string | null }>();
+  if (!invitation) throw new Failure("NotFound");
+  const { student_id: studentId } = invitation;
   const consume: D1PreparedStatement = env.DB.prepare(
     `UPDATE invitations SET accepted_at=?1,accepted_by=?2
      WHERE id=?3 AND version=?4 AND email=(SELECT email FROM user WHERE id=?2)
@@ -76,15 +55,13 @@ export async function accept(
     action: "invitation.accept",
     target: attempt.invitationId,
     key: attempt.id,
-    input: claim,
+    input: { studentId },
     reason: account.length > 0 ? "Accepted with a new password" : "Accepted with an account",
     now,
     writes: [
       ...account,
       consume,
-      ...(claim.studentId === null
-        ? adminWrites(env, userId)
-        : memberWrites(env, userId, claim.studentId, claim.contactIds)),
+      ...(studentId === null ? adminWrites(env, userId) : memberWrites(env, userId, studentId)),
       env.DB.prepare("UPDATE user SET pending_attempt_id=NULL WHERE id=?").bind(userId),
     ],
     cleanup: dropProofs(env, attempt.invitationId),
@@ -147,7 +124,6 @@ export async function ensureBootstrap(
     studentId: null,
     email,
     version: (latest?.version ?? 0) + 1,
-    contactIds: [],
     replaces: open?.id ?? null,
   });
   await commitChange(env.DB, {

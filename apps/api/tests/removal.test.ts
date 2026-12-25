@@ -32,11 +32,9 @@ test("deleting a student also ends their sign-in, and a retry gets the same answ
 test("an invited student goes with every invitation, and the open link stops working", async () => {
   const { f, ines, count } = await rooms();
   f.env.STAGE = "production";
-  await f.seedContact("c-one", "tom@example.test");
   const { messages, send } = mailbox();
   await ines("/admin/students/s-tom/invitations", "POST", {
     email: "tom@example.test",
-    contactIds: ["c-one"],
     reason: "New student",
   });
   await deliverDue(f.env, send);
@@ -47,18 +45,14 @@ test("an invited student goes with every invitation, and the open link stops wor
   expect(await count("attempts")).toBe(0);
   expect(await count("outbox")).toBe(0);
   expect(await count("roles", "user_id NOT IN ('mei','ines')")).toBe(0);
-  // Nobody had claimed the visitor's record yet.
-  expect(await count("contacts")).toBe(1);
 });
 
-test("an activated student goes with their claimed record", async () => {
+test("an activated student goes with their account", async () => {
   const { f, ines, count } = await rooms();
   f.env.STAGE = "production";
-  await f.seedContact("c-one", "tom@example.test");
   const { messages, send } = mailbox();
   await ines("/admin/students/s-tom/invitations", "POST", {
     email: "tom@example.test",
-    contactIds: ["c-one"],
     reason: "New student",
   });
   await deliverDue(f.env, send);
@@ -66,7 +60,6 @@ test("an activated student goes with their claimed record", async () => {
   expect(await count("user")).toBe(3);
   expect((await ines(removeTom, "POST")).status).toBe(204);
   expect(await count("user")).toBe(2);
-  expect(await count("contacts")).toBe(0);
   expect(await count("invitations")).toBe(0);
 });
 
@@ -87,7 +80,7 @@ test("only Ines can delete", async () => {
 
 const removeNew = "/admin/students/s-new/delete";
 
-// A student with everything that can hang on one: a paid order, a claimed call, lessons that were
+// A student with everything that can hang on one: a paid order, lessons that were
 // taught, paid and cancelled, and a series and a single lesson ahead.
 async function history() {
   const o = await office();
@@ -105,8 +98,8 @@ async function history() {
   await pack("p-new", -30, 60, 10, "s-new");
   await run("UPDATE packages SET order_id='o-new' WHERE id='p-new'");
   await pack("p-mei", -30, 60);
+  // A visitor with a call, who has nothing to do with the student.
   await f.seedContact("c-new");
-  await run("UPDATE contacts SET student_id='s-new' WHERE id='c-new'");
   await put("l-call", at(-9, "10:00"), { kind: "call", who: "c-new", outcome: "attended" });
   await run("INSERT INTO introductions (email_key,kind,lesson_id) VALUES ('key','call','l-call')");
   await put("l-paid", at(-8, "10:00"), { who: "s-new" });
@@ -149,19 +142,19 @@ test("a student goes with all orders, packages and lessons, and nobody else's", 
   expect((await ines(removeNew, "POST", undefined, "delete-new-1")).status).toBe(204);
   expect(await left()).toEqual({
     students: 2,
-    contacts: 0,
+    contacts: 1,
     orders: 0,
     payments: 0,
     packages: 1,
     credit_entries: 2,
-    lessons: 1,
+    lessons: 2,
     settlements: 0,
-    slots: 1,
+    slots: 2,
     calendar_jobs: 1,
     attention: 0,
-    introductions: 0,
+    introductions: 1,
   });
-  expect(await rows("SELECT id FROM lessons")).toEqual([{ id: mine.id }]);
+  expect(await rows("SELECT id FROM lessons WHERE id<>'l-call'")).toEqual([{ id: mine.id }]);
   // Google tells the guests. What was taught stays in Ines's calendar.
   expect(cancelled()).toHaveLength(1);
   expect(cancelled()[0]?.url).toContain(String(events[0]?.event_id));

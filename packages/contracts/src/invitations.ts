@@ -5,7 +5,6 @@ import { ApiErrors } from "./errors";
 
 export const InviteSchema = Schema.Struct({
   email: EmailSchema,
-  contactIds: Schema.Array(Schema.String).check(Schema.isMaxLength(50)),
   reason: Reason,
 });
 export type Invite = typeof InviteSchema.Type;
@@ -17,7 +16,6 @@ export const InvitationStatusSchema = Schema.Struct({
   expiresAt: Schema.Number,
   state: Schema.Literals(["open", "accepted", "expired", "revoked"]),
   delivery: Schema.Literals(["queued", "sent", "failed", "cancelled"]),
-  contactIds: Schema.Array(Schema.String),
 });
 export type InvitationStatus = typeof InvitationStatusSchema.Type;
 

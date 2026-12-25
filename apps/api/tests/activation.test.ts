@@ -9,13 +9,10 @@ async function invited() {
   const base = await academy();
   const { f, ines } = base;
   f.env.STAGE = "production";
-  await f.seedContact("c-one", "tom@example.test");
-  await f.seedContact("c-other", "tom@example.test");
   const { messages, send } = mailbox();
   const invite = async () => {
     const response = await ines("/admin/students/s-tom/invitations", "POST", {
       email: "Tom@example.test",
-      contactIds: ["c-one"],
       reason: "New student",
     });
     expect(response.status).toBe(200);
@@ -24,7 +21,6 @@ async function invited() {
   };
   const state = async () => ({
     student: await f.db.prepare("SELECT user_id,status FROM students WHERE id='s-tom'").first(),
-    contacts: await f.db.prepare("SELECT student_id FROM contacts ORDER BY id").raw(),
     users: await f.db.prepare("SELECT count(*) AS n FROM user").first("n"),
     memberRoles: await f.db
       .prepare("SELECT count(*) AS n FROM roles WHERE role='member'")
@@ -33,7 +29,7 @@ async function invited() {
   return { ...base, invite, state };
 }
 
-test("an invited student activates once and gets only the approved records", async () => {
+test("an invited student activates once", async () => {
   const { f, invite, state } = await invited();
   const token = await invite();
   const trip = await begin(f, "members", token);
@@ -45,7 +41,6 @@ test("an invited student activates once and gets only the approved records", asy
   expect(await me.json()).toMatchObject({ roles: ["member"], studentId: "s-tom" });
   expect(await state()).toMatchObject({
     student: { status: "active" },
-    contacts: [["s-tom"], [null]],
     users: 3,
   });
   await expect(openLink(f, "members", token)).rejects.toThrow("404");
@@ -101,21 +96,4 @@ test("access withdrawn during the trip to Google is not granted", async () => {
   await f.db.prepare("UPDATE students SET status='suspended' WHERE id='s-tom'").run();
   expect((await next.finish(tom)).location).toContain("error=");
   expect(await state()).toMatchObject({ users: before.users, memberRoles: before.memberRoles });
-});
-
-test("a record claimed meanwhile stops the whole activation", async () => {
-  const { f, invite } = await invited();
-  const token = await invite();
-  const trip = await begin(f, "members", token);
-  await f.db.prepare("UPDATE contacts SET student_id='s-mei' WHERE id='c-one'").run();
-  const refused = await trip.finish(tom);
-  expect(refused.location).toContain("/activate?error=invitation_unavailable");
-  expect(refused.cookie).toBe("");
-  const student = await f.db
-    .prepare("SELECT user_id,status FROM students WHERE id='s-tom'")
-    .first();
-  expect(student).toEqual({ user_id: null, status: "pending" });
-  // Once the conflict is gone, the same person can finish with the same link.
-  await f.db.prepare("UPDATE contacts SET student_id=NULL WHERE id='c-one'").run();
-  expect((await (await begin(f, "members", token)).finish(tom)).cookie).not.toBe("");
 });

@@ -50,7 +50,6 @@ const pack: LessonPackage = {
 };
 
 const terms: BookingTerms = {
-  needsPackage: true,
   timezone: "Asia/Taipei",
   lastStart: NOW + 112 * 24 * HOUR,
 };
@@ -554,11 +553,10 @@ test("a refusal without a visible cause doesn't name one", async () => {
   expect(alert).not.toHaveTextContent(/taken|no longer|package/u);
 });
 
-test("without lessons, a student who needs a package gets the way to one and no picker", async () => {
+test("without lessons, a student gets the way to one and no picker", async () => {
   routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
   render(() => <BookLesson />);
-  const text = await screen.findByText(/You have no lessons left/u);
-  expect(text).not.toHaveTextContent(/pay later/u);
+  expect(await screen.findByText(/You have no lessons left/u)).toBeVisible();
   expect(screen.getByRole("link", { name: /See lesson packages/u })).toHaveAttribute(
     "href",
     "https://bubblychinese.academy/pricing",
@@ -567,19 +565,6 @@ test("without lessons, a student who needs a package gets the way to one and no 
   expect(screen.queryByRole("button", { name: "Book lesson" })).toBeNull();
   await later(50);
   expect(sentTo(TIMES)).toEqual([]);
-});
-
-test("without lessons, a student who may pay later books, and is told about the payment", async () => {
-  routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
-  routes.set(TERMS, json({ ...terms, needsPackage: false }));
-  routes.set(BOOK, json([lesson({ covered: null, outstanding: true })]));
-  render(() => <BookLesson />);
-  expect(await screen.findByText(/You have no lessons left/u)).toHaveTextContent(/pay later/u);
-  await chooseTime();
-  expect(screen.queryByText(/no lesson left for that day/u)).toBeNull();
-  await press("Book lesson");
-  expect(await screen.findByText(/^Booked/u)).toBeVisible();
-  expect(screen.getByText(/arrange the payment with you/u)).toBeVisible();
 });
 
 test("the last lesson can be booked, and only then the page asks for a package", async () => {

@@ -145,7 +145,6 @@ test("a student's page and the list of students show it", async () => {
       name: "Lena Vogt",
       email: "lena@example.test",
       status: "active",
-      enforceCredits: true,
     }),
   );
   // Her own page doesn't point to herself.

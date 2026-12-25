@@ -202,7 +202,7 @@ test("a booking Google hasn't confirmed is held, and one it refuses is released"
   expect(await c.balances()).toEqual({ p: 4 });
 });
 
-test("without a lesson left a member can't book, unless Ines allows it", async () => {
+test("without a lesson left a member can't book", async () => {
   const c = await classroom();
   // No package at all, none for that day, and an empty one.
   expect((await c.book(c.at(3, "10:00"))).status).toBe(400);
@@ -210,16 +210,6 @@ test("without a lesson left a member can't book, unless Ines allows it", async (
   expect((await c.book(c.at(6, "10:00"))).status).toBe(400);
   await c.booked(c.at(3, "10:00"));
   expect((await c.book(c.at(4, "10:00"))).status).toBe(409);
-  await c.f.db.prepare("UPDATE students SET enforce_credits=0 WHERE id='s-mei'").run();
-  expect(await c.booked(c.at(4, "10:00"))).toMatchObject({ state: "booked", outstanding: true });
-  expect(await c.balances()).toEqual({ p: 0 });
-  await c.f.db
-    .prepare(
-      `INSERT INTO settlements (id,lesson_id,kind,reason,created_at)
-       SELECT 's-'||id,id,'waiver','Gift',0 FROM lessons WHERE package_id IS NULL`,
-    )
-    .run();
-  expect((await c.lessons()).map(({ outstanding }) => outstanding)).toEqual([false, false]);
 });
 
 test("only active students book, and only for themselves", async () => {
@@ -420,13 +410,7 @@ test("the terms tell a member what applies to their own bookings", async () => {
     expect(response.status).toBe(200);
     return response.json();
   };
-  const common = { timezone: "Asia/Taipei", lastStart: c.f.env.now() + 21 * DAY };
-  expect(await terms()).toEqual({ ...common, needsPackage: true });
-  // Another student's freedom is not Mei's.
-  await c.f.db.prepare("UPDATE students SET enforce_credits=0 WHERE id='s-tom'").run();
-  expect(await terms()).toEqual({ ...common, needsPackage: true });
-  await c.f.db.prepare("UPDATE students SET enforce_credits=0 WHERE id='s-mei'").run();
-  expect(await terms()).toEqual({ ...common, needsPackage: false });
+  expect(await terms()).toEqual({ timezone: "Asia/Taipei", lastStart: c.f.env.now() + 21 * DAY });
 });
 
 test("the terms are only for active members in their own portal", async () => {
