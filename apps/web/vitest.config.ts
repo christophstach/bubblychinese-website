@@ -1,6 +1,7 @@
 import solidPlugin from "@solidjs/vite-plugin";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import { defineConfig } from "vitest/config";
+import { idProbe } from "./tests/idProbePlugin.ts";
 
 const SOLID_INLINE_DEPS = [
   /solid-js/u,
@@ -51,6 +52,7 @@ export default defineConfig({
             enableRouteGeneration: false,
           }),
           // The plugin leaves hydration code out of test builds unless asked.
+          idProbe(),
           solidPlugin({ ssr: true, solid: { hydratable: true } }),
         ],
         test: {

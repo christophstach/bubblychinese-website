@@ -6,6 +6,11 @@ declare module "vitest" {
   }
 }
 
+declare global {
+  // The ID that idProbe.tsx made in the browser.
+  var clientProbeId: string | undefined;
+}
+
 // Solid's own record of what the server sent.
 interface HydrationState {
   r: { _assets?: Record<string, string> };

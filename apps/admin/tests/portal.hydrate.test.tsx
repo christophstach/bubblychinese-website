@@ -15,6 +15,10 @@ test("the sign-in page hydrates its server markup and works", async () => {
   const form = password?.form;
   if (!password || !toggle || !form) throw new Error("The page has no sign-in form");
 
+  const probe = document.querySelector<HTMLElement>("[data-probe]");
+  const serverId = probe?.dataset.probe;
+  expect(serverId).toBeTruthy();
+
   const { default: App } = await import("../src/app");
   hydrate(
     () => (
@@ -35,5 +39,7 @@ test("the sign-in page hydrates its server markup and works", async () => {
   });
   // The warnings would name server elements that the app did not take over.
   expect(document.querySelector('input[name="password"]')).toBe(password);
+  expect(globalThis.clientProbeId).toBe(serverId);
+  expect(document.querySelector("[data-probe]")).toBe(probe);
   expect([...problems.mock.calls, ...warnings.mock.calls]).toEqual([]);
 });
