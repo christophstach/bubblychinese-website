@@ -13,6 +13,7 @@ import {
   BOOK,
   change,
   chooseTime,
+  pickStart,
   closeOffice,
   DAY,
   enterTime,
@@ -241,7 +242,7 @@ test("another time or student discards what was confirmed", async () => {
   await chooseTime();
   await press("Book lesson");
   await screen.findByRole("button", { name: "Book anyway" });
-  await pick("17:05");
+  await pickStart("17:05");
   expect(screen.queryByRole("button", { name: "Book anyway" })).toBeNull();
   await press("Book lesson");
   await screen.findByRole("button", { name: "Book anyway" });
@@ -250,7 +251,7 @@ test("another time or student discards what was confirmed", async () => {
   flush();
   expect(screen.queryByRole("button", { name: "Book anyway" })).toBeNull();
   // The time stays.
-  expect(screen.getByRole("radio", { name: "17:05" })).toBeChecked();
+  expect(screen.getByRole("slider")).toHaveAttribute("aria-valuetext", "17:05");
 });
 
 test("warnings that arrive after the time was changed aren't shown for the new one", async () => {
@@ -266,7 +267,7 @@ test("warnings that arrive after the time was changed aren't shown for the new o
   await chooseTime();
   await press("Book lesson");
   await screen.findByRole("button", { name: "Booking…" });
-  await pick("17:05");
+  await pickStart("17:05");
   waiting[0]?.(warn("appointment"));
   expect(await screen.findByRole("button", { name: "Book lesson" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Book anyway" })).toBeNull();
@@ -301,7 +302,7 @@ test("a lost booking is looked up, and a retry repeats the key", async () => {
   await press("Book lesson");
   expect(await screen.findByRole("button", { name: "Check again" })).toBeVisible();
   // Another booking must not follow one that may have been made.
-  await pick("17:05");
+  await pickStart("17:05");
   await press("Book lesson");
   await later(50);
   expect(sentTo(BOOK)).toHaveLength(3);
@@ -780,7 +781,7 @@ test.each(["time", "student"])(
     showBooking();
     await chooseTime();
     await press("Book lesson");
-    if (what === "time") await pick("17:05");
+    if (what === "time") await pickStart("17:05");
     else chooseStudent("s-ana");
     answer(Response.json(shown(lesson({ timezone: "America/New_York" }))));
     expect(await alertText()).toMatch(/changed your choice/u);
@@ -820,10 +821,10 @@ test("a time changed while a lost booking is looked up isn't booked", async () =
   await chooseTime();
   await press("Book lesson");
   await screen.findByText(/isn’t booked so far/u);
-  await pick("17:05");
+  await pickStart("17:05");
   const answer = slow(LESSONS);
   await press("Book lesson");
-  await pick("17:10");
+  await pickStart("17:10");
   answer(Response.json(shown()));
   expect(await alertText()).toMatch(/changed your choice/u);
   expect(sentTo(BOOK)).toHaveLength(1);
@@ -835,7 +836,7 @@ test("a lost move whose time was changed meanwhile isn't said to be repeatable",
   await press("Move");
   await chooseTime("17:05");
   await press("Move lesson");
-  await pick("17:10");
+  await pickStart("17:10");
   answer(new Response(null, { status: 503 }));
   expect(await alertText()).toMatch(/may have moved to .*17:05/u);
 });

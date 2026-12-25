@@ -192,10 +192,27 @@ export const type = (label: string | RegExp, value: string) => {
   fireEvent.input(screen.getByLabelText(label), { target: { value } });
   flush();
 };
+// Common times are listed. The timeline has all others.
+export const pickStart = async (start: string) => {
+  const listed = await screen.findAllByRole("radio", { name: /^\d\d:\d\d/u });
+  const isListed = listed.some((radio) => radio.getAttribute("aria-label")?.startsWith(start));
+  if (isListed) {
+    await pick(start);
+    return;
+  }
+  if (!screen.queryByRole("slider")) await press("Show more times");
+  const slider = screen.getByRole("slider");
+  fireEvent.keyDown(slider, { key: "PageDown" });
+  for (let steps = 0; steps < 300; steps += 1) {
+    if (slider.getAttribute("aria-valuetext") === start) return;
+    fireEvent.keyDown(slider, { key: steps < 50 ? "PageDown" : "ArrowRight" });
+    flush();
+  }
+  throw new Error("No start at " + start);
+};
 export const chooseTime = async (start = "17:00") => {
   await pick("Tuesday 12 January 2027");
-  await pick(start.slice(0, 2) + " o’clock");
-  await pick(start);
+  await pickStart(start);
 };
 export const enterTime = async (day: string, clock: string) => {
   await pick(/Enter another time/u);

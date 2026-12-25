@@ -4,9 +4,8 @@ import type { TimeChoice } from "./TimePicker";
 // A message about the present choice. It goes as soon as something else is chosen.
 export function createProblem<T = string>(choice: TimeChoice) {
   const [problem, setProblem] = createSignal<T>();
-  const chosen = createMemo(() =>
-    [choice.timezone(), choice.month(), choice.day(), choice.hour(), choice.start()].join(" "),
-  );
+  // Not the day, because the picker can open one by itself.
+  const chosen = createMemo(() => [choice.timezone(), choice.start()].join(" "));
   createEffect(
     () => chosen(),
     () => {

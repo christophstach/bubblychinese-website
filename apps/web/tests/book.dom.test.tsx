@@ -72,7 +72,7 @@ const problem = async (text: string | RegExp) => {
 
 test("everything is said before a call is booked", async () => {
   const { container } = show();
-  await screen.findByLabelText("Timezone");
+  await screen.findByRole("button", { name: "Change timezone" });
   expect(container).toHaveTextContent("until 24 hours before the start");
   await chooseTime();
   const chosen = container.querySelector(".bc-booking__chosen");
@@ -226,8 +226,8 @@ test("without an answer, only the same request can be sent again", async () => {
   await submit();
   await problem("we can’t tell whether your call on Tuesday 12 January 2027, 10:00 is booked");
   expect(screen.getByLabelText("Your name")).toBeDisabled();
-  expect(screen.getByLabelText("Timezone")).toBeDisabled();
-  expect(screen.getByRole("radio", { name: "10:05" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Change timezone" })).toBeDisabled();
+  expect(screen.getByRole("radio", { name: "10:30" })).toBeDisabled();
   const again = screen.getByRole("button", { name: "Try again" });
   expect(again).toHaveFocus();
   expect(await violations(container)).toEqual([]);
@@ -291,7 +291,7 @@ test("while nothing can be booked, the page says so and can try again", async ()
   expect(screen.getByRole("link")).toHaveAttribute("href", "https://instagram.com/bubbly.chinese");
   routes.set(TERMS, json({ lastStart: NOW + 56 * 24 * HOUR, cutoffHours: 24 }));
   await press("Try again");
-  expect(await screen.findByLabelText("Timezone")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Change timezone" })).toBeVisible();
 });
 
 test("nobody is sent to a sign-in page", async () => {

@@ -158,30 +158,14 @@ async function pickFreeTime(
   }
   if (chosenDay === undefined) throw new Error(`No free day >= ${options.minDay} for ${prefix}`);
 
-  const hourLocator = page.locator(`input[id^="${prefix}-hour-"]`);
-  await expect(hourLocator.first()).toBeVisible();
-  const hourIds = await hourLocator.evaluateAll((elements) => elements.map((el) => el.id));
-  const hourId = hourIds[0];
-  if (!hourId) throw new Error(`No free hour on ${chosenDay} for ${prefix}`);
-
   const startLocator = page.locator(`input[id^="${prefix}-start-"]`);
-  let chosenStart: string | undefined;
-  for (const candidateHourId of hourIds) {
-    /* oxlint-disable no-await-in-loop */
-    await page.locator(`label:has(#${candidateHourId})`).click();
-    await expect(startLocator.first()).toBeVisible();
-    const startIds = await startLocator.evaluateAll((elements) => elements.map((el) => el.id));
-    const candidate = startIds
-      .map((id) => ({ id, start: id.slice(`${prefix}-start-`.length) }))
-      .find(({ start }) => start !== options.excludeStart);
-    if (candidate) {
-      chosenStart = candidate.start;
-      await page.locator(`label:has(#${candidate.id})`).click();
-      break;
-    }
-    /* oxlint-enable no-await-in-loop */
-  }
+  await expect(startLocator.first()).toBeVisible();
+  const startIds = await startLocator.evaluateAll((elements) => elements.map((el) => el.id));
+  const chosenStart = startIds
+    .map((id) => id.slice(`${prefix}-start-`.length))
+    .find((start) => start !== options.excludeStart);
   if (chosenStart === undefined) throw new Error(`No free start on ${chosenDay} for ${prefix}`);
+  await page.locator(`label:has(#${prefix}-start-${chosenStart})`).click();
   return { day: chosenDay, start: chosenStart };
 }
 

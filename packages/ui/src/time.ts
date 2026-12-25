@@ -134,32 +134,30 @@ function offsetText(time: number, timezone: string): string {
   return "GMT" + (minutes < 0 ? "-" : "+") + hours + (rest === 0 ? "" : ":" + two(rest));
 }
 
-export interface Hour {
-  // "10", or "02 (GMT+2)" for an hour that the clocks show twice.
-  label: string;
-  starts: number[];
-}
-// The starts on one day of the timezone's calendar, by the hour its clocks show.
-export function hoursOn(day: string, starts: readonly number[], timezone: string): Hour[] {
-  const hours = new Map<string, number[]>();
-  for (const start of starts) {
-    const shown = shownAt(start, timezone);
-    if (shown.slice(0, 10) === day) {
-      const key = shown.slice(11, 13) + " " + offsetAt(start, timezone);
-      const own = hours.get(key);
-      if (own) own.push(start);
-      else hours.set(key, [start]);
-    }
+// The free stretches of a day: from the first to the last start that follow each other without a gap.
+export function runsOf(starts: readonly number[]): Range[] {
+  const runs: Range[] = [];
+  for (const start of starts.toSorted((a, b) => a - b)) {
+    const run = runs.at(-1);
+    if (run && start - run.to <= STEP_MS) run.to = start;
+    else runs.push({ from: start, to: start });
   }
-  return Array.from(hours, ([key, own]) => {
-    const [hour = ""] = key.split(" ");
-    const twice = own.find((start) => isRepeated(start, timezone));
-    return {
-      label: twice === undefined ? hour : hour + " (" + offsetText(twice, timezone) + ")",
-      starts: own,
-    };
-  });
+  return runs;
 }
+
+// The minute that the timezone's clocks show.
+export const minuteAt = (time: number, timezone: string): number =>
+  Number(shownAt(time, timezone).slice(14, 16));
+
+// The full and half hours, and where a free stretch begins.
+export const commonStarts = (
+  starts: readonly number[],
+  runs: readonly Range[],
+  timezone: string,
+): number[] =>
+  starts.filter(
+    (start) => minuteAt(start, timezone) % 30 === 0 || runs.some(({ from }) => from === start),
+  );
 
 export const clockAt = (time: number, timezone: string): string =>
   shownAt(time, timezone).slice(11, 16) +

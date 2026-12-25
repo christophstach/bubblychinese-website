@@ -316,6 +316,7 @@ function SingleBookingForm(props: {
 }) {
   const choice = createTimeChoice({
     load: loadTimes({ kind: "lesson" }),
+    minutes: LESSON_MINUTES.lesson,
     timezone: untrack(() => props.timezone),
     last: () => props.terms.lastStart,
     ...(props.near === undefined ? {} : { near: props.near }),

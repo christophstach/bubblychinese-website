@@ -69,6 +69,7 @@ function Form(props: FormProps & { terms: VisitTerms }) {
   const visit = VISITS[kind];
   const choice = createTimeChoice({
     load: visits.times(kind),
+    minutes: visit.minutes,
     last: () => props.terms.lastStart,
   });
   const [problem, setProblem] = createProblem<Complaint>(choice);

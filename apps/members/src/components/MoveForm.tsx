@@ -45,6 +45,7 @@ export function MoveForm(props: MoveFormProps) {
   const { id, kind, startsAt, endsAt } = untrack(() => props.lesson);
   const choice = createTimeChoice({
     load: loadTimes({ kind, moving: id }),
+    minutes: (endsAt - startsAt) / 60_000,
     near: startsAt,
     hidden: startsAt,
     timezone: untrack(() => props.timezone),

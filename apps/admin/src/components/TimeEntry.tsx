@@ -1,4 +1,4 @@
-import { STEP_MS } from "@bubblychinese/contracts/booking";
+import { LESSON_MINUTES, STEP_MS } from "@bubblychinese/contracts/booking";
 import { ChoiceField, timesFrom } from "@bubblychinese/portal-ui";
 import type { Timed } from "@bubblychinese/portal-ui/client";
 import {
@@ -27,6 +27,7 @@ interface TimeEntryOptions {
 export function createTimeEntry({ timed, timezone, near, present }: TimeEntryOptions) {
   const choice = createTimeChoice({
     load: timesFrom((range, signal) => adminClient.times(timed, range, signal)),
+    minutes: LESSON_MINUTES[timed.kind],
     timezone,
     ...(near === undefined ? {} : { near }),
     ...(present === undefined ? {} : { hidden: present }),
@@ -78,10 +79,7 @@ export function createTimeEntry({ timed, timezone, near, present }: TimeEntryOpt
     },
     gone: () => (byHand() ? undefined : goneText(choice)),
     // Everything that is chosen, as text.
-    chosen: () =>
-      byHand()
-        ? [OTHER, day(), clock(), which()].join(" ")
-        : [choice.month(), choice.day(), choice.hour(), choice.start()].join(" "),
+    chosen: () => (byHand() ? [OTHER, day(), clock(), which()].join(" ") : String(choice.start())),
   };
 }
 export type TimeEntryState = ReturnType<typeof createTimeEntry>;

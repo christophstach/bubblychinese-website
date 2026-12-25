@@ -15,31 +15,43 @@ import {
 import {
   addMonths,
   clockAt,
+  commonStarts,
   dayAt,
   daysOf,
   dayText,
   detectTimezone,
-  hoursOn,
   momentText,
   monthOf,
   monthRange,
   monthText,
+  placeOf,
   requestsFor,
+  runsOf,
   startsIn,
   timezoneChoices,
   timezoneText,
 } from "../time";
 import { buttonClasses } from "./buttonClasses";
 import { Notice } from "./fields";
+import { Timeline } from "./Timeline";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const PARTS = [
+  { name: "Morning", from: 0, to: 12 },
+  { name: "Afternoon", from: 12, to: 18 },
+  { name: "Evening", from: 18, to: 24 },
+];
+// How many further months to look through for the first free time.
+const MONTHS_AHEAD = 4;
 
 export type TimesAnswer = { ok: true; value: readonly Range[] } | { ok: false };
 
 interface TimeChoiceOptions {
   // Reads the possible starts in a range of at most 31 days.
   load: (range: Range, signal: AbortSignal) => Promise<TimesAnswer>;
-  // The first month to show contains this moment.
+  // How long the lesson lasts.
+  minutes: number;
+  // The first day to show is the first free one from this moment on.
   near?: number;
   // A start that isn't offered, such as the present one of a lesson that moves.
   hidden?: number;
@@ -53,8 +65,6 @@ interface State {
   timezone: string;
   month: string;
   day: string | undefined;
-  // The label of the chosen hour.
-  hour: string | undefined;
   start: number | undefined;
   // Missing until the month has loaded.
   starts: readonly number[] | undefined;
@@ -75,7 +85,6 @@ export function createTimeChoice(options: TimeChoiceOptions) {
     timezone,
     month: monthOf(dayAt(end === undefined ? near : Math.min(near, end), timezone)),
     day: undefined,
-    hour: undefined,
     start: undefined,
     starts: undefined,
     status: "loading",
@@ -87,6 +96,39 @@ export function createTimeChoice(options: TimeChoiceOptions) {
     setShown(state);
   };
   let running: AbortController | undefined;
+  // Until the first answer, or until someone chooses a month.
+  let searching = true;
+
+  // The possible starts in a month, or undefined if they can't be read.
+  const read = async (month: string, signal: AbortSignal): Promise<number[] | undefined> => {
+    const answers = await Promise.all(
+      requestsFor(monthRange(month, state.timezone)).map((range) => options.load(range, signal)),
+    );
+    if (!answers.every((answer) => answer.ok)) return undefined;
+    return startsIn(answers.flatMap(({ value }) => value)).filter(
+      (start) => start !== options.hidden,
+    );
+  };
+  // The first month with free times, or the present one if none is near.
+  const search = async (signal: AbortSignal) => {
+    const first = { month: state.month, starts: await read(state.month, signal) };
+    let found = first;
+    for (let ahead = 1; ahead <= MONTHS_AHEAD && found.starts?.length === 0; ahead += 1) {
+      const month = addMonths(first.month, ahead);
+      const last = options.last?.();
+      if (signal.aborted || (last !== undefined && month > monthOf(dayAt(last, state.timezone))))
+        return first;
+      // One after the other, because most often the first month is enough.
+      // oxlint-disable-next-line no-await-in-loop
+      found = { month, starts: await read(month, signal) };
+    }
+    return found.starts?.length ? found : first;
+  };
+  const firstDay = (starts: readonly number[]): string | undefined => {
+    const today = dayAt(near, state.timezone);
+    const days = starts.map((start) => dayAt(start, state.timezone));
+    return days.find((day) => day >= today) ?? days[0];
+  };
 
   // Reads the month again and says whether the chosen start is still in it.
   const reload = async (): Promise<"free" | "gone" | "unknown"> => {
@@ -94,23 +136,25 @@ export function createTimeChoice(options: TimeChoiceOptions) {
     const request = new AbortController();
     running = request;
     change({ status: "loading" });
-    const answers = await Promise.all(
-      requestsFor(monthRange(state.month, state.timezone)).map((range) =>
-        options.load(range, request.signal),
-      ),
-    );
+    const { month, starts } = searching
+      ? await search(request.signal)
+      : { month: state.month, starts: await read(state.month, request.signal) };
     // Another month or timezone was chosen, or the page was left.
     if (request.signal.aborted) return "unknown";
-    if (!answers.every((answer) => answer.ok)) {
+    if (!starts) {
       change({ status: "failed", starts: undefined });
       return "unknown";
     }
-    const starts = startsIn(answers.flatMap(({ value }) => value)).filter(
-      (start) => start !== options.hidden,
-    );
+    searching = false;
     const { start } = state;
     const isGone = start !== undefined && !starts.includes(start);
-    change({ starts, status: "ready", ...(isGone ? { start: undefined, gone: start } : {}) });
+    change({
+      month,
+      starts,
+      day: state.day ?? firstDay(starts),
+      status: "ready",
+      ...(isGone ? { start: undefined, gone: start } : {}),
+    });
     return isGone ? "gone" : "free";
   };
   onSettled(() => {
@@ -118,12 +162,13 @@ export function createTimeChoice(options: TimeChoiceOptions) {
     return () => running?.abort();
   });
 
-  const fresh = { hour: undefined, start: undefined, gone: undefined };
+  const fresh = { start: undefined, gone: undefined };
   const lastMonth = () => {
     const last = options.last?.();
     return last === undefined ? undefined : monthOf(dayAt(last, shown().timezone));
   };
   const showMonth = (month: string) => {
+    searching = false;
     change({ ...fresh, month, day: undefined, starts: undefined });
     void reload();
   };
@@ -139,38 +184,37 @@ export function createTimeChoice(options: TimeChoiceOptions) {
     timezone: () => shown().timezone,
     month: () => shown().month,
     day: () => shown().day,
-    hour: () => shown().hour,
     start: () => shown().start,
     starts: () => shown().starts,
     status: () => shown().status,
     gone: () => shown().gone,
+    minutes: options.minutes,
+    hidden: options.hidden,
     // The timezones to offer in any case.
     timezones: [detected, timezone],
     lastMonth,
     reload,
     showMonth,
-    chooseDay: (day: string | undefined) => {
+    chooseDay: (day: string) => {
       change({ ...fresh, day });
-    },
-    chooseHour: (hour: string) => {
-      change({ ...fresh, hour });
     },
     chooseStart: (start: number) => {
       change({ start, gone: undefined });
     },
-    // The chosen moment stays, although its day and hour can have other names now.
+    // The chosen moment stays, although it can be on another day now.
     chooseTimezone: (next: string) => {
       const { start } = state;
-      if (start === undefined) change({ timezone: next, hour: undefined });
-      else {
+      if (start === undefined) {
+        // The open day stays if it is still a free one.
+        const isFree = state.starts?.some((free) => dayAt(free, next) === state.day);
+        change({ timezone: next, ...(isFree ? {} : { day: undefined }) });
+      } else {
         const day = dayAt(start, next);
         const month = monthOf(day);
-        const hours = hoursOn(day, state.starts ?? [start], next);
         change({
           timezone: next,
           day,
           month,
-          hour: hours.find(({ starts }) => starts.includes(start))?.label,
           ...(month === state.month ? {} : { starts: undefined }),
         });
       }
@@ -195,11 +239,12 @@ interface OptionProps {
   label: string;
   text: string;
   checked: boolean;
+  look: "day" | "today" | "time";
   onChoose: () => void;
 }
 function Option(props: OptionProps) {
   return (
-    <label class="bc-picker__option">
+    <label class={["bc-picker__option", "bc-picker__option--" + props.look]}>
       <input
         id={props.id}
         type="radio"
@@ -260,7 +305,7 @@ export function TimezoneField(props: TimezoneFieldProps) {
   );
 }
 
-// A timezone, a day, an hour and a start. The id begins the IDs of all its controls. With a fixed
+// A day and a start, and the timezone they are in. The id begins the IDs of all its controls. With a fixed
 // timezone, the page has to say which one it is.
 export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: boolean }) {
   const choice = () => props.choice;
@@ -288,11 +333,33 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
     }
     return found;
   });
-  const hours = createMemo(() => {
-    const day = choice().day();
-    return day === undefined ? [] : hoursOn(day, byDay().get(day) ?? [], choice().timezone());
+  const today = () => dayAt(Date.now(), choice().timezone());
+  // The free starts of the open day.
+  const starts = createMemo(() => byDay().get(choice().day() ?? "") ?? []);
+  // The present time of a lesson that moves lies within a free stretch and doesn't end it.
+  const runs = createMemo(() => {
+    const { hidden } = choice();
+    const own = hidden !== undefined && dayAt(hidden, choice().timezone()) === choice().day();
+    return starts().length === 0 ? [] : runsOf(own ? [...starts(), hidden] : starts());
   });
-  const hour = createMemo(() => hours().find(({ label }) => label === choice().hour()));
+  const common = createMemo(() => commonStarts(starts(), runs(), choice().timezone()));
+  const [isExact, setExact] = createSignal(false);
+  const parts = createMemo(() => {
+    const start = choice().start();
+    // While the timeline is open it shows the choice, and the list above it must not grow.
+    const listed =
+      isExact() || start === undefined || common().includes(start)
+        ? common()
+        : [...common(), start].toSorted((a, b) => a - b);
+    return PARTS.map(({ name, from, to }) => ({
+      name,
+      starts: listed.filter((time) => {
+        const hour = Number(clockAt(time, choice().timezone()).slice(0, 2));
+        return hour >= from && hour < to;
+      }),
+    })).filter((part) => part.starts.length > 0);
+  });
+  const [changesTimezone, setChangesTimezone] = createSignal(false);
   const days = createMemo(() => daysOf(choice().month()));
   // Weeks begin on Monday.
   const blanks = () => (new Date(choice().month() + "-01T00:00:00Z").getUTCDay() + 6) % 7;
@@ -311,33 +378,106 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
       <span aria-hidden="true">{button.arrow}</span>
     </button>
   );
+  const Days = () => (
+    <div class="bc-picker__days">
+      <For each={WEEKDAYS}>
+        {(weekday) => (
+          <span class="bc-picker__weekday" aria-hidden="true">
+            {weekday}
+          </span>
+        )}
+      </For>
+      <Repeat count={blanks()}>{() => <span aria-hidden="true" />}</Repeat>
+      <For each={days()}>
+        {(day) => (
+          <Show
+            when={byDay().has(day)}
+            fallback={
+              <span
+                class={["bc-picker__none", { "bc-picker__none--today": day === today() }]}
+                aria-hidden="true"
+              >
+                {Number(day.slice(8))}
+              </span>
+            }
+          >
+            <Option
+              id={props.id + "-day-" + day}
+              name={props.id + "-day"}
+              label={dayText(day) + (day === today() ? ", today" : "")}
+              text={String(Number(day.slice(8)))}
+              look={day === today() ? "today" : "day"}
+              checked={choice().day() === day}
+              onChoose={() => {
+                choice().chooseDay(day);
+              }}
+            />
+          </Show>
+        )}
+      </For>
+    </div>
+  );
+  const Times = () => (
+    <>
+      <fieldset class="bc-picker__group" aria-labelledby={props.id + "-open-day"}>
+        <For each={parts()} keyed={(part) => part.name}>
+          {(part) => (
+            <div class="bc-picker__part">
+              <p class="bc-field__label">{part().name}</p>
+              <div class="bc-picker__times">
+                <For each={part().starts}>
+                  {(start) => (
+                    <Option
+                      id={props.id + "-start-" + start}
+                      name={props.id + "-start"}
+                      label={clockAt(start, choice().timezone())}
+                      text={clockAt(start, choice().timezone())}
+                      look="time"
+                      checked={choice().start() === start}
+                      onChoose={() => {
+                        choice().chooseStart(start);
+                      }}
+                    />
+                  )}
+                </For>
+              </div>
+            </div>
+          )}
+        </For>
+      </fieldset>
+      <Show when={common().length < starts().length}>
+        <button
+          id={props.id + "-exact"}
+          type="button"
+          class="bc-text-button bc-picker__exact"
+          onClick={() => {
+            setExact((open) => !open);
+          }}
+        >
+          {isExact() ? "Hide the timeline" : "Show more times"}
+        </button>
+        <Show when={isExact()}>
+          <Timeline id={props.id} choice={choice()} starts={starts()} runs={runs()} />
+        </Show>
+      </Show>
+    </>
+  );
   return (
     <div class="bc-picker">
-      <Show when={!props.fixed}>
-        <TimezoneField
-          id={props.id + "-timezone"}
-          label="Timezone"
-          value={choice().timezone()}
-          known={choice().timezones}
-          hint={"All times below are in " + timezoneText(choice().timezone()) + "."}
-          onChoose={(timezone) => {
-            choice().chooseTimezone(timezone);
-          }}
-        />
-      </Show>
       <div class="bc-picker__board">
         <fieldset
           class="bc-picker__group"
+          aria-label="Day"
           aria-busy={choice().status() === "loading" ? "true" : undefined}
         >
-          <legend class="bc-field__label">Day</legend>
           <div class="bc-picker__month">
             <MonthButton id="-previous" months={-1} label="Previous month" arrow="←" />
             <p aria-live="polite">{monthText(choice().month())}</p>
             <MonthButton id="-next" months={1} label="Next month" arrow="→" />
           </div>
-          <Switch>
-            <Match when={choice().status() === "failed"}>
+          <Show
+            when={choice().status() !== "failed"}
+            fallback={
               <Notice tone="waiting">
                 <p>We can’t show free times right now. Please try again in a little while.</p>
                 <button
@@ -352,121 +492,87 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
                   Try again
                 </button>
               </Notice>
-            </Match>
-            <Match when={choice().starts() === undefined}>
-              <output class="bc-picker__note">Loading free times…</output>
-            </Match>
-            <Match when={byDay().size === 0}>
-              <output class="bc-picker__note">
-                No free times in {monthText(choice().month())}.
-              </output>
-              <Show when={canGo(1)}>
+            }
+          >
+            <Days />
+            <Switch>
+              <Match when={choice().starts() === undefined}>
+                <output class="bc-picker__note">Loading free times…</output>
+              </Match>
+              <Match when={byDay().size === 0}>
+                <output class="bc-picker__note">
+                  No free times in {monthText(choice().month())}.
+                </output>
+                <Show when={canGo(1)}>
+                  <button
+                    id={props.id + "-show-next"}
+                    type="button"
+                    class={buttonClasses({ variant: "secondary", size: "sm" })}
+                    onClick={() => {
+                      go(1);
+                      keepFocus();
+                    }}
+                  >
+                    Show {monthText(addMonths(choice().month(), 1))}
+                  </button>
+                </Show>
+              </Match>
+            </Switch>
+          </Show>
+        </fieldset>
+        <div class="bc-picker__side">
+          <div class="bc-picker__head">
+            <Show when={choice().starts() !== undefined && choice().day()}>
+              {(day) => (
+                <p id={props.id + "-open-day"} class="bc-picker__open-day">
+                  {dayText(day())}
+                </p>
+              )}
+            </Show>
+            <Show when={!props.fixed}>
+              <p class="bc-picker__zone">
+                Times in {placeOf(choice().timezone())}{" "}
                 <button
-                  id={props.id + "-show-next"}
+                  id={props.id + "-change-timezone"}
                   type="button"
-                  class={buttonClasses({ variant: "secondary", size: "sm" })}
+                  class="bc-text-button"
+                  aria-label={changesTimezone() ? "Done with the timezone" : "Change timezone"}
                   onClick={() => {
-                    go(1);
-                    keepFocus();
+                    setChangesTimezone((open) => !open);
+                    flush();
+                    document.getElementById(props.id + "-timezone")?.focus();
                   }}
                 >
-                  Show {monthText(addMonths(choice().month(), 1))}
+                  {changesTimezone() ? "Done" : "Change"}
                 </button>
+              </p>
+              <Show when={changesTimezone()}>
+                <TimezoneField
+                  id={props.id + "-timezone"}
+                  label="Timezone"
+                  value={choice().timezone()}
+                  known={choice().timezones}
+                  hint={"All times are in " + timezoneText(choice().timezone()) + "."}
+                  onChoose={(timezone) => {
+                    choice().chooseTimezone(timezone);
+                  }}
+                />
               </Show>
-            </Match>
-            <Match when={byDay().size > 0}>
-              <div class="bc-picker__days">
-                <For each={WEEKDAYS}>
-                  {(weekday) => (
-                    <span class="bc-picker__weekday" aria-hidden="true">
-                      {weekday}
-                    </span>
-                  )}
-                </For>
-                <Repeat count={blanks()}>{() => <span aria-hidden="true" />}</Repeat>
-                <For each={days()}>
-                  {(day) => (
-                    <Show
-                      when={byDay().has(day)}
-                      fallback={
-                        <span class="bc-picker__none" aria-hidden="true">
-                          {Number(day.slice(8))}
-                        </span>
-                      }
-                    >
-                      <Option
-                        id={props.id + "-day-" + day}
-                        name={props.id + "-day"}
-                        label={dayText(day)}
-                        text={String(Number(day.slice(8)))}
-                        checked={choice().day() === day}
-                        onChoose={() => {
-                          choice().chooseDay(day);
-                        }}
-                      />
-                    </Show>
-                  )}
-                </For>
-              </div>
-            </Match>
-          </Switch>
-        </fieldset>
-        <Show when={choice().starts() !== undefined && choice().day()}>
-          {(day) => (
-            <Show
-              when={hours().length > 0}
-              fallback={
-                <output class="bc-picker__note">No free times left on {dayText(day())}.</output>
-              }
-            >
-              <fieldset class="bc-picker__group">
-                <legend class="bc-field__label">Hour on {dayText(day())}</legend>
-                <div class="bc-picker__times">
-                  <For each={hours()} keyed={(entry) => entry.label}>
-                    {(entry) => (
-                      <Option
-                        id={props.id + "-hour-" + entry().label.replaceAll(/\W+/gu, "-")}
-                        name={props.id + "-hour"}
-                        label={entry().label + " o’clock"}
-                        text={entry().label}
-                        checked={hour()?.label === entry().label}
-                        onChoose={() => {
-                          choice().chooseHour(entry().label);
-                        }}
-                      />
-                    )}
-                  </For>
-                </div>
-              </fieldset>
             </Show>
-          )}
-        </Show>
-        <Show when={hour()}>
-          {(chosen) => (
-            <fieldset class="bc-picker__group">
-              <legend class="bc-field__label">Start</legend>
-              <div class="bc-picker__times">
-                <For each={chosen().starts}>
-                  {(start) => (
-                    <Option
-                      id={props.id + "-start-" + start}
-                      name={props.id + "-start"}
-                      label={clockAt(start, choice().timezone())}
-                      text={clockAt(start, choice().timezone())}
-                      checked={choice().start() === start}
-                      onChoose={() => {
-                        choice().chooseStart(start);
-                      }}
-                    />
-                  )}
-                </For>
-              </div>
-            </fieldset>
-          )}
-        </Show>
-        <Show when={byDay().size > 0 && choice().day() === undefined}>
-          <p class="bc-picker__hint">Choose a day to see its times.</p>
-        </Show>
+          </div>
+          <Show when={choice().starts() !== undefined && choice().day()}>
+            {(day) => (
+              <Show
+                when={starts().length > 0}
+                fallback={
+                  <output class="bc-picker__note">No free times left on {dayText(day())}.</output>
+                }
+              >
+                <Times />
+              </Show>
+            )}
+          </Show>
+        </div>
       </div>
     </div>
   );

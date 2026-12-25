@@ -1,5 +1,5 @@
 import type { BookingTerms, Lesson, LessonPackage, Range } from "@bubblychinese/contracts";
-import { MAX_TIMES_MS, STEP_MS } from "@bubblychinese/contracts/booking";
+import { MAX_TIMES_MS } from "@bubblychinese/contracts/booking";
 import { go } from "@bubblychinese/portal-ui/navigation";
 import { createTask, createTimeChoice, TimePicker } from "@bubblychinese/ui";
 import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
@@ -134,12 +134,32 @@ const pick = async (name: string | RegExp) => {
   fireEvent.click(await screen.findByRole("radio", { name }));
   flush();
 };
+// Common times are listed. The timeline has all others.
+const pickStart = async (start: string) => {
+  const listed = await screen.findAllByRole("radio", { name: /^\d\d:\d\d/u });
+  const isListed = listed.some((radio) => radio.getAttribute("aria-label")?.startsWith(start));
+  if (isListed) {
+    await pick(start);
+    return;
+  }
+  if (!screen.queryByRole("slider")) await press("Show more times");
+  const slider = screen.getByRole("slider");
+  fireEvent.keyDown(slider, { key: "PageDown" });
+  for (let steps = 0; steps < 300; steps += 1) {
+    if (slider.getAttribute("aria-valuetext") === start) return;
+    fireEvent.keyDown(slider, { key: steps < 50 ? "PageDown" : "ArrowRight" });
+    flush();
+  }
+  throw new Error("No start at " + start);
+};
 const chooseTime = async (start = "10:00", day = "Tuesday 12 January 2027") => {
   await pick(day);
-  await pick(start.slice(0, 2) + " o’clock");
-  await pick(start);
+  await pickStart(start);
 };
 const chooseTimezone = (id: string) => {
+  const change = screen.queryByRole("button", { name: "Change timezone" });
+  if (change) fireEvent.click(change);
+  flush();
   fireEvent.change(screen.getByLabelText("Timezone"), { target: { value: id } });
   flush();
 };
@@ -177,7 +197,7 @@ function showPicker(options: Partial<Parameters<typeof createTimeChoice>[0]> = {
   );
   const holder: { choice?: ReturnType<typeof createTimeChoice> } = {};
   const view = render(() => {
-    const choice = createTimeChoice({ load, ...options });
+    const choice = createTimeChoice({ load, minutes: 50, ...options });
     holder.choice = choice;
     return <TimePicker id="test" choice={choice} />;
   });
@@ -185,32 +205,112 @@ function showPicker(options: Partial<Parameters<typeof createTimeChoice>[0]> = {
   return { ...view, choice: holder.choice, load };
 }
 
-test("starts appear by day and hour, and every choice is a native radio group", async () => {
+const startsShown = () =>
+  within(screen.getByRole("group", { name: /2027$/u }))
+    .getAllByRole("radio")
+    .map((radio) => radio.getAttribute("aria-label"));
+
+test("the first free day is open, and every choice is a native radio group", async () => {
   const { container, choice } = showPicker();
-  await chooseTime("10:05");
-  expect(choice.start()).toBe(TUESDAY + STEP_MS);
-  expect(
-    within(screen.getByRole("group", { name: /^Hour/u }))
-      .getAllByRole("radio")
-      .map((hour) => hour.getAttribute("aria-label")),
-  ).toEqual(["10 o’clock", "11 o’clock"]);
-  expect(within(screen.getByRole("group", { name: /^Start/u })).getAllByRole("radio")).toHaveLength(
-    12,
-  );
+  expect(await screen.findByRole("radio", { name: "Tuesday 12 January 2027" })).toBeChecked();
+  expect(startsShown()).toEqual(["10:00", "10:30", "11:00"]);
+  expect(choice.start()).toBeUndefined();
+  await pick("10:30");
+  expect(choice.start()).toBe(TUESDAY + 30 * MINUTE);
   // Radios with one name share a tab stop, and the arrow keys move between them.
   const names = screen.getAllByRole("radio").map((radio) => radio.getAttribute("name"));
-  expect(new Set(names)).toEqual(new Set(["test-day", "test-hour", "test-start"]));
+  expect(new Set(names)).toEqual(new Set(["test-day", "test-start"]));
   expect(container.querySelectorAll("[tabindex]")).toHaveLength(0);
   expect(await violations(container)).toEqual([]);
 });
 
-test("another day starts over with its own hours", async () => {
+test("the timeline reaches every start by keyboard and leaves the list alone", async () => {
+  free = [
+    { from: TUESDAY, to: TUESDAY + 5 * MINUTE },
+    { from: TUESDAY + 3 * HOUR, to: TUESDAY + 3 * HOUR + 5 * MINUTE },
+  ];
+  const { container, choice } = showPicker();
+  await press("Show more times");
+  const slider = screen.getByRole("slider", { name: "Start time" });
+  expect(slider).toHaveAttribute("aria-valuetext", "No time chosen");
+  const seen = Array.from({ length: 5 }, () => {
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    flush();
+    return slider.getAttribute("aria-valuetext");
+  });
+  expect(seen).toEqual(["10:00", "10:05", "13:00", "13:05", "13:05"]);
+  expect(startsShown()).toEqual(["10:00", "13:00"]);
+  expect(await violations(container)).toEqual([]);
+  await press("Hide the timeline");
+  expect(startsShown()).toEqual(["10:00", "13:00", "13:05"]);
+  expect(screen.getByRole("radio", { name: "13:05" })).toBeChecked();
+  expect(choice.start()).toBe(TUESDAY + 3 * HOUR + 5 * MINUTE);
+});
+
+test("pressing where nothing is free takes the nearest free start", async () => {
+  free = [
+    { from: TUESDAY, to: TUESDAY + 5 * MINUTE },
+    { from: TUESDAY + 3 * HOUR, to: TUESDAY + 3 * HOUR + 5 * MINUTE },
+  ];
+  const { choice } = showPicker();
+  await press("Show more times");
+  const slider = screen.getByRole("slider");
+  fireEvent.input(slider, { target: { value: String(TUESDAY + HOUR) } });
+  flush();
+  expect(choice.start()).toBe(TUESDAY + 5 * MINUTE);
+  fireEvent.change(slider);
+  expect(slider).toHaveValue(String(TUESDAY + 5 * MINUTE));
+});
+
+test("the five-minute buttons stay within a free stretch", async () => {
+  free = [
+    { from: TUESDAY, to: TUESDAY + 5 * MINUTE },
+    { from: TUESDAY + 3 * HOUR, to: TUESDAY + 3 * HOUR },
+  ];
+  const { choice } = showPicker();
+  await pick("10:00");
+  await press("Show more times");
+  expect(screen.getByRole("button", { name: /earlier/u })).toHaveAttribute("aria-disabled", "true");
+  await press(/later/u);
+  expect(choice.start()).toBe(TUESDAY + 5 * MINUTE);
+  await press(/later/u);
+  expect(choice.start()).toBe(TUESDAY + 5 * MINUTE);
+  await press(/earlier/u);
+  expect(choice.start()).toBe(TUESDAY);
+});
+
+test("the present time of a lesson that moves doesn't cut a free stretch in two", async () => {
+  showPicker({ hidden: TUESDAY + 10 * MINUTE });
+  await screen.findByRole("radio", { name: "10:00" });
+  expect(startsShown()).toEqual(["10:00", "10:30", "11:00"]);
+});
+
+test("the picker opens the first month with free times", async () => {
+  free = [{ from: at("2027-03-02T09:00Z"), to: at("2027-03-02T09:00Z") }];
+  const { choice } = showPicker();
+  expect(await screen.findByRole("radio", { name: "Tuesday 2 March 2027" })).toBeChecked();
+  expect(choice.month()).toBe("2027-03");
+});
+
+test("the picker looks for free times only up to the last bookable moment", async () => {
+  free = [{ from: at("2027-03-02T09:00Z"), to: at("2027-03-02T09:00Z") }];
+  const { load } = showPicker({ last: () => at("2027-02-20T00:00Z") });
+  expect(await screen.findByText("No free times in January 2027.")).toBeVisible();
+  expect(load).toHaveBeenCalledTimes(2);
+});
+
+test("a lesson that moves opens at its own day, not at an earlier one", async () => {
+  showPicker({ near: at("2027-01-13T09:00Z") });
+  expect(await screen.findByRole("radio", { name: "Thursday 14 January 2027" })).toBeChecked();
+});
+
+test("another day starts over with its own times", async () => {
   const { choice } = showPicker();
   await chooseTime();
   await pick("Thursday 14 January 2027");
   expect(choice.start()).toBeUndefined();
-  for (const radio of within(screen.getByRole("group", { name: /^Hour/u })).getAllByRole("radio"))
-    expect(radio).not.toBeChecked();
+  expect(startsShown()).toEqual(["10:00", "10:30"]);
+  expect(screen.getByRole("radio", { name: "10:00" })).not.toBeChecked();
 });
 
 test("changing the timezone keeps the chosen instant, even on another day", async () => {
@@ -223,7 +323,6 @@ test("changing the timezone keeps the chosen instant, even on another day", asyn
   await waitFor(() => {
     expect(screen.getByRole("radio", { name: "Monday 11 January 2027" })).toBeChecked();
   });
-  expect(screen.getByRole("radio", { name: "23 o’clock" })).toBeChecked();
   expect(screen.getByRole("radio", { name: "23:00" })).toBeChecked();
   expect(choice.start()).toBe(TUESDAY);
 });
@@ -232,7 +331,10 @@ test("the detected timezone is offered even if the browser's list lacks it", () 
   vi.stubEnv("TZ", "Asia/Kolkata");
   vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/Berlin"]);
   showPicker();
+  fireEvent.click(screen.getByRole("button", { name: "Change timezone" }));
+  flush();
   const select = screen.getByLabelText("Timezone");
+  expect(select).toHaveFocus();
   expect(select).toHaveValue(new Intl.DateTimeFormat().resolvedOptions().timeZone);
   expect(within(select).getByRole("option", { name: "Berlin" })).toBeInTheDocument();
   vi.mocked(Intl.supportedValuesOf).mockRestore();
@@ -264,7 +366,7 @@ test("an older answer never replaces a newer one", async () => {
   january?.([{ from: TUESDAY, to: TUESDAY }]);
   february?.([]);
   await later(50);
-  expect(screen.getAllByRole("radio")).toHaveLength(1);
+  expect(screen.getAllByRole("radio", { name: /2027$/u })).toHaveLength(1);
   expect(signals.map(({ aborted }) => aborted)).toEqual([true, true, false]);
 });
 
@@ -281,6 +383,8 @@ test("the 25-hour day at the end of October is complete", async () => {
 test("a month without free times leads to the next one", async () => {
   free = [{ from: at("2027-02-02T09:00Z"), to: at("2027-02-02T09:00Z") }];
   showPicker();
+  await screen.findByRole("radio", { name: "Tuesday 2 February 2027" });
+  await press("Previous month");
   expect(await screen.findByText("No free times in January 2027.")).toBeVisible();
   const previous = screen.getByRole("button", { name: "Previous month" });
   expect(previous).toHaveAttribute("aria-disabled", "true");
@@ -326,7 +430,7 @@ test("a retry after a lost connection repeats the key, and a changed request doe
     expect(sentTo(BOOK)).toHaveLength(2);
   });
   await screen.findByRole("button", { name: "Book lesson" });
-  await pick("10:05");
+  await pickStart("10:05");
   await press("Book lesson");
   await waitFor(() => {
     expect(sentTo(BOOK)).toHaveLength(3);
@@ -360,7 +464,6 @@ test("if a lost booking can't be looked up, the page says so and never books a s
   // The warning outlives a new choice, and another booking has to wait for the answer.
   chooseTimezone("Europe/London");
   await pick("Thursday 14 January 2027");
-  await pick("09 o’clock");
   await pick("09:00");
   expect(screen.getByRole("alert")).toHaveTextContent(/can’t tell whether/u);
   await press("Book lesson");
@@ -460,7 +563,7 @@ test("without lessons, a student who needs a package gets the way to one and no 
     "href",
     "https://bubblychinese.academy/pricing",
   );
-  expect(screen.queryByLabelText("Timezone")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Change timezone" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Book lesson" })).toBeNull();
   await later(50);
   expect(sentTo(TIMES)).toEqual([]);
@@ -510,8 +613,7 @@ test("package days are days in the teaching timezone", async () => {
   render(() => <BookLesson />);
   await chooseTime("16:55");
   expect(screen.queryByText(/no lesson left for that day/u)).toBeNull();
-  await pick("17 o’clock");
-  await pick("17:00");
+  await pickStart("17:00");
   expect(await screen.findByText(/no lesson left for that day/u)).toBeVisible();
   expect(sentTo(BOOK)).toEqual([]);
 });
@@ -538,6 +640,9 @@ test("without a limit the picker goes on", async () => {
 test("the picker offers the timezone it was given", () => {
   vi.spyOn(Intl, "supportedValuesOf").mockReturnValue(["Europe/Berlin"]);
   showPicker({ timezone: "Asia/Kathmandu" });
+  expect(screen.getByText(/^Times in Kathmandu/u)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Change timezone" }));
+  flush();
   expect(screen.getByLabelText("Timezone")).toHaveValue("Asia/Kathmandu");
   vi.mocked(Intl.supportedValuesOf).mockRestore();
 });
@@ -660,7 +765,6 @@ test("moving hides the current time, confirms the new one and keeps the focus", 
     expect(screen.getByRole("heading", { name: "Choose a new time" })).toHaveFocus();
   });
   await pick("Tuesday 12 January 2027");
-  await pick("10 o’clock");
   expect(screen.queryByRole("radio", { name: "10:00" })).toBeNull();
   expect(sent(TIMES).query.get("moving")).toBe("l-1");
   expect(sent(TIMES).query.get("kind")).toBe("lesson");
