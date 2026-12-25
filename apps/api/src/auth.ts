@@ -3,6 +3,9 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { eq } from "drizzle-orm";
+import { createSelectSchema } from "drizzle-orm/effect-schema";
+import { Schema } from "effect";
 import { accept, claimFirstAdmin, isFirstAdmin } from "./acceptance";
 import { requireAttempt, type Attempt } from "./attempts";
 import { normalizeEmail, openDb } from "./db";
@@ -37,11 +40,15 @@ async function enrollment(
   return attempt?.oauthDigest === (await digest(state)) ? attempt : null;
 }
 
+const isLogin = Schema.is(Schema.Struct({ email: createSelectSchema(schema.user).fields.email }));
+
 async function activate(env: ApiEnv, attempt: Attempt, userId: string) {
-  const email = await env.DB.prepare("SELECT email FROM user WHERE id=?")
-    .bind(userId)
-    .first<string>("email");
-  if (email !== attempt.email) throw refused("invitation_mismatch");
+  const login = await openDb(env.DB)
+    .select({ email: schema.user.email })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId))
+    .get();
+  if (!isLogin(login) || login.email !== attempt.email) throw refused("invitation_mismatch");
   try {
     await accept(env, attempt, userId);
   } catch (error) {

@@ -11,7 +11,8 @@ import {
 } from "drizzle-orm/sqlite-core";
 import { user } from "./auth";
 
-const id = () => text("id").primaryKey();
+// Use a table-level primary key so Kit keeps NOT NULL on SQLite text keys.
+const id = () => text("id").notNull();
 const userId = () => text("user_id").references(() => user.id);
 const studentId = () => text("student_id").references(() => students.id);
 const createdAt = () => integer("created_at").notNull();
@@ -34,14 +35,18 @@ export const students = sqliteTable(
   "students",
   {
     id: id(),
-    userId: userId().unique(),
+    userId: userId(),
     ...profile(),
     status: text("status", { enum: ["active", "pending", "suspended"] })
       .notNull()
       .default("pending"),
     createdAt: createdAt(),
   },
-  (t) => [check("student_status", sql`${t.status} in ('active','pending','suspended')`)],
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    uniqueIndex("students_user_id_unique").on(t.userId),
+    check("student_status", sql`${t.status} in ('active','pending','suspended')`),
+  ],
 );
 export const contacts = sqliteTable(
   "contacts",
@@ -51,7 +56,7 @@ export const contacts = sqliteTable(
     emailKey: text("email_key").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [index("contact_search").on(t.emailKey)],
+  (t) => [primaryKey({ columns: [t.id] }), index("contact_search").on(t.emailKey)],
 );
 
 export const invitations = sqliteTable(
@@ -62,7 +67,7 @@ export const invitations = sqliteTable(
     purpose: text("purpose").notNull(),
     email: text("email").notNull(),
     version: integer("version").notNull(),
-    digest: text("digest").notNull().unique(),
+    digest: text("digest").notNull(),
     createdAt: createdAt(),
     expiresAt: expiresAt(),
     revokedAt: integer("revoked_at"),
@@ -72,6 +77,8 @@ export const invitations = sqliteTable(
   (t) => {
     const open = sql`${t.revokedAt} is null and ${t.acceptedAt} is null`;
     return [
+      primaryKey({ columns: [t.id] }),
+      uniqueIndex("invitations_digest_unique").on(t.digest),
       uniqueIndex("invitation_version").on(t.id, t.version),
       uniqueIndex("student_version").on(t.studentId, t.purpose, t.version),
       uniqueIndex("admin_version")
@@ -96,13 +103,16 @@ export const attempts = sqliteTable(
     invitationId: text("invitation_id").notNull(),
     version: integer("version").notNull(),
     portal: text("portal", { enum: ["members", "admin"] }).notNull(),
-    browserDigest: text("browser_digest").notNull().unique(),
-    oauthDigest: text("oauth_digest").unique(),
+    browserDigest: text("browser_digest").notNull(),
+    oauthDigest: text("oauth_digest"),
     createdAt: createdAt(),
     expiresAt: expiresAt(),
     consumedAt: integer("consumed_at"),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
+    uniqueIndex("attempts_browser_digest_unique").on(t.browserDigest),
+    uniqueIndex("attempts_oauth_digest_unique").on(t.oauthDigest),
     foreignKey({
       columns: [t.invitationId, t.version],
       foreignColumns: [invitations.id, invitations.version],
@@ -135,18 +145,18 @@ export const writeGuard = sqliteTable(
 export const audit = sqliteTable(
   "audit",
   { id: id(), ...action(), reason: text("reason").notNull() },
-  (t) => [index("audit_target").on(t.target, t.createdAt)],
+  (t) => [primaryKey({ columns: [t.id] }), index("audit_target").on(t.target, t.createdAt)],
 );
 export const rateLimits = sqliteTable(
   "rate_limits",
-  { key: text("key").primaryKey(), count: integer("count").notNull(), expiresAt: expiresAt() },
-  (t) => [index("limit_expiry").on(t.expiresAt)],
+  { key: text("key").notNull(), count: integer("count").notNull(), expiresAt: expiresAt() },
+  (t) => [primaryKey({ columns: [t.key] }), index("limit_expiry").on(t.expiresAt)],
 );
 export const outbox = sqliteTable(
   "outbox",
   {
     id: id(),
-    deliveryKey: text("delivery_key").notNull().unique(),
+    deliveryKey: text("delivery_key").notNull(),
     invitationId: text("invitation_id").references(() => invitations.id),
     userId: userId(),
     purpose: text("purpose").notNull(),
@@ -163,6 +173,8 @@ export const outbox = sqliteTable(
     expiresAt: expiresAt(),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
+    uniqueIndex("outbox_delivery_key_unique").on(t.deliveryKey),
     index("due_mail").on(t.state, t.nextAttempt),
     index("mail_expiry").on(t.expiresAt),
     index("invite_mail").on(t.invitationId),
