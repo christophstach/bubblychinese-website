@@ -116,7 +116,9 @@ function Removal(props: { student: Student }) {
         setProblem(
           failureMessage(result.failure, {
             Conflict:
-              "This student has orders, packages or lessons, so they can’t be deleted. You can suspend their access instead.",
+              "This student can’t be deleted right now, because one of their lessons is still changing in Google Calendar. Wait a few minutes, check Today, then try again.",
+            TemporaryFailure:
+              "That didn’t finish. Check that Google Calendar is connected, then try again.",
           }),
         );
     });
@@ -125,8 +127,8 @@ function Removal(props: { student: Student }) {
     <section class="bc-portal-section" aria-labelledby="student-removal">
       <h2 id="student-removal">Delete student</h2>
       <p>
-        You can delete a student who has no orders, packages or lessons. Anyone else can only be
-        suspended, so your records stay complete.
+        This also deletes their orders, payments, packages and lessons. If you still need those for
+        your records, suspend their access instead.
       </p>
       <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
       <Show
@@ -146,8 +148,9 @@ function Removal(props: { student: Student }) {
       >
         <form method="post" novalidate onSubmit={remove} class="bc-portal-form__fields">
           <p>
-            This deletes {props.student.name}, their sign-in and their invitations for good. You
-            can’t undo it.
+            This deletes {props.student.name}, their sign-in and all their orders, payments,
+            packages and lessons for good. Upcoming lessons are cancelled, and Google emails the
+            student about it. You can’t undo this.
           </p>
           <SubmitButton busy={busy() && "Deleting…"}>Delete for good</SubmitButton>
           <button

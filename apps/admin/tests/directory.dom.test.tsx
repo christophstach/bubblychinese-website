@@ -252,10 +252,12 @@ test("deleting a student asks first and returns to the list", async () => {
   routes.set("POST " + STUDENT + "/delete", status(503));
   render(() => <Detail />);
   await press("Delete student…");
-  expect(await screen.findByText(/This deletes Tom Li/u)).toBeVisible();
+  expect(await screen.findByText(/This deletes Tom Li/u)).toHaveTextContent(
+    /orders, payments, packages and lessons for good/u,
+  );
   expect(sent("POST " + STUDENT + "/delete")).toEqual([]);
   await press("Delete for good");
-  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Google Calendar is connected/u);
   expect(go).not.toHaveBeenCalled();
   routes.set("POST " + STUDENT + "/delete", status(204));
   await press("Delete for good");
@@ -266,12 +268,12 @@ test("deleting a student asks first and returns to the list", async () => {
   expect(second?.key).toBe(first?.key);
 });
 
-test("a student with history stays, and the page says why", async () => {
+test("a student whose calendar is still changing stays, and the page says why", async () => {
   routes.set("POST " + STUDENT + "/delete", status(409));
   render(() => <Detail />);
   await press("Delete student…");
   await press("Delete for good");
-  expect(await screen.findByRole("alert")).toHaveTextContent(/orders, packages or lessons/u);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/still changing in Google/u);
   expect(go).not.toHaveBeenCalled();
   await press("Keep student");
   expect(await screen.findByRole("button", { name: "Delete student…" })).toBeVisible();

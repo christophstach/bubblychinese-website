@@ -130,7 +130,9 @@ test("without a weekly rule only a single lesson in a known timezone can be book
   const c = await classroom();
   await c.pack("p", 0, 30);
   const startsAt = c.at(3, "10:00");
-  const weekly = { weekdays: [1], time: "10:00", firstDay: c.day(3), end: { count: 2 } };
+  // The day after, so the start isn't one of its dates. 1 is Monday.
+  const weekday = new Date(startsAt + DAY).getUTCDay() || 7;
+  const weekly = { weekdays: [weekday], time: "10:00", firstDay: c.day(3), end: { count: 2 } };
   const bodies = [
     { weekly },
     { starts: [startsAt, startsAt + DAY] },
