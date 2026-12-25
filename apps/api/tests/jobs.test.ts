@@ -1,11 +1,15 @@
 import type { Range } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { eq } from "drizzle-orm";
 import { expect, onTestFinished, test, vi } from "vitest";
+import type { Write } from "../src/batch";
 import { instanceId } from "../src/calendar/events";
 import type { GoogleEvent } from "../src/calendar/google";
-import { legacyQueueJob as queueJob, runDueJobs, runJob, type Job } from "../src/calendar/jobs";
+import { queueJob, runDueJobs, runJob, type Job } from "../src/calendar/jobs";
+import { openDb } from "../src/db";
 import { runSchedule } from "../src/index";
-import { legacyCreditEntry as creditEntry } from "../src/packages";
+import { creditEntry } from "../src/packages";
+import { lessons, slots } from "../src/schema/lessons";
+import { packages as packagesTable } from "../src/schema/orders";
 import { fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";
 
@@ -40,23 +44,28 @@ async function calendar({ connected = true } = {}) {
     errors.mockRestore();
   });
   await f.seedStudent("s");
-  await f.db.batch([
-    f.db
-      .prepare(
-        `INSERT INTO packages (id,student_id,starts_on,last_day,expires_at,created_at)
-       VALUES ('p','s','2027-01-01','2027-12-31',?,0)`,
-      )
-      .bind(NOW + 300 * DAY),
+  const db = openDb(f.db);
+  await db.batch([
+    db.insert(packagesTable).values({
+      id: "p",
+      studentId: "s",
+      startsOn: "2027-01-01",
+      lastDay: "2027-12-31",
+      expiresAt: NOW + 300 * DAY,
+      createdAt: 0,
+    }),
     creditEntry(f.env, { packageId: "p", kind: "grant", lessons: 30, reason: "", actor: "ines" }),
   ]);
   if (connected) await connectCalendar(f, google);
 
   const holdSlot = (id: string, time: Range, seriesId: string | null, changeId: string | null) =>
-    f.db
-      .prepare(
-        "INSERT INTO slots (lesson_id,series_id,starts_at,ends_at,change_id) VALUES (?,?,?,?,?)",
-      )
-      .bind(id, seriesId, time.from, time.to, changeId);
+    db.insert(slots).values({
+      lessonId: id,
+      seriesId,
+      startsAt: time.from,
+      endsAt: time.to,
+      changeId,
+    });
   // What the booking code writes together with a job.
   const lesson = (
     id: string,
@@ -70,16 +79,24 @@ async function calendar({ connected = true } = {}) {
       eventId?: string;
       occurrenceAt?: number | null;
       seriesId?: string | null;
-      state?: string;
+      state?: "holding" | "booked" | "cancelled" | "failed";
     } = {},
-  ): D1PreparedStatement[] => [
-    f.db
-      .prepare(
-        `INSERT INTO lessons (id,kind,student_id,starts_at,ends_at,timezone,cutoff_hours,series_id,
-           package_id,event_id,occurrence_at,state,created_at)
-         VALUES (?,'lesson','s',?,?,'Europe/Berlin',24,?,'p',?,?,?,0)`,
-      )
-      .bind(id, startsAt, startsAt + LENGTH, seriesId, eventId, occurrenceAt, state),
+  ): [Write, ...Write[]] => [
+    db.insert(lessons).values({
+      id,
+      kind: "lesson",
+      studentId: "s",
+      startsAt,
+      endsAt: startsAt + LENGTH,
+      timezone: "Europe/Berlin",
+      cutoffHours: 24,
+      seriesId,
+      packageId: "p",
+      eventId,
+      occurrenceAt,
+      state,
+      createdAt: 0,
+    }),
     holdSlot(id, at(startsAt), seriesId, null),
     creditEntry(f.env, {
       packageId: "p",
@@ -90,8 +107,11 @@ async function calendar({ connected = true } = {}) {
       lessonId: id,
     }),
   ];
-  const queue = (id: string, job: Job, before: D1PreparedStatement[] = []) =>
-    f.db.batch([...before, queueJob(f.env, id, job)]);
+  const queue = (id: string, job: Job, before: Write[] = []) => {
+    const jobWrite = queueJob(f.env, id, job);
+    const [first, ...more] = before;
+    return first ? db.batch([first, ...more, jobWrite]) : db.batch([jobWrite]);
+  };
   const rows = async (sql: string) => (await f.db.prepare(sql).all()).results;
   return {
     f,
@@ -470,7 +490,7 @@ async function moving() {
   const c = await calendar();
   const later = TUESDAY + 2 * HOUR;
   c.google.put(event("ea", TUESDAY));
-  await c.f.db.batch(c.lesson("a", TUESDAY, { state: "booked" }));
+  await openDb(c.f.db).batch(c.lesson("a", TUESDAY, { state: "booked" }));
   await c.queue("job", { kind: "move", lessonId: "a", from: at(TUESDAY), to: at(later) }, [
     c.holdSlot("a", at(later), null, null),
   ]);
@@ -517,14 +537,17 @@ async function changingPackage(to: "q" | null = "q") {
   const c = await calendar();
   const later = TUESDAY + 2 * HOUR;
   c.google.put(event("ea", TUESDAY));
-  await c.f.db.batch([
+  const db = openDb(c.f.db);
+  await db.batch([
     ...c.lesson("a", TUESDAY, { state: "booked" }),
-    c.f.db
-      .prepare(
-        `INSERT INTO packages (id,student_id,starts_on,last_day,expires_at,created_at)
-         VALUES ('q','s','2027-01-01','2027-12-31',?,0)`,
-      )
-      .bind(NOW + 300 * DAY),
+    db.insert(packagesTable).values({
+      id: "q",
+      studentId: "s",
+      startsOn: "2027-01-01",
+      lastDay: "2027-12-31",
+      expiresAt: NOW + 300 * DAY,
+      createdAt: 0,
+    }),
     creditEntry(c.f.env, { packageId: "q", kind: "grant", lessons: 3, reason: "", actor: "ines" }),
   ]);
   const packages = { from: "p", to };
@@ -690,7 +713,7 @@ const part = (occurrenceAt: number) => ({
   eventId: "old",
   occurrenceAt,
   seriesId: "series",
-  state: "booked",
+  state: "booked" as const,
 });
 // Three Tuesdays in one repeating event. b was moved to Wednesday before.
 async function series() {
@@ -698,7 +721,7 @@ async function series() {
   const dates = [TUESDAY, TUESDAY + WEEK, TUESDAY + 2 * WEEK] as const;
   c.google.put(weekly("old", TUESDAY, 3));
   c.google.put(event(instanceId("old", dates[1]), dates[1] + DAY, { recurringEventId: "old" }));
-  await c.f.db.batch([
+  await openDb(c.f.db).batch([
     ...c.lesson("a", dates[0], part(dates[0])),
     ...c.lesson("b", dates[1] + DAY, part(dates[1])),
     ...c.lesson("c", dates[2], part(dates[2])),
@@ -799,7 +822,7 @@ test("the rest of a series moves to new events, and past lessons keep theirs", a
 test("a refused change to the rest leaves the series as it was", async () => {
   const c = await rest();
   const before = await c.rows(lessonRows);
-  const slots = await c.slots();
+  const heldSlots = await c.slots();
   await c.queue("job", c.change, heldBy(c));
   c.google.failNext("none");
   c.google.failNext(NO);
@@ -807,7 +830,7 @@ test("a refused change to the rest leaves the series as it was", async () => {
   expect(c.google.read("new")).toMatchObject({ status: "cancelled" });
   expect(c.google.read("old")).toEqual(weekly("old", TUESDAY, 3));
   expect(await c.rows(lessonRows)).toEqual(before);
-  expect(await c.slots()).toEqual(slots);
+  expect(await c.slots()).toEqual(heldSlots);
   expect(await c.concerns()).toEqual([["failed-move", "b"]]);
 });
 
@@ -840,7 +863,7 @@ test("a change to the rest without a time for every lesson changes nothing", asy
 const extra = (c: Awaited<ReturnType<typeof rest>>) => {
   const startsAt = c.dates[2] + 5 * DAY;
   c.google.put(event("own", startsAt));
-  return c.f.db.batch(
+  return openDb(c.f.db).batch(
     c.lesson("d", startsAt, { eventId: "own", seriesId: "series", state: "booked" }),
   );
 };
@@ -884,11 +907,13 @@ test("a change that fails after its first events were sent removes them", async 
 async function movedAhead() {
   const c = await rest();
   const [first, second] = c.dates;
-  await c.f.db.batch([
-    c.f.db.prepare("DELETE FROM slots WHERE lesson_id='b'"),
-    c.f.db
-      .prepare("UPDATE lessons SET starts_at=?1,ends_at=?2 WHERE id='b'")
-      .bind(first + DAY, first + DAY + LENGTH),
+  const db = openDb(c.f.db);
+  await db.batch([
+    db.delete(slots).where(eq(slots.lessonId, "b")),
+    db
+      .update(lessons)
+      .set({ startsAt: first + DAY, endsAt: first + DAY + LENGTH })
+      .where(eq(lessons.id, "b")),
     c.holdSlot("b", at(first + DAY), "series", null),
   ]);
   c.google.put(event(instanceId("old", second), first + DAY, { recurringEventId: "old" }));
@@ -934,7 +959,7 @@ test("old events of their own and dates moved past the change are cancelled one 
   // a was moved from the first Tuesday to behind the change, and b has an event of its own.
   c.google.put(weekly("old", TUESDAY, 2));
   c.google.put(event("own", next));
-  await c.f.db.batch([
+  await openDb(c.f.db).batch([
     ...c.lesson("a", next + DAY, {
       eventId: "old",
       occurrenceAt: TUESDAY,
@@ -953,7 +978,7 @@ test("old events of their own and dates moved past the change are cancelled one 
       events: [weekly("new", next, 2)],
     },
     [
-      c.f.db.prepare("DELETE FROM slots WHERE lesson_id='b'"),
+      openDb(c.f.db).delete(slots).where(eq(slots.lessonId, "b")),
       c.holdSlot("b", at(next), "series", "job"),
       c.holdSlot("a", at(next + WEEK), "series", "job"),
     ],
@@ -1003,7 +1028,7 @@ test("a new Zoom link changes only the location, once the event exists", async (
 
 test("Ines sees a Zoom link that Google refused", async () => {
   const c = await calendar();
-  await c.f.db.batch(c.lesson("a", TUESDAY, { state: "booked" }));
+  await openDb(c.f.db).batch(c.lesson("a", TUESDAY, { state: "booked" }));
   await c.queue("job", { kind: "zoom", eventId: "ea" });
   expect(await runJob(c.f.env, "job")).toBe("failed");
   expect(await c.concerns()).toEqual([["unclear-event", "a"]]);
@@ -1138,7 +1163,7 @@ test("a job that breaks every time goes behind the others", async () => {
 
 test("a problem stays listed until every job behind it is settled", async () => {
   const c = await calendar();
-  await c.f.db.batch(c.lesson("a", TUESDAY, { state: "booked" }));
+  await openDb(c.f.db).batch(c.lesson("a", TUESDAY, { state: "booked" }));
   await c.queue("zoom", { kind: "zoom", eventId: "ea" });
   expect(await runJob(c.f.env, "zoom")).toBe("failed");
   c.google.put(event("ea", TUESDAY));

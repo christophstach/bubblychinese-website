@@ -1,6 +1,9 @@
 import type { Attention } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { and, eq, isNull, sql } from "drizzle-orm";
+import { openDb } from "./db";
 import type { ApiEnv } from "./index";
+import { attention, settlements } from "./schema/lessons";
 
 export type AttentionKind = Attention["kind"];
 
@@ -28,24 +31,37 @@ export const resolve = (
   ).bind(env.now(), kind, lessonId);
 
 // Belongs into the commit of a cancellation. Raises nothing unless the lesson was paid by itself.
-export const raisePaidCancellation = (
-  env: ApiEnv,
-  lessonId: string,
-  used: boolean,
-): D1PreparedStatement =>
-  env.DB.prepare(
-    `INSERT INTO attention (id,kind,lesson_id,details,seen_at)
-     SELECT ?1,'paid-cancellation',?2,?3,?4
-     WHERE EXISTS (SELECT 1 FROM settlements WHERE lesson_id=?2 AND kind='payment' AND voided_at IS NULL)
-     ON CONFLICT DO NOTHING`,
-  ).bind(
-    crypto.randomUUID(),
-    lessonId,
-    used
-      ? "This lesson was paid separately, then cancelled and used up. Usually the payment stays."
-      : "This lesson was paid separately and is cancelled. Agree on what happens to the payment.",
-    env.now(),
-  );
+// Synchronous so the builder joins a batch instead of executing on await.
+export const raisePaidCancellation = (env: ApiEnv, lessonId: string, used: boolean) => {
+  const db = openDb(env.DB);
+  const id = crypto.randomUUID();
+  const details = used
+    ? "This lesson was paid separately, then cancelled and used up. Usually the payment stays."
+    : "This lesson was paid separately and is cancelled. Agree on what happens to the payment.";
+  const now = env.now();
+  return db
+    .insert(attention)
+    .select((qb) =>
+      qb
+        .select({
+          id: sql<string>`${id}`.as("id"),
+          kind: sql<"paid-cancellation">`'paid-cancellation'`.as("kind"),
+          lessonId: sql<string>`${lessonId}`.as("lesson_id"),
+          details: sql<string>`${details}`.as("details"),
+          seenAt: sql<number>`${now}`.as("seen_at"),
+          resolvedAt: sql<number | null>`NULL`.as("resolved_at"),
+        })
+        .from(settlements)
+        .where(
+          and(
+            eq(settlements.lessonId, lessonId),
+            eq(settlements.kind, "payment"),
+            isNull(settlements.voidedAt),
+          ),
+        ),
+    )
+    .onConflictDoNothing();
+};
 
 // Closes the entry about an unclear event of this lesson, or of all lessons in the event whose Zoom
 // link was just written. It stays open while another job of the lesson is unclear, or its link was

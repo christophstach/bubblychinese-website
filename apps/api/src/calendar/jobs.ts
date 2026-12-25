@@ -159,12 +159,6 @@ export function queueJob(env: ApiEnv, id: string, job: Job) {
   });
 }
 
-// Temporary for unmigrated lessonChanges/seriesChanges/tests; remove once they move to batch.ts.
-export function legacyQueueJob(env: ApiEnv, id: string, job: Job): D1PreparedStatement {
-  const { sql: query, params } = queueJob(env, id, job).toSQL();
-  return env.DB.prepare(query).bind(...params);
-}
-
 // Queues one Zoom-link update per distinct upcoming event, so lessons sharing a repeating event
 // share a single job. Synchronous so the builder joins a batch instead of executing on await.
 export function queueZoomJobs(env: ApiEnv) {

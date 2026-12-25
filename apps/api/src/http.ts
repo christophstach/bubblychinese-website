@@ -26,7 +26,7 @@ import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
 import { GuestLessons, IntroductionsService } from "./guests";
 import { Invitations } from "./invitations";
-import { cancelLesson, moveLesson } from "./lessonChanges";
+import { LessonChanges } from "./lessonChanges";
 import { Lessons } from "./lessons";
 import { Orders } from "./orders";
 import { Packages } from "./packages";
@@ -35,7 +35,7 @@ import { Removal } from "./removal";
 import { report } from "./report";
 import { resolveAttention } from "./resolutions";
 import { Rules } from "./rules";
-import { changeRest, planRest } from "./seriesChanges";
+import { SeriesChanges } from "./seriesChanges";
 import { fromPromise, noEnvironment } from "./runtime";
 import { Identity, type Current } from "./session";
 import { Settings } from "./settings";
@@ -68,7 +68,9 @@ type Services =
   | Lessons
   | AdminLessons
   | GuestLessons
-  | IntroductionsService;
+  | IntroductionsService
+  | LessonChanges
+  | SeriesChanges;
 const built = new WeakMap<ApiEnv, Context.Context<Services>>();
 function servicesOf(env: ApiEnv): Context.Context<Services> {
   const services =
@@ -89,6 +91,8 @@ function servicesOf(env: ApiEnv): Context.Context<Services> {
         AdminLessons.layer(env),
         GuestLessons.layer(env),
         IntroductionsService.layer(env),
+        LessonChanges.layer(env),
+        SeriesChanges.layer(env),
       ),
     );
   built.set(env, services);
@@ -431,23 +435,25 @@ const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
       asSignedIn((me) => Effect.flatMap(Lessons, (service) => service.plan(me, payload))),
     )
     .handle("moveLesson", ({ params, payload, headers }) =>
-      signedIn((env, me) =>
-        moveLesson(
-          env,
-          { kind: "member", me },
-          params.id,
-          payload.startsAt,
-          headers["idempotency-key"],
+      asSignedIn((me) =>
+        Effect.flatMap(LessonChanges, (service) =>
+          service.move(
+            { kind: "member", me },
+            params.id,
+            payload.startsAt,
+            headers["idempotency-key"],
+          ),
         ),
       ),
     )
     .handle("cancelLesson", ({ params, payload, headers }) =>
-      signedIn((env, me) =>
-        cancelLesson(
-          env,
-          { kind: "member", me, acceptLate: payload.acceptLate },
-          params.id,
-          headers["idempotency-key"],
+      asSignedIn((me) =>
+        Effect.flatMap(LessonChanges, (service) =>
+          service.cancel(
+            { kind: "member", me, acceptLate: payload.acceptLate },
+            params.id,
+            headers["idempotency-key"],
+          ),
         ),
       ),
     ),
@@ -480,25 +486,48 @@ const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers)
       ),
     )
     .handle("planRest", ({ params, payload }) =>
-      signedIn((env, me) => planRest(env, me, params.id, payload)),
+      asSignedIn((me) =>
+        Effect.flatMap(SeriesChanges, (service) => service.planRest(me, params.id, payload)),
+      ),
     )
     .handle("changeRest", ({ params, payload, headers }) =>
-      signedIn((env, me) => changeRest(env, me, params.id, payload, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(SeriesChanges, (service) =>
+          service.changeRest(me, params.id, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("moveForStudent", ({ params, payload, headers }) =>
-      signedIn(async (env, me) => {
-        const { startsAt, ...rest } = payload;
-        const by = { kind: "admin", me, ...rest } as const;
-        await moveLesson(env, by, params.id, startsAt, headers["idempotency-key"]);
-        return adminLesson(env, me, params.id);
-      }),
+      answered((caller) =>
+        Effect.gen(function* () {
+          const { me } = yield* sessionOf(caller);
+          const { startsAt, ...rest } = payload;
+          const changes = yield* LessonChanges;
+          const admin = yield* AdminLessons;
+          yield* changes.move(
+            { kind: "admin", me, ...rest },
+            params.id,
+            startsAt,
+            headers["idempotency-key"],
+          );
+          return yield* admin.read(me, params.id);
+        }),
+      ),
     )
     .handle("cancelForStudent", ({ params, payload, headers }) =>
-      signedIn(async (env, me) => {
-        const by = { kind: "admin", me, ...payload } as const;
-        await cancelLesson(env, by, params.id, headers["idempotency-key"]);
-        return adminLesson(env, me, params.id);
-      }),
+      answered((caller) =>
+        Effect.gen(function* () {
+          const { me } = yield* sessionOf(caller);
+          const changes = yield* LessonChanges;
+          const admin = yield* AdminLessons;
+          yield* changes.cancel(
+            { kind: "admin", me, ...payload },
+            params.id,
+            headers["idempotency-key"],
+          );
+          return yield* admin.read(me, params.id);
+        }),
+      ),
     )
     .handle("markLesson", ({ params, payload, headers }) =>
       answered((caller) =>

@@ -1,16 +1,16 @@
 import type { Attendance, Me, Settlement } from "@bubblychinese/contracts";
-import { and, eq, exists, gt, inArray, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
 import { Context, type Effect, Layer } from "effect";
 import { commitChange, type Write } from "./batch";
 import { openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { isOutstanding, lessonRow, type LessonRow } from "./lessons";
+import { isOutstanding, lessonRow, nothingOpen, type LessonRow } from "./lessons";
 import { replaySafe } from "./operations";
 import { creditEntry, packagesOn } from "./packages";
 import { fromPromise } from "./runtime";
-import { attention, calendarJobs, lessons, settlements } from "./schema/lessons";
+import { attention, lessons, settlements } from "./schema/lessons";
 import { packages } from "./schema/orders";
 import { readSettings } from "./settings";
 
@@ -23,26 +23,6 @@ const useUp = (env: ApiEnv, packageId: string, { id }: LessonRow, reason: string
     actor: actor.userId,
     lessonId: id,
   });
-
-// Nothing is moving or cancelling the lesson, by itself or with the rest of its series.
-const nothingOpen = (db: Db) =>
-  notExists(
-    db
-      .select({ id: calendarJobs.id })
-      .from(calendarJobs)
-      .where(
-        and(
-          inArray(calendarJobs.state, ["queued", "unclear"]),
-          or(
-            and(
-              eq(calendarJobs.lessonId, lessons.id),
-              inArray(calendarJobs.kind, ["move", "cancel"]),
-            ),
-            and(eq(calendarJobs.seriesId, lessons.seriesId), eq(calendarJobs.kind, "rest")),
-          ),
-        ),
-      ),
-  );
 
 // Uses up the lesson that is reserved. A correction finds it used already.
 export async function markLesson(

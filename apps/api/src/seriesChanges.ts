@@ -7,32 +7,35 @@ import {
   type SeriesDraft,
   type Warning,
 } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { ne } from "drizzle-orm";
+import { and, asc, eq, exists, gt, gte, inArray, ne, not, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
+import { Context, type Effect, Layer } from "effect";
 import { adminLessonsOf, withDespite } from "./adminLessons";
 import { raisePaidCancellation } from "./attention";
+import { commitChange } from "./batch";
 import { seriesEvents } from "./calendar/events";
-import { legacyQueueJob as queueJob, runJobs, type PackageMove } from "./calendar/jobs";
+import { queueJob, runJobs, type PackageMove } from "./calendar/jobs";
+import { openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import { lengthOf, openAcademy, type Academy } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import {
   freeUntil,
+  holdLessons,
   isOutstanding,
   joinIds,
-  legacyHoldLessons as holdLessons,
   lessonRow,
   readIds,
+  selectLessons,
   type LessonRow,
 } from "./lessons";
-import { commitChange, replaySafe } from "./operations";
-import {
-  legacyCreditEntry as creditEntry,
-  legacyReleaseLessons as releaseLessons,
-  openLedger,
-} from "./packages";
+import { replaySafe } from "./operations";
+import { creditEntry, openLedger, releaseLessons } from "./packages";
+import { fromPromise } from "./runtime";
 import { students } from "./schema/academy";
+import { calendarJobs, lessons, settlements, slots } from "./schema/lessons";
+import { packages as packagesTable } from "./schema/orders";
 import {
   checkDates,
   planDates,
@@ -43,25 +46,39 @@ import {
   type Survey,
 } from "./series";
 
-// Temporary for Commit 1; removed when seriesChanges moves to Drizzle in Commit 2.
-const SELECT = `SELECT l.id,l.kind,l.starts_at AS startsAt,l.ends_at AS endsAt,l.timezone,l.state,
-  l.outcome,l.series_id AS seriesId,l.student_id AS studentId,l.package_id AS packageId,
-  l.cutoff_hours AS cutoffHours,l.occurrence_at AS occurrenceAt,
-  (SELECT kind FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL) AS settlement,
-  coalesce((SELECT kind FROM calendar_jobs WHERE lesson_id=l.id AND kind IN ('move','cancel')
-     AND state IN ('queued','unclear')),
-   (SELECT 'move' FROM calendar_jobs j JOIN slots s ON s.lesson_id=l.id AND s.change_id=j.id
-     WHERE j.series_id=l.series_id AND j.kind='rest' AND j.state IN ('queued','unclear')
-       AND l.state='booked')) AS changing FROM lessons l`;
-
-// Takes the lesson as l: ?1 is the series, ?2 now and ?3 the first date to replace. queueJob finds
-// the same lessons, because Google drops all of them with the old event.
-const AFFECTED = `l.series_id=?1 AND l.state='booked' AND l.ends_at>?2
-  AND (l.occurrence_at>=?3 OR l.starts_at>=?3)`;
-// Google hasn't confirmed everything about the series (?1) yet.
-const UNSETTLED = `EXISTS (SELECT 1 FROM calendar_jobs j WHERE j.state IN ('queued','unclear')
-  AND j.kind IN ('create','move','cancel','rest')
-  AND (j.series_id=?1 OR j.lesson_id IN (SELECT id FROM lessons WHERE series_id=?1)))`;
+// queueJob finds the same lessons, because Google drops all of them with the old event.
+const affected = (seriesId: string, now: number, from: number) =>
+  and(
+    eq(lessons.seriesId, seriesId),
+    eq(lessons.state, "booked"),
+    gt(lessons.endsAt, now),
+    or(gte(lessons.occurrenceAt, from), gte(lessons.startsAt, from)),
+  );
+// Google hasn't confirmed everything about the series yet.
+const unsettled = (db: Db, seriesId: string) => {
+  const seriesLessons = alias(lessons, "series_lessons");
+  return exists(
+    db
+      .select({ id: calendarJobs.id })
+      .from(calendarJobs)
+      .where(
+        and(
+          inArray(calendarJobs.state, ["queued", "unclear"]),
+          inArray(calendarJobs.kind, ["create", "move", "cancel", "rest"]),
+          or(
+            eq(calendarJobs.seriesId, seriesId),
+            inArray(
+              calendarJobs.lessonId,
+              db
+                .select({ id: seriesLessons.id })
+                .from(seriesLessons)
+                .where(eq(seriesLessons.seriesId, seriesId)),
+            ),
+          ),
+        ),
+      ),
+  );
+};
 
 // Each takes about three of the 50 database queries that a run may make. The schedule does the rest.
 const CANCELLED_AT_ONCE = 5;
@@ -79,28 +96,37 @@ async function readRest(env: ApiEnv, id: string): Promise<Rest> {
   const first = await lessonRow(env, id);
   const { seriesId, studentId, startsAt, occurrenceAt } = first;
   if (seriesId === null || studentId === null) throw new Failure("Validation");
+  const now = env.now();
   // Google drops every date from there on, so it is never in the past. Round up to the next whole
   // second so UNTIL (which truncates milliseconds) never cuts off a lesson that just began. A
   // lesson that was moved from the past counts through its new time.
-  const from = Math.max(
-    Math.ceil(env.now() / 1000) * 1000,
-    Math.min(startsAt, occurrenceAt ?? startsAt),
-  );
-  const [{ results: lessons }, open, student] = await Promise.all([
-    env.DB.prepare(`${SELECT} WHERE ${AFFECTED} ORDER BY l.starts_at`)
-      .bind(seriesId, env.now(), from)
-      .all<LessonRow>(),
-    env.DB.prepare(`SELECT ${UNSETTLED} AS open`).bind(seriesId).first<number>("open"),
-    env.DB.prepare("SELECT name,email FROM students WHERE id=?")
-      .bind(studentId)
-      .first<Rest["student"]>(),
+  const from = Math.max(Math.ceil(now / 1000) * 1000, Math.min(startsAt, occurrenceAt ?? startsAt));
+  const db = openDb(env.DB);
+  const [seriesLessons, openRow, student] = await Promise.all([
+    selectLessons(db)
+      .where(affected(seriesId, now, from))
+      .orderBy(asc(lessons.startsAt))
+      .all(),
+    db
+      .select({ open: sql<number>`${unsettled(db, seriesId)}`.mapWith(Number) })
+      .from(sql`(SELECT 1)`)
+      .get(),
+    db
+      .select({ name: students.name, email: students.email })
+      .from(students)
+      .where(eq(students.id, studentId))
+      .get(),
   ]);
   if (!student) throw new Error("The student of a series is missing");
   // One that has begun would lose its event, so Ines waits until it is over.
-  const isChangeable = lessons.every((each) => each.startsAt > env.now());
-  if (open !== 0 || !isChangeable || !lessons.some((lesson) => lesson.id === id))
+  const isChangeable = seriesLessons.every((each) => each.startsAt > now);
+  if (
+    (openRow?.open ?? 0) !== 0 ||
+    !isChangeable ||
+    !seriesLessons.some((lesson) => lesson.id === id)
+  )
     throw new Failure("Conflict");
-  return { seriesId, studentId, student, from, lessons };
+  return { seriesId, studentId, student, from, lessons: seriesLessons };
 }
 
 interface Pairing {
@@ -138,7 +164,7 @@ function align(short: readonly number[], long: readonly number[]): number[] {
 }
 
 // Whatever keeps its time stays. The others go in order, each to a date near its own.
-function pair(lessons: readonly LessonRow[], starts: readonly number[]): Pairing {
+function pair(seriesLessons: readonly LessonRow[], starts: readonly number[]): Pairing {
   const lessonAt = new Map<number, LessonRow>();
   const startOf = new Map<string, number>();
   const join = (lesson: LessonRow | undefined, start: number | undefined) => {
@@ -146,8 +172,9 @@ function pair(lessons: readonly LessonRow[], starts: readonly number[]): Pairing
     lessonAt.set(start, lesson);
     startOf.set(lesson.id, start);
   };
-  for (const lesson of lessons) if (starts.includes(lesson.startsAt)) join(lesson, lesson.startsAt);
-  const moving = lessons.filter(({ id }) => !startOf.has(id));
+  for (const lesson of seriesLessons)
+    if (starts.includes(lesson.startsAt)) join(lesson, lesson.startsAt);
+  const moving = seriesLessons.filter(({ id }) => !startOf.has(id));
   const open = starts.filter((start) => !lessonAt.has(start));
   const times = moving.map(({ startsAt }) => startsAt);
   if (moving.length <= open.length)
@@ -158,13 +185,13 @@ function pair(lessons: readonly LessonRow[], starts: readonly number[]): Pairing
     align(open, times).forEach((position, index) => {
       join(moving[position], open[index]);
     });
-  return { lessonAt, startOf, dropped: lessons.filter(({ id }) => !startOf.has(id)) };
+  return { lessonAt, startOf, dropped: seriesLessons.filter(({ id }) => !startOf.has(id)) };
 }
 
 // Whether Ines saw exactly this. Every date that no lesson takes is an added one, so those follow.
-const isSeen = (seen: RestChange["lessons"], { lessons }: Rest, { startOf }: Pairing): boolean =>
-  seen.length === lessons.length &&
-  lessons.every(({ id, startsAt }) =>
+const isSeen = (seen: RestChange["lessons"], { lessons: current }: Rest, { startOf }: Pairing) =>
+  seen.length === current.length &&
+  current.every(({ id, startsAt }) =>
     seen.some(
       (each) =>
         each.id === id && each.startsAt === startsAt && each.becomes === (startOf.get(id) ?? null),
@@ -174,7 +201,7 @@ const isSeen = (seen: RestChange["lessons"], { lessons }: Rest, { startOf }: Pai
 async function surveyRest(
   env: ApiEnv,
   { timezone }: Academy,
-  { studentId, lessons }: Rest,
+  { studentId, lessons: current }: Rest,
   { lessonAt, dropped }: Pairing,
 ): Promise<Survey> {
   const returned = dropped.flatMap(({ packageId }) => packageId ?? []);
@@ -204,7 +231,7 @@ async function surveyRest(
   };
   // Until Google has the change, lessons that move hold their old times as well. Only the database's
   // rule for one series lets them pass each other, and new lessons aren't under it.
-  const old = lessons.map((lesson) => ({ from: lesson.startsAt, to: lesson.endsAt }));
+  const old = current.map((lesson) => ({ from: lesson.startsAt, to: lesson.endsAt }));
   const isAdded = (startsAt: number | null) =>
     startsAt === null ? dropped.length === 0 : !lessonAt.has(startsAt);
   return {
@@ -213,8 +240,8 @@ async function surveyRest(
     cover,
     leaving: (startsAt) => (isAdded(startsAt) ? old : []),
     mayChoose: () => true,
-    moving: lessons.map(({ id }) => id),
-    kept: new Set(lessons.map(({ startsAt }) => startsAt)),
+    moving: current.map(({ id }) => id),
+    kept: new Set(current.map(({ startsAt }) => startsAt)),
   };
 }
 const startsIn = ({ starts }: Draft): number[] => starts.filter((start) => start !== null);
@@ -251,38 +278,56 @@ interface Moved {
 }
 // Holds the new times. Changes nothing, and so fails, unless the series is still as it was read.
 // The database doesn't compare the new times with the lessons of the series that stay, so this does.
+// Synchronous so the builder joins a batch instead of executing on await.
 const holdMoved = (
   env: ApiEnv,
+  db: Db,
   jobId: string,
-  { seriesId, from, lessons }: Rest,
+  { seriesId, from, lessons: current }: Rest,
   moved: readonly Moved[],
-): D1PreparedStatement =>
-  env.DB.prepare(
-    `INSERT INTO slots (lesson_id,series_id,starts_at,ends_at,change_id)
-     SELECT value->>'id',?1,value->>'startsAt',value->>'endsAt',?4 FROM json_each(?5)
-     WHERE NOT ${UNSETTLED}
-       AND (SELECT count(*) FROM lessons l WHERE ${AFFECTED})=json_array_length(?6)
-       AND (SELECT count(*) FROM lessons l JOIN json_each(?6) r ON l.id=r.value->>'id'
-         WHERE ${AFFECTED} AND l.starts_at=r.value->>'startsAt' AND l.starts_at>?2
-           AND l.package_id IS r.value->>'packageId')=json_array_length(?6)
-       AND NOT EXISTS (SELECT 1 FROM json_each(?5) m JOIN lessons l ON l.id=m.value->>'id'
-         WHERE m.value->>'packageId' IS NOT NULL AND (
-           NOT EXISTS (SELECT 1 FROM packages
-             WHERE id=m.value->>'packageId' AND expires_at>m.value->>'startsAt')
-           OR (l.package_id IS NULL
-             AND EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL))))
-       AND NOT EXISTS (SELECT 1 FROM slots s JOIN json_each(?5) m
-         ON s.starts_at<m.value->>'endsAt'+?7 AND s.ends_at+?7>m.value->>'startsAt'
-         WHERE s.series_id=?1 AND s.lesson_id NOT IN (SELECT value->>'id' FROM json_each(?6)))`,
-  ).bind(
-    seriesId,
-    env.now(),
-    from,
-    jobId,
-    JSON.stringify(moved),
-    JSON.stringify(lessons.map(({ id, startsAt, packageId }) => ({ id, startsAt, packageId }))),
-    GAP_MS,
+) => {
+  const now = env.now();
+  const movedJson = JSON.stringify(moved);
+  const currentJson = JSON.stringify(
+    current.map(({ id, startsAt, packageId }) => ({ id, startsAt, packageId })),
   );
+  return db.insert(slots).select((qb) =>
+    qb
+      .select({
+        lessonId: sql<string>`value->>'id'`.as("lesson_id"),
+        seriesId: sql<string | null>`${seriesId}`.as("series_id"),
+        startsAt: sql<number>`value->>'startsAt'`.as("starts_at"),
+        endsAt: sql<number>`value->>'endsAt'`.as("ends_at"),
+        changeId: sql<string | null>`${jobId}`.as("change_id"),
+      })
+      .from(sql`json_each(${movedJson})`)
+      .where(
+        and(
+          not(unsettled(db, seriesId)),
+          sql`(SELECT count(*) FROM ${lessons} WHERE ${affected(seriesId, now, from)}) = json_array_length(${currentJson})`,
+          sql`(SELECT count(*) FROM ${lessons} JOIN json_each(${currentJson}) r ON ${lessons.id} = r.value->>'id'
+            WHERE ${affected(seriesId, now, from)}
+              AND ${lessons.startsAt} = r.value->>'startsAt'
+              AND ${lessons.startsAt} > ${now}
+              AND ${lessons.packageId} IS r.value->>'packageId') = json_array_length(${currentJson})`,
+          sql`NOT EXISTS (SELECT 1 FROM json_each(${movedJson}) m JOIN ${lessons} ON ${lessons.id} = m.value->>'id'
+            WHERE m.value->>'packageId' IS NOT NULL AND (
+              NOT EXISTS (SELECT 1 FROM ${packagesTable}
+                WHERE ${packagesTable.id} = m.value->>'packageId'
+                  AND ${packagesTable.expiresAt} > m.value->>'startsAt')
+              OR (${lessons.packageId} IS NULL
+                AND EXISTS (SELECT 1 FROM ${settlements}
+                  WHERE ${settlements.lessonId} = ${lessons.id}
+                    AND ${settlements.voidedAt} IS NULL))))`,
+          sql`NOT EXISTS (SELECT 1 FROM ${slots} JOIN json_each(${movedJson}) m
+            ON ${slots.startsAt} < m.value->>'endsAt' + ${GAP_MS}
+              AND ${slots.endsAt} + ${GAP_MS} > m.value->>'startsAt'
+            WHERE ${slots.seriesId} = ${seriesId}
+              AND ${slots.lessonId} NOT IN (SELECT value->>'id' FROM json_each(${currentJson})))`,
+        ),
+      ),
+  );
+};
 
 interface Outcome {
   moved: Moved[];
@@ -322,12 +367,12 @@ export async function changeRest(
   const request = { actor, action: "lesson.rest", target: lessonId, key, input };
   const changed = await replaySafe(env.DB, request, async () => {
     const rest = await readRest(env, lessonId);
-    const { seriesId, studentId, student, from, lessons } = rest;
+    const { seriesId, studentId, student, from, lessons: current } = rest;
     const draft = readDraft(input);
-    const pairing = pair(lessons, startsIn(draft));
+    const pairing = pair(current, startsIn(draft));
     if (!isSeen(input.lessons, rest, pairing)) throw new Failure("Conflict");
     const isSame = ({ id, startsAt }: LessonRow) => pairing.startOf.get(id) === startsAt;
-    if (startsIn(draft).length === lessons.length && lessons.every((lesson) => isSame(lesson)))
+    if (startsIn(draft).length === current.length && current.every((lesson) => isSame(lesson)))
       throw new Failure("Validation");
     const academy = await openAcademy(env);
     const survey = await surveyRest(env, academy, rest, pairing);
@@ -360,10 +405,11 @@ export async function changeRest(
             actor,
           });
     const cancelJobs = dropped.map(({ id }) => ({ id, jobId: crypto.randomUUID() }));
-    const kept = lessons.filter((lesson) => isSame(lesson)).map(({ id }) => id);
+    const kept = current.filter((lesson) => isSame(lesson)).map(({ id }) => id);
     const returned = dropped.filter(({ packageId }) => packageId !== null).map(({ id }) => id);
+    const db = openDb(env.DB);
 
-    const result = await commitChange(env.DB, {
+    const result = await commitChange(db, {
       ...request,
       reason,
       now: env.now(),
@@ -372,11 +418,13 @@ export async function changeRest(
         ...(kept.length === 0
           ? []
           : [
-              env.DB.prepare(
-                "DELETE FROM slots WHERE lesson_id IN (SELECT value FROM json_each(?))",
-              ).bind(JSON.stringify(kept)),
+              db
+                .delete(slots)
+                .where(
+                  sql`${slots.lessonId} IN (SELECT value FROM json_each(${JSON.stringify(kept)}))`,
+                ),
             ]),
-        holdMoved(env, restJob, rest, moved),
+        holdMoved(env, db, restJob, rest, moved),
         // Comes before the entries that may need these lessons.
         ...(returned.length === 0 ? [] : [releaseLessons(env, returned, reason, actor.userId)]),
         ...packages.flatMap(({ lessonId: id, to }) =>
@@ -401,7 +449,7 @@ export async function changeRest(
         queueJob(env, restJob, { kind: "rest", seriesId, from, events, packages }),
       ],
       cleanup: dropped.map(({ id }) => raisePaidCancellation(env, id, false)),
-      result: joinIds([...lessons.map(({ id }) => id), ...(extra?.ids ?? [])]),
+      result: joinIds([...current.map(({ id }) => id), ...(extra?.ids ?? [])]),
     });
     // Ending the old event removes most dropped dates, which spares the student a message for each.
     await runJobs(env, [
@@ -412,4 +460,30 @@ export async function changeRest(
     return result;
   });
   return adminLessonsOf(env, readIds(changed));
+}
+
+interface SeriesChangesOperations {
+  readonly planRest: (
+    actor: Me,
+    lessonId: string,
+    input: SeriesDraft,
+  ) => Effect.Effect<RestPlan, Failure>;
+  readonly changeRest: (
+    actor: Me,
+    lessonId: string,
+    input: RestChange,
+    key: string,
+  ) => Effect.Effect<AdminLesson[], Failure>;
+}
+export class SeriesChanges extends Context.Service<SeriesChanges, SeriesChangesOperations>()(
+  "academy/SeriesChanges",
+) {
+  static layer(env: ApiEnv): Layer.Layer<SeriesChanges> {
+    return Layer.succeed(SeriesChanges, {
+      planRest: (actor, lessonId, input) =>
+        fromPromise(() => planRest(env, actor, lessonId, input)),
+      changeRest: (actor, lessonId, input, key) =>
+        fromPromise(() => changeRest(env, actor, lessonId, input, key)),
+    });
+  }
 }

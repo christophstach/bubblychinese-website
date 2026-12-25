@@ -270,23 +270,6 @@ export const creditEntry = (env: ApiEnv, entry: Entry) => {
   );
 };
 
-// Temporary for unmigrated Task 9/11 callers; remove once they move to batch.ts.
-export const legacyCreditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
-  env.DB.prepare(
-    `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at,lesson_id)
-     SELECT ?1,?2,?3,?4,?5,?6,?7,?8
-     WHERE ?4+(SELECT coalesce(sum(lessons),0) FROM credit_entries WHERE package_id=?2)>=0`,
-  ).bind(
-    crypto.randomUUID(),
-    entry.packageId,
-    entry.kind,
-    entry.lessons,
-    entry.reason,
-    entry.actor,
-    env.now(),
-    entry.lessonId ?? null,
-  );
-
 // Gives back what these lessons still hold, in one package or in all. A lesson that was given back
 // or used stays as it is.
 export const releaseLessons = (
@@ -328,7 +311,7 @@ export const releaseLessons = (
   );
 };
 
-// Temporary for unmigrated Task 9/11 callers; remove once they move to batch.ts.
+// Temporary for unmigrated Task 11 calendar/writes.ts; remove once it moves to batch.ts.
 export const legacyReleaseLessons = (
   env: ApiEnv,
   lessonIds: readonly string[],

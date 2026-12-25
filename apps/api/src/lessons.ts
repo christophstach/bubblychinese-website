@@ -10,7 +10,6 @@ import {
   type Range,
   type SeriesDraft,
 } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import {
   and,
   asc,
@@ -427,22 +426,6 @@ export async function holdLessons(env: ApiEnv, holding: Holding) {
       }),
       queueJob(env, jobId, { kind: "create", seriesId, lessonIds: ids, events }),
     ],
-  };
-}
-
-// Temporary for unmigrated seriesChanges.ts; remove once seriesChanges moves to batch.ts.
-export async function legacyHoldLessons(
-  env: ApiEnv,
-  holding: Holding,
-): Promise<{ ids: string[]; jobId: string; writes: D1PreparedStatement[] }> {
-  const result = await holdLessons(env, holding);
-  return {
-    ids: result.ids,
-    jobId: result.jobId,
-    writes: result.writes.map((write) => {
-      const built = write.toSQL();
-      return env.DB.prepare(built.sql).bind(...built.params);
-    }),
   };
 }
 

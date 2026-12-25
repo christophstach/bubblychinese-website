@@ -5,7 +5,7 @@ import {
   InvitationGroup,
   NavigationGroup,
 } from "@bubblychinese/contracts";
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import type { D1Database } from "@cloudflare/workers-types";
 import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
 import { FindMyWay } from "effect/http";
 import { normalizeEmail, openDb, type Db } from "./db";
@@ -91,24 +91,6 @@ export async function dailyLimit(
         throw error;
       }
     },
-  };
-}
-
-// Temporary for unmigrated lessonChanges.ts; remove once lessonChanges moves to batch.ts.
-export async function legacyDailyLimit(
-  env: ApiEnv,
-  scope: string,
-  key: string,
-  max: number,
-): Promise<{
-  write: D1PreparedStatement;
-  guard: <T>(commit: () => Promise<T>) => Promise<T>;
-}> {
-  const { write, guard } = await dailyLimit(env, scope, key, max);
-  const built = write.toSQL();
-  return {
-    write: env.DB.prepare(built.sql).bind(...built.params),
-    guard,
   };
 }
 
