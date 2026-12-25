@@ -678,7 +678,8 @@
     width: 100%;
   }
 
-  /* The radio covers its box, so the whole box can be pressed. */
+  /* The radio covers its box, so the whole box can be pressed. The colors change at once, because
+     the text is hard to read halfway between them. */
   .bc-picker__option {
     position: relative;
     display: grid;
@@ -687,9 +688,6 @@
     font-variant-numeric: tabular-nums;
     text-align: center;
     touch-action: manipulation;
-    transition:
-      background-color var(--duration-fast) var(--ease-out),
-      color var(--duration-fast) var(--ease-out);
   }
 
   .bc-picker__option--day,
