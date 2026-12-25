@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -89,12 +89,26 @@ test("the API has no public address and each portal uses its own domain", () => 
   expect("domain" in trial.members).toBe(false);
 });
 
-test("Alchemy gets every migration without the Drizzle journal it rejects", async () => {
+test("Alchemy gets every migration as one flat SQL file without snapshots", async () => {
   const target = await mkdtemp(join(tmpdir(), "migrations-"));
   try {
     copyMigrations(target);
-    const source = await readdir(new URL("../../apps/api/migrations", import.meta.url));
-    expect(await readdir(target)).toEqual(source.filter((name) => name.endsWith(".sql")));
+    const source = new URL("../../apps/api/migrations/", import.meta.url);
+    const folders = (await readdir(source, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted();
+    const copies = (await readdir(target, { withFileTypes: true })).toSorted((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    expect(copies.filter((copy) => !copy.isFile() || !copy.name.endsWith(".sql"))).toEqual([]);
+    expect(
+      await Promise.all(copies.map((copy) => readFile(join(target, copy.name), "utf8"))),
+    ).toEqual(
+      await Promise.all(
+        folders.map((folder) => readFile(new URL(`${folder}/migration.sql`, source), "utf8")),
+      ),
+    );
   } finally {
     await rm(target, { recursive: true });
   }
