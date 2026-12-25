@@ -41,13 +41,15 @@ export async function openAcademy(env: ApiEnv): Promise<Academy> {
   return { rules, timezone, calendar };
 }
 
+export const firstStart = (env: ApiEnv, { noticeHours }: BookingRules): number =>
+  env.now() + noticeHours * HOUR_MS;
 export const lastStart = (env: ApiEnv, { weeksAhead }: BookingRules): number =>
   env.now() + weeksAhead * 7 * DAY_MS;
 
 // The hours in which a lesson that starts within the range can lie, not too soon and not too far.
 export function openFor(env: ApiEnv, academy: Academy, kind: LessonKind, range: Range): Range[] {
   const { rules, timezone } = academy;
-  const from = Math.max(range.from, env.now() + rules.noticeHours * HOUR_MS);
+  const from = Math.max(range.from, firstStart(env, rules));
   const to = Math.min(range.to, lastStart(env, rules));
   return from > to ? [] : openHours(rules, timezone, { from, to: to + lengthOf(kind) });
 }
@@ -119,7 +121,7 @@ export function rulesAgainst(
   const open = openHours(rules, timezone, lesson);
   const checks: [Warning, boolean][] = [
     ["outside-hours", open[0]?.from !== lesson.from || open[0].to !== lesson.to],
-    ["notice", startsAt < env.now() + rules.noticeHours * HOUR_MS],
+    ["notice", startsAt < firstStart(env, rules)],
     ["horizon", startsAt > lastStart(env, rules)],
   ];
   return checks.filter(([, applies]) => applies).map(([warning]) => warning);

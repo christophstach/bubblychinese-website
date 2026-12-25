@@ -420,7 +420,11 @@ test("the terms tell a member what applies to their own bookings", async () => {
     expect(response.status).toBe(200);
     return response.json();
   };
-  const common = { timezone: "Asia/Taipei", lastStart: c.f.env.now() + 21 * DAY };
+  const common = {
+    timezone: "Asia/Taipei",
+    firstStart: c.f.env.now() + 24 * HOUR,
+    lastStart: c.f.env.now() + 21 * DAY,
+  };
   expect(await terms()).toEqual({ ...common, needsPackage: true });
   // Another student's freedom is not Mei's.
   await c.f.db.prepare("UPDATE students SET enforce_credits=0 WHERE id='s-tom'").run();

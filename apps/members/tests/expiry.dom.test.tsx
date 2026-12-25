@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.useFakeTimers({ now: Date.parse("2027-01-04T08:00Z"), shouldAdvanceTime: true });
   fetched.mockClear();
   routes.clear();
-  routes.set(TERMS, { needsPackage: true, timezone: "Asia/Taipei", lastStart: 0 });
+  setFirstStart("2027-01-05T08:00Z");
   vi.stubGlobal("fetch", (path: string) => {
     fetched(path);
     const body = routes.get(path);
@@ -46,6 +46,14 @@ const show = (...packages: LessonPackage[]) => {
   routes.set(PACKAGES, packages);
   return render(() => <ExpiryNotice />);
 };
+const setFirstStart = (time: string) =>
+  routes.set(TERMS, {
+    needsPackage: true,
+    timezone: "Asia/Taipei",
+    firstStart: Date.parse(time),
+    lastStart: 0,
+  });
+const LATE = "It’s too late to book online, so ask Ines for a time.";
 const settle = () => vi.advanceTimersByTimeAsync(50);
 
 test("lessons that expire in exactly 14 days are announced with a way to book", async () => {
@@ -59,8 +67,26 @@ test("lessons that expire in exactly 14 days are announced with a way to book", 
 });
 
 test("a single lesson and the last day itself are announced too", async () => {
+  setFirstStart("2027-01-04T08:00Z");
   show(pack({ available: 1, lastDay: "2027-01-04" }));
   expect(await screen.findByText("1 lesson expires on 4 January 2027.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Find a time" })).toBeVisible();
+});
+
+test("whoever can no longer book in time is sent to Ines instead of the calendar", async () => {
+  show(pack({ available: 1, lastDay: "2027-01-04" }));
+  expect(await screen.findByText("1 lesson expires on 4 January 2027. " + LATE)).toBeVisible();
+  expect(screen.queryByRole("link")).toBeNull();
+});
+
+test("the first possible time counts on the day it has where Ines teaches", async () => {
+  // Still 5 January in Berlin, but 6 January in Taipei.
+  setFirstStart("2027-01-05T17:00Z");
+  show(pack({ lastDay: "2027-01-05" }), pack({ id: "p-2", lastDay: "2027-01-06" }));
+  expect(await screen.findByText("3 lessons expire on 5 January 2027. " + LATE)).toBeVisible();
+  // The other package can still be used.
+  expect(screen.getByText("3 lessons expire on 6 January 2027.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Find a time" })).toBeVisible();
 });
 
 test("several packages come in the order they expire, with one link", async () => {

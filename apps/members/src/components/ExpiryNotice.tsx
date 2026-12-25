@@ -15,15 +15,32 @@ export function ExpiryNotice() {
     const [list, zone] = [packages.value(), timezone()];
     return list && zone !== undefined ? expiringSoon(list, dayAt(Date.now(), zone)) : [];
   });
+  // Ines wants to know about a lesson some time before. Only she can still book these.
+  const isLate = (lastDay: string) => {
+    const [known, zone] = [terms.value(), timezone()];
+    return known !== undefined && zone !== undefined && lastDay < dayAt(known.firstStart, zone);
+  };
   return (
     <Show when={expiring().length > 0}>
       <Notice tone="waiting">
-        <For each={expiring()}>{(entry) => <p>{expiryText(entry)}</p>}</For>
-        <p>
-          <a id="expiry-book-link" href="/book">
-            Find a time
-          </a>
-        </p>
+        <For each={expiring()}>
+          {(entry) => (
+            <p>
+              {expiryText(entry)}
+              <Show when={isLate(entry.lastDay)}>
+                {" It’s too late to book online, so ask Ines for a time."}
+              </Show>
+            </p>
+          )}
+        </For>
+        <Show when={expiring().some(({ lastDay }) => !isLate(lastDay))}>
+          <p>
+            <a id="expiry-book-link" href="/book">
+              Find a time
+            </a>{" "}
+            or ask Ines if none suits you.
+          </p>
+        </Show>
       </Notice>
     </Show>
   );

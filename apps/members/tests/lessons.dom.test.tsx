@@ -52,6 +52,7 @@ const pack: LessonPackage = {
 const terms: BookingTerms = {
   needsPackage: true,
   timezone: "Asia/Taipei",
+  firstStart: NOW + 24 * HOUR,
   lastStart: NOW + 112 * 24 * HOUR,
 };
 

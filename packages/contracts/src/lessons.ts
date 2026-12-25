@@ -194,6 +194,8 @@ export const BookingTermsSchema = Schema.Struct({
   needsPackage: Schema.Boolean,
   // The days of a package are days in this timezone.
   timezone: Schema.String,
+  // Students can't book anything before this moment any more.
+  firstStart: Schema.Finite,
   // Nothing after this moment can be booked yet.
   lastStart: Schema.Finite,
 });

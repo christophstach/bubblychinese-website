@@ -11,7 +11,7 @@ export const answers = {
   "POST /api/v1/invitations/exchange": { fields: { email: "string", expiresAt: "number" } },
   "GET /api/v1/member/packages": { list: { fields: { id: "string", reference: { orNull: "string" }, granted: "number", available: "number", startsOn: "string", lastDay: "string", expired: "boolean" } } },
   "GET /api/v1/member/lessons": { list: shape1 },
-  "GET /api/v1/member/terms": { fields: { needsPackage: "boolean", timezone: "string", lastStart: "number" } },
+  "GET /api/v1/member/terms": { fields: { needsPackage: "boolean", timezone: "string", firstStart: "number", lastStart: "number" } },
   "GET /api/v1/member/times": { list: { fields: { from: "number", to: "number" } } },
   "POST /api/v1/member/lessons": { list: shape1 },
   "POST /api/v1/member/lessons/plan": { list: { fields: { day: "string", startsAt: { orNull: "number" }, status: ["free","taken","lesson","outside","clock-change","no-lesson","skipped"], choices: { list: "number" }, outstanding: "boolean", warnings: { list: ["outside-hours","notice","horizon","appointment","no-lesson","late"] } } } },
