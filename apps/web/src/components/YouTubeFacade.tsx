@@ -5,7 +5,6 @@ interface YouTubeFacadeProps {
   videoId?: string;
   title?: string;
   subtitle?: string;
-  duration?: string;
   posterSrc?: string;
   posterAlt?: string;
   idPrefix?: string;
@@ -17,7 +16,6 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
   const subtitle = () =>
     props.subtitle ??
     "A warm introduction to Ines's teaching style, Taiwanese Mandarin nuances, and what your first 30-minute consultation feels like.";
-  const duration = () => props.duration ?? "Intro Video · YouTube";
   const buttonId = () => `${props.idPrefix ?? "youtube-facade"}-play`;
   const hasPoster = () => Boolean(props.posterSrc);
 
@@ -49,7 +47,7 @@ export function YouTubeFacade(props: YouTubeFacadeProps) {
                 )}
               </Show>
 
-              <span class="bc-video__badge">{duration()}</span>
+              <span class="bc-video__badge">Intro Video · YouTube</span>
 
               <Show
                 when={props.videoId}

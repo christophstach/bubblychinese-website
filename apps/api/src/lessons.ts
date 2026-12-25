@@ -177,7 +177,7 @@ export function timesFor(
   return freeTimes(env, kind, { from, to }, moving?.id);
 }
 
-export interface Student {
+interface Student {
   name: string;
   email: string;
   enforceCredits: number;
@@ -214,7 +214,7 @@ interface Hold extends Placed {
   rights: BookingRights;
 }
 // What the commit has to check about the student, who is s.
-export interface BookingRights {
+interface BookingRights {
   // Whether they can get a lesson at all.
   allowed: string;
   // Whether it may stay outstanding.

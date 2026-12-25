@@ -26,7 +26,6 @@
     "@tanstack/query-core": "^5.108.9"
   },
   "devDependencies": {
-    "@solidjs/vite-plugin": "^3.0.1",
     "@solidjs/web": "^2.0.5",
     "solid-js": "^2.0.5",
     "vite": "^8.4.2"

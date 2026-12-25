@@ -5,7 +5,7 @@ import { ORIGINS, startAcademy, type Portal } from "./academy";
 
 export const PHONE = { width: 390, height: 844 };
 export const DESKTOP = { width: 1280, height: 860 };
-export const PASSWORD = "correct horse battery";
+const PASSWORD = "correct horse battery";
 
 const problems = new WeakMap<Page, string[]>();
 

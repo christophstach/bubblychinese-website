@@ -4,7 +4,6 @@ import { getMembersUrl } from "../lib/env";
 
 interface BookingCtaProps {
   idPrefix: string;
-  eyebrow?: string;
   title?: string;
   description?: string;
 }
@@ -12,7 +11,6 @@ interface BookingCtaProps {
 export function BookingCta(props: BookingCtaProps) {
   const membersUrl = getMembersUrl();
 
-  const eyebrow = () => props.eyebrow ?? "Get Started";
   const title = () => props.title ?? "Ready to start speaking Chinese with a smile?";
   const description = () =>
     props.description ??
@@ -25,7 +23,7 @@ export function BookingCta(props: BookingCtaProps) {
           <div class="bc-final-cta__lead">
             <BobaMascot mood="happy" size={96} class="bc-mascot--bob" />
             <div class="bc-final-cta__copy">
-              <p class="bc-eyebrow">{eyebrow()}</p>
+              <p class="bc-eyebrow">Get Started</p>
               <h2 id={`${props.idPrefix}-heading`} class="bc-final-cta__title">
                 {title()}
               </h2>

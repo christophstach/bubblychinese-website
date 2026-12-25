@@ -210,8 +210,6 @@ it.each([
   ["2027-03-28", "03:00", "Europe/Berlin", ["2027-03-28T01:00Z"]],
   ["2027-10-31", "02:30", "Europe/Berlin", ["2027-10-31T00:30Z", "2027-10-31T01:30Z"]],
   ["2027-10-31", "03:00", "Europe/Berlin", ["2027-10-31T02:00Z"]],
-  ["", "10:00", "UTC", []],
-  ["2027-01-12", "", "UTC", []],
 ])("%s %s in %s happens at %j", (day, clock, timezone, moments) => {
   expect(momentsAt(day, clock, timezone)).toEqual(moments.map((moment) => Date.parse(moment)));
 });

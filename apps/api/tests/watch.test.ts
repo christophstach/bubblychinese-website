@@ -745,7 +745,6 @@ test("runSchedule caps combined watch and job requests within 50 and rotates ope
   c.google.pageSize = 100;
   await runSchedule(c.f.env, null);
   expect(c.google.requests.length).toBeLessThanOrEqual(40);
-  expect(c.google.requests.length).toBeLessThanOrEqual(50);
   expect(watchCalls(c)).toHaveLength(2);
   // Confirm the budget actually paused the second job instead of finishing all 36 creates.
   expect(

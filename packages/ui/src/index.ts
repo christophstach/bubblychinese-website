@@ -24,6 +24,5 @@ export {
   TimePicker,
   TimezoneField,
   type TimeChoice,
-  type TimesAnswer,
 } from "./components/TimePicker";
 export * from "./time";

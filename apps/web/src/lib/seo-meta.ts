@@ -7,13 +7,9 @@ export interface PageSeoOptions {
   title: string;
   description: string;
   path: string;
-  ogType?: "website" | "article";
   noindex?: boolean;
   ogImage?: string;
-  ogImageType?: string;
   ogImageAlt?: string;
-  ogImageWidth?: number;
-  ogImageHeight?: number;
   jsonLd?: Record<string, unknown> | readonly Record<string, unknown>[];
   jsonLdKey?: string;
 }
@@ -69,11 +65,9 @@ export function buildPageSeoHeadTags(options: PageSeoOptions, origin = getSiteOr
   const normalizedPath = options.path === "/" ? "/" : `/${options.path.replace(/^\/+/u, "")}`;
   const canonicalUrl = `${normalizedOrigin}${normalizedPath}`;
   const ogImageUrl = resolveOgImageUrl(normalizedOrigin, options.ogImage);
-  const ogImageType = options.ogImageType ?? inferImageMimeType(ogImageUrl);
+  const ogImageType = inferImageMimeType(ogImageUrl);
   const ogImageAlt =
     options.ogImageAlt ?? "Bubbly Chinese — 1-on-1 Mandarin Chinese coaching with Ines from Taiwan";
-  const ogImageWidth = String(options.ogImageWidth ?? 1200);
-  const ogImageHeight = String(options.ogImageHeight ?? 630);
   const fullTitle = options.title.includes(SITE_META.name)
     ? options.title
     : `${options.title} | ${SITE_META.name}`;
@@ -97,7 +91,7 @@ export function buildPageSeoHeadTags(options: PageSeoOptions, origin = getSiteOr
     },
     {
       tag: "meta",
-      props: { property: "og:type", content: options.ogType ?? "website" },
+      props: { property: "og:type", content: "website" },
       key: "og:type",
     },
     { tag: "meta", props: { property: "og:title", content: fullTitle }, key: "og:title" },
@@ -123,12 +117,12 @@ export function buildPageSeoHeadTags(options: PageSeoOptions, origin = getSiteOr
     },
     {
       tag: "meta",
-      props: { property: "og:image:width", content: ogImageWidth },
+      props: { property: "og:image:width", content: "1200" },
       key: "og:image:w",
     },
     {
       tag: "meta",
-      props: { property: "og:image:height", content: ogImageHeight },
+      props: { property: "og:image:height", content: "630" },
       key: "og:image:h",
     },
     { tag: "meta", props: { property: "og:image:alt", content: ogImageAlt }, key: "og:image:alt" },

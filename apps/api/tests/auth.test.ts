@@ -1,7 +1,6 @@
 import type { Portal, Role } from "@bubblychinese/contracts";
 import { expect, onTestFinished, test } from "vitest";
 import { SESSION_SECONDS } from "../src/auth";
-import { revokeAll } from "../src/session";
 import { fixture, type Fixture } from "./fixture";
 import { googleUrl, signInWithGoogle } from "./google";
 
@@ -28,6 +27,7 @@ async function cookieFor(f: Fixture, id: string, portal: Portal) {
   const { location, cookie, setCookie } = await login(f, id, portal);
   expect(location).toBe(f.env.ORIGINS[portal] + "/");
   expect(cookie).toMatch(new RegExp("^__Host-" + portal + "\\.session_token=", "u"));
+  // Lax cookies survive the way back from Google, where Ines also connects her calendar.
   for (const attribute of ["Secure", "HttpOnly", "SameSite=Lax", "Path=/"])
     expect(setCookie.toLowerCase()).toContain(attribute.toLowerCase());
   expect(setCookie).not.toMatch(/domain=/iu);
@@ -131,7 +131,7 @@ test("access ends on suspension, revocation and sign-out", async () => {
   expect((await f.request("/api/auth/sign-out", post({}, first))).status).toBe(204);
   expect((await me(f, first, "members")).status).toBe(401);
   const second = await cookieFor(f, "mei", "members");
-  await revokeAll(f.db, "mei");
+  await f.db.prepare("DELETE FROM session WHERE user_id='mei'").run();
   expect((await me(f, second, "members")).status).toBe(401);
   const third = await cookieFor(f, "mei", "members");
   await f.db.prepare("UPDATE students SET status='suspended' WHERE user_id='mei'").run();

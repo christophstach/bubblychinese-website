@@ -8,7 +8,7 @@ export interface GooglePerson {
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 
 // The simulated authorization code carries the person who "chose" to sign in.
-export const codeFor = ({ id, email = id + "@example.test", verified = true }: GooglePerson) =>
+const codeFor = ({ id, email = id + "@example.test", verified = true }: GooglePerson) =>
   encode({ sub: "google-" + id, email, email_verified: verified, name: "Test " + id });
 
 export function tokensFor(body: string): Response {

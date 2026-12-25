@@ -25,7 +25,7 @@ export function createReply(choice: () => string) {
   createEffect(() => chosen(), clear, { defer: true });
   return { chosen, problem, setProblem, warnings, setWarnings, clear };
 }
-export type Reply = ReturnType<typeof createReply>;
+type Reply = ReturnType<typeof createReply>;
 
 interface ConfirmedSubmitProps {
   id: string;

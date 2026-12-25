@@ -22,12 +22,12 @@ import { commitChange, GUEST, replaySafe } from "./operations";
 import { choosePackage, creditEntry, packagesOn, releaseLessons } from "./packages";
 
 // Who changes a lesson. A visitor has proved it with the private link.
-export type Mover =
+type Mover =
   | { kind: "member"; me: Me }
   | { kind: "visitor"; source: string }
   // The reason is only needed to overrule the cancellation window.
   | { kind: "admin"; me: Me; acceptedWarnings: readonly Warning[]; reason: string | null };
-export type Canceller =
+type Canceller =
   // Without acceptLate, a cancellation that would use up the lesson is refused.
   | { kind: "member"; me: Me; acceptLate: boolean }
   | { kind: "visitor"; source: string; acceptLate: boolean }

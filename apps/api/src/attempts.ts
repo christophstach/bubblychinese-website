@@ -12,8 +12,6 @@ export interface Attempt {
   version: number;
   email: string;
   oauthDigest: string | null;
-  portal: Portal;
-  expiresAt: number;
 }
 
 const cookieName = (portal: Portal) => "__Host-" + portal + ".attempt";
@@ -74,7 +72,7 @@ export async function requireAttempt(
     ?.slice(prefix.length);
   if (!secret) throw new Failure("NotFound");
   const row = await env.DB.prepare(
-    `SELECT a.id,a.invitation_id AS invitationId,a.version,i.email,a.oauth_digest AS oauthDigest,a.portal,a.expires_at AS expiresAt
+    `SELECT a.id,a.invitation_id AS invitationId,a.version,i.email,a.oauth_digest AS oauthDigest
      FROM attempts a JOIN invitations i ON i.id=a.invitation_id AND i.version=a.version
      LEFT JOIN students s ON s.id=i.student_id
      WHERE a.browser_digest=?1 AND a.portal=?3 AND a.consumed_at IS NULL AND a.expires_at>?2 AND ${USABLE}`,

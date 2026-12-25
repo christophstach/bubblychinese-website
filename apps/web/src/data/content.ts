@@ -28,23 +28,19 @@ interface SiteMeta {
   readonly defaultAppUrl: string;
   readonly instagramHandle: string;
   readonly instagramUrl: string;
-  readonly youtubeHandle: string;
   readonly youtubeUrl: string;
   readonly linkedinRecommendationsUrl: string;
   readonly introVideoId: string;
   readonly introVideoPoster: string;
-  readonly teachingFormat: string;
 }
 
 interface TeachingExpectation {
-  readonly id: string;
   readonly title: string;
   readonly description: string;
 }
 
 interface InesProfile {
   readonly name: string;
-  readonly headline: string;
   readonly origin: string;
   readonly experience: string;
   readonly bio: string;
@@ -76,7 +72,6 @@ interface AppMention {
   readonly eyebrow: string;
   readonly description: string;
   readonly ctaLabel: string;
-  readonly url: string;
 }
 
 export interface PricingTier {
@@ -93,7 +88,6 @@ export interface PricingTier {
 }
 
 interface TestimonialItem {
-  readonly id: string;
   readonly quote: string;
   readonly author: string;
   readonly role: string;
@@ -117,18 +111,15 @@ export const SITE_META: SiteMeta = {
   defaultAppUrl: "https://app.bubblychinese.academy",
   instagramHandle: "@bubbly.chinese",
   instagramUrl: "https://instagram.com/bubbly.chinese",
-  youtubeHandle: "@bubblychinese",
   youtubeUrl: "https://www.youtube.com/@bubblychinese",
   linkedinRecommendationsUrl:
     "https://www.linkedin.com/in/ineslin/details/recommendations/?detailScreenTabIndex=0",
   introVideoId: "wNXbzgdjqE8",
   introVideoPoster: videoIntroPosterUrl,
-  teachingFormat: "1-on-1 live classes on Zoom",
 };
 
 export const INES_PROFILE: InesProfile = {
   name: "Ines",
-  headline: "Your tutor, coach, and friend from Taiwan",
   origin: "Taiwan",
   experience: "4+ years teaching · Students from 15+ countries",
   bio: "Hi, I’m Ines! Born and raised in Taiwan, I love helping travelers, founders, and curious learners ditch stiff textbooks and start speaking lively, everyday Chinese with a smile.",
@@ -136,17 +127,14 @@ export const INES_PROFILE: InesProfile = {
     "Every 50-minute Zoom session is upbeat, practical, and built around real-life Taiwanese Mandarin—in Traditional or Simplified Chinese—with clear explanations, shared lesson notes, and plenty of laughs along the way.",
   expectations: [
     {
-      id: "speak-like-locals",
       title: "Speak like locals",
       description: "Learn natural phrases and cultural nuance people actually use today.",
     },
     {
-      id: "structured-logical",
       title: "Structured & logical",
       description: "Follow a clear roadmap tailored to your goals so grammar and tones click.",
     },
     {
-      id: "warm-low-pressure",
       title: "Fun, zero-pressure vibe",
       description:
         "Mistakes are totally welcome—every lesson feels like catching up over boba with a cheerful friend.",
@@ -246,7 +234,6 @@ export const APP_MENTION: AppMention = {
   description:
     "Practice between Zoom lessons with bite-sized graded stories, audio, and tap-to-translate in Traditional or Simplified Chinese.",
   ctaLabel: "Open Learning App",
-  url: SITE_META.defaultAppUrl,
 };
 
 const PACKAGE_BADGES: Record<Offer["id"], string | undefined> = {
@@ -287,7 +274,6 @@ export const PRICING_TIERS: readonly PricingTier[] = [
 
 export const TESTIMONIALS: readonly TestimonialItem[] = [
   {
-    id: "testimonial-davis",
     quote:
       "After 3 months of working with Ines just once a week, I was able to give a full speech in Chinese without any prior knowledge of the language. Ines is so awesome I've referred at least 17 students to her.",
     author: "Davis Nguyen",
@@ -298,7 +284,6 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
     avatarAlt: "Portrait of Davis Nguyen",
   },
   {
-    id: "testimonial-tammy",
     quote:
       "Ines has been my private Chinese tutor for nearly 2 years, and I've progressed from a near beginner to comfortably conversational doing 1–2 lessons a week. She's versatile, fun to talk with, and keeps all our vocabulary organized in shared notes.",
     author: "Tammy Huie",
@@ -309,7 +294,6 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
     avatarAlt: "Portrait of Tammy Huie",
   },
   {
-    id: "testimonial-eric",
     quote:
       "I've been taking lessons with Ines for about two years, and my Chinese has really improved. Each session is a great balance of chatting about our lives and reading native texts together at my own pace.",
     author: "Eric Shrewsberry",
@@ -320,7 +304,6 @@ export const TESTIMONIALS: readonly TestimonialItem[] = [
     avatarAlt: "Portrait of Eric Shrewsberry",
   },
   {
-    id: "testimonial-yasin",
     quote:
       "Her dedication and encouragement made a real difference in my learning journey. Despite the challenges of learning Chinese, Ines made our sessions both fun and effective—I made significant progress.",
     author: "Yasin Tokat",

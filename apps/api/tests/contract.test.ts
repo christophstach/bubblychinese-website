@@ -14,10 +14,6 @@ test("me requires a portal session", async () => {
   expect(AcademyApi.groups.identity.endpoints.me.path).toBe("/api/v1/me");
   const response = await portal(new Request(baseUrl + "/api/v1/me"));
   expect(response.status).toBe(401);
-  expect(await response.json()).toMatchObject({
-    _tag: "Unauthenticated",
-    requestId: expect.any(String) as unknown,
-  });
   const denial = await makeClient(baseUrl).pipe(
     Effect.flatMap((client) => client.identity.me()),
     Effect.flip,

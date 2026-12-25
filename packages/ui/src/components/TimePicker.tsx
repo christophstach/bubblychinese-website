@@ -44,7 +44,7 @@ const PARTS = [
 // How many further months to look through for the first free time.
 const MONTHS_AHEAD = 4;
 
-export type TimesAnswer = { ok: true; value: readonly Range[] } | { ok: false };
+type TimesAnswer = { ok: true; value: readonly Range[] } | { ok: false };
 
 interface TimeChoiceOptions {
   // Reads the possible starts in a range of at most 31 days.
@@ -477,7 +477,7 @@ export function TimePicker(props: {
         <button
           id={props.id + "-exact"}
           type="button"
-          class="bc-text-button bc-picker__exact"
+          class="bc-text-button"
           onClick={() => {
             setExact((open) => !open);
           }}

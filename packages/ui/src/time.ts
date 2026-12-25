@@ -210,7 +210,7 @@ function knownTimezones(): string[] {
   }
 }
 
-export interface Region {
+interface Region {
   region: string;
   zones: { id: string; name: string }[];
 }

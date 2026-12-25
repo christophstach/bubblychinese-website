@@ -125,23 +125,14 @@ export async function planner(now?: number) {
     bookWeekly,
     bookedWeekly: async (...input: Parameters<typeof bookWeekly>): Promise<readonly Lesson[]> =>
       readList(await expectOk(await bookWeekly(...input))),
-    plannedFor: async (
-      weekly: Weekly,
-      starts: Starts = null,
-      student = "s-mei",
-    ): Promise<readonly PlannedDate[]> =>
+    plannedFor: async (weekly: Weekly): Promise<readonly PlannedDate[]> =>
       readPlan(
         await expectOk(
-          await post("/students/" + student + "/lessons/plan", { timezone: "UTC", weekly, starts }),
+          await post("/students/s-mei/lessons/plan", { timezone: "UTC", weekly, starts: null }),
         ),
       ),
-    bookWeeklyFor: (
-      weekly: Weekly,
-      starts: readonly number[],
-      acceptedWarnings: string[] = [],
-      student = "s-mei",
-    ) =>
-      post("/students/" + student + "/lessons", {
+    bookWeeklyFor: (weekly: Weekly, starts: readonly number[], acceptedWarnings: string[] = []) =>
+      post("/students/s-mei/lessons", {
         timezone: "UTC",
         weekly,
         starts,

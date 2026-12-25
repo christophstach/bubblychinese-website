@@ -1,6 +1,6 @@
 import type { Site } from "@bubblychinese/contracts";
 import { privateResponse } from "./headers";
-export interface Fetcher {
+interface Fetcher {
   fetch(request: Request): Promise<Response>;
 }
 export function isFetcher(value: unknown): value is Fetcher {

@@ -12,7 +12,7 @@ export function SiteFooter() {
     <footer class="bc-footer">
       <div class="bc-container bc-footer__inner">
         <div class="bc-footer__top">
-          <div class="bc-footer__brand-wrap">
+          <div>
             <Link id="footer-brand-link" to="/" class="bc-footer__brand">
               <span class="bc-footer__brand-avatar">
                 <BobaMascot mood="happy" size={32} />

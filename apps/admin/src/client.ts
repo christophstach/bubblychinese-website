@@ -31,7 +31,7 @@ const request = createRequest(answers);
 
 export type StudentUpdate = { name: string; email: string } | { suspended: boolean };
 
-export interface LessonSearch extends Range {
+interface LessonSearch extends Range {
   // Everyone's if missing.
   student?: string | undefined;
 }

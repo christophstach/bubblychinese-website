@@ -78,8 +78,7 @@ const addDays = (day: string, count: number): string =>
 export const isoWeekday = (day: string): number =>
   new Date(Date.parse(day + "T00:00:00Z")).getUTCDay() || 7;
 
-export const defaultFirstDay = (timezone: string): string =>
-  addDays(dayAt(Date.now(), timezone), 1);
+const defaultFirstDay = (timezone: string): string => addDays(dayAt(Date.now(), timezone), 1);
 
 function expandRuleDays(weekly: Weekly): string[] {
   const last = "lastDay" in weekly.end ? weekly.end.lastDay : null;
@@ -130,8 +129,8 @@ export function everyText(weekdays: readonly number[], time: string): string {
   return `Every ${days} at ${time}`;
 }
 
-export type SeriesMode = "member" | "admin" | "rest";
-export type SeriesAnswer<T = readonly PlannedDate[]> =
+type SeriesMode = "member" | "admin" | "rest";
+type SeriesAnswer<T = readonly PlannedDate[]> =
   | { ok: true; dates: readonly PlannedDate[]; data: T }
   | { ok: false; failure: FailureTag; warnings?: readonly Warning[] };
 
@@ -143,14 +142,14 @@ type RuleResult =
       message: string;
     };
 
-export interface SeriesPlannerInitial {
+interface SeriesPlannerInitial {
   firstDay?: string;
   weekdays?: readonly number[];
   time?: string;
   count?: number;
 }
 
-export interface SeriesPlannerOptions<T = readonly PlannedDate[]> {
+interface SeriesPlannerOptions<T = readonly PlannedDate[]> {
   timezone: () => string;
   mode: SeriesMode;
   enabled?: () => boolean;
@@ -874,8 +873,6 @@ export function SeriesPlanner<T = readonly PlannedDate[]>(props: {
   planner: SeriesPlannerState<T>;
   // Shown alongside student times when they differ.
   teachingTimezone?: string;
-  // Lets a parent show its own notice instead of duplicating a plan error.
-  suppressNotice?: boolean;
 }) {
   const planner = () => props.planner;
   const id = () => props.id;
@@ -1043,9 +1040,7 @@ export function SeriesPlanner<T = readonly PlannedDate[]>(props: {
           <output class="bc-picker__note">Checking dates…</output>
         </Show>
 
-        <Show when={!props.suppressNotice}>
-          <PlanProblem id={id()} planner={planner()} />
-        </Show>
+        <PlanProblem id={id()} planner={planner()} />
 
         <Show when={planner().dates().length > 0}>
           <div
