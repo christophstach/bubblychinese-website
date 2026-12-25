@@ -36,7 +36,7 @@ interface SettleFormProps extends ChangeFormProps {
   onSettled: (lesson: AdminLesson) => void;
 }
 
-// How a lesson that is still open gets paid. Nothing takes this back, so Ines confirms it once.
+// How a lesson that is still open gets paid. Ines confirms it once, because a package can’t be taken back here.
 export function SettleForm(props: SettleFormProps) {
   const { id, kind, studentId, startsAt, paymentMethod } = untrack(() => props.lesson);
   const timezone = untrack(() => props.timezone);
@@ -174,7 +174,11 @@ export function SettleForm(props: SettleFormProps) {
       >
         <legend class="bc-confirm__title">Is this right?</legend>
         <p>{question.asked.summary}</p>
-        <p>This can’t be undone.</p>
+        <p>
+          {question.asked.settlement.kind === "package"
+            ? "This can’t be undone."
+            : "If you notice a mistake later, you can correct it on this page."}
+        </p>
         <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
         <div class="bc-portal-actions">
           <button

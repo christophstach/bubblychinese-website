@@ -348,6 +348,12 @@ test("only what is possible now is offered", async () => {
     [lesson({ state: "cancelled", zoomUrl: null }), []],
     [owed({ state: "cancelled", outcome: "late", zoomUrl: null }), ["Settle the payment"]],
     [owed({ state: "holding" }), []],
+    [
+      lesson({ covered: "payment", startsAt: NOW - HOUR }),
+      ["Attended", "Missed", "Correct the payment"],
+    ],
+    [lesson({ covered: "waiver", state: "cancelled", zoomUrl: null }), ["Correct the payment"]],
+    [lesson({ covered: "payment", changing: "move" }), []],
   ];
   for (const [as, expected] of cases) {
     const { unmount } = showLesson(as);
@@ -565,7 +571,7 @@ test("a payment is summed up and asked about once before it is recorded", async 
   await press("Continue");
   const summary = await screen.findByRole("group", { name: "Is this right?" });
   expect(summary).toHaveTextContent(/US\$19.50 with Wise.*Monday 4 January 2027/u);
-  expect(summary).toHaveTextContent(/can’t be undone/u);
+  expect(summary).toHaveTextContent(/you can correct it on this page/u);
   expect(summary).toHaveFocus();
   expect(sentTo(change("settle"))).toEqual([]);
   expect(screen.getByLabelText("Amount received")).not.toBeVisible();
@@ -657,6 +663,47 @@ test("something settled elsewhere closes the form and says so", async () => {
   await press("Waive the payment");
   expect(await screen.findByText(/changed in the meantime/u)).toBeVisible();
   expect(screen.queryByRole("group", { name: "Is this right?" })).toBeNull();
+});
+
+test("a payment entered by mistake is taken back with a reason", async () => {
+  answersWith("settle/undo", owed());
+  const { container } = showLesson(lesson({ covered: "payment" }));
+  await press("Correct the payment");
+  expect(await screen.findByRole("heading", { name: "Undo the recorded payment?" })).toHaveFocus();
+  expect(screen.getByText(/No money is paid back/u)).toBeVisible();
+  await expectAccessible(container);
+  await press("Undo it");
+  expect(await screen.findByText("Write a short reason.")).toBeVisible();
+  expect(sentTo(change("settle/undo"))).toEqual([]);
+  type(/^Reason/u, "Wrong amount");
+  await press("Undo it");
+  expect(await screen.findByText("Undone. The payment is open again.")).toBeVisible();
+  expect(sent(change("settle/undo")).body).toEqual({ reason: "Wrong amount" });
+  expect(screen.getByRole("button", { name: "Settle the payment" })).toBeVisible();
+});
+
+test("without the waiver of a cancelled lesson, nothing is owed", async () => {
+  const cancelled = lesson({ covered: "waiver", state: "cancelled", zoomUrl: null });
+  answersWith("settle/undo", { ...cancelled, covered: null });
+  showLesson(cancelled);
+  await press("Correct the payment");
+  expect(await screen.findByRole("heading", { name: "Undo the waiver?" })).toBeVisible();
+  expect(screen.queryByText(/No money is paid back/u)).toBeNull();
+  type(/^Reason/u, "Wrong lesson");
+  await press("Undo it");
+  expect(await screen.findByText(/Nothing has to be paid for this lesson/u)).toBeVisible();
+});
+
+test("a payment that was taken back elsewhere closes the form and says so", async () => {
+  routes.set(change("settle/undo"), () => {
+    routes.set(LESSON, json(owed()));
+    return new Response(null, { status: 409 });
+  });
+  showLesson(lesson({ covered: "payment" }));
+  await press("Correct the payment");
+  type(/^Reason/u, "Wrong amount");
+  await press("Undo it");
+  expect(await screen.findByText(/changed in the meantime/u)).toBeVisible();
 });
 
 /* Lists */

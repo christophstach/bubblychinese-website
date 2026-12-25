@@ -477,6 +477,12 @@ export const AdminLessonGroup = HttpApiGroup.make("adminLessons").add(
     payload: SettlementSchema,
     success: AdminLessonSchema,
   }),
+  // Takes back a payment or waiver that was entered by mistake. Not for packages.
+  HttpApiEndpoint.post("undoSettlement", "/api/v1/admin/lessons/:id/settle/undo", {
+    ...change,
+    payload: Schema.Struct({ reason: Reason }),
+    success: AdminLessonSchema,
+  }),
   // resolved is false while the entry still needs something from Ines.
   HttpApiEndpoint.post("resolveAttention", "/api/v1/admin/attention/:id/resolve", {
     ...change,

@@ -25,15 +25,17 @@ import { MarkButtons } from "./MarkButtons";
 import { trialMessage } from "./messages";
 import { RestChangeForm } from "./RestChangeForm";
 import { SettleForm } from "./SettleForm";
+import { UndoSettlement } from "./UndoSettlement";
 
-type Form = "move" | "cancel" | "rest" | "settle";
+type Form = "move" | "cancel" | "rest" | "settle" | "undo";
 const LABELS: Record<Form, string> = {
   move: "Move",
   cancel: "Cancel lesson",
   rest: "Change remaining lessons",
   settle: "Settle the payment",
+  undo: "Correct the payment",
 };
-const FORMS: Form[] = ["move", "cancel", "rest", "settle"];
+const FORMS: Form[] = ["move", "cancel", "rest", "settle", "undo"];
 const ACTION = /^lesson-(?:open|attended|missed)-/u;
 
 const isStanding = ({ state, changing }: AdminLesson) => state === "booked" && changing === null;
@@ -41,6 +43,10 @@ const canMark = (lesson: AdminLesson, now: number) => isStanding(lesson) && less
 function canOpen(lesson: AdminLesson, form: Form, now: number): boolean {
   if (form === "settle")
     return lesson.outstanding && lesson.changing === null && lesson.state !== "holding";
+  if (form === "undo")
+    return (
+      (lesson.covered === "payment" || lesson.covered === "waiver") && lesson.changing === null
+    );
   if (form === "rest")
     return isStanding(lesson) && lesson.startsAt > now && lesson.seriesId !== null;
   return isStanding(lesson) && lesson.startsAt > now;
@@ -57,6 +63,7 @@ type Shown =
   | Change<AdminLesson>
   | "changed"
   | "settled"
+  | "undone"
   | { kind: "rest"; lessons: readonly AdminLesson[] };
 
 function Lesson(props: {
@@ -164,6 +171,13 @@ function Lesson(props: {
             </Match>
             <Match when={entry === "settled"}>
               <FocusNotice tone="success">Recorded. This lesson is settled.</FocusNotice>
+            </Match>
+            <Match when={entry === "undone"}>
+              <FocusNotice tone="success">
+                {props.lesson.outstanding
+                  ? "Undone. The payment is open again."
+                  : "Undone. Nothing has to be paid for this lesson."}
+              </FocusNotice>
             </Match>
             <Match when={typeof entry === "object" && entry.kind === "rest" ? entry : undefined}>
               {(rest) => {
@@ -323,6 +337,16 @@ function Lesson(props: {
                   {...common("settle")}
                   onSettled={(lesson) => {
                     finish(lesson, "settled");
+                  }}
+                />
+              </Match>
+              <Match when={open() === "undo"}>
+                <UndoSettlement
+                  lesson={props.lesson}
+                  timezone={props.timezone}
+                  {...common("undo")}
+                  onUndone={(lesson) => {
+                    finish(lesson, "undone");
                   }}
                 />
               </Match>

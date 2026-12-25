@@ -20,7 +20,7 @@ import {
   planForStudent,
   today,
 } from "./adminLessons";
-import { markLesson, settleLesson } from "./attendance";
+import { markLesson, settleLesson, undoSettlement } from "./attendance";
 import { exchange } from "./attempts";
 import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
 import { Failure, Unconfirmed } from "./failure";
@@ -316,6 +316,12 @@ const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers)
     .handle("settleLesson", ({ params, payload, headers }) =>
       signedIn(async (env, me) => {
         await settleLesson(env, me, params.id, payload, headers["idempotency-key"]);
+        return adminLesson(env, me, params.id);
+      }),
+    )
+    .handle("undoSettlement", ({ params, payload, headers }) =>
+      signedIn(async (env, me) => {
+        await undoSettlement(env, me, params.id, payload.reason, headers["idempotency-key"]);
         return adminLesson(env, me, params.id);
       }),
     )

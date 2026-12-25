@@ -144,6 +144,7 @@ export const settlements = sqliteTable(
     method: method(),
     receivedOn: text("received_on"),
     reason: text("reason"),
+    // Set when Ines took it back. The audit has her reason.
     voidedAt: integer("voided_at"),
     createdAt: createdAt(),
   },
