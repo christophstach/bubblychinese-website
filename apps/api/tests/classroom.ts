@@ -11,7 +11,7 @@ import { Schema } from "effect";
 import { onTestFinished, vi } from "vitest";
 import type { GoogleEvent } from "../src/calendar/google";
 import { runDueJobs } from "../src/calendar/jobs";
-import { creditEntry } from "../src/packages";
+import { legacyCreditEntry as creditEntry } from "../src/packages";
 import { academy } from "./academy";
 import type { Fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";

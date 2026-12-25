@@ -7,46 +7,68 @@ import type {
   PackageChange,
 } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  lte,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
+import { Context, type Effect, Layer } from "effect";
 import { dayAt, startOfNextDay } from "./academyTime";
+import { commitChange } from "./batch";
+import { openDb, type Db } from "./db";
 import { memberId, requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import { firstStart } from "./freeTimes";
 import type { ApiEnv } from "./index";
-import { commitChange } from "./operations";
 import { readRules } from "./rules";
+import { fromPromise } from "./runtime";
+import { students } from "./schema/academy";
+import { slots } from "./schema/lessons";
+import { creditEntries, orders, packages } from "./schema/orders";
 import { readSettings } from "./settings";
 
 const DAY_MS = 86_400_000;
 
-interface PackageRow {
-  id: string;
-  reference: string | null;
-  granted: number;
-  available: number;
-  starts_on: string;
-  last_day: string;
-  expires_at: number;
-}
-
 export async function packagesOf(env: ApiEnv, studentId: string): Promise<LessonPackage[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT p.id,o.reference,p.starts_on,p.last_day,p.expires_at,
-       sum(c.lessons) AS available,
-       sum(CASE c.kind WHEN 'grant' THEN c.lessons ELSE 0 END) AS granted
-     FROM packages p JOIN credit_entries c ON c.package_id=p.id
-     LEFT JOIN orders o ON o.id=p.order_id
-     WHERE p.student_id=? GROUP BY p.id ORDER BY p.expires_at DESC,p.id`,
-  )
-    .bind(studentId)
-    .all<PackageRow>();
-  return results.map((row) => ({
+  const now = env.now();
+  const rows = await openDb(env.DB)
+    .select({
+      id: packages.id,
+      reference: orders.reference,
+      startsOn: packages.startsOn,
+      lastDay: packages.lastDay,
+      expiresAt: packages.expiresAt,
+      available: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+      granted:
+        sql<number>`sum(CASE ${creditEntries.kind} WHEN 'grant' THEN ${creditEntries.lessons} ELSE 0 END)`.mapWith(
+          Number,
+        ),
+    })
+    .from(packages)
+    .innerJoin(creditEntries, eq(creditEntries.packageId, packages.id))
+    .leftJoin(orders, eq(orders.id, packages.orderId))
+    .where(eq(packages.studentId, studentId))
+    .groupBy(packages.id)
+    .orderBy(desc(packages.expiresAt), asc(packages.id))
+    .all();
+  return rows.map((row) => ({
     id: row.id,
     reference: row.reference,
     granted: row.granted,
     available: row.available,
-    startsOn: row.starts_on,
-    lastDay: row.last_day,
-    expired: row.expires_at <= env.now(),
+    startsOn: row.startsOn,
+    lastDay: row.lastDay,
+    expired: row.expiresAt <= now,
   }));
 }
 
@@ -59,7 +81,37 @@ const lastAnnouncedDay = (env: ApiEnv, timezone: string): string =>
 
 // Lessons that expire soon, for each student who isn't suspended and each last day. The joins keep
 // their order, so that the index on a student's packages finds those that are still valid.
-export const expiringSoon = (env: ApiEnv, timezone: string, limit: number): D1PreparedStatement =>
+export const expiringSoon = (env: ApiEnv, timezone: string, limit: number) =>
+  openDb(env.DB)
+    .select({
+      studentId: students.id,
+      name: students.name,
+      lessons: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+      lastDay: packages.lastDay,
+    })
+    .from(students)
+    .crossJoin(packages)
+    .crossJoin(creditEntries)
+    .where(
+      and(
+        eq(packages.studentId, students.id),
+        eq(creditEntries.packageId, packages.id),
+        ne(students.status, "suspended"),
+        gt(packages.expiresAt, env.now()),
+        lte(packages.lastDay, lastAnnouncedDay(env, timezone)),
+      ),
+    )
+    .groupBy(students.id, packages.lastDay)
+    .having(sql`sum(${creditEntries.lessons}) > 0`)
+    .orderBy(asc(packages.lastDay), asc(students.name), asc(students.id))
+    .limit(limit);
+
+// Temporary for unmigrated Task 9 callers; remove once adminLessons moves to batch.ts.
+export const legacyExpiringSoon = (
+  env: ApiEnv,
+  timezone: string,
+  limit: number,
+): D1PreparedStatement =>
   env.DB.prepare(
     `SELECT s.id AS studentId,s.name,sum(c.lessons) AS lessons,p.last_day AS lastDay
      FROM students s CROSS JOIN packages p ON p.student_id=s.id
@@ -70,17 +122,28 @@ export const expiringSoon = (env: ApiEnv, timezone: string, limit: number): D1Pr
 
 // Doesn't ask Google, so that a page can show it while the calendar can't be reached.
 export async function myExpiring(env: ApiEnv, actor: Me): Promise<MyExpiring[]> {
+  const studentId = memberId(actor);
   const [rules, { timezone }] = await Promise.all([readRules(env), readSettings(env)]);
-  const { results } = await env.DB.prepare(
-    `SELECT sum(c.lessons) AS lessons,p.last_day AS lastDay
-     FROM packages p JOIN credit_entries c ON c.package_id=p.id
-     WHERE p.student_id=? AND p.expires_at>? AND p.last_day<=?
-     GROUP BY p.last_day HAVING sum(c.lessons)>0 ORDER BY p.last_day`,
-  )
-    .bind(memberId(actor), env.now(), lastAnnouncedDay(env, timezone))
-    .all<Omit<MyExpiring, "late">>();
+  const rows = await openDb(env.DB)
+    .select({
+      lessons: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+      lastDay: packages.lastDay,
+    })
+    .from(packages)
+    .innerJoin(creditEntries, eq(creditEntries.packageId, packages.id))
+    .where(
+      and(
+        eq(packages.studentId, studentId),
+        gt(packages.expiresAt, env.now()),
+        lte(packages.lastDay, lastAnnouncedDay(env, timezone)),
+      ),
+    )
+    .groupBy(packages.lastDay)
+    .having(sql`sum(${creditEntries.lessons}) > 0`)
+    .orderBy(asc(packages.lastDay))
+    .all();
   const firstDay = dayAt(firstStart(env, rules), timezone);
-  return results.map(({ lessons, lastDay }) => ({ lessons, lastDay, late: lastDay < firstDay }));
+  return rows.map(({ lessons, lastDay }) => ({ lessons, lastDay, late: lastDay < firstDay }));
 }
 
 export function myPackages(env: ApiEnv, actor: Me): Promise<LessonPackage[]> {
@@ -105,15 +168,20 @@ interface Valid extends Covering {
   expiresAt: number;
 }
 // The student's packages that end after a moment. The first to expire comes first.
-async function packagesFrom(env: ApiEnv, studentId: string, time: number): Promise<Valid[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT p.id,p.starts_on AS startsOn,p.expires_at AS expiresAt,sum(c.lessons) AS available
-     FROM packages p JOIN credit_entries c ON c.package_id=p.id
-     WHERE p.student_id=? AND p.expires_at>? GROUP BY p.id ORDER BY p.expires_at,p.id`,
-  )
-    .bind(studentId, time)
-    .all<Valid>();
-  return results;
+function packagesFrom(env: ApiEnv, studentId: string, time: number): Promise<Valid[]> {
+  return openDb(env.DB)
+    .select({
+      id: packages.id,
+      startsOn: packages.startsOn,
+      expiresAt: packages.expiresAt,
+      available: sql<number>`sum(${creditEntries.lessons})`.mapWith(Number),
+    })
+    .from(packages)
+    .innerJoin(creditEntries, eq(creditEntries.packageId, packages.id))
+    .where(and(eq(packages.studentId, studentId), gt(packages.expiresAt, time)))
+    .groupBy(packages.id)
+    .orderBy(asc(packages.expiresAt), asc(packages.id))
+    .all();
 }
 // Asking for the day costs time, and most packages began long before.
 const isValidAt = ({ startsOn, expiresAt }: Valid, time: number, timezone: string): boolean =>
@@ -146,9 +214,10 @@ export async function openLedger(
   // The packages that get a lesson back in the same change, once for each.
   returned: readonly string[] = [],
 ): Promise<Ledger> {
-  const packages = await packagesFrom(env, studentId, from);
-  for (const each of packages) each.available += returned.filter((id) => id === each.id).length;
-  const validAt = (time: number) => packages.filter((each) => isValidAt(each, time, timezone));
+  const validPackages = await packagesFrom(env, studentId, from);
+  for (const each of validPackages)
+    each.available += returned.filter((id) => id === each.id).length;
+  const validAt = (time: number) => validPackages.filter((each) => isValidAt(each, time, timezone));
   return {
     isValid: (packageId, time) => validAt(time).some(({ id }) => id === packageId),
     has: (time) => validAt(time).some(({ available }) => available > 0),
@@ -187,7 +256,36 @@ type Entry = {
 );
 
 // Changes nothing if the balance would drop below zero, so two changes at once can't overdraw it.
-export const creditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
+// Synchronous so the builder joins a batch instead of executing on await.
+export const creditEntry = (env: ApiEnv, entry: Entry) => {
+  const db = openDb(env.DB);
+  const now = env.now();
+  const id = crypto.randomUUID();
+  const lessonId = entry.lessonId ?? null;
+  return db.insert(creditEntries).select((qb) =>
+    qb
+      .select({
+        id: sql<string>`${id}`.as("id"),
+        packageId: sql<string>`${entry.packageId}`.as("package_id"),
+        kind: sql<Entry["kind"]>`${entry.kind}`.as("kind"),
+        lessons: sql<number>`${entry.lessons}`.as("lessons"),
+        reason: sql<string>`${entry.reason}`.as("reason"),
+        actor: sql<string>`${entry.actor}`.as("actor"),
+        createdAt: sql<number>`${now}`.as("created_at"),
+        lessonId: sql<string | null>`${lessonId}`.as("lesson_id"),
+      })
+      .from(packages)
+      .where(
+        and(
+          eq(packages.id, entry.packageId),
+          sql`${entry.lessons} + (SELECT coalesce(sum(${creditEntries.lessons}), 0) FROM ${creditEntries} WHERE ${creditEntries.packageId} = ${entry.packageId}) >= 0`,
+        ),
+      ),
+  );
+};
+
+// Temporary for unmigrated Task 9/11 callers; remove once they move to batch.ts.
+export const legacyCreditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
   env.DB.prepare(
     `INSERT INTO credit_entries (id,package_id,kind,lessons,reason,actor,created_at,lesson_id)
      SELECT ?1,?2,?3,?4,?5,?6,?7,?8
@@ -206,6 +304,46 @@ export const creditEntry = (env: ApiEnv, entry: Entry): D1PreparedStatement =>
 // Gives back what these lessons still hold, in one package or in all. A lesson that was given back
 // or used stays as it is.
 export const releaseLessons = (
+  env: ApiEnv,
+  lessonIds: readonly string[],
+  reason: string,
+  actor: string,
+  packageId: string | null = null,
+) => {
+  const db = openDb(env.DB);
+  const now = env.now();
+  const ids = JSON.stringify(lessonIds);
+  return db.insert(creditEntries).select((qb) =>
+    qb
+      .select({
+        id: sql<string>`lower(hex(randomblob(16)))`.as("id"),
+        packageId: creditEntries.packageId,
+        kind: sql<"release">`'release'`.as("kind"),
+        lessons: sql<number>`1`.as("lessons"),
+        reason: sql<string>`${reason}`.as("reason"),
+        actor: sql<string>`${actor}`.as("actor"),
+        createdAt: sql<number>`${now}`.as("created_at"),
+        lessonId: creditEntries.lessonId,
+      })
+      .from(creditEntries)
+      .where(
+        and(
+          sql`${creditEntries.lessonId} IN (SELECT value FROM json_each(${ids}))`,
+          packageId === null ? undefined : eq(creditEntries.packageId, packageId),
+        ),
+      )
+      .groupBy(creditEntries.packageId, creditEntries.lessonId)
+      .having(
+        and(
+          sql`sum(${creditEntries.lessons}) < 0`,
+          sql`sum(${creditEntries.kind} = 'consume') = 0`,
+        ),
+      ),
+  );
+};
+
+// Temporary for unmigrated Task 9/11 callers; remove once they move to batch.ts.
+export const legacyReleaseLessons = (
   env: ApiEnv,
   lessonIds: readonly string[],
   reason: string,
@@ -230,14 +368,17 @@ export async function addPackage(
 ): Promise<LessonPackage[]> {
   requireAdmin(actor);
   if (input.lastDay < input.startsOn) throw new Failure("Validation");
-  const found = await env.DB.prepare("SELECT 1 AS found FROM students WHERE id=?")
-    .bind(studentId)
-    .first("found");
-  if (found === null) throw new Failure("NotFound");
+  const db = openDb(env.DB);
+  const found = await db
+    .select({ id: students.id })
+    .from(students)
+    .where(eq(students.id, studentId))
+    .get();
+  if (!found) throw new Failure("NotFound");
   const { timezone } = await readSettings(env);
   const packageId = crypto.randomUUID();
   const now = env.now();
-  await commitChange(env.DB, {
+  await commitChange(db, {
     actor,
     action: "package.add",
     target: studentId,
@@ -246,17 +387,14 @@ export async function addPackage(
     reason: input.reason,
     now,
     writes: [
-      env.DB.prepare(
-        `INSERT INTO packages (id,student_id,starts_on,last_day,expires_at,created_at)
-         VALUES (?,?,?,?,?,?)`,
-      ).bind(
-        packageId,
+      db.insert(packages).values({
+        id: packageId,
         studentId,
-        input.startsOn,
-        input.lastDay,
-        startOfNextDay(input.lastDay, timezone),
-        now,
-      ),
+        startsOn: input.startsOn,
+        lastDay: input.lastDay,
+        expiresAt: startOfNextDay(input.lastDay, timezone),
+        createdAt: now,
+      }),
       creditEntry(env, {
         packageId,
         kind: "grant",
@@ -269,12 +407,17 @@ export async function addPackage(
   return packagesOf(env, studentId);
 }
 
-// The times at or after a moment (?2) that lessons still reserved in a package (?1) hold. While a
-// lesson moves, that is its old and its new one.
-const BEYOND = `SELECT lesson_id AS id,starts_at AS startsAt FROM slots
-  WHERE starts_at>=?2 AND lesson_id IN (SELECT lesson_id FROM credit_entries
-    WHERE package_id=?1 AND lesson_id IS NOT NULL
-    GROUP BY lesson_id HAVING sum(lessons)<0 AND sum(kind='consume')=0)`;
+// The times at or after a moment that lessons still reserved in a package hold. While a lesson
+// moves, that is its old and its new one.
+const reservedIn = (db: Db, packageId: string) =>
+  db
+    .select({ lessonId: sql<string>`${creditEntries.lessonId}`.as("lesson_id") })
+    .from(creditEntries)
+    .where(and(eq(creditEntries.packageId, packageId), isNotNull(creditEntries.lessonId)))
+    .groupBy(creditEntries.lessonId)
+    .having(
+      and(sql`sum(${creditEntries.lessons}) < 0`, sql`sum(${creditEntries.kind} = 'consume') = 0`),
+    );
 
 export async function lessonsBeyond(
   env: ApiEnv,
@@ -283,15 +426,25 @@ export async function lessonsBeyond(
   lastDay: string,
 ): Promise<LessonTime[]> {
   requireAdmin(actor);
-  const found = await env.DB.prepare("SELECT 1 AS found FROM packages WHERE id=?")
-    .bind(packageId)
-    .first("found");
-  if (found === null) throw new Failure("NotFound");
+  const db = openDb(env.DB);
+  const found = await db
+    .select({ id: packages.id })
+    .from(packages)
+    .where(eq(packages.id, packageId))
+    .get();
+  if (!found) throw new Failure("NotFound");
   const { timezone } = await readSettings(env);
-  const { results } = await env.DB.prepare(BEYOND + " ORDER BY starts_at")
-    .bind(packageId, startOfNextDay(lastDay, timezone))
-    .all<LessonTime>();
-  return results;
+  return db
+    .select({ id: slots.lessonId, startsAt: slots.startsAt })
+    .from(slots)
+    .where(
+      and(
+        gte(slots.startsAt, startOfNextDay(lastDay, timezone)),
+        inArray(slots.lessonId, reservedIn(db, packageId)),
+      ),
+    )
+    .orderBy(asc(slots.startsAt))
+    .all();
 }
 
 export async function changePackage(
@@ -302,17 +455,23 @@ export async function changePackage(
   key: string,
 ): Promise<LessonPackage[]> {
   requireAdmin(actor);
-  const current = await env.DB.prepare(
-    "SELECT student_id,starts_on,last_day FROM packages WHERE id=?",
-  )
-    .bind(packageId)
-    .first<{ student_id: string; starts_on: string; last_day: string }>();
+  const db = openDb(env.DB);
+  const current = await db
+    .select({
+      studentId: packages.studentId,
+      startsOn: packages.startsOn,
+      lastDay: packages.lastDay,
+    })
+    .from(packages)
+    .where(eq(packages.id, packageId))
+    .get();
   if (!current) throw new Failure("NotFound");
   const { lessons, lastDay, reason } = input;
-  if (lastDay < current.starts_on || (lessons === 0 && lastDay === current.last_day))
+  if (lastDay < current.startsOn || (lessons === 0 && lastDay === current.lastDay))
     throw new Failure("Validation");
   const { timezone } = await readSettings(env);
-  await commitChange(env.DB, {
+  const expiresAt = startOfNextDay(lastDay, timezone);
+  await commitChange(db, {
     actor,
     action: "package.change",
     target: packageId,
@@ -324,16 +483,72 @@ export async function changePackage(
       ...(lessons === 0
         ? []
         : [creditEntry(env, { packageId, kind: "correct", lessons, reason, actor: actor.userId })]),
-      ...(lastDay === current.last_day
+      ...(lastDay === current.lastDay
         ? []
         : [
             // Changes nothing, and so fails, if it would leave out a reserved lesson.
-            env.DB.prepare(
-              `UPDATE packages SET last_day=?3,expires_at=?2
-               WHERE id=?1 AND (?2>=expires_at OR NOT EXISTS (${BEYOND}))`,
-            ).bind(packageId, startOfNextDay(lastDay, timezone), lastDay),
+            db
+              .update(packages)
+              .set({ lastDay, expiresAt })
+              .where(
+                and(
+                  eq(packages.id, packageId),
+                  or(
+                    gte(sql`${expiresAt}`, packages.expiresAt),
+                    notExists(
+                      db
+                        .select({ id: slots.lessonId })
+                        .from(slots)
+                        .where(
+                          and(
+                            gte(slots.startsAt, expiresAt),
+                            inArray(slots.lessonId, reservedIn(db, packageId)),
+                          ),
+                        ),
+                    ),
+                  ),
+                ),
+              ),
           ]),
     ],
   });
-  return packagesOf(env, current.student_id);
+  return packagesOf(env, current.studentId);
+}
+
+interface PackagesOperations {
+  readonly myExpiring: (actor: Me) => Effect.Effect<MyExpiring[], Failure>;
+  readonly mine: (actor: Me) => Effect.Effect<LessonPackage[], Failure>;
+  readonly forStudent: (actor: Me, studentId: string) => Effect.Effect<LessonPackage[], Failure>;
+  readonly add: (
+    actor: Me,
+    studentId: string,
+    input: NewPackage,
+    key: string,
+  ) => Effect.Effect<LessonPackage[], Failure>;
+  readonly change: (
+    actor: Me,
+    packageId: string,
+    input: PackageChange,
+    key: string,
+  ) => Effect.Effect<LessonPackage[], Failure>;
+  readonly beyond: (
+    actor: Me,
+    packageId: string,
+    lastDay: string,
+  ) => Effect.Effect<LessonTime[], Failure>;
+}
+export class Packages extends Context.Service<Packages, PackagesOperations>()("academy/Packages") {
+  static layer(env: ApiEnv): Layer.Layer<Packages> {
+    return Layer.succeed(Packages, {
+      myExpiring: (actor) => fromPromise(() => myExpiring(env, actor)),
+      mine: (actor) => fromPromise(() => myPackages(env, actor)),
+      forStudent: (actor, studentId) => fromPromise(() => studentPackages(env, actor, studentId)),
+      add: (actor, studentId, input, key) =>
+        fromPromise(() => addPackage(env, actor, studentId, input, key)),
+      change: (actor, packageId, input, key) =>
+        fromPromise(() => changePackage(env, actor, packageId, input, key)),
+      beyond: (actor, packageId, lastDay) =>
+        fromPromise(() => lessonsBeyond(env, actor, packageId, lastDay)),
+    });
+  }
 }

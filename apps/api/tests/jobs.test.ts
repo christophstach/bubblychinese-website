@@ -5,7 +5,7 @@ import { instanceId } from "../src/calendar/events";
 import type { GoogleEvent } from "../src/calendar/google";
 import { queueJob, runDueJobs, runJob, type Job } from "../src/calendar/jobs";
 import { runSchedule } from "../src/index";
-import { creditEntry } from "../src/packages";
+import { legacyCreditEntry as creditEntry } from "../src/packages";
 import { fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";
 

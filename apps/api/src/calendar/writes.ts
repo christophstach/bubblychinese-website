@@ -1,7 +1,7 @@
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { raise } from "../attention";
 import type { ApiEnv } from "../index";
-import { releaseLessons } from "../packages";
+import { legacyReleaseLessons as releaseLessons } from "../packages";
 import { readRules } from "../rules";
 import { compactTime, eventTimes, instanceId } from "./events";
 import { CalendarError, type Calendar, type GoogleEvent } from "./google";

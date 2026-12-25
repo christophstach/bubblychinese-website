@@ -27,7 +27,11 @@ import {
   type LessonRow,
 } from "./lessons";
 import { commitChange, replaySafe } from "./operations";
-import { creditEntry, openLedger, releaseLessons } from "./packages";
+import {
+  legacyCreditEntry as creditEntry,
+  legacyReleaseLessons as releaseLessons,
+  openLedger,
+} from "./packages";
 import {
   checkDates,
   planDates,

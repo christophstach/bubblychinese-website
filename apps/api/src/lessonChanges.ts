@@ -19,7 +19,12 @@ import {
 } from "./lessons";
 import { dailyLimit, limit } from "./limits";
 import { commitChange, GUEST, replaySafe } from "./operations";
-import { choosePackage, creditEntry, packagesOn, releaseLessons } from "./packages";
+import {
+  choosePackage,
+  legacyCreditEntry as creditEntry,
+  legacyReleaseLessons as releaseLessons,
+  packagesOn,
+} from "./packages";
 
 // Who changes a lesson. A visitor has proved it with the private link.
 type Mover =

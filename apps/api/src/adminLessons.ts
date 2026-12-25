@@ -34,7 +34,12 @@ import {
   type TimesQuery,
 } from "./lessons";
 import { replaySafe } from "./operations";
-import { choosePackage, expiringSoon, openLedger, packagesOn } from "./packages";
+import {
+  choosePackage,
+  legacyExpiringSoon as expiringSoon,
+  openLedger,
+  packagesOn,
+} from "./packages";
 import { readRules } from "./rules";
 import { checkDates, coverNew, planDates, readDraft, type Survey } from "./series";
 import { readSettings } from "./settings";

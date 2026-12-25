@@ -7,14 +7,20 @@ import {
   type OrderSummary,
   type Receipt,
 } from "@bubblychinese/contracts";
+import { and, desc, eq, exists, ne, sql } from "drizzle-orm";
+import { Context, type Effect, Layer } from "effect";
 import { lastDayOf, startOfNextDay } from "./academyTime";
-import { normalizeEmail } from "./db";
+import { commitChange } from "./batch";
+import { normalizeEmail, openDb } from "./db";
 import { requireAdmin, studentsUsing } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { limit, limitSource } from "./limits";
-import { commitChange, GUEST } from "./operations";
+import { GUEST } from "./operations";
 import { creditEntry } from "./packages";
+import { fromPromise } from "./runtime";
+import { students } from "./schema/academy";
+import { orders, packages, payments } from "./schema/orders";
 import { readSettings } from "./settings";
 
 const SHOWN = 100;
@@ -39,7 +45,8 @@ export async function placeOrder(
   if (!offer) throw new Failure("Validation");
   const now = env.now();
   const newest = newReference();
-  const reference = await commitChange(env.DB, {
+  const db = openDb(env.DB);
+  const reference = await commitChange(db, {
     actor: GUEST,
     action: "order.place",
     target: "orders",
@@ -48,74 +55,79 @@ export async function placeOrder(
     reason: "Ordered on the website",
     now,
     writes: [
-      env.DB.prepare(
-        `INSERT INTO orders (id,reference,name,email,method,offer_id,lessons,weeks,amount_cents,created_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)`,
-      ).bind(
-        crypto.randomUUID(),
-        newest,
-        input.name,
-        input.email,
-        input.method,
-        offer.id,
-        offer.lessons,
-        offer.weeks,
-        totalCents(offer),
-        now,
-      ),
+      db.insert(orders).values({
+        id: crypto.randomUUID(),
+        reference: newest,
+        name: input.name,
+        email: input.email,
+        method: input.method,
+        offerId: offer.id,
+        lessons: offer.lessons,
+        weeks: offer.weeks,
+        amountCents: totalCents(offer),
+        createdAt: now,
+      }),
     ],
     result: newest,
   });
   return { reference };
 }
 
-interface OrderRow {
-  id: string;
-  reference: string;
-  name: string;
-  email: string;
-  method: Order["method"];
-  lessons: number;
-  weeks: number;
-  amount_cents: number;
-  state: Order["state"];
-  student_id: string | null;
-  created_at: number;
-}
-
-const summary = (row: OrderRow): OrderSummary => ({
-  id: row.id,
-  reference: row.reference,
-  name: row.name,
-  lessons: row.lessons,
-  amountCents: row.amount_cents,
-  state: row.state,
-  createdAt: row.created_at,
-});
-
-export async function listOrders(env: ApiEnv, actor: Me): Promise<OrderSummary[]> {
+export function listOrders(env: ApiEnv, actor: Me): Promise<OrderSummary[]> {
   requireAdmin(actor);
-  const { results } = await env.DB.prepare(
-    "SELECT * FROM orders ORDER BY state='pending' DESC,created_at DESC,rowid DESC LIMIT ?",
-  )
-    .bind(SHOWN)
-    .all<OrderRow>();
-  return results.map((row) => summary(row));
+  return openDb(env.DB)
+    .select({
+      id: orders.id,
+      reference: orders.reference,
+      name: orders.name,
+      lessons: orders.lessons,
+      amountCents: orders.amountCents,
+      state: orders.state,
+      createdAt: orders.createdAt,
+    })
+    .from(orders)
+    .orderBy(desc(sql`${orders.state} = 'pending'`), desc(orders.createdAt), desc(sql`rowid`))
+    .limit(SHOWN)
+    .all();
 }
 
 export async function readOrder(env: ApiEnv, actor: Me, id: string): Promise<Order> {
   requireAdmin(actor);
-  const row = await env.DB.prepare("SELECT * FROM orders WHERE id=?").bind(id).first<OrderRow>();
+  const row = await openDb(env.DB)
+    .select({
+      id: orders.id,
+      reference: orders.reference,
+      name: orders.name,
+      email: orders.email,
+      method: orders.method,
+      lessons: orders.lessons,
+      weeks: orders.weeks,
+      amountCents: orders.amountCents,
+      state: orders.state,
+      studentId: orders.studentId,
+      createdAt: orders.createdAt,
+    })
+    .from(orders)
+    .where(eq(orders.id, id))
+    .get();
   if (!row) throw new Failure("NotFound");
-  const matches = await studentsUsing(env.DB, row.email);
-  const settings = await readSettings(env);
+  const [matches, settings] = await Promise.all([
+    studentsUsing(env.DB, row.email),
+    readSettings(env),
+  ]);
   return {
-    ...summary(row),
+    id: row.id,
+    reference: row.reference,
+    name: row.name,
+    lessons: row.lessons,
+    amountCents: row.amountCents,
+    state: row.state,
+    createdAt: row.createdAt,
     email: row.email,
     weeks: row.weeks,
     method: row.method,
     instructions: settings[row.method],
-    studentId: row.student_id,
+    studentId: row.studentId,
     matches,
   };
 }
@@ -135,7 +147,8 @@ export async function confirmOrder(
   const packageId = crypto.randomUUID();
   const reason = "Payment received for " + order.reference;
   const lastDay = lastDayOf(receipt.startsOn, order.weeks);
-  const result = await commitChange(env.DB, {
+  const db = openDb(env.DB);
+  const result = await commitChange(db, {
     actor,
     action: "order.confirm",
     target: id,
@@ -146,42 +159,44 @@ export async function confirmOrder(
     writes: [
       ...(receipt.studentId === null
         ? [
-            env.DB.prepare("INSERT INTO students (id,name,email,created_at) VALUES (?,?,?,?)").bind(
-              studentId,
-              order.name,
-              order.email,
-              now,
-            ),
+            db
+              .insert(students)
+              .values({ id: studentId, name: order.name, email: order.email, createdAt: now }),
           ]
         : []),
-      env.DB.prepare(
-        `UPDATE orders SET state='paid',student_id=?1,closed_at=?2 WHERE id=?3 AND state='pending'
-           AND EXISTS (SELECT 1 FROM students WHERE id=?1 AND status<>'suspended')`,
-      ).bind(studentId, now, id),
-      env.DB.prepare(
-        `INSERT INTO payments (id,order_id,amount_cents,currency,method,received_on,created_at)
-         VALUES (?,?,?,?,?,?,?)`,
-      ).bind(
-        crypto.randomUUID(),
-        id,
-        receipt.amountCents,
-        receipt.currency,
-        receipt.method,
-        receipt.receivedOn,
-        now,
-      ),
-      env.DB.prepare(
-        `INSERT INTO packages (id,student_id,order_id,starts_on,last_day,expires_at,created_at)
-         VALUES (?,?,?,?,?,?,?)`,
-      ).bind(
-        packageId,
+      db
+        .update(orders)
+        .set({ state: "paid", studentId, closedAt: now })
+        .where(
+          and(
+            eq(orders.id, id),
+            eq(orders.state, "pending"),
+            exists(
+              db
+                .select({ id: students.id })
+                .from(students)
+                .where(and(eq(students.id, studentId), ne(students.status, "suspended"))),
+            ),
+          ),
+        ),
+      db.insert(payments).values({
+        id: crypto.randomUUID(),
+        orderId: id,
+        amountCents: receipt.amountCents,
+        currency: receipt.currency,
+        method: receipt.method,
+        receivedOn: receipt.receivedOn,
+        createdAt: now,
+      }),
+      db.insert(packages).values({
+        id: packageId,
         studentId,
-        id,
-        receipt.startsOn,
+        orderId: id,
+        startsOn: receipt.startsOn,
         lastDay,
-        startOfNextDay(lastDay, timezone),
-        now,
-      ),
+        expiresAt: startOfNextDay(lastDay, timezone),
+        createdAt: now,
+      }),
       creditEntry(env, {
         packageId,
         kind: "grant",
@@ -203,19 +218,57 @@ export async function cancelOrder(
   key: string,
 ): Promise<Order> {
   await readOrder(env, actor, id);
-  await commitChange(env.DB, {
+  const now = env.now();
+  const db = openDb(env.DB);
+  await commitChange(db, {
     actor,
     action: "order.cancel",
     target: id,
     key,
     input: { reason },
     reason,
-    now: env.now(),
+    now,
     writes: [
-      env.DB.prepare(
-        "UPDATE orders SET state='cancelled',closed_at=? WHERE id=? AND state='pending'",
-      ).bind(env.now(), id),
+      db
+        .update(orders)
+        .set({ state: "cancelled", closedAt: now })
+        .where(and(eq(orders.id, id), eq(orders.state, "pending"))),
     ],
   });
   return readOrder(env, actor, id);
+}
+
+interface OrdersOperations {
+  readonly place: (
+    request: Request,
+    input: NewOrder,
+    key: string,
+  ) => Effect.Effect<{ reference: string }, Failure>;
+  readonly list: (actor: Me) => Effect.Effect<OrderSummary[], Failure>;
+  readonly read: (actor: Me, id: string) => Effect.Effect<Order, Failure>;
+  readonly confirm: (
+    actor: Me,
+    id: string,
+    receipt: Receipt,
+    key: string,
+  ) => Effect.Effect<{ studentId: string }, Failure>;
+  readonly cancel: (
+    actor: Me,
+    id: string,
+    reason: string,
+    key: string,
+  ) => Effect.Effect<Order, Failure>;
+}
+export class Orders extends Context.Service<Orders, OrdersOperations>()("academy/Orders") {
+  static layer(env: ApiEnv): Layer.Layer<Orders> {
+    return Layer.succeed(Orders, {
+      place: (request, input, key) => fromPromise(() => placeOrder(request, env, input, key)),
+      list: (actor) => fromPromise(() => listOrders(env, actor)),
+      read: (actor, id) => fromPromise(() => readOrder(env, actor, id)),
+      confirm: (actor, id, receipt, key) =>
+        fromPromise(() => confirmOrder(env, actor, id, receipt, key)),
+      cancel: (actor, id, reason, key) =>
+        fromPromise(() => cancelOrder(env, actor, id, reason, key)),
+    });
+  }
 }

@@ -21,7 +21,12 @@ import { freeTimes, lastStart, openAcademy, requireFree, type Academy } from "./
 import type { ApiEnv } from "./index";
 import { limit } from "./limits";
 import { commitChange, replaySafe, type Change } from "./operations";
-import { choosePackage, creditEntry, openLedger, packagesOn } from "./packages";
+import {
+  choosePackage,
+  legacyCreditEntry as creditEntry,
+  openLedger,
+  packagesOn,
+} from "./packages";
 import { readRules } from "./rules";
 import { checkDates, coverNew, planDates, readDraft, type NewLesson, type Survey } from "./series";
 

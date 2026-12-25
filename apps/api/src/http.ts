@@ -12,7 +12,7 @@ import {
   planForStudent,
   today,
 } from "./adminLessons";
-import { markLesson, settleLesson, undoSettlement } from "./attendance";
+import { AttendanceService } from "./attendance";
 import { Attempts } from "./attempts";
 import {
   enroll,
@@ -45,15 +45,8 @@ import {
 import { Invitations } from "./invitations";
 import { cancelLesson, moveLesson } from "./lessonChanges";
 import { bookLessons, myLessons, myTerms, myTimes, planLessons } from "./lessons";
-import { cancelOrder, confirmOrder, listOrders, placeOrder, readOrder } from "./orders";
-import {
-  addPackage,
-  changePackage,
-  lessonsBeyond,
-  myExpiring,
-  myPackages,
-  studentPackages,
-} from "./packages";
+import { Orders } from "./orders";
+import { Packages } from "./packages";
 import { createResetLink } from "./recovery";
 import { Removal } from "./removal";
 import { report } from "./report";
@@ -62,7 +55,7 @@ import { readRules, saveRules } from "./rules";
 import { changeRest, planRest } from "./seriesChanges";
 import { fromPromise, noEnvironment } from "./runtime";
 import { Identity, type Current } from "./session";
-import { readSettings, saveSettings } from "./settings";
+import { Settings } from "./settings";
 
 interface CallerInfo {
   request: Request;
@@ -78,7 +71,16 @@ const build = <A>(layer: Layer.Layer<A>): Context.Context<A> =>
   Effect.runSync(Effect.scoped(Layer.build(layer)));
 
 // Built once per environment. They hold its settings only, so requests can share them.
-type Services = Identity | Directory | Removal | Invitations | Attempts;
+type Services =
+  | Identity
+  | Directory
+  | Removal
+  | Invitations
+  | Attempts
+  | Orders
+  | Packages
+  | Settings
+  | AttendanceService;
 const built = new WeakMap<ApiEnv, Context.Context<Services>>();
 function servicesOf(env: ApiEnv): Context.Context<Services> {
   const services =
@@ -90,6 +92,10 @@ function servicesOf(env: ApiEnv): Context.Context<Services> {
         Removal.layer(env),
         Invitations.layer(env),
         Attempts.layer(env),
+        Orders.layer(env),
+        Packages.layer(env),
+        Settings.layer(env),
+        AttendanceService.layer(env),
       ),
     );
   built.set(env, services);
@@ -260,7 +266,11 @@ const invitations = HttpApiBuilder.group(AcademyApi, "invitations", (handlers) =
 
 const guest = HttpApiBuilder.group(AcademyApi, "guest", (handlers) =>
   handlers.handle("placeOrder", ({ payload, headers }) =>
-    attempt(({ request, env }) => placeOrder(request, env, payload, headers["idempotency-key"])),
+    answered((caller) =>
+      Effect.flatMap(Orders, (service) =>
+        service.place(caller.request, payload, headers["idempotency-key"]),
+      ),
+    ),
   ),
 );
 
@@ -299,34 +309,57 @@ const introductions = HttpApiBuilder.group(AcademyApi, "introductions", (handler
 
 const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
   handlers
-    .handle("orders", () => signedIn((env, me) => listOrders(env, me)))
-    .handle("order", ({ params }) => signedIn((env, me) => readOrder(env, me, params.id)))
-    .handle("confirmOrder", ({ params, payload, headers }) =>
-      signedIn((env, me) => confirmOrder(env, me, params.id, payload, headers["idempotency-key"])),
+    .handle("orders", () =>
+      asSignedIn((me) => Effect.flatMap(Orders, (service) => service.list(me))),
     )
-    .handle("cancelOrder", ({ params, payload, headers }) =>
-      signedIn((env, me) =>
-        cancelOrder(env, me, params.id, payload.reason, headers["idempotency-key"]),
+    .handle("order", ({ params }) =>
+      asSignedIn((me) => Effect.flatMap(Orders, (service) => service.read(me, params.id))),
+    )
+    .handle("confirmOrder", ({ params, payload, headers }) =>
+      asSignedIn((me) =>
+        Effect.flatMap(Orders, (service) =>
+          service.confirm(me, params.id, payload, headers["idempotency-key"]),
+        ),
       ),
     )
-    .handle("myPackages", () => signedIn((env, me) => myPackages(env, me)))
-    .handle("packages", ({ params }) => signedIn((env, me) => studentPackages(env, me, params.id)))
+    .handle("cancelOrder", ({ params, payload, headers }) =>
+      asSignedIn((me) =>
+        Effect.flatMap(Orders, (service) =>
+          service.cancel(me, params.id, payload.reason, headers["idempotency-key"]),
+        ),
+      ),
+    )
+    .handle("myPackages", () =>
+      asSignedIn((me) => Effect.flatMap(Packages, (service) => service.mine(me))),
+    )
+    .handle("packages", ({ params }) =>
+      asSignedIn((me) => Effect.flatMap(Packages, (service) => service.forStudent(me, params.id))),
+    )
     .handle("addPackage", ({ params, payload, headers }) =>
-      signedIn((env, me) => addPackage(env, me, params.id, payload, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(Packages, (service) =>
+          service.add(me, params.id, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("changePackage", ({ params, payload, headers }) =>
-      signedIn((env, me) => changePackage(env, me, params.id, payload, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(Packages, (service) =>
+          service.change(me, params.id, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("lessonsBeyond", ({ params, query }) =>
-      signedIn((env, me) => lessonsBeyond(env, me, params.id, query.lastDay)),
+      asSignedIn((me) =>
+        Effect.flatMap(Packages, (service) => service.beyond(me, params.id, query.lastDay)),
+      ),
     )
     .handle("settings", () =>
-      signedIn((env, me) => {
-        requireAdmin(me);
-        return readSettings(env);
-      }),
+      asSignedIn((me) => Effect.flatMap(Settings, (service) => service.read(me))),
     )
-    .handle("saveSettings", ({ payload }) => signedIn((env, me) => saveSettings(env, me, payload))),
+    .handle("saveSettings", ({ payload }) =>
+      asSignedIn((me) => Effect.flatMap(Settings, (service) => service.save(me, payload))),
+    ),
 );
 
 const rules = HttpApiBuilder.group(AcademyApi, "rules", (handlers) =>
@@ -358,7 +391,9 @@ const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
 const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
   handlers
     .handle("myLessons", () => signedIn((env, me) => myLessons(env, me)))
-    .handle("myExpiring", () => signedIn((env, me) => myExpiring(env, me)))
+    .handle("myExpiring", () =>
+      asSignedIn((me) => Effect.flatMap(Packages, (service) => service.myExpiring(me))),
+    )
     .handle("myTerms", () => signedIn((env, me) => myTerms(env, me)))
     .handle("times", ({ query }) => signedIn((env, me) => myTimes(env, me, query)))
     .handle("bookLessons", ({ payload, headers }) =>
@@ -426,22 +461,34 @@ const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers)
       }),
     )
     .handle("markLesson", ({ params, payload, headers }) =>
-      signedIn(async (env, me) => {
-        await markLesson(env, me, params.id, payload.outcome, headers["idempotency-key"]);
-        return adminLesson(env, me, params.id);
-      }),
+      answered((caller) =>
+        Effect.gen(function* () {
+          const { me } = yield* sessionOf(caller);
+          const attendance = yield* AttendanceService;
+          yield* attendance.mark(me, params.id, payload.outcome, headers["idempotency-key"]);
+          return yield* fromPromise(() => adminLesson(caller.env, me, params.id));
+        }),
+      ),
     )
     .handle("settleLesson", ({ params, payload, headers }) =>
-      signedIn(async (env, me) => {
-        await settleLesson(env, me, params.id, payload, headers["idempotency-key"]);
-        return adminLesson(env, me, params.id);
-      }),
+      answered((caller) =>
+        Effect.gen(function* () {
+          const { me } = yield* sessionOf(caller);
+          const attendance = yield* AttendanceService;
+          yield* attendance.settle(me, params.id, payload, headers["idempotency-key"]);
+          return yield* fromPromise(() => adminLesson(caller.env, me, params.id));
+        }),
+      ),
     )
     .handle("undoSettlement", ({ params, payload, headers }) =>
-      signedIn(async (env, me) => {
-        await undoSettlement(env, me, params.id, payload.reason, headers["idempotency-key"]);
-        return adminLesson(env, me, params.id);
-      }),
+      answered((caller) =>
+        Effect.gen(function* () {
+          const { me } = yield* sessionOf(caller);
+          const attendance = yield* AttendanceService;
+          yield* attendance.undo(me, params.id, payload.reason, headers["idempotency-key"]);
+          return yield* fromPromise(() => adminLesson(caller.env, me, params.id));
+        }),
+      ),
     )
     .handle("resolveAttention", ({ params, payload, headers }) =>
       signedIn((env, me) =>
