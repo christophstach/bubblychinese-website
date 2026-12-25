@@ -95,9 +95,10 @@ export type OperationName =
   | "Schedule.mail"
   | "Schedule.recoveries";
 
-// Goes to requests and scheduled runs. Built once, because it holds nothing.
+// JSON like Logger.consoleJson, but errors and warnings keep their level. Cloudflare takes it from
+// the console method, and errors are searched by it. Built once, because it holds nothing.
 export const LOGGING: Context.Context<never> = Effect.runSync(
-  Effect.scoped(Layer.build(Logger.layer([Logger.consoleJson]))),
+  Effect.scoped(Layer.build(Logger.layer([Logger.withLeveledConsole(Logger.formatJson)]))),
 );
 
 // What an unexpected error is called outside. Its message can repeat addresses, tokens or query

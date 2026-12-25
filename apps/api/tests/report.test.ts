@@ -28,7 +28,12 @@ test("a fault while signing in is not called a wrong password, and names no one"
   await f.db.prepare("ALTER TABLE user RENAME TO gone").run();
   expect((await f.request("/api/auth/sign-in/email", signIn)).status).toBe(500);
   expect(entries()).toHaveLength(1);
-  expect(entries()[0]).toMatchObject({ operation: "Auth.signIn", failure: "TemporaryFailure" });
+  // Cloudflare finds errors by the console method.
+  expect(entries()[0]).toMatchObject({
+    method: "error",
+    operation: "Auth.signIn",
+    failure: "TemporaryFailure",
+  });
   expect(written()).not.toMatch(PRIVATE);
 });
 
