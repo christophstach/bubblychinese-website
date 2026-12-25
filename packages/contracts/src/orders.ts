@@ -12,7 +12,8 @@ const isDate = (value: string) => {
 // A day as Ines sees it on her calendar, such as 2027-01-31.
 export const DaySchema = Schema.String.check(
   Schema.isPattern(/^20\d{2}-\d{2}-\d{2}$/u),
-  Schema.makeFilter(isDate),
+  // The checks generated for browsers leave out what is marked with onlyInApi.
+  Schema.makeFilter(isDate, { onlyInApi: true }),
 );
 const count = (min: number, max: number) =>
   Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: min, maximum: max }));

@@ -1,4 +1,4 @@
-import type { CalendarStatus, Me } from "@bubblychinese/contracts";
+import { NavigationGroup, type CalendarStatus, type Me } from "@bubblychinese/contracts";
 import { requireAdmin } from "../directory";
 import { Failure } from "../failure";
 import type { ApiEnv } from "../index";
@@ -20,8 +20,8 @@ import {
 const STATE_MS = 10 * 60_000;
 // Ties the sealed token to its place in the database.
 const TOKEN_CONTEXT = "calendar";
-export const CALENDAR_CALLBACK = "/api/v1/admin/calendar/callback";
-const redirectUri = (env: ApiEnv) => env.ORIGINS.admin + CALENDAR_CALLBACK;
+const redirectUri = (env: ApiEnv) =>
+  env.ORIGINS.admin + NavigationGroup.endpoints.calendarReturn.path;
 
 interface Connection {
   account: string;

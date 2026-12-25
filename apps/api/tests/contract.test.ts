@@ -6,6 +6,8 @@ import { build } from "vite";
 import { expect, onTestFinished, test } from "vitest";
 import { fixture } from "./fixture";
 
+type Client = Effect.Success<ReturnType<typeof makeClient>>;
+
 test("me requires a portal session", async () => {
   const f = await fixture();
   onTestFinished(f.dispose);
@@ -25,6 +27,31 @@ test("me requires a portal session", async () => {
     _tag: "Unauthenticated",
     requestId: expect.any(String) as unknown,
   });
+});
+
+test("the typed client understands sign-in answers that have only a status", async () => {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  const baseUrl = f.env.ORIGINS.members;
+  const ask = <A, E>(call: (client: Client) => Effect.Effect<A, E>) =>
+    makeClient(baseUrl).pipe(
+      Effect.flatMap(call),
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.Fetch, async (input, init) => {
+        const { url, method, headers, body } = new Request(input, init);
+        const text = body === null ? null : await new Response(body).text();
+        return f.request(url, { method, headers, body: text });
+      }),
+      Effect.runPromise,
+    );
+  const email = "mei@example.test";
+  const payload = { email, password: "correct horse battery" };
+  const denial = await ask(({ auth }) => Effect.flip(auth.signInWithPassword({ payload })));
+  expect(denial).toEqual({ _tag: "Unauthenticated" });
+  // Fails if the answer isn't the declared one.
+  await ask(({ auth }) => auth.requestRecovery({ payload: { email } }));
+  const { url } = await ask(({ auth }) => auth.signInWithGoogle());
+  expect(new URL(url).origin).toBe("https://accounts.google.com");
 });
 
 test("errors are safe to display", async () => {

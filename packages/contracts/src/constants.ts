@@ -18,6 +18,10 @@ export const FAILURE_STATUS: Record<FailureTag, number> = {
   TemporaryFailure: 503,
 };
 
+// What a request changes for the browser that sent it. After "session", nothing it remembers may
+// stay, because it can belong to somebody else.
+export type Change = "session" | "data";
+
 export const PASSWORD_LENGTH = { min: 12, max: 128 } as const;
 
 // Without characters that nobody sees, because each would make another address of the same one.

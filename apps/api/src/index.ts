@@ -1,10 +1,10 @@
-import { FAILURE_STATUS, type Site } from "@bubblychinese/contracts";
+import { FAILURE_STATUS, NavigationGroup, type Site } from "@bubblychinese/contracts";
 import { privateResponse } from "@bubblychinese/site-api";
 import type { D1Database } from "@cloudflare/workers-types";
 import { ensureBootstrap } from "./acceptance";
-import { authRoute } from "./authRoutes";
+import { AUTH_ROUTES, finishGoogle, GOOGLE_RETURN } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
-import { CALENDAR_CALLBACK, finishConnection } from "./calendar/connection";
+import { finishConnection } from "./calendar/connection";
 import { JOB_REQUESTS, runDueJobs } from "./calendar/jobs";
 import { WATCH_REQUEST_BUDGET, watchCalendarIfDue } from "./calendar/watch";
 import { Failure } from "./failure";
@@ -53,9 +53,14 @@ function failureStatus(request: Request, error: unknown) {
 
 function answer(request: Request, env: ApiEnv, site: Site): Promise<Response> {
   const { pathname } = new URL(request.url);
-  if (site !== "public" && pathname.startsWith("/api/auth/")) return authRoute(request, env, site);
+  if (site !== "public" && pathname.startsWith("/api/auth/")) {
+    const route = request.method + " " + pathname;
+    if (!AUTH_ROUTES.has(route)) return Promise.resolve(new Response(null, { status: 403 }));
+    if (route === GOOGLE_RETURN) return finishGoogle(request, env, site);
+  }
   // Answers with a redirect, like the way back from a Google sign-in.
-  if (site === "admin" && request.method === "GET" && pathname === CALENDAR_CALLBACK)
+  const { method, path } = NavigationGroup.endpoints.calendarReturn;
+  if (site === "admin" && request.method === method && pathname === path)
     return finishConnection(request, env);
   return handler(request, env, site);
 }

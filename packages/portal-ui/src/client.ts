@@ -1,26 +1,26 @@
 import type {
   Booking,
+  Change,
+  Checks,
   FailureTag,
   LessonKind,
   Methods,
   Range,
   Route,
+  RouteFailure,
   RouteInput,
   RouteOutput,
   SeriesDraft,
   Warning,
 } from "@bubblychinese/contracts";
 import { answers } from "@bubblychinese/contracts/answers/portal";
-import { WARNINGS } from "@bubblychinese/contracts/booking";
 import { FAILURE_STATUS } from "@bubblychinese/contracts/constants";
-import { matches, type Shape } from "@bubblychinese/contracts/shape";
 
 export type Result<T> =
   | { ok: true; value: T }
   // The warnings are what Ines can confirm. Without them, a conflict can't be confirmed away.
   | { ok: false; failure: FailureTag; warnings?: readonly Warning[] };
 
-type Fields = Record<string, unknown>;
 const failed = (failure: FailureTag, warnings?: readonly Warning[]): Result<never> => ({
   ok: false,
   failure,
@@ -37,63 +37,39 @@ const TAGS: FailureTag[] = [
 const tagFor = (status: number) =>
   TAGS.find((tag) => FAILURE_STATUS[tag] === status) ?? "TemporaryFailure";
 
-const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null;
-const text = (value: unknown) => (typeof value === "string" ? value : null);
-
-const oneOf = <T extends string>(allowed: readonly T[], value: unknown) =>
-  allowed.find((entry) => entry === value);
 // Undefined if one of them has no words here, because nobody can confirm what they can't read.
-async function readWarnings(response: Response): Promise<Warning[] | undefined> {
+async function readWarnings(
+  response: Response,
+  explains: (body: unknown) => body is RouteFailure,
+): Promise<readonly Warning[] | undefined> {
   if (response.status !== FAILURE_STATUS.Conflict) return undefined;
-  try {
-    const body: unknown = await response.json();
-    if (!isFields(body) || !Array.isArray(body.warnings)) return undefined;
-    const names: unknown[] = body.warnings;
-    const known = names.flatMap((name) => oneOf(WARNINGS, name) ?? []);
-    return known.length > 0 && known.length === names.length ? known : undefined;
-  } catch {
-    return undefined;
-  }
+  const body: unknown = await response.json().catch(() => null);
+  const warnings =
+    explains(body) && typeof body === "object" && "warnings" in body ? body.warnings : undefined;
+  return warnings?.length === 0 ? undefined : warnings;
 }
 
 // Anything unexpected counts as a temporary failure and never reaches the page.
 async function call<T>(
   path: string,
-  read: (body: Fields) => T | null,
-  init: RequestInit = {},
+  accepts: (answer: unknown) => answer is T,
+  explains: (body: unknown) => body is RouteFailure,
+  init: RequestInit,
 ): Promise<Result<T>> {
   try {
     const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...init });
-    if (!response.ok) return failed(tagFor(response.status), await readWarnings(response));
-    const body: unknown = response.status === 204 ? {} : await response.json();
-    const value = isFields(body) ? read(body) : null;
-    return value === null ? failed("TemporaryFailure") : { ok: true, value };
+    if (!response.ok)
+      return failed(tagFor(response.status), await readWarnings(response, explains));
+    const answer: unknown = response.status === 204 ? undefined : await response.json();
+    return accepts(answer) ? { ok: true, value: answer } : failed("TemporaryFailure");
   } catch {
     return failed("TemporaryFailure");
   }
 }
-interface SendOptions {
-  method?: "POST" | "PATCH";
-  key?: string;
-  signal?: AbortSignal;
-}
-const send = <T>(
-  path: string,
-  body: object,
-  read: (body: Fields) => T | null,
-  { method = "POST", key, signal }: SendOptions = {},
-) =>
-  call(path, read, {
-    method,
-    signal: signal ?? null,
-    headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) },
-    body: JSON.stringify(body),
-  });
-const done = () => true as const;
 
-let onChange = () => {};
+let onChange = (_change: Change) => {};
 // Called after each request that may have changed something.
-export function whenChanged(listener: () => void): void {
+export function whenChanged(listener: (change: Change) => void): void {
   onChange = listener;
 }
 
@@ -104,41 +80,44 @@ interface AnyInput {
   key?: string;
   signal?: AbortSignal | undefined;
 }
-// Asks the endpoints whose answers are given. The type check compares the route and all that is
-// sent with the contracts. An answer that doesn't have their shape counts as a failure.
+// Asks the endpoints whose checks are given. They were generated from the contracts, like the types.
+// What the API would refuse is never sent, and an answer of another shape counts as a failure.
 export const createRequest =
-  <Known extends Route>(shapes: Readonly<Record<Known, Shape>>) =>
-  <R extends Known>(route: R, input: RouteInput<R> & AnyInput): Promise<Result<RouteOutput<R>>> => {
+  <Known extends Route>(checks: Checks<Known>) =>
+  async <R extends Known>(
+    route: R,
+    input: RouteInput<R> & AnyInput,
+  ): Promise<Result<RouteOutput<R>>> => {
+    const check = checks[route];
+    if (!check.input(input)) return failed("Validation");
     const { params = {}, query = {}, body = {}, key, signal }: AnyInput = input;
     const [method = "", template = ""] = route.split(" ");
     const path = template.replaceAll(/:(\w+)/gu, (_, name: string) =>
       encodeURIComponent(params[name] ?? ""),
     );
-    const read = (answer: Fields): RouteOutput<R> | null =>
-      // The shape was generated from the same schema as the type.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      matches(shapes[route], answer) ? (answer as RouteOutput<R>) : null;
-    if (method === "POST" || method === "PATCH") {
-      const sent = send(path, body, read, {
-        method,
-        ...(key === undefined ? {} : { key }),
-        ...(signal === undefined ? {} : { signal }),
-      });
-      // A POST without a key only looks something up. A missing answer doesn't mean that nothing
-      // happened.
-      return method === "POST" && key === undefined
-        ? sent
-        : sent.then((result) => {
-            onChange();
-            return result;
-          });
+    if (method === "GET") {
+      const search = new URLSearchParams(
+        Object.entries(query).flatMap(([name, value]) =>
+          value === undefined ? [] : [[name, String(value)]],
+        ),
+      ).toString();
+      const address = path + (search === "" ? "" : "?" + search);
+      return call(address, check.output, check.failure, { signal: signal ?? null });
     }
-    const search = new URLSearchParams(
-      Object.entries(query).flatMap(([name, value]) =>
-        value === undefined ? [] : [[name, String(value)]],
-      ),
-    ).toString();
-    return call(path + (search === "" ? "" : "?" + search), read, signal ? { signal } : {});
+    const result = await call(path, check.output, check.failure, {
+      method,
+      signal: signal ?? null,
+      headers: {
+        "content-type": "application/json",
+        ...(key === undefined ? {} : { "idempotency-key": key }),
+      },
+      body: JSON.stringify(body),
+    });
+    // A POST without a key only looks something up, unless its contract says more. A missing answer
+    // doesn't mean that nothing happened.
+    const changes = check.changes ?? (method === "PATCH" || key !== undefined ? "data" : undefined);
+    if (changes !== undefined) onChange(changes);
+    return result;
   };
 // Takes what is needed out of an answer. Null counts as a failure.
 export async function pick<T, U>(
@@ -151,16 +130,6 @@ export async function pick<T, U>(
   return value === null || value === undefined ? failed("TemporaryFailure") : { ok: true, value };
 }
 
-const readMethods = ({ google, password }: Fields): Methods | null =>
-  typeof google === "boolean" && typeof password === "boolean" ? { google, password } : null;
-
-// The next page must be Google's own sign-in and nothing else.
-export const googleUrl = ({ url }: Fields): string | null => {
-  const address = text(url);
-  return address !== null && URL.parse(address)?.origin === "https://accounts.google.com"
-    ? address
-    : null;
-};
 // For an address that becomes a link, so nothing but a web address may pass.
 export const webAddress = (url: string | null): string | null =>
   url !== null && URL.parse(url)?.protocol === "https:" ? url : null;
@@ -172,6 +141,13 @@ export interface Timed {
 }
 
 export type GoogleStart = "sign-in" | "enroll" | "methods";
+
+const GOOGLE_STARTS = {
+  "sign-in": "POST /api/auth/sign-in/google",
+  enroll: "POST /api/auth/enroll/google",
+  methods: "POST /api/auth/methods/google",
+} as const satisfies Record<GoogleStart, Route>;
+const done = (asked: Promise<Result<void>>) => pick(asked, () => true as const);
 
 const request = createRequest(answers);
 export const portalClient = {
@@ -198,17 +174,23 @@ export const portalClient = {
       key,
     }),
   exchange: (token: string) => request("POST /api/v1/invitations/exchange", { body: { token } }),
-  // Signing in isn't part of the contracts, so nothing checks these paths.
-  methods: (signal: AbortSignal) => call("/api/auth/methods", readMethods, { signal }),
+  methods: (signal: AbortSignal) => request("GET /api/auth/methods", { signal }),
   signIn: (email: string, password: string) =>
-    send("/api/auth/sign-in/email", { email, password }, done),
-  signOut: () => send("/api/auth/sign-out", {}, done),
-  startGoogle: (start: GoogleStart) => send("/api/auth/" + start + "/google", {}, googleUrl),
+    done(request("POST /api/auth/sign-in/email", { body: { email, password } })),
+  signOut: () => done(request("POST /api/auth/sign-out", {})),
+  startGoogle: (start: GoogleStart) => pick(request(GOOGLE_STARTS[start], {}), ({ url }) => url),
   enroll: (password: string, name?: string) =>
-    send("/api/auth/enroll/password", name === undefined ? { password } : { password, name }, done),
-  requestRecovery: (email: string) => send("/api/auth/recovery/request", { email }, done),
+    done(
+      request("POST /api/auth/enroll/password", {
+        body: name === undefined ? { password } : { password, name },
+      }),
+    ),
+  requestRecovery: (email: string) =>
+    done(request("POST /api/auth/recovery/request", { body: { email } })),
   completeRecovery: (token: string, password: string) =>
-    send("/api/auth/recovery/complete", { token, password }, done),
-  setPassword: (password: string) => send("/api/auth/methods/password", { password }, done),
-  removeMethod: (method: keyof Methods) => send("/api/auth/methods/unlink", { method }, done),
+    done(request("POST /api/auth/recovery/complete", { body: { token, password } })),
+  setPassword: (password: string) =>
+    done(request("POST /api/auth/methods/password", { body: { password } })),
+  removeMethod: (method: keyof Methods) =>
+    done(request("POST /api/auth/methods/unlink", { body: { method } })),
 };

@@ -28,7 +28,10 @@ export const RecoverySchema = Schema.Struct({
   password: PasswordSchema,
 });
 export const MethodSchema = Schema.Struct({ method: Schema.Literals(["google", "password"]) });
-export interface Methods {
-  google: boolean;
-  password: boolean;
-}
+export const MethodsSchema = Schema.Struct({ google: Schema.Boolean, password: Schema.Boolean });
+export type Methods = typeof MethodsSchema.Type;
+// The next page must be Google's own and nothing else. The slash ends the name of the host.
+export const GoogleUrlSchema = Schema.String.check(
+  Schema.isPattern(/^https:\/\/accounts\.google\.com\//u),
+);
+export const GoogleStartSchema = Schema.Struct({ url: GoogleUrlSchema });

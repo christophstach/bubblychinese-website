@@ -1,7 +1,7 @@
 import type { Me, Portal, Site } from "@bubblychinese/contracts";
 import { AcademyApi } from "@bubblychinese/contracts";
 import { Context, Effect, Layer } from "effect";
-import { HttpRouter, HttpServer } from "effect/http";
+import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import {
   changeStudent,
@@ -22,6 +22,20 @@ import {
 } from "./adminLessons";
 import { markLesson, settleLesson, undoSettlement } from "./attendance";
 import { exchange } from "./attempts";
+import {
+  enroll,
+  enrollWithGoogle,
+  finishRecovery,
+  linkGoogle,
+  readMethods,
+  removeMethod,
+  savePassword,
+  signInWithGoogle,
+  signInWithPassword,
+  signOut,
+  startRecovery,
+  type AuthCall,
+} from "./authRoutes";
 import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
 import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
@@ -98,6 +112,41 @@ const signedIn = <A>(operation: (env: ApiEnv, me: Me) => Promise<A>) =>
 
 const identity = HttpApiBuilder.group(AcademyApi, "identity", (handlers) =>
   handlers.handle("me", () => signedIn((_, me) => Promise.resolve(me))),
+);
+
+// Signing in answers a failure with its status alone. These operations read the body by themselves,
+// because some of them ask for the session first.
+const signingIn = <A>(operation: (call: AuthCall) => Promise<A>) =>
+  Caller.pipe(
+    Effect.flatMap((caller) =>
+      Effect.tryPromise({
+        try: () => operation({ ...caller, portal: portalOf(caller) }),
+        catch: (error) => {
+          if (error instanceof Failure) return { _tag: error.tag };
+          report(new URL(caller.request.url).pathname, error);
+          return { _tag: "Unexpected" as const };
+        },
+      }).pipe(
+        Effect.catchTag("Unexpected", () =>
+          Effect.succeed(HttpServerResponse.empty({ status: 500 })),
+        ),
+      ),
+    ),
+  );
+
+const auth = HttpApiBuilder.group(AcademyApi, "auth", (handlers) =>
+  handlers
+    .handleRaw("methods", () => signingIn(readMethods))
+    .handleRaw("signInWithPassword", () => signingIn(signInWithPassword))
+    .handleRaw("signInWithGoogle", () => signingIn(signInWithGoogle))
+    .handleRaw("signOut", () => signingIn(signOut))
+    .handleRaw("enrollWithGoogle", () => signingIn(enrollWithGoogle))
+    .handleRaw("enrollWithPassword", () => signingIn(enroll))
+    .handleRaw("linkGoogle", () => signingIn(linkGoogle))
+    .handleRaw("setPassword", () => signingIn(savePassword))
+    .handleRaw("unlinkMethod", () => signingIn(removeMethod))
+    .handleRaw("requestRecovery", () => signingIn(startRecovery))
+    .handleRaw("completeRecovery", () => signingIn(finishRecovery)),
 );
 
 const directory = HttpApiBuilder.group(AcademyApi, "directory", (handlers) =>
@@ -335,6 +384,7 @@ const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers)
 const routes = HttpApiBuilder.layer(AcademyApi).pipe(
   Layer.provide([
     identity,
+    auth,
     directory,
     invitations,
     guest,

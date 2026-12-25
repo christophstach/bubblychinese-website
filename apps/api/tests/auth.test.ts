@@ -155,3 +155,49 @@ test("sign-in starts are throttled per source and reset", async () => {
   const keys = await f.db.prepare("SELECT key FROM rate_limits").all();
   expect(JSON.stringify(keys.results)).not.toContain("192.0.2");
 });
+
+test.each([
+  ["GET", "/methods", 401],
+  ["POST", "/sign-in/email", 400],
+  ["POST", "/sign-in/google", 200],
+  ["POST", "/sign-out", 401],
+  ["POST", "/enroll/google", 404],
+  // The body is read before the invitation, but the session before the body.
+  ["POST", "/enroll/password", 400],
+  ["POST", "/methods/google", 401],
+  ["POST", "/methods/password", 401],
+  ["POST", "/methods/unlink", 401],
+  ["POST", "/recovery/request", 400],
+  ["POST", "/recovery/complete", 400],
+  // Only these paths with exactly these methods are open.
+  ["GET", "/sign-in/email", 403],
+  ["HEAD", "/methods", 403],
+  ["POST", "/callback/google", 403],
+  ["POST", "/sign-out/", 403],
+  ["POST", "/Sign-Out", 403],
+  ["POST", "/sign%2Dout", 403],
+])(
+  "a stranger's %s %s answers %i, and a refusal says nothing else",
+  async (method, path, status) => {
+    const { f } = await academy();
+    const body = method === "POST" ? { body: "no JSON" } : {};
+    const response = await f.request("/api/auth" + path, { method, ...body });
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    if (status === 200) return;
+    expect(await response.text()).toBe("");
+    expect(response.headers.has("content-type")).toBe(false);
+    expect(response.headers.getSetCookie()).toEqual([]);
+  },
+);
+
+test("signing out answers without a body and passes on each cookie by itself", async () => {
+  const { f } = await academy();
+  const cookie = await cookieFor(f, "mei", "members");
+  const response = await f.request("/api/auth/sign-out", post({}, cookie));
+  expect(response.status).toBe(204);
+  expect(await response.text()).toBe("");
+  const cookies = response.headers.getSetCookie();
+  expect(cookies.length).toBeGreaterThan(1);
+  for (const one of cookies) expect(one).toMatch(/^__Host-members\.[^,]+; Max-Age=0; /u);
+});

@@ -14,6 +14,22 @@ const conflict = Schema.TaggedStruct("Conflict", {
   warnings: Schema.optionalKey(Schema.Array(Schema.Literals(WARNINGS))),
 }).pipe(HttpApiSchema.status(FAILURE_STATUS.Conflict));
 
+// For signing in, whose failures have a status and no body.
+const statusOnly = <Tag extends FailureTag>(tag: Tag) =>
+  Schema.TaggedStruct(tag, {}).pipe(
+    HttpApiSchema.asNoContent({ decode: () => ({ _tag: tag }) }),
+    HttpApiSchema.status(FAILURE_STATUS[tag]),
+  );
+export const StatusErrors = [
+  statusOnly("Validation"),
+  statusOnly("Unauthenticated"),
+  statusOnly("Forbidden"),
+  statusOnly("NotFound"),
+  statusOnly("Conflict"),
+  statusOnly("Throttled"),
+  statusOnly("TemporaryFailure"),
+] as const;
+
 export const ApiErrors = [
   failure("Validation"),
   failure("Unauthenticated"),
