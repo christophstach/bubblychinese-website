@@ -5,7 +5,8 @@ import { classroom, office } from "./classroom";
 const expiringFor = async ({ mei }: Pick<Awaited<ReturnType<typeof classroom>>, "mei">) => {
   const response = await mei("/member/expiring");
   expect(response.status).toBe(200);
-  return (await response.json()) as unknown;
+  const answer: unknown = await response.json();
+  return answer;
 };
 
 test("a student sees which lessons expire within two weeks, added up for each day", async () => {

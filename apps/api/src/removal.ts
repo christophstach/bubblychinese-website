@@ -100,8 +100,7 @@ async function clearCalendar(db: Db, env: ApiEnv, id: string): Promise<string[]>
   if (!calendar) throw new Failure("TemporaryFailure");
   await calendar.authorize();
   for (const event of events) {
-    // Google slows down whoever sends many at once.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- Google slows down whoever sends many at once
     await calendar.cancel(event);
   }
   return events;

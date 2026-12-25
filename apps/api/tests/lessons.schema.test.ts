@@ -7,6 +7,7 @@ import { openDb } from "../src/db";
 import { slots } from "../src/schema/lessons";
 import { fixture } from "./fixture";
 import { migrate } from "./migrate";
+import { asDatabase } from "./asDatabase";
 
 const MINUTE = 60_000;
 const NOON = Date.parse("2027-01-05T12:00:00Z");
@@ -319,8 +320,7 @@ test("adding the lesson tables keeps packages and their entries", async () => {
     }),
   );
   onTestFinished(() => mf.dispose());
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await mf.getD1Database("DB");
+  const db = asDatabase(await mf.getD1Database("DB"));
   await migrate(db, 0, 2);
   await db.batch(
     [

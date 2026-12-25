@@ -14,8 +14,7 @@ test("the public pages are files and work in the browser", async ({ open, reques
     expect(headers["content-security-policy"]).toContain("'sha256-");
     expect(headers["content-security-policy"]).not.toContain("nonce");
     expect(headers["x-frame-options"]).toBe("DENY");
-    // The menu only opens once the page's scripts run.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the menu only opens once the page's scripts run
     await expect(async () => {
       await visitor.locator("#mobile-menu-toggle").click();
       await expect(visitor.locator("#mobile-nav-drawer")).toBeVisible({ timeout: 500 });

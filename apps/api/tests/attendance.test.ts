@@ -170,8 +170,7 @@ test.each([
   expect(settled).toMatchObject({ outstanding: false, covered, payment });
   expect((await settle()).status).toBe(200);
   for (const again of [PAYMENT, WAIVER, inPackage()])
-    // One after another, so that each is refused for its own reason.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each is refused for its own reason
     expect((await c.settle(c.id, again)).status).toBe(409);
   expect(await c.balances()).toEqual({ p: covered === "package" ? 4 : 5 });
   const db = openDb(c.f.db);
@@ -428,7 +427,7 @@ test.each([PAYMENT, WAIVER])(
       await db
         .select({
           kind: settlements.kind,
-          counts: sql<number>`${settlements.voidedAt} IS NULL`.mapWith(Number),
+          counts: sql`${settlements.voidedAt} IS NULL`.mapWith(Number),
         })
         .from(settlements)
         .orderBy(asc(sql`rowid`))

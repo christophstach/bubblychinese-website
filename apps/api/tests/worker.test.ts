@@ -1,4 +1,3 @@
-import type { D1Database } from "@cloudflare/workers-types";
 import { expect, onTestFinished, test } from "vitest";
 import { digest } from "../src/limits";
 import { PASSWORD } from "./accounts";
@@ -6,6 +5,7 @@ import { migrate } from "./migrate";
 import { callbackPath, cookiesOf, googleUrl } from "./google";
 import { REQUEST_LIMIT } from "../../../infra/src/stage";
 import { builtWorker, ORIGINS } from "./worker";
+import { asDatabase } from "./asDatabase";
 
 test("the built Worker starts on workerd and denies anonymous reads", async () => {
   const worker = await builtWorker();
@@ -20,8 +20,7 @@ test("the built Worker starts on workerd and denies anonymous reads", async () =
 test("a student activates with Google and adds a password on the built Worker", async () => {
   const worker = await builtWorker();
   onTestFinished(() => worker.dispose());
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await worker.getD1Database("DB", "api");
+  const db = asDatabase(await worker.getD1Database("DB", "api"));
   await migrate(db);
   const now = Date.now();
   await db.batch([
@@ -71,8 +70,7 @@ const padded = (bytes: number) =>
 test("the built Worker refuses large bodies and floods with Cloudflare's own binding", async () => {
   const worker = await builtWorker();
   onTestFinished(() => worker.dispose());
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await worker.getD1Database("DB", "api");
+  const db = asDatabase(await worker.getD1Database("DB", "api"));
   await migrate(db);
   const post = async (path: string, body: string, source: string) =>
     (

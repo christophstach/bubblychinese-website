@@ -286,8 +286,7 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     const found: GoogleEvent[] = [];
     let page: string | undefined;
     for (let count = 0; count < maxPages; count += 1) {
-      // Each page names the next one.
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- each page names the next one
       const result = await readPage(range, PAGE_EVENTS, filter, page);
       found.push(...result.events);
       if (result.nextPageToken === null) return { events: found, timezone: result.timezone };

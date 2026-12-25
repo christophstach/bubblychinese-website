@@ -2,6 +2,7 @@ import type { Me } from "@bubblychinese/contracts";
 import { expect, test } from "vitest";
 import { bookLessons, myTerms } from "../src/lessons";
 import { classroom, DAY, DOWN, HOUR, MINUTE, NO, readList, statuses, ZOOM } from "./classroom";
+import { anyText } from "./matchers";
 
 const LENGTH = 50 * MINUTE;
 type Classroom = Awaited<ReturnType<typeof classroom>>;
@@ -14,7 +15,7 @@ test("a member books a lesson, which is in the calendar and off the balance", as
   const startsAt = c.at(3, "10:00");
   const lesson = await c.booked(startsAt);
   expect(lesson).toEqual({
-    id: expect.any(String) as unknown,
+    id: anyText(),
     kind: "lesson",
     startsAt,
     endsAt: startsAt + LENGTH,
@@ -122,8 +123,7 @@ test("a time that is never offered is refused", async () => {
   ];
   const refused = [first - step, last + step, now - DAY, first + 2 * HOUR + MINUTE];
   for (const startsAt of refused)
-    // One after another, so that each is refused for its own reason.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each is refused for its own reason
     expect((await c.book(startsAt)).status).toBe(400);
   expect((await c.book(first)).status).toBe(200);
   expect((await c.book(last)).status).toBe(200);

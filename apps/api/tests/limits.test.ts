@@ -6,6 +6,7 @@ import { limit } from "../src/limits";
 import { fixture } from "./fixture";
 import { sorted, website } from "./visitors";
 import { captureLogs } from "./logs";
+import { anyText } from "./matchers";
 
 test("one IPv6 network has one limit, for signing in and invitations too", async () => {
   const c = await website();
@@ -77,9 +78,9 @@ test.each([...OPEN, ...DISGUISED])(
     };
     const asked: PropertyKey[] = [];
     f.env.DB = new Proxy(f.db, {
-      get: (db, name) => {
+      get: (db, name): unknown => {
         asked.push(name);
-        return Reflect.get(db, name) as unknown;
+        return Reflect.get(db, name);
       },
     });
     const response = await f.request(
@@ -99,7 +100,7 @@ test.each([...OPEN, ...DISGUISED])(
     else
       expect(JSON.parse(text)).toEqual({
         _tag: "Throttled",
-        requestId: expect.any(String) as unknown,
+        requestId: anyText(),
       });
   },
 );

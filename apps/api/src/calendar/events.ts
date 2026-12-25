@@ -56,7 +56,10 @@ export function eventRange({ start, end }: GoogleEvent, timezone: string): Range
 // Keeps these codes apart from every other use of the secret.
 const LINK_CONTEXT = "booking link:";
 const bytes = (value: string) => new TextEncoder().encode(value);
-const linkKey = (env: ApiEnv, usage: "sign" | "verify") =>
+// All that an event and its link need.
+export type EventSettings = Pick<ApiEnv, "STAGE" | "ORIGINS" | "CALENDAR_SECRET" | "MAIL_REDIRECT">;
+
+const linkKey = (env: EventSettings, usage: "sign" | "verify") =>
   crypto.subtle.importKey(
     "raw",
     bytes(env.CALENDAR_SECRET),
@@ -66,7 +69,11 @@ const linkKey = (env: ApiEnv, usage: "sign" | "verify") =>
   );
 
 // Where a lesson is moved or cancelled. A visitor's link works without signing in.
-export async function lessonLink(env: ApiEnv, lessonId: string, visitor: boolean): Promise<string> {
+export async function lessonLink(
+  env: EventSettings,
+  lessonId: string,
+  visitor: boolean,
+): Promise<string> {
   if (!visitor) return env.ORIGINS.members + "/lessons";
   const code = await crypto.subtle.sign(
     "HMAC",
@@ -77,7 +84,7 @@ export async function lessonLink(env: ApiEnv, lessonId: string, visitor: boolean
 }
 
 // The lesson ID in the part after #, or null if the academy didn't write it.
-export async function readLink(env: ApiEnv, token: string): Promise<string | null> {
+export async function readLink(env: EventSettings, token: string): Promise<string | null> {
   const [, lessonId, code] = /^([\w-]+)\.([\w-]{43})$/u.exec(token) ?? [];
   if (lessonId === undefined || code === undefined) return null;
   const given = decode(code);
@@ -123,7 +130,7 @@ export interface EventLesson {
 }
 
 export async function lessonEvent(
-  env: ApiEnv,
+  env: EventSettings,
   eventId: string,
   lesson: EventLesson,
   zoomUrl: string,
@@ -161,7 +168,7 @@ export interface Series {
 // The repeating event comes first, with every start that is on the rule. The other starts have an
 // event of their own. Without starts on the rule, there is no repeating event.
 export async function seriesEvents(
-  env: ApiEnv,
+  env: EventSettings,
   lesson: Omit<EventLesson, "startsAt" | "endsAt">,
   { weekly, dates }: Series,
   // In the order of time.

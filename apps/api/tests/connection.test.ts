@@ -7,6 +7,7 @@ import { academy } from "./academy";
 import { ACCOUNT, LESSONS, type Mishap } from "./calendarGoogle";
 import { googleCalendar, googleUrl, signInWithGoogle } from "./google";
 import { captureLogs } from "./logs";
+import { anyText } from "./matchers";
 
 const DAY = 86_400_000;
 const NOON = Date.parse("2027-01-05T12:00:00Z");
@@ -218,7 +219,7 @@ test.each(["holding", "booked"])(
     google.revoke();
     expect(await state(ines)).toMatchObject({ state: "disconnected", calendars: null });
     expect(await connect()).toEqual(page());
-    expect(await row()).toEqual({ ...before, sealed_token: expect.any(String) as unknown });
+    expect(await row()).toEqual({ ...before, sealed_token: anyText() });
     expect(await state(ines)).toMatchObject({ state: "connected", calendarName: "Lessons" });
 
     const reconnected = await row();
@@ -375,7 +376,7 @@ test("a date that a rule lost is cancelled, and can't be deleted or changed", as
     // oxlint-disable-next-line no-await-in-loop -- one after another
     expect(await calendar.get(String(id))).toMatchObject({
       status: "cancelled",
-      start: { dateTime: expect.any(String) as unknown },
+      start: { dateTime: anyText() },
     });
     for (const method of ["change", "cancel"] as const)
       // oxlint-disable-next-line no-await-in-loop -- one after another
@@ -418,8 +419,7 @@ test.each(writes)("a failed %s tells a refusal from an unclear end", async (_, w
   google.put(event("old"));
   for (const [mishap, kind] of outcomes) {
     google.failNext(mishap);
-    // Each call takes the one mishap prepared for it.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each call takes the one mishap prepared for it
     const error: unknown = await write(calendar).catch((thrown: unknown) => thrown);
     expect(error, JSON.stringify(mishap)).toMatchObject({ name: "CalendarError", kind });
     expect(String(error)).not.toContain(ACCOUNT);
@@ -435,7 +435,7 @@ test("a lost token request is unclear, and the next call asks again", async () =
   const { f, google, calendar } = await connected();
   for (const mishap of ["lost-before", { status: 500 }, { status: 401 }] as const) {
     google.failNext(mishap, "token");
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each step takes the answer prepared for it
     await expect(calendar.create(event("one"))).rejects.toMatchObject({ kind: "unclear" });
   }
   await calendar.create(event("one"));
@@ -475,7 +475,7 @@ test("busy times come in parts of 60 days and leave out free and cancelled event
   expect(await calendar.busy(range)).toEqual([lesson(NOON), lesson(NOON + 111 * DAY)]);
   const parts = google.requests
     .filter(({ url }) => url.endsWith("/freeBusy"))
-    .map(({ body }) => JSON.parse(body) as unknown);
+    .map(({ body }): unknown => JSON.parse(body));
   expect(parts).toEqual([part(NOON, NOON + 60 * DAY), part(NOON + 60 * DAY, NOON + 112 * DAY)]);
 });
 

@@ -3,6 +3,7 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { afterAll } from "vitest";
 import { localD1 } from "./localD1";
 import { migrate, migrationStatements } from "./migrate";
+import { asDatabase } from "./asDatabase";
 
 // Starting workerd is slow, so a test file shares one with many databases. Each is used once.
 const DATABASES = 100;
@@ -47,9 +48,7 @@ async function onWorkerd(): Promise<D1Database> {
     body: JSON.stringify({ name, statements: await migrationStatements() }),
   });
   if (response.status !== 204) throw new Error("Migration failed: " + (await response.text()));
-  // Miniflare exposes a workerd proxy for the D1 binding.
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await server.getD1Database(name);
+  const db = asDatabase(await server.getD1Database(name));
   return db;
 }
 

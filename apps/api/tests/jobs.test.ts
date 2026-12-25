@@ -131,10 +131,10 @@ async function calendar({ connected = true } = {}) {
         },
         Object.entries(starts).flatMap(([id, startsAt]) => lesson(id, startsAt)),
       ),
-    states: async () =>
+    states: async (): Promise<unknown> =>
       Object.fromEntries(
         (await rows("SELECT id,state FROM lessons")).map(({ id, state }) => [id, state]),
-      ) as unknown,
+      ),
     slots: async () =>
       (await rows("SELECT lesson_id,starts_at FROM slots ORDER BY starts_at")).map((slot) => [
         slot.lesson_id,
@@ -366,14 +366,13 @@ test("a write is tried again after 1, 2, 4 and 7 minutes and given up after 15",
   for (const minutes of [1, 2, 4, 7]) {
     c.google.requests.length = 0;
     c.f.advance(minutes * MINUTE - 1);
-    // The clock moves between runs, so they must stay in order.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs, so they must stay in order
     await runDueJobs(c.f.env);
     expect(c.calls()).toEqual([]);
     c.f.advance(1);
     c.google.failNext("none");
     c.google.failNext(DOWN);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     await runDueJobs(c.f.env);
     expect(c.calls()).toEqual(["GET ea", "POST"]);
   }

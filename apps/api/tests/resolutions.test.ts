@@ -5,6 +5,7 @@ import { ACCOUNT } from "./calendarGoogle";
 import { firstLesson, MINUTE, NO, office } from "./classroom";
 import { connectCalendar } from "./google";
 import { captureLogs } from "./logs";
+import { textWith } from "./matchers";
 
 type Office = Awaited<ReturnType<typeof office>>;
 const LENGTH = 50 * MINUTE;
@@ -87,8 +88,7 @@ async function changingRest(prepare: (c: Office) => void) {
     ["a", first + 120 * MINUTE, "rest"],
     ["b", second + 120 * MINUTE, "rest"],
   ] as const)
-    // The trigger looks at the ones before.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the trigger looks at the ones before
     await c.run(slot, id, startsAt, startsAt + LENGTH, change);
   const job: Job = {
     kind: "rest",
@@ -270,7 +270,7 @@ test("a Zoom link that isn't there stays listed until Ines has put it there", as
   const { entry } = await doubtOf(c);
   expect(await answer(c, "undone")).toEqual([200, { resolved: false }]);
   expect((await c.today()).attention.items).toMatchObject([
-    { id: entry.id, doubts: [], details: expect.stringContaining("doesn't have") as unknown },
+    { id: entry.id, doubts: [], details: textWith("doesn't have") },
   ]);
   expect(await jobs(c)).toEqual([{ kind: "zoom", state: "failed", payload: "{}" }]);
   expect((await c.resolve(entry.id)).status).toBe(200);

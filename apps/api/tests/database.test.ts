@@ -3,13 +3,13 @@ import { DrizzleQueryError } from "drizzle-orm/errors";
 import { sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { describe, expect, test, vi } from "vitest";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
-import type { D1Database } from "@cloudflare/workers-types";
 import { fixture } from "./fixture";
 import { migrate } from "./migrate";
 import { commitChange, commitOnce, type Write } from "../src/batch";
 import { openDb } from "../src/db";
 import { operationOf } from "../src/operations";
 import { audit, operations, students, writeGuard } from "../src/schema/academy";
+import { asDatabase } from "./asDatabase";
 
 const op = { actor: "actor", action: "claim", target: "s", key: "key", fingerprint: "digest" };
 const change = {
@@ -201,8 +201,7 @@ async function emptyD1(onTestFinished: (dispose: () => Promise<void>) => void) {
     }),
   );
   onTestFinished(() => mf.dispose());
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await mf.getD1Database("DB");
+  const db = asDatabase(await mf.getD1Database("DB"));
   const rows = async (sql: string) => (await db.prepare(sql).all()).results;
   return { db, rows };
 }

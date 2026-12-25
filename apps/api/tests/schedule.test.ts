@@ -7,6 +7,7 @@ import { fixture } from "./fixture";
 import { signInWithGoogle } from "./google";
 import { begin, mailbox, tokenIn } from "./mailbox";
 import { captureLogs } from "./logs";
+import { textWith } from "./matchers";
 
 const MINUTE = 60_000;
 const FIXED_NOW = Date.UTC(2026, 11, 25, 12, 0, 0);
@@ -101,11 +102,11 @@ test("failures retry with growing delays and then stop", async () => {
   for (const minutes of [1, 5, 15, 60]) {
     // The clock moves between runs, so they must stay in order.
     f.advance(minutes * MINUTE - 1);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     await deliverDue(f.env, failing);
     expect(ids).toHaveLength(calls);
     f.advance(1);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     await deliverDue(f.env, failing);
     calls += 1;
     expect(ids).toHaveLength(calls);
@@ -157,12 +158,12 @@ test("a hanging provider times out below the lease, retries on schedule, and rep
   let calls = 1;
   for (const minutes of [1, 5, 15, 60]) {
     f.advance(minutes * MINUTE - 1);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     expect(await deliverDue(f.env, hanging)).toBe(0);
     expect(ids).toHaveLength(calls);
     f.advance(1);
     calls += 1;
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     await attemptTimedOut(calls);
   }
   expect(new Set(ids).size).toBe(1);
@@ -218,7 +219,7 @@ test.each([
       from: sender,
       to: "ines@example.test",
       subject: "Your Bubbly Chinese Academy admin account",
-      text: expect.stringContaining("/activate#") as unknown,
+      text: textWith("/activate#"),
     },
   ]);
   expect(await outbox()).toMatchObject({ state: "sent" });

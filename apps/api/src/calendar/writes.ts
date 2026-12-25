@@ -89,8 +89,7 @@ async function removeAll(work: Work, eventIds: readonly string[]): Promise<void>
 
 async function finishRemoving({ calendar, progress }: Work): Promise<void> {
   for (const id of progress.undo ?? []) {
-    // One at a time, to stay within what Google allows.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one at a time, to stay within what Google allows
     await cancelEvent(calendar, id);
     progress.undo = progress.undo?.filter((other) => other !== id) ?? null;
   }
@@ -102,7 +101,7 @@ async function createAll(work: Work, events: readonly GoogleEvent[]): Promise<bo
   const sentBefore = progress.step !== "new";
   for (const event of events.filter(({ id }) => !progress.live.includes(id))) {
     // Stops at the first problem, so later events are never written in vain.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- it stops at the first problem
     if (!(await createOne(work, event, sentBefore))) {
       const others = events.map(({ id }) => id).filter((id) => id !== event.id);
       // oxlint-disable-next-line no-await-in-loop -- the loop ends here
@@ -319,8 +318,7 @@ async function endOld(work: Work, changes: readonly Change[], from: number): Pro
   const single = changes.filter((change) => !ending(change)).map((change) => eventOf(change));
   for (const eventId of new Set([...repeating, ...single])) {
     if (progress.ended.includes(eventId)) continue;
-    // One at a time, to stay within what Google allows.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one at a time, to stay within what Google allows
     await (repeating.includes(eventId)
       ? endBefore(calendar, eventId, endOf(eventId))
       : cancelEvent(calendar, eventId));

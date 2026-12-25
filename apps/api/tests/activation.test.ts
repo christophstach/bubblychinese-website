@@ -57,8 +57,7 @@ test("another or unverified Google address changes nothing", async () => {
   const token = await invite();
   const before = await state();
   for (const person of [{ id: "eve" }, { id: "tom", verified: false }, { id: "mei" }]) {
-    // Each trip uses its own attempt, one after another.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each trip uses its own attempt, one after another
     const result = await (await begin(f, "members", token)).finish(person);
     expect(result.location).toContain("/activate?error=invitation_mismatch");
     expect(result.cookie).toBe("");

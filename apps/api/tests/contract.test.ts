@@ -5,6 +5,7 @@ import { FetchHttpClient } from "effect/http";
 import { build } from "vite";
 import { expect, onTestFinished, test } from "vitest";
 import { fixture } from "./fixture";
+import { anyText } from "./matchers";
 
 type Client = Effect.Success<ReturnType<typeof makeClient>>;
 
@@ -25,7 +26,7 @@ test("me requires a portal session", async () => {
   );
   expect(denial).toMatchObject({
     _tag: "Unauthenticated",
-    requestId: expect.any(String) as unknown,
+    requestId: anyText(),
   });
 });
 
@@ -64,7 +65,7 @@ test("errors are safe to display", async () => {
   const response = await portal(new Request(baseUrl + "/api/v1/me"));
   expect(await response.json()).toEqual({
     _tag: "Unauthenticated",
-    requestId: expect.any(String) as unknown,
+    requestId: anyText(),
   });
   const profile = {
     userId: "test",

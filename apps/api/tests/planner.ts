@@ -34,6 +34,8 @@ type Tuple<N extends number, R extends number[] = []> = number extends N
   : R["length"] extends N
     ? R
     : Tuple<N, [...R, number]>;
+const hasLength = <N extends number>(starts: number[], count: N): starts is Tuple<N> & number[] =>
+  starts.length === count;
 
 // Counts what one run asks the database. The free plan allows 50, and a batch counts once.
 export async function queriesOf(c: Planner, run: () => Promise<unknown>): Promise<number> {
@@ -115,10 +117,11 @@ export async function planner(now?: number) {
     weekday,
     rule,
     // The starts of a weekly rule, such as weeks(3, "10:00", 4).
-    weeks: <N extends number>(days: number, time: string, count: N) =>
-      // The length is count.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      Array.from({ length: count }, (_, index) => at(days + 7 * index, time)) as Tuple<N>,
+    weeks: <N extends number>(days: number, time: string, count: N): Tuple<N> => {
+      const starts = Array.from({ length: count }, (_, index) => at(days + 7 * index, time));
+      if (!hasLength(starts, count)) throw new Error("The rule has another length");
+      return starts;
+    },
     plan,
     planned: async (...input: Parameters<typeof plan>): Promise<readonly PlannedDate[]> =>
       readPlan(await expectOk(await plan(...input))),
@@ -188,7 +191,7 @@ export async function planner(now?: number) {
     // When Google's calendar has something, one entry for each date.
     inGoogle: () => c.google.busyStarts(),
     // Everything in the database that a plan or a refused change must not touch.
-    snapshot: async () =>
+    snapshot: async (): Promise<unknown> =>
       Object.fromEntries(
         await Promise.all(
           [
@@ -204,7 +207,7 @@ export async function planner(now?: number) {
               [table, await c.rows(`SELECT * FROM ${table} ORDER BY rowid`)] as const,
           ),
         ),
-      ) as unknown,
+      ),
   };
 }
 export const adminLessonsIn = async (answer: Response): Promise<readonly AdminLesson[]> =>

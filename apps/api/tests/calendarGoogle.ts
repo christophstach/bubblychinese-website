@@ -1,6 +1,24 @@
 // Free of test-runner code, so the browser tests can use it too.
+import { Schema } from "effect";
 import { instantsOf, spanOf } from "../src/academyTime";
 import type { GoogleEvent } from "../src/calendar/google";
+import { GoogleEventSchema } from "../src/calendar/payload";
+
+// What the platform sends. A change names only the fields it changes.
+const { id: _id, ...changeable } = GoogleEventSchema.fields;
+const decodeChange = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ ...changeable, id: Schema.optionalKey(Schema.String) })),
+);
+const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(GoogleEventSchema));
+const decodeQuestion = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      timeMin: Schema.String,
+      timeMax: Schema.String,
+      items: Schema.Array(Schema.Struct({ id: Schema.String })),
+    }),
+  ),
+);
 
 export const CALENDAR_CLIENT = { id: "calendar-test-client", secret: "calendar-test-secret" };
 export const ACCOUNT = "calendar.owner@example.test";
@@ -291,10 +309,7 @@ export class SimulatedCalendar {
     if (root === "freeBusy") return this.freeBusy(request.body);
     if (root !== "calendars" || kind !== "events" || !this.owns(calendarId))
       return failed(404, "notFound");
-    // The platform wrote it, so its shape is known.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const change = () => JSON.parse(request.body) as GoogleEvent;
-    if (request.method === "POST") return this.insert(calendarId, change());
+    if (request.method === "POST") return this.insert(calendarId, decodeEvent(request.body));
     if (id === undefined) return this.search(calendarId, url.searchParams);
     const event = this.read(id, calendarId);
     if (!event) return failed(404, "notFound");
@@ -306,7 +321,7 @@ export class SimulatedCalendar {
       if (event.recurrence) this.dropMoved(id, calendarId, true);
       return new Response(null, { status: 204 });
     }
-    this.put({ ...event, ...change(), id }, calendarId);
+    this.put({ ...event, ...decodeChange(request.body), id }, calendarId);
     this.dropMoved(id, calendarId);
     return Response.json(this.read(id, calendarId));
   }
@@ -374,12 +389,7 @@ export class SimulatedCalendar {
   }
 
   private freeBusy(body: string): Response {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const { timeMin, timeMax, items } = JSON.parse(body) as {
-      timeMin: string;
-      timeMax: string;
-      items: { id: string }[];
-    };
+    const { timeMin, timeMax, items } = decodeQuestion(body);
     const [from, to] = [Date.parse(timeMin), Date.parse(timeMax)];
     const answers = items.map(({ id }) => {
       const reason = this.busyError ?? (this.owns(id) ? null : "notFound");
@@ -392,6 +402,7 @@ export class SimulatedCalendar {
         }));
       return [id, { busy }];
     });
-    return Response.json({ timeMin, timeMax, calendars: Object.fromEntries(answers) as unknown });
+    const calendars: unknown = Object.fromEntries(answers);
+    return Response.json({ timeMin, timeMax, calendars });
   }
 }

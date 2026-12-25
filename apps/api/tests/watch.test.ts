@@ -9,6 +9,7 @@ import { ACCOUNT } from "./calendarGoogle";
 import { firstLesson, HOUR, MINUTE, office } from "./classroom";
 import { connectCalendar } from "./google";
 import { captureLogs } from "./logs";
+import { textWith } from "./matchers";
 
 type Office = Awaited<ReturnType<typeof office>>;
 const LENGTH = 50 * MINUTE;
@@ -82,7 +83,7 @@ test("a lesson moved in Google raises moved-in-google once without changing D1, 
     {
       kind: "moved-in-google",
       lessonId: id,
-      details: expect.stringContaining(new Date(c.at(3, "11:00")).toISOString()) as unknown,
+      details: textWith(new Date(c.at(3, "11:00")).toISOString()),
     },
   ]);
   expect(await c.lessonOf(id)).toMatchObject({
@@ -141,7 +142,7 @@ test("a lesson deleted in Google raises deleted-in-google once, and restoring re
     {
       kind: "deleted-in-google",
       lessonId: id,
-      details: expect.stringContaining("deleted") as unknown,
+      details: textWith("deleted"),
     },
   ]);
   expect(await c.lessonOf(id)).toMatchObject({ startsAt: start, state: "booked" });
@@ -193,7 +194,7 @@ test("a declined guest raises declined once, ignores the owner, and accepting re
     {
       kind: "declined",
       lessonId: id,
-      details: expect.stringContaining("declined") as unknown,
+      details: textWith("declined"),
     },
   ]);
   expect(await c.lessonOf(id)).toMatchObject({ state: "booked" });
@@ -392,7 +393,7 @@ test("an unreachable Google raises calendar-unreachable once and the next succes
     {
       kind: "calendar-unreachable",
       lessonId: null,
-      details: expect.stringContaining("reached") as unknown,
+      details: textWith("reached"),
     },
   ]);
   expect((await connection(c))?.watchSince).toBe(initialNow);
@@ -698,12 +699,12 @@ test("runSchedule caps combined watch and job requests within 50 and rotates ope
   for (let i = 0; i < 12; i += 1) {
     const lessonId = "ov-" + i;
     const start = c.at(3 + i, "10:00");
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- they are created in this order
     await c.put(lessonId, start);
     lessonIds.push(lessonId);
     // Keep 0..10 overlapping in Google; omit the personal event for ov-11 so it should resolve.
     if (i < 11) c.appointment("pers-" + i, start, start + 30 * MINUTE);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- they are created in this order
     await c.run(
       "INSERT INTO attention (id,kind,lesson_id,details,seen_at) VALUES (?,'overlap',?,'overlap',?)",
       "att-" + i,
@@ -727,9 +728,9 @@ test("runSchedule caps combined watch and job requests within 50 and rotates ope
   const seedBulk = async (jobId: string, prefix: string, count: number, startDay: number) => {
     const ids = Array.from({ length: count }, (_, i) => prefix + i);
     for (const [i, id] of ids.entries()) {
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- they are created in this order
       await c.put(id, c.at(startDay + i, "10:00"), { state: "holding" });
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- they are created in this order
       await c.run("UPDATE lessons SET event_id=? WHERE id=?", "e-" + id, id);
     }
     await queueJob(c.f.env, jobId, {
@@ -890,7 +891,7 @@ test("malformed all-day end.date and bad personal event times never crash or rai
     {
       kind: "overlap",
       lessonId: "l3",
-      details: expect.stringContaining(new Date(t3 + 10 * MINUTE).toISOString()) as unknown,
+      details: textWith(new Date(t3 + 10 * MINUTE).toISOString()),
     },
   ]);
   const conn = await connection(c);

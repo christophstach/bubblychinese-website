@@ -353,8 +353,7 @@ async function runWatch(env: ApiEnv): Promise<number> {
     for (let page = 0; page < MAX_WATCH_PAGES; page += 1) {
       currentToken = nextToken;
       spend();
-      // Each page depends on the previous page's nextPageToken.
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- each page depends on the previous page's nextPageToken
       const result = await calendar.changedSince(connection.watchSince, range, currentToken);
       for (const event of result.events) collected.push({ event, timezone: result.timezone });
       nextToken = result.nextPageToken;
@@ -446,7 +445,7 @@ async function runWatch(env: ApiEnv): Promise<number> {
         spend();
         // Re-checks each open overlap against Google so deleting one of two conflicting events
         // never clears the warning while the other remains. Still-open rows rotate to the back.
-        // oxlint-disable-next-line no-await-in-loop
+        // oxlint-disable-next-line no-await-in-loop -- one check after another
         if (await stillOverlaps(calendar, lesson, isLessonEvent))
           writes.push(rotateOverlap(db, env.now(), lessonId));
         else ensureResolved("overlap", lessonId);

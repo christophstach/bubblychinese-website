@@ -1,6 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { setImmediate } from "node:timers/promises";
+import { asDatabase } from "./asDatabase";
 
 // D1 refuses statements with more values than this.
 const MOST_VALUES = 100;
@@ -94,6 +95,10 @@ const toResult = ({ names, rows, changes }: ReturnType<Statement["execute"]>) =>
   ),
 });
 
+function unsupported(name: string): never {
+  throw new Error(`The local database has no ${name}. Use pnpm test:d1 for it`);
+}
+
 // The part of D1 this API uses, on the SQLite inside Node. A query to D1 on workerd takes a
 // thousand times longer from here. `pnpm test:d1` runs the same tests on the real one.
 export function localD1(): D1Database {
@@ -112,7 +117,9 @@ export function localD1(): D1Database {
         throw d1Error(error);
       }
     },
+    exec: () => unsupported("exec"),
+    withSession: () => unsupported("withSession"),
+    dump: () => unsupported("dump"),
   };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return local as unknown as D1Database;
+  return asDatabase(local);
 }

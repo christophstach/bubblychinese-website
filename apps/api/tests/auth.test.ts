@@ -149,8 +149,7 @@ test("sign-in starts are throttled per source and reset", async () => {
     (await f.request("/api/auth/sign-in/google", post({}, "", source))).status;
   const statuses: number[] = [];
   for (let count = 0; count < 11; count += 1)
-    // Starts must be counted in order.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- starts must be counted in order
     statuses.push(await start("192.0.2.1"));
   expect(statuses).toEqual([...Array.from({ length: 10 }, () => 200), 429]);
   expect(await start("192.0.2.2")).toBe(200);
@@ -227,8 +226,7 @@ test("a missing secret refuses every request before a session or a count is writ
     "Missing or invalid bindings: MEMBERS_AUTH_SECRET",
   );
   for (const table of ["session", "verification", "rate_limits"])
-    // Each table is an independent case.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each table is an independent case
     expect(await f.db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n")).toBe(0);
   expect((await api.fetch(start(), f.env)).status).toBe(200);
   await expect(api.scheduled(null, incomplete)).rejects.toThrow("MEMBERS_AUTH_SECRET");

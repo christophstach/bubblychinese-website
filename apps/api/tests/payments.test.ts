@@ -6,6 +6,7 @@ import { creditEntry, packagesOf, releaseLessons } from "../src/packages";
 import { audit, operations } from "../src/schema/academy";
 import { creditEntries, packages, payments } from "../src/schema/orders";
 import { BUYER, RECEIPT, shop } from "./shop";
+import { anyText } from "./matchers";
 
 const confirmed = Schema.decodeUnknownSync(Schema.Struct({ studentId: Schema.String }));
 const lessonPackages = Schema.decodeUnknownSync(Schema.Array(LessonPackageSchema));
@@ -23,7 +24,7 @@ test("confirming a payment adds the student, the payment and the lessons", async
   });
   expect(await (await ines("/admin/students/" + studentId + "/packages")).json()).toEqual([
     {
-      id: expect.any(String) as unknown,
+      id: anyText(),
       reference: order.reference,
       granted: 10,
       available: 10,

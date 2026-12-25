@@ -39,7 +39,6 @@ test("the previous pepper still works and asks for a new hash", async () => {
 
 test("damaged stored values never match", async () => {
   for (const hash of ["", "x", "a$b$c$d$e", "pbkdf2$0$x$y$z"])
-    // Each value is an independent case.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each value is an independent case
     expect(await verifyPassword(current, password, hash)).toBe("invalid");
 });
