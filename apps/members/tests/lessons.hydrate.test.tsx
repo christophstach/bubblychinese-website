@@ -37,7 +37,7 @@ test("the booking page hydrates its neutral server markup and then shows the tim
   );
 
   await waitFor(() => {
-    expect(document.querySelector("#book-timezone")).not.toBeNull();
+    expect(document.querySelector("#book-change-timezone")).not.toBeNull();
   });
   const next = document.querySelector("#book-next");
   if (!next) throw new Error("The picker has no next month");

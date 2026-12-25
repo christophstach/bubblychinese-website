@@ -1,13 +1,14 @@
 import {
   addMonths,
   clockAt,
+  commonStarts,
   dayAt,
   detectTimezone,
-  hoursOn,
   momentsAt,
   monthRange,
   placeOf,
   requestsFor,
+  runsOf,
   startsIn,
   timezoneChoices,
   whenText,
@@ -42,12 +43,7 @@ describe("possible starts", () => {
     expect(new Set(starts.map((start) => dayAt(start, "Asia/Taipei")))).toEqual(
       new Set(["2027-01-12"]),
     );
-    const hours = hoursOn("2027-01-11", starts, "America/New_York");
-    expect(hours.map(({ label, starts: own }) => [label, own.length])).toEqual([
-      ["19", 2],
-      ["20", 2],
-    ]);
-    expect(hoursOn("2027-01-12", starts, "America/New_York")).toEqual([]);
+    expect(clockAt(starts[0] ?? 0, "America/New_York")).toMatch(/^19:/u);
   });
 
   it("splits one range over the days it spans", () => {
@@ -59,49 +55,65 @@ describe("possible starts", () => {
   });
 
   it("tells the two hours apart when the clocks go back", () => {
-    const starts = startsIn([{ from: at("2027-10-30T23:30Z"), to: at("2027-10-31T02:00Z") }]);
-    const hours = hoursOn("2027-10-31", starts, "Europe/Berlin");
-    expect(hours.map(({ label, starts: own }) => [label, own.length])).toEqual([
-      ["01", 6],
-      ["02 (GMT+2)", 12],
-      ["02 (GMT+1)", 12],
-      ["03", 1],
-    ]);
     expect(clockAt(at("2027-10-31T00:30Z"), "Europe/Berlin")).toBe("02:30 (GMT+2)");
     expect(clockAt(at("2027-10-31T01:30Z"), "Europe/Berlin")).toBe("02:30 (GMT+1)");
     expect(clockAt(at("2027-10-31T02:30Z"), "Europe/Berlin")).toBe("03:30");
   });
 
-  it("names a repeated hour even if only one of the two is free", () => {
-    const starts = [at("2027-10-31T01:00Z")];
-    expect(hoursOn("2027-10-31", starts, "Europe/Berlin").map(({ label }) => label)).toEqual([
-      "02 (GMT+1)",
-    ]);
-  });
-
   it("copes with a change of half an hour", () => {
     // Lord Howe repeats only 01:30 to 02:00.
-    const starts = startsIn([{ from: at("2027-04-03T14:00Z"), to: at("2027-04-03T15:30Z") }]);
-    const hours = hoursOn("2027-04-04", starts, "Australia/Lord_Howe");
-    expect(hours.flatMap(({ starts: own }) => own)).toEqual(starts);
-    expect(hours.map(({ label, starts: own }) => [label, own.length])).toEqual([
-      ["01 (GMT+11)", 12],
-      ["01 (GMT+10:30)", 6],
-      ["02", 1],
-    ]);
+    const clocks = ["14:00", "14:30", "15:00", "15:30"].map((time) =>
+      clockAt(at("2027-04-03T" + time + "Z"), "Australia/Lord_Howe"),
+    );
+    expect(clocks).toEqual(["01:00", "01:30 (GMT+11)", "01:30 (GMT+10:30)", "02:00"]);
   });
 
   it("skips the hour that the clocks skip", () => {
     const starts = startsIn([{ from: at("2027-03-28T00:55Z"), to: at("2027-03-28T01:00Z") }]);
+    expect(starts.map((start) => clockAt(start, "Europe/Berlin"))).toEqual(["01:55", "03:00"]);
+  });
+});
+
+const commonClocks = (ranges: Parameters<typeof startsIn>[0], timezone: string) => {
+  const starts = startsIn(ranges);
+  return commonStarts(starts, runsOf(starts), timezone).map((start) => clockAt(start, timezone));
+};
+
+describe("common starts", () => {
+  it("are full and half hours and the beginning of each free stretch", () => {
     expect(
-      hoursOn("2027-03-28", starts, "Europe/Berlin").map(({ label, starts: own }) => [
-        label,
-        own.map((start) => clockAt(start, "Europe/Berlin")),
-      ]),
-    ).toEqual([
-      ["01", ["01:55"]],
-      ["03", ["03:00"]],
-    ]);
+      commonClocks(
+        [
+          { from: at("2027-01-12T09:05Z"), to: at("2027-01-12T10:10Z") },
+          { from: at("2027-01-12T13:00Z"), to: at("2027-01-12T13:55Z") },
+        ],
+        "Europe/Berlin",
+      ),
+    ).toEqual(["10:05", "10:30", "11:00", "14:00", "14:30"]);
+  });
+
+  it("follow the visitor's clock where it differs by a quarter of an hour", () => {
+    // Kathmandu is 5:45 ahead.
+    expect(
+      commonClocks(
+        [{ from: at("2027-01-12T09:00Z"), to: at("2027-01-12T10:00Z") }],
+        "Asia/Kathmandu",
+      ),
+    ).toEqual(["14:45", "15:00", "15:30"]);
+  });
+
+  it("keep both halves of a repeated hour", () => {
+    expect(
+      commonClocks(
+        [{ from: at("2027-10-31T00:00Z"), to: at("2027-10-31T01:30Z") }],
+        "Europe/Berlin",
+      ),
+    ).toEqual(["02:00 (GMT+2)", "02:30 (GMT+2)", "02:00 (GMT+1)", "02:30 (GMT+1)"]);
+  });
+
+  it("joins stretches in any order", () => {
+    const [first, second] = [at("2027-01-12T09:00Z"), at("2027-01-12T09:05Z")];
+    expect(runsOf([second, first])).toEqual([{ from: first, to: second }]);
   });
 });
 

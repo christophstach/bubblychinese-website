@@ -94,6 +94,7 @@ function MoveForm(
   const { name } = VISITS[kind];
   const choice = createTimeChoice({
     load: visits.moveTimes(token),
+    minutes: (endsAt - startsAt) / 60_000,
     near: startsAt,
     hidden: startsAt,
     timezone,

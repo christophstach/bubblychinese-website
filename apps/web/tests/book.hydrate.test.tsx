@@ -13,7 +13,6 @@ test("a visitor books a call and lands on a page that survives a reload", async 
     flush();
   };
   await press("radio", "Tuesday 12 January 2027");
-  await press("radio", "10 o’clock");
   await press("radio", "10:00");
   fireEvent.input(screen.getByLabelText("Your name"), { target: { value: "Lena" } });
   fireEvent.input(screen.getByLabelText("Email"), { target: { value: "lena@example.test" } });
