@@ -1,12 +1,14 @@
 import type { Site } from "@bubblychinese/contracts";
 import { DAY, office } from "./classroom";
 
+export const FORM = { website: "", filledMs: 2000 };
 export const CALL = {
   kind: "call",
   name: "Lena Koch",
   email: "Lena@Example.test",
   goals: null,
   timezone: "Europe/Berlin",
+  form: FORM,
 };
 export const TRIAL = { ...CALL, kind: "trial", method: "wise" };
 

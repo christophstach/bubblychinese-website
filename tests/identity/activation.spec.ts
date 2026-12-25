@@ -107,3 +107,19 @@ test("a reset link from Ines works once and ends the old session", async ({ open
   await reset(await copyLink(ines, "Create reset link"), "one more password");
   await expect(phone.getByText("Your new password is saved")).toBeVisible();
 });
+
+test("a visitor requests password recovery on a phone", async ({ academy, open }) => {
+  const phone = await open(TOM, PHONE);
+  await phone.goto(ORIGINS.members + "/recover");
+  const overflows = await phone.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(overflows).toBe(false);
+  await phone.getByLabel("Email").fill("tom@example.test");
+  await button(phone, "Email me a link").click();
+  await expect(phone.getByRole("status")).toContainText("If tom@example.test has an account");
+  const stored = await academy.db
+    .prepare("SELECT count(*) AS n FROM verification WHERE identifier LIKE 'recover:members:%'")
+    .first<number>("n");
+  expect(stored).toBe(1);
+});

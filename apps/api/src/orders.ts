@@ -1,6 +1,7 @@
 import {
   findOffer,
   totalCents,
+  type FormCheck,
   type Me,
   type NewOrder,
   type Order,
@@ -14,9 +15,10 @@ import { commitChange } from "./batch";
 import { normalizeEmail, openDb } from "./db";
 import { requireAdmin, studentsUsing } from "./directory";
 import { Failure } from "./failure";
+import { checkForm } from "./formCheck";
 import type { ApiEnv } from "./index";
 import { limit, limitSource } from "./limits";
-import { GUEST } from "./operations";
+import { GUEST, replaySafe } from "./operations";
 import { creditEntry } from "./packages";
 import { fromPromise } from "./runtime";
 import { students } from "./schema/academy";
@@ -37,38 +39,39 @@ export async function placeOrder(
   request: Request,
   env: ApiEnv,
   input: NewOrder,
+  form: FormCheck,
   key: string,
 ): Promise<{ reference: string }> {
   await limitSource(request, env, "order");
   await limit(env.DB, "order:target", normalizeEmail(input.email), env.now());
-  const offer = findOffer(input.packageId);
-  if (!offer) throw new Failure("Validation");
-  const now = env.now();
-  const newest = newReference();
-  const db = openDb(env.DB);
-  const reference = await commitChange(db, {
-    actor: GUEST,
-    action: "order.place",
-    target: "orders",
-    key,
-    input,
-    reason: "Ordered on the website",
-    now,
-    writes: [
-      db.insert(orders).values({
-        id: crypto.randomUUID(),
-        reference: newest,
-        name: input.name,
-        email: input.email,
-        method: input.method,
-        offerId: offer.id,
-        lessons: offer.lessons,
-        weeks: offer.weeks,
-        amountCents: totalCents(offer),
-        createdAt: now,
-      }),
-    ],
-    result: newest,
+  const operation = { actor: GUEST, action: "order.place", target: "orders", key, input };
+  const reference = await replaySafe(env.DB, operation, () => {
+    checkForm(form);
+    const offer = findOffer(input.packageId);
+    if (!offer) throw new Failure("Validation");
+    const now = env.now();
+    const newest = newReference();
+    const db = openDb(env.DB);
+    return commitChange(db, {
+      ...operation,
+      reason: "Ordered on the website",
+      now,
+      writes: [
+        db.insert(orders).values({
+          id: crypto.randomUUID(),
+          reference: newest,
+          name: input.name,
+          email: input.email,
+          method: input.method,
+          offerId: offer.id,
+          lessons: offer.lessons,
+          weeks: offer.weeks,
+          amountCents: totalCents(offer),
+          createdAt: now,
+        }),
+      ],
+      result: newest,
+    });
   });
   return { reference };
 }
@@ -242,6 +245,7 @@ interface OrdersOperations {
   readonly place: (
     request: Request,
     input: NewOrder,
+    form: FormCheck,
     key: string,
   ) => Effect.Effect<{ reference: string }, Failure>;
   readonly list: (actor: Me) => Effect.Effect<OrderSummary[], Failure>;
@@ -262,7 +266,8 @@ interface OrdersOperations {
 export class Orders extends Context.Service<Orders, OrdersOperations>()("academy/Orders") {
   static layer(env: ApiEnv): Layer.Layer<Orders> {
     return Layer.succeed(Orders, {
-      place: (request, input, key) => fromPromise(() => placeOrder(request, env, input, key)),
+      place: (request, input, form, key) =>
+        fromPromise(() => placeOrder(request, env, input, form, key)),
       list: (actor) => fromPromise(() => listOrders(env, actor)),
       read: (actor, id) => fromPromise(() => readOrder(env, actor, id)),
       confirm: (actor, id, receipt, key) =>

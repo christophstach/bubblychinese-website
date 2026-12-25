@@ -78,6 +78,30 @@ test("a refused configuration names everything that is wrong, and no value", asy
   expect(refusal(null)).not.toBe("accepted");
 });
 
+test.each([
+  ["public", "/api/v1/guest/orders"],
+  ["public", "/api/v1/guest/bookings"],
+  ["members", "/api/auth/recovery/request"],
+  ["admin", "/api/auth/recovery/request"],
+] as const)("rejects a foreign origin at public form %s %s", async (site, path) => {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  const response = await handle(
+    new Request(f.env.ORIGINS[site] + path, {
+      method: "POST",
+      headers: {
+        "x-academy-site": site,
+        origin: "https://evil.example",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({}),
+    }),
+    f.env,
+  );
+  expect(response.status).toBe(403);
+  expect(response.headers.get("cache-control")).toBe("private, no-store");
+});
+
 test("the request made while starting is refused before it reaches an operation", async () => {
   expect(await warmUpRoutes()).toBe(400);
 });

@@ -70,7 +70,7 @@ export const answers = {
     changes: "data",
   },
   "POST /api/auth/recovery/request": {
-    input: is({ fields: { body: { fields: { email: shape3 } } } }),
+    input: is({ fields: { body: { fields: { email: shape3, form: { fields: { website: "string", filledMs: "number" } } } } } }),
     output: is("nothing"),
     failure: is("nothing"),
   },

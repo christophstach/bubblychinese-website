@@ -3,6 +3,7 @@ import type {
   Change,
   Checks,
   FailureTag,
+  FormCheck,
   LessonKind,
   Methods,
   Range,
@@ -185,8 +186,8 @@ export const portalClient = {
         body: name === undefined ? { password } : { password, name },
       }),
     ),
-  requestRecovery: (email: string) =>
-    done(request("POST /api/auth/recovery/request", { body: { email } })),
+  requestRecovery: (email: string, form: FormCheck) =>
+    done(request("POST /api/auth/recovery/request", { body: { email, form } })),
   completeRecovery: (token: string, password: string) =>
     done(request("POST /api/auth/recovery/complete", { body: { token, password } })),
   setPassword: (password: string) =>

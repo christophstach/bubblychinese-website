@@ -1,6 +1,7 @@
 import {
   LESSON_MINUTES,
   type BookedVisit,
+  type FormCheck,
   type GuestBooking,
   type Introduction,
   type IntroductionChange,
@@ -20,6 +21,7 @@ import { queueJob, runJob } from "./calendar/jobs";
 import { mailboxKey, normalizeEmail, openDb, type Db } from "./db";
 import { requireAdmin, studentsUsing } from "./directory";
 import { Failure } from "./failure";
+import { checkForm } from "./formCheck";
 import { lastStart, openAcademy, requireFree } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { cancelLesson, moveLesson } from "./lessonChanges";
@@ -131,6 +133,7 @@ export async function bookVisit(
   request: Request,
   env: ApiEnv,
   visit: Visit,
+  form: FormCheck,
   key: string,
 ): Promise<BookedVisit> {
   const { kind, name, email, goals, timezone, startsAt } = visit;
@@ -139,6 +142,7 @@ export async function bookVisit(
   // The operation keeps only the ID. The link is written again for every answer.
   const booked = await replaySafe(env.DB, operation, async () => {
     await limitSource(request, env, "guest-book");
+    checkForm(form);
     const byAll = await dailyLimit(env, "guest-book:all", "all", DAILY.all);
     const bySource = await dailyLimit(env, "guest-book:source", sourceOf(request), DAILY.source);
     // Without a word of its own, because it would tell that the address has booked.
@@ -363,6 +367,7 @@ interface GuestLessonsOperations {
   readonly book: (
     request: Request,
     visit: Visit,
+    form: FormCheck,
     key: string,
   ) => Effect.Effect<BookedVisit, Failure>;
   readonly read: (request: Request, token: string) => Effect.Effect<GuestBooking, Failure>;
@@ -389,7 +394,8 @@ export class GuestLessons extends Context.Service<GuestLessons, GuestLessonsOper
     return Layer.succeed(GuestLessons, {
       terms: (request) => fromPromise(() => visitTerms(request, env)),
       times: (request, query) => fromPromise(() => visitTimes(request, env, query)),
-      book: (request, visit, key) => fromPromise(() => bookVisit(request, env, visit, key)),
+      book: (request, visit, form, key) =>
+        fromPromise(() => bookVisit(request, env, visit, form, key)),
       read: (request, token) => fromPromise(() => readVisit(request, env, token)),
       moveTimes: (request, token, range) =>
         fromPromise(() => visitMoveTimes(request, env, token, range)),

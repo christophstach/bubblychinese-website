@@ -18,12 +18,23 @@ export const DaySchema = Schema.String.check(
 const count = (min: number, max: number) =>
   Schema.Number.check(Schema.isInt(), Schema.isBetween({ minimum: min, maximum: max }));
 
+export const FormCheckSchema = Schema.Struct({
+  website: Schema.String,
+  filledMs: Schema.Finite,
+});
+export type FormCheck = typeof FormCheckSchema.Type;
+
 export const NewOrderSchema = Schema.Struct({
   ...NewPersonSchema.fields,
   packageId: Schema.Literals(OFFERS.map((offer) => offer.id)),
   method,
 });
 export type NewOrder = typeof NewOrderSchema.Type;
+
+export const OrderFormSchema = Schema.Struct({
+  ...NewOrderSchema.fields,
+  form: FormCheckSchema,
+});
 
 const orderState = Schema.Literals(["pending", "paid", "cancelled"]);
 export const OrderSummarySchema = Schema.Struct({
@@ -107,7 +118,7 @@ const student = Schema.Struct({ studentId: Schema.String });
 export const GuestGroup = HttpApiGroup.make("guest").add(
   HttpApiEndpoint.post("placeOrder", "/api/v1/guest/orders", {
     headers: IdempotencyHeaders,
-    payload: NewOrderSchema,
+    payload: OrderFormSchema,
     success: Schema.Struct({ reference: Schema.String }),
     error: ApiErrors,
   }),

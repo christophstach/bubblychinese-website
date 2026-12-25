@@ -1,8 +1,9 @@
+import { MIN_FILL_MS } from "@bubblychinese/contracts/constants";
 import { fireEvent } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { expect, test } from "vitest";
 import { startPage } from "./startPage";
-import { BOOK, json, routes, TOKEN, TUESDAY, useVisits } from "./visits";
+import { BOOK, json, later, routes, TOKEN, TUESDAY, useVisits } from "./visits";
 
 useVisits();
 
@@ -25,6 +26,7 @@ test("a visitor books a call and lands on a page that survives a reload", async 
     }),
   );
   await press("button", "Book free call");
+  await later(MIN_FILL_MS);
   expect(await screen.findByText(/^Booked: Tuesday 12 January/u)).toBeVisible();
   expect([window.location.pathname, window.location.hash]).toEqual(["/booking", "#" + TOKEN]);
   expect(document.querySelector("#main-content")).toHaveFocus();

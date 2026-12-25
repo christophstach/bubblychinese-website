@@ -9,10 +9,12 @@ import { createLeft, createPrivate } from "@bubblychinese/portal-ui";
 import {
   buttonClasses,
   ChoiceField,
+  createFormCheck,
   createProblem,
   createRetryKey,
   createTask,
   createTimeChoice,
+  FormCheckField,
   goneText,
   momentText,
   Notice,
@@ -80,6 +82,7 @@ function Form(props: FormProps & { terms: VisitTerms }) {
   const { busy, run } = createTask();
   const retry = createRetryKey();
   const left = createLeft();
+  const waitFormCheck = createFormCheck();
 
   // What to send, or undefined if something is missing.
   const read = (field: ReturnType<typeof readForm>): Visit | undefined => {
@@ -118,7 +121,9 @@ function Form(props: FormProps & { terms: VisitTerms }) {
       setProblem(undefined);
       const details = unsure() ?? read(field);
       if (!details) return;
-      const result = await visits.book(details, retry.keyFor(details));
+      const form = await waitFormCheck(field);
+      if (!form || left()) return;
+      const result = await visits.book(details, form, retry.keyFor(details));
       if (left()) return;
       if (result.ok && result.value.state !== "failed") {
         props.onBooked(result.value.token);
@@ -140,7 +145,10 @@ function Form(props: FormProps & { terms: VisitTerms }) {
           or: "Try again later",
         });
       else if (failure === "Validation")
-        setProblem({ text: "Check your name, email address and what you wrote, then try again." });
+        setProblem({
+          text: "Check your name, email address and what you wrote.",
+          or: "Try again",
+        });
       else if ((await choice.reload()) !== "gone" && !left()) setProblem(REFUSED);
     });
   };
@@ -174,6 +182,7 @@ function Form(props: FormProps & { terms: VisitTerms }) {
   );
   return (
     <form method="post" novalidate onSubmit={submit} class="bc-checkout" aria-label={visit.book}>
+      <FormCheckField />
       <fieldset class="bc-checkout__main" disabled={unsure() !== undefined}>
         <TimePicker id="visit" choice={choice} />
         <div class="bc-field-row">

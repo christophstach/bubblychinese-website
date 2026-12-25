@@ -25,10 +25,13 @@ test("the buy page hydrates its server markup and sends an order", async () => {
   vi.stubGlobal("fetch", order);
   fireEvent.input(name, { target: { value: "Lena" } });
   fireEvent.input(screen.getByLabelText("Email"), { target: { value: "lena@example.test" } });
-  await vi.waitFor(() => {
-    fireEvent.click(screen.getByRole("button", { name: "Order 10 classes" }));
-    expect(order).toHaveBeenCalled();
-  });
+  fireEvent.click(screen.getByRole("button", { name: "Order 10 classes" }));
+  await vi.waitFor(
+    () => {
+      expect(order).toHaveBeenCalled();
+    },
+    { timeout: 4000 },
+  );
   expect(await screen.findByRole("status")).toHaveTextContent("BCA-7K4M9Q");
   expect([...problems.mock.calls, ...warnings.mock.calls]).toEqual([]);
 });

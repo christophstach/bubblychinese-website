@@ -19,11 +19,13 @@ const TABLES = {
 
 const readOrders = Schema.decodeUnknownSync(Schema.Array(OrderSummarySchema));
 
+export const FORM = { website: "", filledMs: 2000 };
 export const BUYER = {
   name: "Lena Koch",
   email: "Lena@Example.test",
   packageId: "pack-10",
   method: "wise",
+  form: FORM,
 };
 export const RECEIPT = {
   studentId: null,

@@ -12,6 +12,12 @@ import {
 } from "./accounts";
 import type { Change } from "./constants";
 import { StatusErrors } from "./errors";
+import { FormCheckSchema } from "./orders";
+
+export const RecoveryFormSchema = Schema.Struct({
+  ...RecoveryRequestSchema.fields,
+  form: FormCheckSchema,
+});
 
 // These requests have no key, and other POSTs without one only look something up. The browser
 // learns here what it has to forget.
@@ -51,7 +57,7 @@ export const AuthGroup = HttpApiGroup.make("auth").add(
   }).annotate(Changes, "data"),
   // The same answer whether or not the address has an account.
   HttpApiEndpoint.post("requestRecovery", "/api/auth/recovery/request", {
-    payload: RecoveryRequestSchema,
+    payload: RecoveryFormSchema,
     ...change,
   }),
   // Ends every session.

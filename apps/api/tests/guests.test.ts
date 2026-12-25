@@ -5,7 +5,7 @@ import { queueJob, runJob } from "../src/calendar/jobs";
 import { mailboxKey } from "../src/db";
 import { readIntroductions } from "../src/guests";
 import { DAY, DOWN, holdCommits, HOUR, MINUTE, NO, PAYMENT, statuses, WAIVER } from "./classroom";
-import { CALL, plain, sorted, TRIAL, website, type Booked, type Website } from "./visitors";
+import { CALL, FORM, plain, sorted, TRIAL, website, type Booked, type Website } from "./visitors";
 
 const ADDRESS = "lena@example.test";
 const REFUSED = { status: 409 };
@@ -303,8 +303,9 @@ test("free times fit the kind, and the terms say how far they go", async () => {
 test("a repeated booking gives the same link and is made once", async () => {
   const c = await website();
   const startsAt = c.at(3, "10:00");
-  const book = () => c.book(startsAt, {}, { key: "same-key-1" });
-  const answers = [...(await Promise.all([book(), book()])), await book()];
+  const book = (filledMs = FORM.filledMs) =>
+    c.book(startsAt, { form: { website: "", filledMs } }, { key: "same-key-1" });
+  const answers = [...(await Promise.all([book(), book()])), await book(FORM.filledMs - 1000)];
   expect(statuses(answers)).toEqual([200, 200, 200]);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const bodies = (await Promise.all(answers.map((answer) => answer.json()))) as Booked[];
@@ -313,6 +314,31 @@ test("a repeated booking gives the same link and is made once", async () => {
   expect(bodies.at(-1)).toMatchObject({ startsAt, state: "booked" });
   expect(await count(c, "lessons")).toBe(1);
   expect((await c.book(startsAt, { name: "Bo" }, { key: "same-key-1" })).status).toBe(409);
+});
+
+test("bot-like booking submissions are refused without creating records or daily counts", async () => {
+  const c = await website();
+  const startsAt = c.at(3, "10:00");
+  const asked = c.google.requests.length;
+  const refused = await Promise.all([
+    c.book(startsAt, { form: { website: "https://spam.example", filledMs: FORM.filledMs + 1000 } }),
+    c.book(startsAt, { form: { website: "", filledMs: FORM.filledMs - 1 } }),
+  ]);
+  expect(statuses(refused)).toEqual([400, 400]);
+  expect(c.google.requests).toHaveLength(asked);
+  expect(await count(c, "contacts")).toBe(0);
+  expect(await count(c, "lessons")).toBe(0);
+  expect(await count(c, "introductions")).toBe(0);
+  expect(await count(c, "slots")).toBe(0);
+  expect(await count(c, "calendar_jobs")).toBe(0);
+  expect(await count(c, "audit")).toBe(0);
+  expect(await count(c, "operations")).toBe(0);
+  expect(await count(c, "outbox")).toBe(0);
+  expect(
+    await c.f.db
+      .prepare("SELECT count(*) AS n FROM rate_limits WHERE key LIKE '%:day:%'")
+      .first("n"),
+  ).toBe(0);
 });
 
 test("the link's code is kept nowhere and never logged", async () => {

@@ -38,3 +38,5 @@ export const EMAIL_PATTERN = /^[^\s@\p{Cc}\p{DI}]+@[^\s@\p{Cc}\p{DI}]+\.[^\s@\p{
 // What a visitor may write.
 export const VISITOR_NAME_LENGTH = 80;
 export const GOALS_LENGTH = 1000;
+// The shortest time a person is expected to take on a public form.
+export const MIN_FILL_MS = 2000;

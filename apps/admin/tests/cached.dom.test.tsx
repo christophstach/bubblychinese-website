@@ -132,7 +132,7 @@ test("changing how someone signs in counts as a change, and a lookup doesn't", a
   const fetched = vi.spyOn(globalThis, "fetch");
   fetched.mockResolvedValue(new Response(null, { status: 404 }));
   await portalClient.exchange("token");
-  await portalClient.requestRecovery("mei@example.test");
+  await portalClient.requestRecovery("mei@example.test", { website: "", filledMs: 2000 });
   await portalClient.startGoogle("methods");
   // Never sent, so nothing changed.
   await portalClient.setPassword("too short");

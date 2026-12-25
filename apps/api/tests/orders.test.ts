@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { audit } from "../src/schema/academy";
 import { orders } from "../src/schema/orders";
-import { BUYER, buy, shop } from "./shop";
+import { BUYER, buy, FORM, shop } from "./shop";
 
 test("an order copies its terms from the server and ignores a sent price", async () => {
   const { f, db, list, count, ines } = await shop();
@@ -50,8 +50,33 @@ test("a repeated order is stored once", async () => {
   const [first, second] = await Promise.all(twice.map((response) => response.text()));
   expect(first).toContain("BCA-");
   expect(second).toBe(first);
+  const replayed = await buy(
+    f,
+    { ...BUYER, form: { website: "", filledMs: FORM.filledMs - 500 } },
+    { key: "same-key-1" },
+  );
+  expect(replayed.status).toBe(200);
+  expect(await replayed.text()).toBe(first);
   expect(await count("orders")).toBe(1);
   expect((await buy(f, { ...BUYER, name: "Bo" }, { key: "same-key-1" })).status).toBe(409);
+});
+
+test("bot-like order submissions are refused without creating records or daily counts", async () => {
+  const { f, count } = await shop();
+  const refused = await Promise.all([
+    buy(f, { ...BUYER, form: { website: "https://spam.example", filledMs: FORM.filledMs + 1000 } }),
+    buy(f, { ...BUYER, form: { website: "", filledMs: FORM.filledMs - 1 } }),
+  ]);
+  expect(refused.map((response) => response.status)).toEqual([400, 400]);
+  expect(await count("orders")).toBe(0);
+  expect(await count("audit")).toBe(0);
+  expect(await count("operations")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM lessons").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM calendar_jobs").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM outbox").first("n")).toBe(0);
+  expect(
+    await f.db.prepare("SELECT count(*) AS n FROM rate_limits WHERE key LIKE '%:day:%'").first("n"),
+  ).toBe(0);
 });
 
 test("the answer looks the same for a student and a stranger", async () => {

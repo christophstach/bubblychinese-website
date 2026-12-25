@@ -9,6 +9,7 @@ import { mailbox } from "./mailbox";
 
 const EMAIL = "mei@example.test";
 const NEXT = "a completely new password";
+const FORM = { website: "", filledMs: 2000 };
 
 async function recovery() {
   const base = await academy();
@@ -22,8 +23,8 @@ async function recovery() {
     (await f.request("/api/auth/methods", { headers: { cookie } })).json();
   const unlink = async (method: string, cookie: string) =>
     (await postAuth(f, "/methods/unlink", { method }, { cookie })).status;
-  const request = async (email: string) => {
-    const response = await postAuth(f, "/recovery/request", { email });
+  const request = async (email: string, form: object = FORM) => {
+    const response = await postAuth(f, "/recovery/request", { email, form });
     return [response.status, await response.text()];
   };
   const run = () => runSchedule(f.env, send);
@@ -169,11 +170,44 @@ test("answers never reveal accounts, and Google students get guidance", async ()
   expect(links).toBe(0);
 });
 
+test("bot-like recovery requests are refused identically without creating mail or records", async () => {
+  const { f, request, run, messages } = await recovery();
+  const honeypot = { website: "https://spam.example", filledMs: FORM.filledMs + 1000 };
+  const tooFast = { website: "", filledMs: FORM.filledMs - 1 };
+  const answers = await Promise.all([
+    request("nobody@example.test", honeypot),
+    request(EMAIL, honeypot),
+    request("ines@example.test", tooFast),
+    request("nobody@example.test", tooFast),
+  ]);
+  expect(answers).toEqual([
+    [400, ""],
+    [400, ""],
+    [400, ""],
+    [400, ""],
+  ]);
+  await run();
+  expect(messages).toEqual([]);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM verification").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM outbox").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM orders").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM lessons").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM calendar_jobs").first("n")).toBe(0);
+  expect(
+    await f.db.prepare("SELECT count(*) AS n FROM rate_limits WHERE key LIKE '%:day:%'").first("n"),
+  ).toBe(0);
+});
+
 test("an admin reset link does not work on the student portal", async () => {
   const { f, run, resetToken, complete } = await recovery();
   const { cookie } = await signInWithGoogle(f, "admin", { id: "ines" });
   await postAuth(f, "/methods/password", { password: PASSWORD }, { portal: "admin", cookie });
-  await postAuth(f, "/recovery/request", { email: "ines@example.test" }, { portal: "admin" });
+  await postAuth(
+    f,
+    "/recovery/request",
+    { email: "ines@example.test", form: FORM },
+    { portal: "admin" },
+  );
   await run();
   const token = resetToken();
   expect(await complete(token)).toBe(404);

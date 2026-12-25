@@ -65,7 +65,8 @@ test("a student activates with Google and adds a password on the built Worker", 
   expect((await call("/api/v1/me", cookiesOf(signedIn))).status).toBe(200);
 });
 
-const padded = (bytes: number) => JSON.stringify({ email: "a@b.test" }).padEnd(bytes, " ");
+const padded = (bytes: number) =>
+  JSON.stringify({ email: "a@b.test", form: { website: "", filledMs: 2000 } }).padEnd(bytes, " ");
 
 test("the built Worker refuses large bodies and floods with Cloudflare's own binding", async () => {
   const worker = await builtWorker();

@@ -262,10 +262,10 @@ const invitations = HttpApiBuilder.group(AcademyApi, "invitations", (handlers) =
 );
 
 const guest = HttpApiBuilder.group(AcademyApi, "guest", (handlers) =>
-  handlers.handle("placeOrder", ({ payload, headers }) =>
+  handlers.handle("placeOrder", ({ payload: { form, ...input }, headers }) =>
     answered((caller) =>
       Effect.flatMap(Orders, (service) =>
-        service.place(caller.request, payload, headers["idempotency-key"]),
+        service.place(caller.request, input, form, headers["idempotency-key"]),
       ),
     ),
   ),
@@ -281,10 +281,10 @@ const guestLessons = HttpApiBuilder.group(AcademyApi, "guestLessons", (handlers)
         Effect.flatMap(GuestLessons, (service) => service.times(request, query)),
       ),
     )
-    .handle("bookVisit", ({ payload, headers }) =>
+    .handle("bookVisit", ({ payload: { form, ...visit }, headers }) =>
       answered(({ request }) =>
         Effect.flatMap(GuestLessons, (service) =>
-          service.book(request, payload, headers["idempotency-key"]),
+          service.book(request, visit, form, headers["idempotency-key"]),
         ),
       ),
     )

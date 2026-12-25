@@ -5,7 +5,7 @@ import {
   MethodSchema,
   NavigationGroup,
   NewPasswordSchema,
-  RecoveryRequestSchema,
+  RecoveryFormSchema,
   RecoverySchema,
   SignInSchema,
   type Methods,
@@ -18,6 +18,7 @@ import { authFor } from "./auth";
 import { normalizeEmail } from "./db";
 import { enrollWithPassword } from "./enrollment";
 import { Failure } from "./failure";
+import { checkForm } from "./formCheck";
 import type { ApiEnv } from "./index";
 import { limit, limitSignIn, limitSource } from "./limits";
 import { methodsOf, requireRecent, setPassword, unlink } from "./methods";
@@ -46,7 +47,7 @@ const decodeSignIn = Schema.decodeUnknownSync(SignInSchema);
 const decodeEnrollment = Schema.decodeUnknownSync(EnrollPasswordSchema);
 const decodeNewPassword = Schema.decodeUnknownSync(NewPasswordSchema);
 const decodeMethod = Schema.decodeUnknownSync(MethodSchema);
-const decodeRecoveryRequest = Schema.decodeUnknownSync(RecoveryRequestSchema);
+const decodeRecoveryRequest = Schema.decodeUnknownSync(RecoveryFormSchema);
 const decodeRecovery = Schema.decodeUnknownSync(RecoverySchema);
 
 function copyCookies(from: Response, headers: Headers) {
@@ -170,9 +171,10 @@ export async function removeMethod({ request, env }: AuthCall, current: Current)
 }
 
 export async function startRecovery({ request, env, portal }: AuthCall): Promise<void> {
-  const { email } = await readBody(request, decodeRecoveryRequest);
+  const { email, form } = await readBody(request, decodeRecoveryRequest);
   await limitSource(request, env, "recovery");
   await limit(env.DB, "recovery:target", normalizeEmail(email), env.now());
+  checkForm(form);
   await requestRecovery(env, portal, email);
 }
 

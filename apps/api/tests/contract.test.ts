@@ -49,7 +49,9 @@ test("the typed client understands sign-in answers that have only a status", asy
   const denial = await ask(({ auth }) => Effect.flip(auth.signInWithPassword({ payload })));
   expect(denial).toEqual({ _tag: "Unauthenticated" });
   // Fails if the answer isn't the declared one.
-  await ask(({ auth }) => auth.requestRecovery({ payload: { email } }));
+  await ask(({ auth }) =>
+    auth.requestRecovery({ payload: { email, form: { website: "", filledMs: 2000 } } }),
+  );
   const { url } = await ask(({ auth }) => auth.signInWithGoogle());
   expect(new URL(url).origin).toBe("https://accounts.google.com");
 });

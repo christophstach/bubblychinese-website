@@ -10,7 +10,7 @@ import {
 import { ApiErrors } from "./errors";
 import { between, BookingSchema, FreeTimesSchema, LessonSchema, moment } from "./lessons";
 import { PAYMENT_METHODS } from "./offers";
-import { LessonTimeSchema } from "./orders";
+import { FormCheckSchema, LessonTimeSchema } from "./orders";
 
 // Ines reads what a visitor types, so nothing in it may be invisible or reorder other text. Two
 // invisible characters are allowed: U+200C and U+200D separate and join letters in Persian and
@@ -49,6 +49,16 @@ export const VisitSchema = Schema.Union([
   }),
 ]);
 export type Visit = typeof VisitSchema.Type;
+
+export const BookVisitSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("call"), ...visit, form: FormCheckSchema }),
+  Schema.Struct({
+    kind: Schema.Literal("trial"),
+    ...visit,
+    method: Schema.Literals(PAYMENT_METHODS),
+    form: FormCheckSchema,
+  }),
+]);
 
 export const VisitTermsSchema = Schema.Struct({
   // Nothing after this moment can be booked yet.
@@ -100,7 +110,7 @@ export const GuestLessonGroup = HttpApiGroup.make("guestLessons").add(
   // Every booking that isn't possible is a Conflict, whatever the reason.
   HttpApiEndpoint.post("bookVisit", "/api/v1/guest/bookings", {
     headers: IdempotencyHeaders,
-    payload: VisitSchema,
+    payload: BookVisitSchema,
     success: BookedVisitSchema,
     error: ApiErrors,
   }),
