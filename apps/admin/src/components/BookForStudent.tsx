@@ -5,6 +5,7 @@ import {
   ChoiceField,
   createLeft,
   createLessons,
+  createCached,
   createPrivate,
   createRetryKey,
   createSeriesPlanner,
@@ -523,10 +524,12 @@ function BookingForm(props: BookingFormProps) {
 
 function Booked(props: { lesson: AdminLesson; timezone: string; again: () => void }) {
   const { id } = untrack(() => props.lesson);
-  const lessons = createLessons(async (signal) => {
-    const result = await adminClient.lesson(id, signal);
-    return result.ok ? { ok: true, value: [result.value] } : result;
-  });
+  const lessons = createLessons<AdminLesson>(
+    createPrivate<readonly AdminLesson[]>(async (signal) => {
+      const result = await adminClient.lesson(id, signal);
+      return result.ok ? { ok: true, value: [result.value] } : result;
+    }),
+  );
   const lesson = () => lessons.byId(id) ?? props.lesson;
   return (
     <div class="bc-portal-card">
@@ -566,13 +569,15 @@ function SeriesBooked(props: {
   const first = untrack(() => props.created[0]);
   const from = untrack(() => Math.min(...props.created.map(({ startsAt }) => startsAt)));
   const to = untrack(() => Math.max(...props.created.map(({ startsAt }) => startsAt)));
-  const lessons = createLessons<AdminLesson>(async (signal) => {
-    const result = await adminClient.lessons(
-      { from, to, student: first?.studentId ?? undefined },
-      signal,
-    );
-    return result.ok ? { ok: true, value: result.value.filter(({ id }) => ids.has(id)) } : result;
-  });
+  const lessons = createLessons<AdminLesson>(
+    createPrivate<readonly AdminLesson[]>(async (signal) => {
+      const result = await adminClient.lessons(
+        { from, to, student: first?.studentId ?? undefined },
+        signal,
+      );
+      return result.ok ? { ok: true, value: result.value.filter(({ id }) => ids.has(id)) } : result;
+    }),
+  );
   const current = () =>
     props.created
       .map((entry) => lessons.byId(entry.id) ?? entry)
@@ -699,8 +704,8 @@ function Booking(props: BookingProps) {
 
 // The student is the one whose page Ines came from, if any.
 export function BookForStudent(props: { student: string | null }) {
-  const students = createPrivate(adminClient.everyStudent);
-  const settings = createPrivate(adminClient.settings);
+  const students = createCached(["every-student"], adminClient.everyStudent);
+  const settings = createCached(["settings"], adminClient.settings);
   const loaded = () => {
     const [list, known] = [students.value(), settings.value()];
     const active = list?.filter(({ status }) => status !== "suspended");

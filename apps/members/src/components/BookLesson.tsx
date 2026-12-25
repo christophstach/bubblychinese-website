@@ -5,7 +5,7 @@ import {
   ChoiceField,
   createLeft,
   createLessons,
-  createPrivate,
+  createCached,
   createRetryKey,
   createSeriesPlanner,
   createTask,
@@ -548,7 +548,7 @@ function Booking(props: {
   reloadPackages: () => Promise<boolean>;
   reloadTerms: () => Promise<boolean>;
 }) {
-  const lessons = createLessons(portalClient.lessons);
+  const lessons = createLessons(createCached(["lessons"], portalClient.lessons));
   const [booked, setBooked] = createSignal<BookedResult>();
   let before: { near: number | undefined; timezone: string } = {
     near: undefined,
@@ -712,8 +712,8 @@ function Booking(props: {
 }
 
 export function BookLesson() {
-  const terms = createPrivate(portalClient.terms);
-  const packages = createPrivate(portalClient.packages);
+  const terms = createCached(["terms"], portalClient.terms);
+  const packages = createCached(["packages"], portalClient.packages);
   const loaded = () => {
     const [known, list] = [terms.value(), packages.value()];
     return known && list ? { terms: known, packages: list } : undefined;

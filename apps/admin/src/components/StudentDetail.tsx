@@ -1,6 +1,7 @@
 import type { Student } from "@bubblychinese/contracts";
 import {
-  createPrivate,
+  createCached,
+  createLeft,
   createRetryKey,
   createTask,
   failureMessage,
@@ -10,7 +11,7 @@ import {
   TextField,
   Unavailable,
 } from "@bubblychinese/portal-ui";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { visit } from "@bubblychinese/portal-ui/navigation";
 import { buttonClasses } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { adminClient, type StudentUpdate } from "../client";
@@ -104,6 +105,7 @@ function Removal(props: { student: Student }) {
   const [confirming, setConfirming] = createSignal(false);
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();
+  const left = createLeft();
   const { keyFor } = createRetryKey();
   const remove = (event: Submit) => {
     event.preventDefault();
@@ -111,7 +113,8 @@ function Removal(props: { student: Student }) {
       setProblem(undefined);
       const { id } = props.student;
       const result = await adminClient.deleteStudent(id, keyFor({ id }));
-      if (result.ok) go("/students");
+      if (left()) return;
+      if (result.ok) visit("/students");
       else
         setProblem(
           failureMessage(result.failure, {
@@ -170,7 +173,9 @@ function Removal(props: { student: Student }) {
 }
 
 export function StudentDetail(props: { id: string }) {
-  const student = createPrivate((signal) => adminClient.student(props.id, signal));
+  const student = createCached(["student", props.id], (signal) =>
+    adminClient.student(props.id, signal),
+  );
   const [notice, setNotice] = createSignal<{ tone: "problem" | "success"; text: string }>();
   const { busy, run } = createTask();
   const change = async (update: StudentUpdate, reason: string) => {

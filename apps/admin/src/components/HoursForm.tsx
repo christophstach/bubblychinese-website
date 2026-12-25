@@ -1,6 +1,6 @@
 import type { BookingRules, Hours } from "@bubblychinese/contracts";
 import {
-  createPrivate,
+  createCached,
   createTask,
   failureMessage,
   Notice,
@@ -314,7 +314,7 @@ function Editor(props: { initial: BookingRules }) {
 }
 
 export function HoursForm() {
-  const rules = createPrivate(adminClient.hours);
+  const rules = createCached(["hours"], adminClient.hours);
   return (
     <Show
       keyed

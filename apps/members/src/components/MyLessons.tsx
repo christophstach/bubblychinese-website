@@ -2,7 +2,7 @@ import type { Lesson } from "@bubblychinese/contracts";
 import {
   ChangeNotice,
   createLessons,
-  createPrivate,
+  createCached,
   createRetryKey,
   createTask,
   FocusNotice,
@@ -37,9 +37,9 @@ type Shown = { change: Change; timezone: string } | "changed";
 
 export function MyLessons() {
   const timezone = detectTimezone();
-  const lessons = createLessons(portalClient.lessons);
+  const lessons = createLessons(createCached(["lessons"], portalClient.lessons));
   // Only limits how far ahead a lesson can be moved. Without it, the picker has no end.
-  const terms = createPrivate(portalClient.terms);
+  const terms = createCached(["terms"], portalClient.terms);
   const retry = createRetryKey();
   const task = createTask();
   const [open, setOpen] = createSignal<{ id: string; form: "move" | "cancel" }>();

@@ -6,13 +6,13 @@ import { PasswordField, passwordProblem } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage } from "./messages";
 import { takeArrival } from "./navigation";
-import { createPrivate } from "./private";
+import { createCached } from "./cached";
 import { Unavailable } from "./SignedInPage";
 
 const STALE = "For your security, sign out and sign in again, then come straight back here.";
 
 export function Settings(props: { portal: Portal }) {
-  const methods = createPrivate(portalClient.methods);
+  const methods = createCached(["methods"], portalClient.methods);
   const [notice, setNotice] = createSignal<{ tone: "problem" | "success"; text: string }>();
   const [passwordError, setPasswordError] = createSignal<string>();
   const { busy, run } = createTask();

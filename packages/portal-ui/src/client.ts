@@ -91,6 +91,12 @@ const send = <T>(
   });
 const done = () => true as const;
 
+let onChange = () => {};
+// Called after each request that may have changed something.
+export function whenChanged(listener: () => void): void {
+  onChange = listener;
+}
+
 interface AnyInput {
   params?: Readonly<Record<string, string>>;
   query?: Readonly<Record<string, string | number | undefined>>;
@@ -112,12 +118,21 @@ export const createRequest =
       // The shape was generated from the same schema as the type.
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
       matches(shapes[route], answer) ? (answer as RouteOutput<R>) : null;
-    if (method === "POST" || method === "PATCH")
-      return send(path, body, read, {
+    if (method === "POST" || method === "PATCH") {
+      const sent = send(path, body, read, {
         method,
         ...(key === undefined ? {} : { key }),
         ...(signal === undefined ? {} : { signal }),
       });
+      // A POST without a key only looks something up. A missing answer doesn't mean that nothing
+      // happened.
+      return method === "POST" && key === undefined
+        ? sent
+        : sent.then((result) => {
+            onChange();
+            return result;
+          });
+    }
     const search = new URLSearchParams(
       Object.entries(query).flatMap(([name, value]) =>
         value === undefined ? [] : [[name, String(value)]],

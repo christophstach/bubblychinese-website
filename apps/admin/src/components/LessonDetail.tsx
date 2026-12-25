@@ -3,7 +3,7 @@ import {
   ChangeNotice,
   createLeft,
   createLessons,
-  createPrivate,
+  createCached,
   createRetryKey,
   createTask,
   FocusNotice,
@@ -359,11 +359,13 @@ function Lesson(props: {
 }
 
 export function LessonDetail(props: { id: string }) {
-  const lessons = createLessons<AdminLesson>(async (signal) => {
-    const result = await adminClient.lesson(props.id, signal);
-    return result.ok ? { ok: true, value: [result.value] } : result;
-  });
-  const settings = createPrivate(adminClient.settings);
+  const lessons = createLessons<AdminLesson>(
+    createCached<readonly AdminLesson[]>(["lesson", props.id], async (signal) => {
+      const result = await adminClient.lesson(props.id, signal);
+      return result.ok ? { ok: true, value: [result.value] } : result;
+    }),
+  );
+  const settings = createCached(["settings"], adminClient.settings);
   const loaded = () => {
     const [lesson, known] = [lessons.value()?.[0], settings.value()];
     return lesson && known ? { lesson, timezone: known.timezone } : undefined;

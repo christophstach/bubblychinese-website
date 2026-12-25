@@ -1,6 +1,6 @@
 import type { AdminLesson, Today as TodayData } from "@bubblychinese/contracts";
 import {
-  createPrivate,
+  createCached,
   createWatch,
   DayLeaf,
   isUpcoming,
@@ -205,7 +205,7 @@ function Orders(props: { orders: ReturnType<typeof createOrders> }) {
   );
 }
 function createOrders() {
-  const orders = createPrivate(adminClient.orders);
+  const orders = createCached(["orders"], adminClient.orders);
   return {
     ...orders,
     waiting: () => orders.value()?.filter(({ state }) => state === "pending").length ?? 0,
@@ -214,7 +214,7 @@ function createOrders() {
 
 // What Ines has to do or know today.
 export function Today() {
-  const today = createPrivate(adminClient.today);
+  const today = createCached(["today"], adminClient.today);
   const orders = createOrders();
   // What Ines has marked during this visit. It stays, so that she can correct it.
   const [marked, setMarked] = createSignal<ReadonlyMap<string, AdminLesson>>(new Map());

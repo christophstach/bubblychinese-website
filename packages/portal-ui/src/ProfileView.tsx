@@ -1,10 +1,10 @@
 import { Show } from "solid-js";
 import { portalClient } from "./client";
-import { createPrivate } from "./private";
+import { createCached } from "./cached";
 import { Unavailable } from "./SignedInPage";
 
 export function ProfileView() {
-  const profile = createPrivate(portalClient.profile);
+  const profile = createCached(["profile"], portalClient.profile);
   return (
     <Show
       when={profile.value()}

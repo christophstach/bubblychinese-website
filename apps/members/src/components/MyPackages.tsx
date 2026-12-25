@@ -1,9 +1,9 @@
-import { createPrivate, PackageList, Unavailable, usable } from "@bubblychinese/portal-ui";
+import { createCached, PackageList, Unavailable, usable } from "@bubblychinese/portal-ui";
 import { portalClient } from "@bubblychinese/portal-ui/client";
 import { Show } from "solid-js";
 
 export function MyPackages() {
-  const packages = createPrivate(portalClient.packages);
+  const packages = createCached(["packages"], portalClient.packages);
   return (
     <Show
       when={packages.value()}

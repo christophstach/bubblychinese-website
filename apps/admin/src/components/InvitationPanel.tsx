@@ -1,6 +1,6 @@
 import type { FailureTag, InvitationStatus, IssuedInvitation } from "@bubblychinese/contracts";
 import {
-  createPrivate,
+  createCached,
   createTask,
   failureMessage,
   Notice,
@@ -23,7 +23,9 @@ const DELIVERY: Record<InvitationStatus["delivery"], string> = {
 const date = (time: number) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(time);
 
 export function InvitationPanel(props: { studentId: string; email: string }) {
-  const history = createPrivate((signal) => adminClient.invitations(props.studentId, signal));
+  const history = createCached(["invitations", props.studentId], (signal) =>
+    adminClient.invitations(props.studentId, signal),
+  );
   const [issued, setIssued] = createSignal<IssuedInvitation>();
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();

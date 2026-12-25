@@ -22,7 +22,8 @@
     "@bubblychinese/site-api": "workspace:*",
     "@bubblychinese/ui": "workspace:*",
     "@fontsource-variable/fraunces": "^5.3.2",
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1"
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@tanstack/query-core": "^5.108.9"
   },
   "devDependencies": {
     "@solidjs/vite-plugin": "^3.0.1",

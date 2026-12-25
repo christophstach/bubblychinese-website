@@ -1,7 +1,7 @@
 import type { AdminLesson } from "@bubblychinese/contracts";
 import {
   createLessons,
-  createPrivate,
+  createCached,
   createTask,
   LessonList,
   LessonsPaused,
@@ -9,7 +9,7 @@ import {
   Unavailable,
 } from "@bubblychinese/portal-ui";
 import { buttonClasses, dayAt, dayText } from "@bubblychinese/ui";
-import { createSignal, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import { adminClient } from "../client";
 
 const WEEK_MS = 7 * 86_400_000;
@@ -25,10 +25,17 @@ export function LessonOverview(props: LessonOverviewProps) {
   let range = { from: opened - BACK, to: opened + AHEAD };
   const [shown, setShown] = createSignal(range);
   const [problem, setProblem] = createSignal(false);
-  const lessons = createLessons<AdminLesson>((signal) =>
-    adminClient.lessons({ ...range, student: props.student?.id }, signal),
+  const source = createCached<readonly AdminLesson[]>(
+    ["lessons", props.student?.id ?? null],
+    (signal) => adminClient.lessons({ ...range, student: props.student?.id }, signal),
   );
-  const settings = createPrivate(adminClient.settings);
+  const lessons = createLessons<AdminLesson>(source);
+  // The next visit starts with the usual days again.
+  let isWider = false;
+  onSettled(() => () => {
+    if (isWider) source.forget();
+  });
+  const settings = createCached(["settings"], adminClient.settings);
   const { busy, run } = createTask();
   const [now] = createSignal(() => {
     lessons.value();
@@ -43,6 +50,7 @@ export function LessonOverview(props: LessonOverviewProps) {
       setProblem(false);
       const before = range;
       range = { from: range.from - from, to: range.to + to };
+      isWider = true;
       if (await lessons.reload()) setShown(range);
       else {
         range = before;

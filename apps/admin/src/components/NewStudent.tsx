@@ -1,4 +1,5 @@
 import {
+  createLeft,
   createRetryKey,
   createTask,
   failureMessage,
@@ -7,13 +8,14 @@ import {
   SubmitButton,
   TextField,
 } from "@bubblychinese/portal-ui";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { visit } from "@bubblychinese/portal-ui/navigation";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 
 export function NewStudent() {
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();
+  const left = createLeft();
   const { keyFor } = createRetryKey();
   const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     const field = readForm(event);
@@ -21,7 +23,8 @@ export function NewStudent() {
       setProblem(undefined);
       const person = { name: field("name").trim(), email: field("email").trim() };
       const result = await adminClient.createStudent(person, keyFor(person));
-      if (result.ok) go("/students/" + encodeURIComponent(result.value.id));
+      if (left()) return;
+      if (result.ok) visit("/students/" + encodeURIComponent(result.value.id));
       else
         setProblem(
           failureMessage(result.failure, {

@@ -1,6 +1,6 @@
 import type { StudentPage } from "@bubblychinese/contracts";
 import {
-  createPrivate,
+  createCached,
   createTask,
   failureMessage,
   Notice,
@@ -13,7 +13,7 @@ import { IntroductionLookUp } from "./Introductions";
 import { Initial, StudentStatus } from "./StudentStatus";
 
 export function StudentList() {
-  const first = createPrivate((signal) => adminClient.students(signal));
+  const first = createCached(["students"], (signal) => adminClient.students(signal));
   const [later, setLater] = createSignal<StudentPage[]>([]);
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();

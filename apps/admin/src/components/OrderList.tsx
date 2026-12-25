@@ -1,5 +1,5 @@
 import type { OrderSummary } from "@bubblychinese/contracts";
-import { createPrivate, Unavailable } from "@bubblychinese/portal-ui";
+import { createCached, Unavailable } from "@bubblychinese/portal-ui";
 import { Badge, type BadgeTone } from "@bubblychinese/ui";
 import { For, Show } from "solid-js";
 import { adminClient } from "../client";
@@ -18,7 +18,7 @@ export const OrderState = (props: { state: OrderSummary["state"] }) => (
 const SHOWN = 100;
 
 export function OrderList() {
-  const orders = createPrivate(adminClient.orders);
+  const orders = createCached(["orders"], adminClient.orders);
   return (
     <div class="bc-columns">
       <div class="bc-column bc-column--wide">

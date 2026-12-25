@@ -1,7 +1,7 @@
 import type { Order } from "@bubblychinese/contracts";
 import { METHOD_NAMES } from "@bubblychinese/contracts/offers";
 import {
-  createPrivate,
+  createCached,
   createTask,
   failureMessage,
   readForm,
@@ -94,7 +94,7 @@ const facts = (current: Order) => [
 ];
 
 export function OrderDetail(props: { id: string }) {
-  const order = createPrivate((signal) => adminClient.order(props.id, signal));
+  const order = createCached(["order", props.id], (signal) => adminClient.order(props.id, signal));
   return (
     <>
       <Show
