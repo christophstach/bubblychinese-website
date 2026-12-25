@@ -1,8 +1,11 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import { and, eq } from "drizzle-orm";
+import { openDb, type Db } from "./db";
 import { Failure } from "./failure";
 import { digest } from "./limits";
+import { operations } from "./schema/academy";
 
-interface Operation {
+export interface Operation {
   actor: string;
   action: string;
   target: string;
@@ -11,17 +14,24 @@ interface Operation {
 }
 
 // Null if the key is new. The same key for something else is a mistake.
-async function firstResult(db: D1Database, op: Operation): Promise<string | null> {
+export async function firstResult(db: Db, op: Operation): Promise<string | null> {
   const prior = await db
-    .prepare(
-      "SELECT fingerprint,result FROM operations WHERE actor=? AND action=? AND target=? AND key=?",
+    .select({ fingerprint: operations.fingerprint, result: operations.result })
+    .from(operations)
+    .where(
+      and(
+        eq(operations.actor, op.actor),
+        eq(operations.action, op.action),
+        eq(operations.target, op.target),
+        eq(operations.key, op.key),
+      ),
     )
-    .bind(op.actor, op.action, op.target, op.key)
-    .first<{ fingerprint: string; result: string }>();
+    .get();
   if (prior && prior.fingerprint !== op.fingerprint) throw new Failure("Conflict");
   return prior?.result ?? null;
 }
 
+// For callers that still write raw SQL. The others use batch.ts, which follows the same rules.
 // Callers supply a canonical payload digest and a nonsecret resource ID.
 // Each statement in writes must change at least one row. Include audit in writes.
 // Statements in cleanup may match nothing.
@@ -47,7 +57,7 @@ export async function commitOnce(
     ]);
     return result;
   } catch (error) {
-    const prior = await firstResult(db, op);
+    const prior = await firstResult(openDb(db), op);
     if (prior !== null) return prior;
     if (error instanceof Error && /constraint failed/iu.test(error.message))
       throw new Failure("Conflict");
@@ -71,7 +81,7 @@ export interface Change {
   result?: string;
 }
 
-const operationOf = async (
+export const operationOf = async (
   request: Pick<Change, "actor" | "action" | "target" | "key" | "input">,
 ): Promise<Operation> => ({
   actor: request.actor.userId,
@@ -89,19 +99,20 @@ export async function replaySafe(
   change: () => Promise<string>,
 ): Promise<string> {
   const op = await operationOf(request);
-  const prior = await firstResult(db, op);
+  const orm = openDb(db);
+  const prior = await firstResult(orm, op);
   if (prior !== null) return prior;
   try {
     return await change();
   } catch (error) {
     // The first request may have finished in the meantime.
-    const result = error instanceof Failure ? await firstResult(db, op) : null;
+    const result = error instanceof Failure ? await firstResult(orm, op) : null;
     if (result !== null) return result;
     throw error;
   }
 }
 
-// Commits one audited, replay-safe change made by a known person or the schedule.
+// Like commitChange in batch.ts, for callers that still write raw SQL.
 export async function commitChange(db: D1Database, change: Change): Promise<string> {
   const { actor, action, target, reason, now } = change;
   const audit = db

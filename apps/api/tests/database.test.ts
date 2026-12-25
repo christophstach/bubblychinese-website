@@ -1,11 +1,86 @@
-import { expect, test } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { DrizzleQueryError } from "drizzle-orm/errors";
+import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { describe, expect, test, vi } from "vitest";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
-import type { D1Database } from "@cloudflare/workers-types";
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { fixture } from "./fixture";
 import { migrate } from "./migrate";
-import { commitOnce } from "../src/operations";
+import * as typed from "../src/batch";
+import { openDb } from "../src/db";
+import * as raw from "../src/operations";
+import { audit, operations, students, writeGuard } from "../src/schema/academy";
 
 const op = { actor: "actor", action: "claim", target: "s", key: "key", fingerprint: "digest" };
+const change = {
+  actor: { userId: "actor" },
+  action: "claim",
+  target: "s",
+  key: "key",
+  input: { id: "s", lessons: 1 },
+  reason: "test",
+  now: 1,
+};
+const failed = (message: string) =>
+  new DrizzleQueryError("insert", undefined, new Error("D1_ERROR", { cause: new Error(message) }));
+const nowhere = sqliteTable("nowhere", { id: text("id") });
+
+interface Writes<W> {
+  activate: (id: string) => W;
+  remove: (id: string) => W;
+  record: () => W;
+  broken: () => W;
+}
+type Choose = <W>(from: Writes<W>) => W[];
+
+// The same writes for both ways to commit, until the last caller has left the raw one.
+const rawProtocol = (db: D1Database) => {
+  const writes: Writes<D1PreparedStatement> = {
+    activate: (id: string) =>
+      db.prepare("UPDATE students SET status='active' WHERE id=? AND status='pending'").bind(id),
+    remove: (id: string) => db.prepare("DELETE FROM students WHERE id=?").bind(id),
+    record: () =>
+      db
+        .prepare(
+          "INSERT INTO audit (id,actor,action,target,reason,created_at) VALUES (?,'actor','claim','s','test',0)",
+        )
+        .bind(crypto.randomUUID()),
+    broken: () => db.prepare("DELETE FROM nowhere"),
+  };
+  return {
+    once: (by: typeof op, pick: Choose, result: string, cleanup?: Choose) =>
+      raw.commitOnce(db, by, pick(writes), result, cleanup?.(writes)),
+    change: (pick: Choose, result: string) =>
+      raw.commitChange(db, { ...change, writes: pick(writes), result }),
+  };
+};
+const typedProtocol = (db: D1Database) => {
+  const orm = openDb(db);
+  const writes: Writes<typed.Write> = {
+    activate: (id: string) =>
+      orm
+        .update(students)
+        .set({ status: "active" })
+        .where(and(eq(students.id, id), eq(students.status, "pending"))),
+    remove: (id: string) => orm.delete(students).where(eq(students.id, id)),
+    record: () =>
+      orm.insert(audit).values({
+        id: crypto.randomUUID(),
+        actor: "actor",
+        action: "claim",
+        target: "s",
+        reason: "test",
+        createdAt: 0,
+      }),
+    broken: () => orm.delete(nowhere),
+  };
+  return {
+    once: (by: typeof op, pick: Choose, result: string, cleanup?: Choose) =>
+      typed.commitOnce(orm, by, pick(writes), result, cleanup?.(writes)),
+    change: (pick: Choose, result: string) =>
+      typed.commitChange(orm, { ...change, writes: pick(writes), result }),
+  };
+};
 test("one user cannot own two students", async ({ onTestFinished }) => {
   const f = await fixture();
   onTestFinished(f.dispose);
@@ -25,34 +100,105 @@ test("a test starts empty, and an ended one cannot write anymore", async ({ onTe
   expect(() => ended.db.prepare("DELETE FROM students")).toThrow("revoked");
   expect(await f.db.prepare("SELECT count(*) AS n FROM students").first("n")).toBe(0);
 });
-test("a failed precondition rolls back the batch", async ({ onTestFinished }) => {
+describe.each([
+  { name: "raw", protocol: rawProtocol },
+  { name: "typed", protocol: typedProtocol },
+])("$name batch", ({ protocol }) => {
+  const start = async (onTestFinished: (dispose: () => Promise<void>) => void) => {
+    const f = await fixture();
+    onTestFinished(f.dispose);
+    await f.seedStudent("s");
+    return { orm: openDb(f.db), commit: protocol(f.db) };
+  };
+  test("a failed precondition rolls back the batch", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    await expect(
+      commit.once(op, (w) => [w.activate("s"), w.activate("missing")], "s"),
+    ).rejects.toMatchObject({ tag: "Conflict" });
+    expect(await orm.select({ status: students.status }).from(students)).toEqual([
+      { status: "pending" },
+    ]);
+    expect(await commit.once(op, (w) => [w.activate("s")], "s")).toBe("s");
+  });
+  test("a losing write records no audit", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    await expect(commit.change((w) => [w.activate("missing")], "s")).rejects.toMatchObject({
+      tag: "Conflict",
+    });
+    expect(await orm.select().from(audit)).toEqual([]);
+    expect(await orm.select().from(operations)).toEqual([]);
+    expect(await orm.select().from(writeGuard)).toEqual([]);
+  });
+  test("a change leaves one operation, one audit entry and no guards", async ({
+    onTestFinished,
+  }) => {
+    const { orm, commit } = await start(onTestFinished);
+    expect(await commit.change((w) => [w.activate("s")], "done")).toBe("done");
+    const { actor, action, target, key, fingerprint } = await raw.operationOf(change);
+    const done = { actor, action, target };
+    expect(await orm.select().from(operations)).toMatchObject([
+      { ...done, key, fingerprint, result: "done" },
+    ]);
+    expect(await orm.select().from(audit)).toMatchObject([
+      { ...done, reason: "test", createdAt: 1 },
+    ]);
+    expect(await orm.select().from(writeGuard)).toEqual([]);
+  });
+  test("repeat operations return the first result", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    const submit = (result: string, fingerprint = op.fingerprint) =>
+      commit.once({ ...op, fingerprint }, (w) => [w.record()], result);
+    const results = await Promise.all([submit("a"), submit("b")]);
+    expect(results[1]).toBe(results[0]);
+    expect(await orm.$count(audit)).toBe(1);
+    await expect(submit("c", "different")).rejects.toMatchObject({ tag: "Conflict" });
+  });
+  test("cleanup may match nothing", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    const cleanup = commit.once(
+      op,
+      (w) => [w.activate("s")],
+      "s",
+      (w) => [w.remove("missing"), w.remove("s")],
+    );
+    expect(await cleanup).toBe("s");
+    expect(await orm.$count(students)).toBe(0);
+  });
+  test("an unexpected error is not a conflict", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    const error: unknown = await commit
+      .once(op, (w) => [w.activate("s"), w.broken()], "s")
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty("tag");
+    expect(await orm.$count(operations)).toBe(0);
+  });
+});
+test("both batches recognise what the other one committed", async ({ onTestFinished }) => {
   const f = await fixture();
   onTestFinished(f.dispose);
   await f.seedStudent("s");
-  const activate = (id: string) =>
-    f.db.prepare("UPDATE students SET status='active' WHERE id=? AND status='pending'").bind(id);
-  await expect(commitOnce(f.db, op, [activate("s"), activate("missing")], "s")).rejects.toThrow();
-  expect(await f.db.prepare("SELECT status FROM students").first("status")).toBe("pending");
-  expect(await commitOnce(f.db, op, [activate("s")], "s")).toBe("s");
+  await f.seedStudent("t");
+  const [first, second] = [rawProtocol(f.db), typedProtocol(f.db)];
+  expect(await first.change((w) => [w.activate("s")], "raw")).toBe("raw");
+  expect(await second.change((w) => [w.activate("s")], "typed")).toBe("raw");
+  expect(await second.once(op, (w) => [w.activate("t")], "typed").catch(String)).toMatch(
+    /Conflict/u,
+  );
+  const other = { ...op, key: "other" };
+  expect(await second.once(other, (w) => [w.activate("t")], "typed")).toBe("typed");
+  expect(await first.once(other, (w) => [w.activate("t")], "raw")).toBe("typed");
 });
-test("repeat operations return the first result", async ({ onTestFinished }) => {
+test("a constraint failure inside a wrapped error is a conflict", async ({ onTestFinished }) => {
   const f = await fixture();
   onTestFinished(f.dispose);
-  const submit = (result: string, fingerprint = op.fingerprint) =>
-    commitOnce(
-      f.db,
-      { ...op, fingerprint },
-      [
-        f.db.prepare(
-          "INSERT INTO audit (id,actor,action,target,reason,created_at) VALUES ('event','actor','claim','s','test',0)",
-        ),
-      ],
-      result,
-    );
-  const results = await Promise.all([submit("a"), submit("b")]);
-  expect(results[1]).toBe(results[0]);
-  expect(await f.db.prepare("SELECT count(*) FROM audit").first("count(*)")).toBe(1);
-  await expect(submit("c", "different")).rejects.toMatchObject({ tag: "Conflict" });
+  const orm = openDb(f.db);
+  const batch = vi.spyOn(orm, "batch");
+  batch.mockRejectedValueOnce(failed("CHECK constraint failed: write_matched"));
+  await expect(typed.commitOnce(orm, op, [], "s")).rejects.toMatchObject({ tag: "Conflict" });
+  const lost = failed("Network connection lost");
+  batch.mockRejectedValueOnce(lost);
+  await expect(typed.commitOnce(orm, op, [], "s")).rejects.toBe(lost);
 });
 test("contacts can share a search key and retain their original address", async ({
   onTestFinished,
