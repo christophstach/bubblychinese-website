@@ -81,8 +81,6 @@ async function checkPage(page: Page, context: string) {
 const dayString = (offsetDays: number) =>
   new Date(Date.now() + offsetDays * DAY_MS).toISOString().slice(0, 10);
 
-const isoWeekday = (day: string) => new Date(day + "T00:00:00Z").getUTCDay() || 7;
-
 async function setupAcademy(ines: Page, options: { checkHoursA11y?: boolean } = {}) {
   await signInAsInes(ines);
   await ines.goto(ORIGINS.admin + "/hours");
@@ -258,23 +256,12 @@ test("Ines sets hours and calendar, a member books a series of four with one ski
 
   await tom.goto(ORIGINS.members + "/book");
   await tom.getByLabel("Every week").check();
-  const firstDay = dayString(4);
-  const targetWeekday = isoWeekday(firstDay);
-  for (let day = 1; day <= 7; day += 1) {
-    /* oxlint-disable no-await-in-loop */
-    const box = tom.locator(`#book-series-weekday-${day}`);
-    const checked = await box.isChecked();
-    if (day === targetWeekday && !checked) await box.check();
-    else if (day !== targetWeekday && checked) await box.uncheck();
-    /* oxlint-enable no-await-in-loop */
-  }
-  await tom.locator("#book-series-first-day").fill(firstDay);
-  await tom.locator("#book-series-time").fill("10:00");
-  await tom.locator("#book-series-count").fill("4");
+  await pickFreeTime(tom, "book", { minDay: dayString(4) });
+  await expect(tom.locator("#book-series-count")).toHaveValue("4");
 
   const rows = tom.locator('li[id^="book-series-row-"]');
   await expect(rows).toHaveCount(4);
-  await expect(tom.getByText("Free", { exact: true })).toHaveCount(4);
+  await expect(button(tom, "Book 4 lessons")).toBeEnabled();
   await checkPage(tom, "members /book series planner (desktop)");
 
   // Skip the second date -> three lessons left to book.

@@ -240,11 +240,18 @@ interface OptionProps {
   text: string;
   checked: boolean;
   look: "day" | "today" | "time";
+  planned?: boolean;
   onChoose: () => void;
 }
 function Option(props: OptionProps) {
   return (
-    <label class={["bc-picker__option", "bc-picker__option--" + props.look]}>
+    <label
+      class={[
+        "bc-picker__option",
+        "bc-picker__option--" + props.look,
+        { "bc-picker__planned": props.planned },
+      ]}
+    >
       <input
         id={props.id}
         type="radio"
@@ -307,7 +314,15 @@ export function TimezoneField(props: TimezoneFieldProps) {
 
 // A day and a start, and the timezone they are in. The id begins the IDs of all its controls. With a fixed
 // timezone, the page has to say which one it is.
-export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: boolean }) {
+export function TimePicker(props: {
+  id: string;
+  choice: TimeChoice;
+  fixed?: boolean;
+  // Stands before the open day.
+  lead?: string;
+  // Other days that belong to the choice, such as the further dates of a weekly lesson.
+  planned?: readonly string[];
+}) {
   const choice = () => props.choice;
   const firstMonth = () => monthOf(dayAt(Date.now(), choice().timezone()));
   const canGo = (months: number) => {
@@ -334,6 +349,8 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
     return found;
   });
   const today = () => dayAt(Date.now(), choice().timezone());
+  const isPlanned = (day: string) =>
+    day !== choice().day() && (props.planned?.includes(day) ?? false);
   // The free starts of the open day.
   const starts = createMemo(() => byDay().get(choice().day() ?? "") ?? []);
   // The present time of a lesson that moves lies within a free stretch and doesn't end it.
@@ -394,7 +411,13 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
             when={byDay().has(day)}
             fallback={
               <span
-                class={["bc-picker__none", { "bc-picker__none--today": day === today() }]}
+                class={[
+                  "bc-picker__none",
+                  {
+                    "bc-picker__none--today": day === today(),
+                    "bc-picker__planned": isPlanned(day),
+                  },
+                ]}
                 aria-hidden="true"
               >
                 {Number(day.slice(8))}
@@ -404,7 +427,12 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
             <Option
               id={props.id + "-day-" + day}
               name={props.id + "-day"}
-              label={dayText(day) + (day === today() ? ", today" : "")}
+              label={
+                dayText(day) +
+                (day === today() ? ", today" : "") +
+                (isPlanned(day) ? ", planned" : "")
+              }
+              planned={isPlanned(day)}
               text={String(Number(day.slice(8)))}
               look={day === today() ? "today" : "day"}
               checked={choice().day() === day}
@@ -525,7 +553,7 @@ export function TimePicker(props: { id: string; choice: TimeChoice; fixed?: bool
             <Show when={choice().starts() !== undefined && choice().day()}>
               {(day) => (
                 <p id={props.id + "-open-day"} class="bc-picker__open-day">
-                  {dayText(day())}
+                  {props.lead} {dayText(day())}
                 </p>
               )}
             </Show>

@@ -223,9 +223,16 @@ const pick = async (name: string | RegExp) => {
   fireEvent.click(await screen.findByRole("radio", { name }));
   flush();
 };
-const type = (label: string | RegExp, value: string) => {
-  fireEvent.input(screen.getByLabelText(label), { target: { value } });
+const chooseCount = (count: number) => {
+  fireEvent.change(screen.getByLabelText("Number of lessons"), {
+    target: { value: String(count) },
+  });
   flush();
+};
+// The first lesson, on which nothing is planned before.
+const startWeekly = async () => {
+  await pick("Every week");
+  await pick("10:00");
 };
 const violations = async (container: Element) => {
   const { violations: found } = await axe.run(container, {
@@ -253,9 +260,7 @@ async function openWeekly() {
       <BookLesson />
     </main>
   ));
-  await pick("Every week");
-  await screen.findByRole("list", { name: "Planned lessons" });
-  type("First day", "2027-01-12");
+  await startWeekly();
   await screen.findByRole("list", { name: "Planned lessons" });
   expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
     weekly: { firstDay: "2027-01-12" },
@@ -268,7 +273,7 @@ test("submit is disabled while a clash is open, count follows skips, and booking
     Response.json(readBookingStarts(body).map((startsAt) => lesson({ startsAt }))),
   );
   const { container } = await openWeekly();
-  const submit = screen.getByRole("button", { name: /^Book 3 lessons$/u });
+  const submit = screen.getByRole("button", { name: /^Book 4 lessons$/u });
   expect(submit).toBeDisabled();
   expect(await violations(container)).toEqual([]);
 
@@ -276,9 +281,9 @@ test("submit is disabled while a clash is open, count follows skips, and booking
     "listitem",
   );
   expect(rows).toHaveLength(4);
-  expect(rowAt(2)).toHaveTextContent(/Taken/iu);
+  expect(rowAt(2)).toHaveTextContent(/isn’t free/iu);
 
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -287,12 +292,12 @@ test("submit is disabled while a clash is open, count follows skips, and booking
     starts: [TUE_1, TUE_2, TUE_4],
   });
 
-  fireEvent.click(within(rowAt(0)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(0)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 2 lessons" })).toBeEnabled();
   });
-  fireEvent.click(within(rowAt(1)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(1)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 1 lesson" })).toBeEnabled();
@@ -323,11 +328,11 @@ test("skipping every date keeps submit disabled", async () => {
     );
   });
   await openWeekly();
-  type("Number of lessons", "1");
+  chooseCount(1);
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 1 lesson" })).toBeEnabled();
   });
-  await press("Skip");
+  await press(/^Skip/u);
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book lessons" })).toBeDisabled();
   });
@@ -349,7 +354,7 @@ test("Other time re-plans with chosen starts and can move a later date to no-les
     return Response.json(defaultPlan(draft));
   });
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Other time" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Choose another time/u }));
   flush();
   await pick(/12:00/u);
   await waitFor(() => {
@@ -359,18 +364,18 @@ test("Other time re-plans with chosen starts and can move a later date to no-les
   expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
     starts: [TUE_1, TUE_2, TUE_3_ALT, TUE_4],
   });
-  expect(screen.getByRole("button", { name: /Book 3 lessons/u })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /Book 4 lessons/u })).toBeDisabled();
 });
 
-test("Add a week extends by one rule date up to 24 while keeping choices", async () => {
+test("one lesson more extends by one rule date up to 24 while keeping choices", async () => {
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
   });
 
-  await press("Add a week");
+  await press("One lesson more");
   await waitFor(() => {
     expect(
       within(screen.getByRole("list", { name: "Planned lessons" })).getAllByRole("listitem"),
@@ -392,13 +397,16 @@ test("Add a week extends by one rule date up to 24 while keeping choices", async
       }),
     );
   });
-  type("Number of lessons", String(MAX_SERIES));
+  chooseCount(MAX_SERIES);
   await waitFor(() => {
     expect(
       within(screen.getByRole("list", { name: "Planned lessons" })).getAllByRole("listitem"),
     ).toHaveLength(MAX_SERIES);
   });
-  expect(screen.getByRole("button", { name: "Add a week" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "One lesson more" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
 });
 
 test("a 409 marks the newly taken date and keeps all other choices intact", async () => {
@@ -429,13 +437,13 @@ test("a 409 marks the newly taken date and keeps all other choices intact", asyn
   });
 
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Other time" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Choose another time/u }));
   flush();
   await pick(/12:00/u);
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 4 lessons" })).toBeEnabled();
   });
-  fireEvent.click(within(rowAt(3)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(3)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -443,13 +451,13 @@ test("a 409 marks the newly taken date and keeps all other choices intact", asyn
 
   await press("Book 3 lessons");
   expect(await screen.findByRole("alert")).toHaveTextContent(/no longer available/iu);
-  expect(rowAt(1)).toHaveTextContent(/Taken/iu);
+  expect(rowAt(1)).toHaveTextContent(/isn’t free/iu);
   expect(rowAt(2)).toHaveTextContent(/12:00/u);
   expect(rowAt(3)).toHaveTextContent(/Skipped/iu);
   expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
     starts: [TUE_1, TUE_2, TUE_3_ALT],
   });
-  expect(screen.getByRole("button", { name: /Book 2 lessons/u })).toBeDisabled();
+  expect(screen.getByRole("button", { name: /Book 3 lessons/u })).toBeDisabled();
 });
 
 test("clock-change date disables submit until chosen or skipped", async () => {
@@ -471,21 +479,92 @@ test("clock-change date disables submit until chosen or skipped", async () => {
     );
   });
   await openWeekly();
-  expect(screen.getByText(/Clock change/iu)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Book lessons" })).toBeDisabled();
+  expect(screen.getByText(/The clocks change/iu)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Book 1 lesson" })).toBeDisabled();
   await pick(/03:30/u);
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 1 lesson" })).toBeEnabled();
   });
 });
 
-test("validates five-minute step locally without wiping what was typed", async () => {
+test("nothing is planned before the first lesson is chosen", async () => {
+  const { container } = render(() => <BookLesson />);
+  await pick("Every week");
+  await screen.findByRole("radio", { name: "10:00" });
+  expect(screen.getByText(/First lesson: Tuesday 12 January 2027/u)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Every week" })).toBeVisible();
+  expect(screen.queryByLabelText("Number of lessons")).toBeNull();
+  expect(screen.getByRole("button", { name: "Book lessons" })).toBeDisabled();
+  expect(sentTo(PLAN)).toHaveLength(0);
+  expect(await violations(container)).toEqual([]);
+});
+
+test("a time chosen for one lesson stays for every week, and is planned once", async () => {
+  render(() => <BookLesson />);
+  await pick("10:30");
+  await pick("Every week");
+  expect(await screen.findByRole("heading", { name: "Every Tuesday at 10:30" })).toBeVisible();
+  await screen.findByRole("list", { name: "Planned lessons" });
+  expect(sentTo(PLAN)).toHaveLength(1);
+  expect(sent(PLAN).body).toMatchObject({
+    weekly: { weekdays: [2], time: "10:30", firstDay: "2027-01-12", end: { count: 4 } },
+    starts: null,
+  });
+});
+
+test("further weekdays join the first one, which can't be removed", async () => {
   await openWeekly();
-  const callsBefore = sentTo(PLAN).length;
-  type("Time", "10:07");
-  expect(await screen.findByRole("alert")).toHaveTextContent(/five-minute steps/iu);
-  expect(screen.getByLabelText("Time")).toHaveValue("10:07");
-  expect(sentTo(PLAN)).toHaveLength(callsBefore);
+  expect(screen.getByRole("checkbox", { name: "Tuesday" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Thursday" }));
+  flush();
+  expect(
+    await screen.findByRole("heading", { name: "Every Tuesday and Thursday at 10:00" }),
+  ).toBeVisible();
+  expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
+    weekly: { weekdays: [2, 4] },
+  });
+});
+
+test("the calendar shows the other dates", async () => {
+  await openWeekly();
+  // They aren't free for a first lesson, so they are no choices but still marked.
+  await waitFor(() => {
+    const marked = [...document.querySelectorAll(".bc-picker__planned")];
+    expect(marked.map((day) => day.textContent)).toEqual(["19", "26"]);
+  });
+});
+
+test("the timezone changes the weekday and time of the rule", async () => {
+  await openWeekly();
+  await press("Change timezone");
+  fireEvent.change(screen.getByLabelText("Timezone"), { target: { value: "Pacific/Honolulu" } });
+  flush();
+  expect(await screen.findByRole("heading", { name: "Every Monday at 23:00" })).toBeVisible();
+  await waitFor(() => {
+    expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
+      timezone: "Pacific/Honolulu",
+      weekly: { weekdays: [1], time: "23:00", firstDay: "2027-01-11" },
+    });
+  });
+});
+
+test("the number begins with the lessons that are left", async () => {
+  routes.set(PACKAGES, json([{ ...pack, available: 2 }]));
+  await openWeekly();
+  expect(screen.getByLabelText("Number of lessons")).toHaveValue("2");
+});
+
+test("one lesson fewer keeps what was skipped", async () => {
+  await openWeekly();
+  fireEvent.click(within(rowAt(1)).getByRole("button", { name: /^Skip/u }));
+  flush();
+  await press("One lesson fewer");
+  await waitFor(() => {
+    expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
+      weekly: { end: { count: 3 } },
+      starts: [TUE_1, TUE_3],
+    });
+  });
 });
 
 test("503 on plan shows calm retry message without blaming Google", async () => {
@@ -495,7 +574,7 @@ test("503 on plan shows calm retry message without blaming Google", async () => 
       <BookLesson />
     </main>
   ));
-  await pick("Every week");
+  await startWeekly();
   const text = await screen.findByText(/can’t show free times right now/iu);
   expect(text).not.toHaveTextContent(/google|calendar|server|error/iu);
   routes.set(PLAN, ({ body }) => Response.json(defaultPlan(readDraft(body))));
@@ -506,7 +585,7 @@ test("503 on plan shows calm retry message without blaming Google", async () => 
 test("temporary failure retries with the same idempotency key", async () => {
   routes.set(BOOK, status(503));
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -524,45 +603,29 @@ test("temporary failure retries with the same idempotency key", async () => {
   expect(sent(BOOK, 0).key).toBe(sent(BOOK, 1).key);
 });
 
-test("Include brings back a skipped date and Add a week works in By end date mode", async () => {
+test("Include brings back a skipped date", async () => {
   await openWeekly();
-  await pick("By end date");
-  await screen.findByRole("list", { name: "Planned lessons" });
-  expect(screen.getByLabelText("End date")).toHaveValue("2027-02-02");
-
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
   });
-  await press("Include");
+  await press(/^Include/u);
   await waitFor(() => {
-    expect(within(rowAt(2)).getByRole("button", { name: "Skip" })).not.toHaveAttribute(
+    expect(within(rowAt(2)).getByRole("button", { name: /^Skip/u })).not.toHaveAttribute(
       "aria-disabled",
     );
   });
-  expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Book 4 lessons" })).toBeDisabled();
   expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
     starts: [TUE_1, TUE_2, TUE_3, TUE_4],
-  });
-
-  await press("Add a week");
-  await waitFor(() => {
-    expect(
-      within(screen.getByRole("list", { name: "Planned lessons" })).getAllByRole("listitem"),
-    ).toHaveLength(5);
-  });
-  expect(screen.getByLabelText("End date")).toHaveValue("2027-02-09");
-  expect(sent(PLAN, sentTo(PLAN).length - 1).body).toMatchObject({
-    weekly: { end: { lastDay: "2027-02-09" } },
-    starts: [TUE_1, TUE_2, TUE_3, TUE_4, TUE_5],
   });
 });
 
 test("editing the rule during TemporaryFailure lookup aborts stale submission", async () => {
   routes.set(BOOK, status(503));
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -573,9 +636,9 @@ test("editing the rule during TemporaryFailure lookup aborts stale submission", 
   const pendingLessons = held();
   routes.set(LESSONS, () => pendingLessons.promise);
   routes.set(BOOK, status(500));
-  type("First day", "2027-01-19");
+  await pick("11:00");
   await screen.findByRole("list", { name: "Planned lessons" });
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -583,7 +646,7 @@ test("editing the rule during TemporaryFailure lookup aborts stale submission", 
 
   // Trigger a lookup for the lost booking, then edit the rule while it is in flight.
   await press("Book 3 lessons");
-  type("Time", "11:00");
+  await pick("10:30");
   pendingLessons.resolve(Response.json([]));
   expect(await screen.findByRole("alert")).toHaveTextContent(/changed your choice/iu);
   expect(sentTo(BOOK)).toHaveLength(1);
@@ -593,7 +656,7 @@ test("focus stays off document.body when pressing Skip and during reload", async
   await openWeekly();
   const pendingPlan = held();
   routes.set(PLAN, () => pendingPlan.promise);
-  const skip = within(rowAt(2)).getByRole("button", { name: "Skip" });
+  const skip = within(rowAt(2)).getByRole("button", { name: /^Skip/u });
   skip.focus();
   fireEvent.click(skip);
   flush();
@@ -608,7 +671,7 @@ test("focus stays off document.body when pressing Skip and during reload", async
     ]),
   );
   await waitFor(() => {
-    expect(within(rowAt(2)).getByRole("button", { name: "Include" })).not.toHaveAttribute(
+    expect(within(rowAt(2)).getByRole("button", { name: /^Include/u })).not.toHaveAttribute(
       "aria-disabled",
     );
   });
@@ -628,8 +691,7 @@ test.each([
       <BookLesson />
     </main>
   ));
-  fireEvent.click(await screen.findByRole("radio", { name: "Every week" }));
-  flush();
+  await startWeekly();
   const alert = await screen.findByRole("alert");
   expect(alert).toHaveTextContent(expected);
   expect(alert).not.toHaveTextContent(/google|calendar|today|student/iu);
@@ -638,7 +700,7 @@ test.each([
 test("member submit failures show mode-appropriate single notices", async () => {
   routes.set(PLAN, ({ body }) => Response.json(defaultPlan(readDraft(body))));
   const { unmount } = await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -656,7 +718,7 @@ test("member submit failures show mode-appropriate single notices", async () => 
 
   routes.set(PLAN, ({ body }) => Response.json(defaultPlan(readDraft(body))));
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -670,7 +732,7 @@ test("member submit failures show mode-appropriate single notices", async () => 
 
 test("Validation submit preserves validation message when re-plan fails with 503", async () => {
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -688,7 +750,7 @@ test("Validation submit preserves validation message when re-plan fails with 503
 
 test("Validation submit shows validation message when re-plan succeeds with no blocked dates", async () => {
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();
@@ -703,7 +765,7 @@ test("Validation submit shows validation message when re-plan succeeds with no b
 
 test("Validation submit with 400 re-plan shows one rule-correction notice without Try again", async () => {
   await openWeekly();
-  fireEvent.click(within(rowAt(2)).getByRole("button", { name: "Skip" }));
+  fireEvent.click(within(rowAt(2)).getByRole("button", { name: /^Skip/u }));
   flush();
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "Book 3 lessons" })).toBeEnabled();

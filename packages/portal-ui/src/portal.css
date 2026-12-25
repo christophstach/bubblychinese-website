@@ -1296,7 +1296,6 @@
     font-size: var(--text-sm);
     font-weight: 600;
     cursor: pointer;
-    transition: background-color var(--duration-fast) var(--ease-out);
   }
 
   .bc-series__weekday:hover {
@@ -1305,8 +1304,12 @@
 
   .bc-series__weekday:has(input:checked) {
     border-color: var(--color-coral-dark);
-    background-color: var(--color-mango-soft);
-    box-shadow: inset 0 0 0 1px var(--color-coral-dark);
+    background-color: var(--color-coral-dark);
+    color: #ffffff;
+  }
+
+  .bc-series__weekday:has(input:disabled) {
+    cursor: default;
   }
 
   .bc-series__weekday:has(input:focus-visible) {
@@ -1420,5 +1423,97 @@
     gap: var(--space-2);
     padding-left: var(--space-5);
     list-style: disc;
+  }
+
+  /* Repeating the first lesson every week */
+  .bc-weekly {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-weekly h2 {
+    font-size: 1.25rem;
+    line-height: var(--leading-snug);
+    text-wrap: balance;
+  }
+
+  .bc-weekly__rule {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5) var(--space-8);
+  }
+
+  .bc-weekly__rule > .bc-series__group {
+    flex: 1 1 24rem;
+  }
+
+  .bc-weekly .bc-series__weekdays {
+    grid-template-columns: repeat(auto-fill, minmax(2.5rem, 3.25rem));
+    gap: var(--space-1);
+  }
+
+  .bc-weekly__count {
+    display: flex;
+    gap: var(--space-2);
+  }
+
+  .bc-weekly__count .bc-field__input {
+    width: 4.75rem;
+    font-weight: 700;
+  }
+
+  .bc-weekly__dates {
+    display: grid;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bc-weekly__dates[aria-busy="true"] {
+    opacity: 0.6;
+  }
+
+  .bc-weekly__date {
+    display: grid;
+    gap: var(--space-1);
+    padding-block: var(--space-1);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .bc-weekly__date--blocked {
+    margin-inline: calc(-1 * var(--space-3));
+    padding: var(--space-3);
+    border-top: 0;
+    border-radius: 0.75rem;
+    background-color: var(--color-mango-soft);
+  }
+
+  .bc-weekly__date--blocked + .bc-weekly__date {
+    border-top: 0;
+  }
+
+  .bc-weekly__line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .bc-weekly__date--blocked + .bc-weekly__date--blocked {
+    margin-top: var(--space-2);
+  }
+
+  .bc-weekly__choices {
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-2) 0 0;
+    border: 0;
+  }
+
+  .bc-weekly__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
   }
 }
