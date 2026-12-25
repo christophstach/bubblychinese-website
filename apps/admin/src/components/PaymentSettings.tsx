@@ -1,7 +1,7 @@
 import type { AcademySettings } from "@bubblychinese/contracts";
 import { METHOD_NAMES, PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import {
-  createPrivate,
+  createCached,
   createTask,
   failureMessage,
   Notice,
@@ -34,7 +34,7 @@ function TextArea(props: { name: string; label: string; value: string }) {
 }
 
 export function PaymentSettings() {
-  const settings = createPrivate(adminClient.settings);
+  const settings = createCached(["settings"], adminClient.settings);
   const [notice, setNotice] = createSignal<{ tone: "problem" | "success"; text: string }>();
   const { busy, run } = createTask();
   const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {

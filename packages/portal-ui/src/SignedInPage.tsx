@@ -1,10 +1,11 @@
 import type { Me, Portal } from "@bubblychinese/contracts";
 import { buttonClasses, createTask, Notice } from "@bubblychinese/ui";
 import type { JSX } from "@solidjs/web";
-import { createSignal, For, onSettled, Show, type Accessor } from "solid-js";
+import { createEffect, createSignal, For, onSettled, Show, type Accessor } from "solid-js";
 import { portalClient } from "./client";
 import { go } from "./navigation";
-import { createPrivate, type PrivateState } from "./private";
+import { createCached } from "./cached";
+import type { PrivateState } from "./private";
 import { usePageSeo } from "./seo";
 import { Brand, SkipLink } from "./SignedOutPage";
 
@@ -67,7 +68,15 @@ interface SignedInPageProps {
 // Shows its content only while the API confirms the session.
 export function SignedInPage(props: SignedInPageProps) {
   usePageSeo(props.title);
-  const me = createPrivate(portalClient.me);
+  // The API checks every other request by itself, so not every page has to ask again.
+  const me = createCached(["me"], portalClient.me, { freshFor: 60_000 });
+  // Somebody else can have signed in in another tab. Then nothing of the first person may stay.
+  createEffect(
+    () => me.value()?.userId,
+    (id, before) => {
+      if (id !== undefined && before !== undefined && id !== before) go(window.location.pathname);
+    },
+  );
   const [stillSignedIn, setStillSignedIn] = createSignal(false);
   const { busy, run } = createTask();
   // Covers a returning tab and pages restored by the back button. Without an answer the page stays,

@@ -1,6 +1,6 @@
 import type { FailureTag, LessonPackage } from "@bubblychinese/contracts";
 import {
-  createPrivate,
+  createCached,
   createRetryKey,
   createTask,
   failureMessage,
@@ -32,7 +32,9 @@ const EITHER =
 const whole = (text: string) => (/^[+-]?\d{1,3}$/u.test(text.trim()) ? Number(text) : 0.5);
 
 export function PackagePanel(props: { studentId: string }) {
-  const packages = createPrivate((signal) => adminClient.packages(props.studentId, signal));
+  const packages = createCached(["packages", props.studentId], (signal) =>
+    adminClient.packages(props.studentId, signal),
+  );
   const [open, setOpen] = createSignal<string>();
   const [problem, setProblem] = createSignal<string>();
   const [inTheWay, setInTheWay] = createSignal<{ times: string[]; timezone: string }>();

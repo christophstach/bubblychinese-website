@@ -1,5 +1,5 @@
 import type { LessonPackage, Order } from "@bubblychinese/contracts";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { visit } from "@bubblychinese/portal-ui/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readAmount } from "../src/components/money";
@@ -10,7 +10,7 @@ import { PaymentSettings } from "../src/components/PaymentSettings";
 
 vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
   ...(await original<object>()),
-  go: vi.fn(),
+  visit: vi.fn(),
 }));
 
 const routes = new Map<string, () => Response>();
@@ -54,7 +54,7 @@ const lessons: LessonPackage = {
 beforeEach(() => {
   routes.clear();
   requests.length = 0;
-  vi.mocked(go).mockClear();
+  vi.mocked(visit).mockClear();
   routes.set("GET " + ORDER, json(order));
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     const route = (init?.method ?? "GET") + " " + path;
@@ -115,7 +115,7 @@ test("a double click confirms once and leads to the new student", async () => {
   await press(CONFIRM);
   fireEvent.submit(screen.getByLabelText("Amount received"));
   await waitFor(() => {
-    expect(go).toHaveBeenCalledWith("/students/s-lena");
+    expect(visit).toHaveBeenCalledWith("/students/s-lena");
   });
   expect(sent("POST " + ORDER + "/confirm").map((request) => request.body)).toEqual([
     {
@@ -137,7 +137,7 @@ test("a repeated try after a lost answer uses the same key", async () => {
   routes.set("POST " + ORDER + "/confirm", json({ studentId: "s-lena" }));
   await press(CONFIRM);
   await waitFor(() => {
-    expect(go).toHaveBeenCalled();
+    expect(visit).toHaveBeenCalled();
   });
   const [first, second] = sent("POST " + ORDER + "/confirm");
   expect(first?.key).toBeTruthy();

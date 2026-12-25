@@ -1,7 +1,6 @@
 import type { Lesson } from "@bubblychinese/contracts";
 import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
-import type { Result } from "./client";
-import { createPrivate } from "./private";
+import type { createPrivate } from "./private";
 
 const MINUTE_MS = 60_000;
 // Google mostly answers at once. The API gives up after 15 minutes.
@@ -89,10 +88,10 @@ export function createWatch(source: Source, lessons: () => readonly Settling[]) 
 }
 export type Watch = ReturnType<typeof createWatch>;
 
+// Takes the lessons from createCached, or from createPrivate if no other page needs them.
 export function createLessons<T extends Lesson>(
-  load: (signal: AbortSignal) => Promise<Result<readonly T[]>>,
+  lessons: ReturnType<typeof createPrivate<readonly T[]>>,
 ) {
-  const lessons = createPrivate(load);
   return {
     ...lessons,
     ...createWatch(lessons, () => lessons.value() ?? []),

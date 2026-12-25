@@ -91,6 +91,49 @@ test("Ines and her students stay apart", async ({ open }) => {
   await expect(ana.getByText("Ana Silva")).toHaveCount(0);
 });
 
+test("the portal changes pages without loading anew and shows what it knows at once", async ({
+  open,
+}) => {
+  const ines = await open({ id: "ines" });
+  await signInAsInes(ines);
+  await addStudent(ines, "Tom Weber", "tom@example.test");
+  await ines.goto(ORIGINS.admin + "/students");
+  const tom = ines.getByRole("link", { name: "Tom Weber" });
+  await tom.waitFor();
+  let loads = 0;
+  ines.on("request", (request) => {
+    if (request.isNavigationRequest()) loads += 1;
+  });
+
+  await ines.locator("#nav-link-orders").click();
+  await expect(ines).toHaveURL(ORIGINS.admin + "/orders");
+  await expect(ines).toHaveTitle(/^Orders/u);
+  await expect(ines.locator("#nav-link-orders")).toHaveAttribute("aria-current", "page");
+  await expect(ines.locator("#main-content")).toBeFocused();
+
+  // The list is there although no answer arrives any more.
+  await ines.route("**/api/v1/**", () => {});
+  await ines.locator("#nav-link-students").click();
+  await expect(tom).toBeVisible();
+  await ines.unroute("**/api/v1/**");
+  await tom.click();
+  // The page before stays until the next one is ready.
+  await expect(ines).toHaveTitle(/^Student \|/u);
+  await expect(ines.getByLabel("Email", { exact: true })).toHaveValue("tom@example.test");
+  await ines.goBack();
+  await expect(tom).toBeVisible();
+  await expect(ines).toHaveTitle(/^Students/u);
+  expect(loads).toBe(0);
+
+  // Signing out loads a new page, so nothing stays in memory.
+  await button(ines, "Sign out").click();
+  await ines.waitForURL("**/login");
+  expect(loads).toBeGreaterThan(0);
+  await ines.goBack();
+  await ines.waitForURL("**/login");
+  await expect(ines.getByText("Tom Weber")).toHaveCount(0);
+});
+
 test("pages are private and carry no student data", async ({ open }) => {
   const ines = await open({ id: "ines" });
   await signInAsInes(ines);

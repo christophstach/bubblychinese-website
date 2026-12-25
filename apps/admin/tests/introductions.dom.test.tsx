@@ -1,3 +1,4 @@
+import { forgetAnswers } from "@bubblychinese/portal-ui";
 import type { Introductions } from "@bubblychinese/contracts";
 import { render, screen, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -189,6 +190,7 @@ test("a visitor's lesson shows it, also after a cancellation, and a student's do
     expect((await row("Trial lesson")).getByRole("status")).toHaveTextContent("Not used yet");
   });
   unmount();
+  forgetAnswers();
   const asked = sentTo(LOOK).length;
   routes.set(LESSON, json(lesson()));
   render(() => <LessonDetail id="l-1" />);

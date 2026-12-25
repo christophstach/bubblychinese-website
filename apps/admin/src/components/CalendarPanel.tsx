@@ -1,7 +1,7 @@
 import type { CalendarStatus } from "@bubblychinese/contracts";
 import {
   ChoiceField,
-  createPrivate,
+  createCached,
   createTask,
   failureMessage,
   Notice,
@@ -110,7 +110,7 @@ function Details(props: DetailsProps) {
 }
 
 export function CalendarPanel() {
-  const calendar = createPrivate(adminClient.calendar);
+  const calendar = createCached(["calendar"], adminClient.calendar);
   const [notice, setNotice] = createSignal<{ tone: "problem" | "success"; text: string }>();
   const { busy, run } = createTask();
   const fail = (text: string) => {

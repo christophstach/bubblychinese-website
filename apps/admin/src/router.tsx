@@ -12,6 +12,8 @@ export function createAppRouter(options?: { url?: string }) {
     routeTree,
     ...(history ? { history } : {}),
     defaultPreload: "intent",
+    // Another student, order or lesson is another page and starts empty.
+    defaultRemountDeps: ({ routeId, params }) => ({ routeId, params }),
   });
 }
 

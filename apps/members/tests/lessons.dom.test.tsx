@@ -1120,7 +1120,9 @@ test("a lesson that was freed in another tab opens the booking page again", asyn
   routes.set(PACKAGES, json([pack]));
   fireEvent.focus(window);
   expect(await screen.findByText("4 lessons")).toBeVisible();
-  expect(document.body).not.toHaveFocus();
+  await waitFor(() => {
+    expect(document.body).not.toHaveFocus();
+  });
 });
 
 test("a task that fails unexpectedly gives its button back", async () => {

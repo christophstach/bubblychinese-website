@@ -1,3 +1,4 @@
+import { forgetAnswers } from "@bubblychinese/portal-ui";
 import type { AdminLesson } from "@bubblychinese/contracts";
 import { go } from "@bubblychinese/portal-ui/navigation";
 import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
@@ -354,6 +355,7 @@ test("only what is possible now is offered", async () => {
     await screen.findByText("lena@example.test");
     expect(names()).toEqual(expected);
     unmount();
+    forgetAnswers();
   }
 });
 

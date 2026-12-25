@@ -29,6 +29,7 @@ export {
 } from "./lessons";
 export { createLeft, leaveIfEnded, timesFrom } from "./session";
 export { failureMessage } from "./messages";
+export { createCached, forgetAnswers } from "./cached";
 export { createPrivate } from "./private";
 export {
   createSeriesPlanner,

@@ -2,6 +2,7 @@ import type { Order, Receipt } from "@bubblychinese/contracts";
 import { PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import {
   ChoiceField,
+  createLeft,
   createRetryKey,
   createTask,
   failureMessage,
@@ -10,7 +11,7 @@ import {
   SubmitButton,
   TextField,
 } from "@bubblychinese/portal-ui";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { visit } from "@bubblychinese/portal-ui/navigation";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 import { readAmount, today } from "./money";
@@ -21,6 +22,7 @@ const NEW = "new";
 export function PaymentForm(props: { order: Order }) {
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();
+  const left = createLeft();
   const { keyFor } = createRetryKey();
   const people = () => props.order.matches.filter((student) => student.status !== "suspended");
   const options = () => [
@@ -53,7 +55,8 @@ export function PaymentForm(props: { order: Order }) {
         startsOn: field("startsOn"),
       };
       const result = await adminClient.confirmOrder(props.order.id, receipt, keyFor(receipt));
-      if (result.ok) go("/students/" + encodeURIComponent(result.value));
+      if (left()) return;
+      if (result.ok) visit("/students/" + encodeURIComponent(result.value));
       else
         setProblem(
           failureMessage(result.failure, {

@@ -1,5 +1,5 @@
 import { SignedInPage } from "@bubblychinese/portal-ui";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { go, visit } from "@bubblychinese/portal-ui/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NewStudent } from "../src/components/NewStudent";
@@ -9,6 +9,7 @@ import { StudentList } from "../src/components/StudentList";
 vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
+  visit: vi.fn(),
 }));
 
 const routes = new Map<string, () => Response>();
@@ -44,6 +45,7 @@ beforeEach(() => {
   routes.clear();
   requests.length = 0;
   vi.mocked(go).mockClear();
+  vi.mocked(visit).mockClear();
   routes.set("GET /api/v1/me", json(me));
   routes.set("GET " + STUDENT, json(tom));
   routes.set("GET " + STUDENT + "/invitations", json([]));
@@ -130,7 +132,7 @@ test("a repeated try adds a student once", async () => {
   routes.set("POST /api/v1/admin/students", json(tom));
   await press("Add student");
   await waitFor(() => {
-    expect(go).toHaveBeenCalledWith("/students/s-tom");
+    expect(visit).toHaveBeenCalledWith("/students/s-tom");
   });
   const [first, second] = sent("POST /api/v1/admin/students");
   expect(second?.body).toEqual({ name: "Tom Li", email: "tom@example.test" });
@@ -258,11 +260,11 @@ test("deleting a student asks first and returns to the list", async () => {
   expect(sent("POST " + STUDENT + "/delete")).toEqual([]);
   await press("Delete for good");
   expect(await screen.findByRole("alert")).toHaveTextContent(/Google Calendar is connected/u);
-  expect(go).not.toHaveBeenCalled();
+  expect(visit).not.toHaveBeenCalled();
   routes.set("POST " + STUDENT + "/delete", status(204));
   await press("Delete for good");
   await waitFor(() => {
-    expect(go).toHaveBeenCalledWith("/students");
+    expect(visit).toHaveBeenCalledWith("/students");
   });
   const [first, second] = sent("POST " + STUDENT + "/delete");
   expect(second?.key).toBe(first?.key);
@@ -274,7 +276,7 @@ test("a student whose calendar is still changing stays, and the page says why", 
   await press("Delete student…");
   await press("Delete for good");
   expect(await screen.findByRole("alert")).toHaveTextContent(/still changing in Google/u);
-  expect(go).not.toHaveBeenCalled();
+  expect(visit).not.toHaveBeenCalled();
   await press("Keep student");
   expect(await screen.findByRole("button", { name: "Delete student…" })).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
