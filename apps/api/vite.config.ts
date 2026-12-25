@@ -1,8 +1,14 @@
-import { defineConfig } from "vitest/config";
+import { defaultExclude, defineConfig } from "vitest/config";
 export default defineConfig(({ mode }) => ({
-  // Each test gets a migrated database of its own. The mode "workerd" uses the real D1, whose
-  // servers end with their test file. Otherwise the files share their modules, which load slowly.
-  test: { testTimeout: 30_000, isolate: mode === "workerd" },
+  test: {
+    testTimeout: 30_000,
+    // D1 servers end with their test file. Other runs can share slow-loading modules.
+    isolate: mode === "workerd",
+    exclude:
+      mode === "workerd"
+        ? [...defaultExclude, "tests/**/*.unit.test.ts", "tests/weekly.exhaustive.test.ts"]
+        : defaultExclude,
+  },
   ssr: { noExternal: true },
   build: {
     ssr: "src/worker.ts",

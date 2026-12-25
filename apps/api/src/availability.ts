@@ -1,4 +1,5 @@
-import { GAP_MS, STEP_MS, type BookingRules, type Range } from "@bubblychinese/contracts";
+import type { BookingRules } from "@bubblychinese/contracts";
+import { GAP_MS, STEP_MS, type Range } from "@bubblychinese/contracts/booking";
 import { spanOf } from "./academyTime";
 
 const DAY_MS = 86_400_000;

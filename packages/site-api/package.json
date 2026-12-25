@@ -5,7 +5,8 @@
   "exports": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:unit": "vitest run .unit.test.ts"
   },
   "dependencies": {
     "@bubblychinese/contracts": "workspace:*"

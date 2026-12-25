@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:unit": "vitest run .unit.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -6,6 +6,7 @@
     "typecheck": "tsc --noEmit",
     "build": "vite build",
     "test": "vitest run",
+    "test:unit": "vitest run .unit.test.ts",
     "test:d1": "vitest run --mode workerd"
   },
   "dependencies": {

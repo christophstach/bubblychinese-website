@@ -1,4 +1,5 @@
-import { MAX_SERIES, type Weekly } from "@bubblychinese/contracts";
+import type { Weekly } from "@bubblychinese/contracts";
+import { MAX_SERIES } from "@bubblychinese/contracts/booking";
 import { instantsOf, isTimezone } from "./academyTime";
 import { Failure } from "./failure";
 

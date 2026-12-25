@@ -16,7 +16,8 @@ pnpm lint:design              # designmd lint --format markdown DESIGN.md (@goog
 pnpm format                   # oxfmt --write .
 pnpm format:check             # oxfmt --check .
 pnpm typecheck                # Check all workspaces, then scripts/tsconfig.json (patched tsc)
-pnpm test                     # pnpm -r --if-present test (vitest run: SSR/a11y + jsdom DOM tests)
+pnpm test:unit                # Fast Node tests across participating workspaces
+pnpm test                     # Full Vitest suites including unit, exhaustive, SQLite, SSR, DOM and hydration
 pnpm generate:social          # Regenerate assets/social/, OG JPEGs and favicon.ico with sharp and Chrome
 pnpm test:identity            # Account journeys in a real browser against the built Workers. Run pnpm build first
 pnpm check                    # Full CI gate: format:check && lint && lint:design && typecheck && test && build
@@ -36,6 +37,13 @@ pnpm --filter @bubblychinese/infra dev        # Run local Cloudflare Workers dev
 pnpm --filter @bubblychinese/infra plan       # Dry-run Cloudflare Workers diff (builds apps/web via Website.Vite)
 pnpm --filter @bubblychinese/infra deploy     # Deploy to Cloudflare Workers (NEVER run without explicit user confirmation)
 pnpm --filter @bubblychinese/infra destroy    # Tear down Cloudflare Workers (NEVER run without explicit user confirmation)
+```
+
+Name small, deterministic Node tests `*.unit.test.ts`. Keep database, network, filesystem, build, server, DOM and browser setup out of these files. In a new participating workspace, add `"test:unit": "vitest run .unit.test.ts"`. Keep every suite in normal Vitest discovery. API workerd mode skips the Node unit files and the exhaustive weekly sweep.
+
+```bash
+pnpm --filter @bubblychinese/api exec vitest watch tests/weekly.unit.test.ts
+pnpm --filter @bubblychinese/api exec vitest run tests/weekly.exhaustive.test.ts
 ```
 
 Always run `pnpm check` before concluding code changes. For changes to accounts or the portals, run `pnpm test:identity` after it.
