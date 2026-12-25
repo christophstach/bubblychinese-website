@@ -1,9 +1,12 @@
 import type { Methods } from "@bubblychinese/contracts";
+import { aliasedTable, and, eq, exists, ne } from "drizzle-orm";
+import { commitChange } from "./batch";
+import { openDb } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { commitChange } from "./operations";
 import { hashPassword } from "./passwords";
 import { dropResets } from "./recovery";
+import { account, session } from "./schema/auth";
 import type { Current } from "./session";
 
 const RECENT_MS = 5 * 60_000;
@@ -15,17 +18,22 @@ export function requireRecent(env: ApiEnv, { createdAt }: Current): void {
 }
 
 export async function methodsOf(env: ApiEnv, userId: string): Promise<Methods> {
-  const { results } = await env.DB.prepare("SELECT provider_id FROM account WHERE user_id=?")
-    .bind(userId)
-    .all<{ provider_id: string }>();
-  const has = (provider: string) => results.some((row) => row.provider_id === provider);
+  const rows = await openDb(env.DB)
+    .select({ providerId: account.providerId })
+    .from(account)
+    .where(eq(account.userId, userId))
+    .all();
+  const has = (provider: string) => rows.some((row) => row.providerId === provider);
   return { google: has(PROVIDERS.google), password: has(PROVIDERS.password) };
 }
 
 export async function setPassword(env: ApiEnv, current: Current, password: string): Promise<void> {
   const { userId } = current.me;
+  const db = openDb(env.DB);
   const now = env.now();
-  await commitChange(env.DB, {
+  const updatedAt = new Date(now);
+  const hashed = await hashPassword(env, password);
+  await commitChange(db, {
     actor: { userId },
     action: "account.password",
     target: userId,
@@ -34,18 +42,25 @@ export async function setPassword(env: ApiEnv, current: Current, password: strin
     reason: "Set by the account holder",
     now,
     writes: [
-      env.DB.prepare(
-        `INSERT INTO account (id,account_id,provider_id,user_id,password,created_at,updated_at)
-         VALUES (?1,?2,'credential',?2,?3,?4,?4)
-         ON CONFLICT(provider_id,account_id) DO UPDATE SET password=?3,updated_at=?4`,
-      ).bind(crypto.randomUUID(), userId, await hashPassword(env, password), now),
+      db
+        .insert(account)
+        .values({
+          id: crypto.randomUUID(),
+          accountId: userId,
+          providerId: PROVIDERS.password,
+          userId,
+          password: hashed,
+          createdAt: updatedAt,
+          updatedAt,
+        })
+        .onConflictDoUpdate({
+          target: [account.providerId, account.accountId],
+          set: { password: hashed, updatedAt },
+        }),
     ],
     cleanup: [
-      env.DB.prepare("DELETE FROM session WHERE user_id=? AND id<>?").bind(
-        userId,
-        current.sessionId,
-      ),
-      ...dropResets(env, userId),
+      db.delete(session).where(and(eq(session.userId, userId), ne(session.id, current.sessionId))),
+      ...dropResets(db, userId),
     ],
   });
 }
@@ -56,7 +71,10 @@ export async function unlink(
   userId: string,
   method: keyof typeof PROVIDERS,
 ): Promise<void> {
-  await commitChange(env.DB, {
+  const db = openDb(env.DB);
+  const provider = PROVIDERS[method];
+  const other = aliasedTable(account, "other");
+  await commitChange(db, {
     actor: { userId },
     action: "account.unlink",
     target: userId,
@@ -65,11 +83,19 @@ export async function unlink(
     reason: "Removed " + method,
     now: env.now(),
     writes: [
-      env.DB.prepare(
-        `DELETE FROM account WHERE user_id=?1 AND provider_id=?2
-           AND EXISTS (SELECT 1 FROM account other WHERE other.user_id=?1 AND other.provider_id<>?2)`,
-      ).bind(userId, PROVIDERS[method]),
+      db.delete(account).where(
+        and(
+          eq(account.userId, userId),
+          eq(account.providerId, provider),
+          exists(
+            db
+              .select({ id: other.id })
+              .from(other)
+              .where(and(eq(other.userId, userId), ne(other.providerId, provider))),
+          ),
+        ),
+      ),
     ],
-    cleanup: method === "password" ? dropResets(env, userId) : [],
+    cleanup: method === "password" ? dropResets(db, userId) : [],
   });
 }

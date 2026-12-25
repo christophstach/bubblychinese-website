@@ -1,5 +1,19 @@
+import { and, eq, inArray, lte, notExists } from "drizzle-orm";
+import { Result } from "effect";
+import { openDb, type Db } from "./db";
 import type { ApiEnv } from "./index";
+import {
+  cancelExpiredMail,
+  claimDueMail,
+  decodeDeliveryInput,
+  finishMail,
+  readLeasedMail,
+  retryMail,
+  type RecoveryPurpose,
+} from "./outbox";
 import { report } from "./report";
+import { attempts, outbox, rateLimits, roles, students } from "./schema/academy";
+import { session, user, verification } from "./schema/auth";
 import { unseal } from "./secrets";
 
 export interface Message {
@@ -18,10 +32,53 @@ export interface MailBinding {
 }
 export type SendMail = (message: Message, deliveryId: string) => Promise<void>;
 
-const LEASE_MS = 2 * 60_000;
+const MINUTE = 60_000;
+export const LEASE_MS = 2 * MINUTE;
+// Strictly below LEASE_MS so a hanging provider never outlives its lease.
+export const SEND_TIMEOUT_MS = 30_000;
 const RETRY_MINUTES = [1, 5, 15, 60];
 // Small batches keep a scheduled run within the free plan's CPU limit.
 const BATCH = 5;
+
+class InvalidDeliveryError extends Error {
+  readonly code = "E_INVALID_DELIVERY";
+  constructor() {
+    super("Invalid stored mail delivery");
+    this.name = "InvalidDeliveryError";
+  }
+}
+
+class MailTimeoutError extends Error {
+  readonly code = "E_MAIL_TIMEOUT";
+  constructor() {
+    super("Mail send timed out");
+    this.name = "MailTimeoutError";
+  }
+}
+
+function sendWithTimeout(send: SendMail, message: Message, deliveryId: string): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new MailTimeoutError());
+    }, SEND_TIMEOUT_MS);
+    const settle = (callback: () => void) => {
+      clearTimeout(timer);
+      callback();
+    };
+    Promise.resolve()
+      .then(() => send(message, deliveryId))
+      .then(
+        () => {
+          settle(resolve);
+        },
+        (error: unknown) => {
+          settle(() => {
+            reject(error instanceof Error ? error : new Error("Not an error object"));
+          });
+        },
+      );
+  });
+}
 
 // "Name <address>" or a bare address.
 function sender(from: string) {
@@ -61,7 +118,12 @@ function invitationMessage(env: ApiEnv, to: string, admin: boolean, token: strin
   };
 }
 
-function recoveryMessage(env: ApiEnv, to: string, purpose: string, token: string): Message {
+function recoveryMessage(
+  env: ApiEnv,
+  to: string,
+  purpose: RecoveryPurpose,
+  token: string,
+): Message {
   const portal = purpose.endsWith(":admin") ? env.ORIGINS.admin : env.ORIGINS.members;
   const reset = purpose.startsWith("reset:");
   return {
@@ -84,92 +146,89 @@ function recoveryMessage(env: ApiEnv, to: string, purpose: string, token: string
   };
 }
 
-interface DueRow {
-  purpose: string;
-  id: string;
-  ciphertext: string;
-  retries: number;
-  email: string;
-  admin: number;
-  usable: number;
+type DueRow = Awaited<ReturnType<typeof readLeasedMail>>[number];
+
+async function failDelivery(db: Db, id: string, lease: string, error: unknown): Promise<void> {
+  const updated = await finishMail(db, id, lease, "failed").returning({ id: outbox.id }).get();
+  if (updated) report("mail delivery failed " + id, error);
 }
 
-async function deliver(env: ApiEnv, send: SendMail, row: DueRow, lease: string): Promise<boolean> {
-  const finish = (state: "sent" | "failed" | "cancelled") =>
-    env.DB.prepare(
-      "UPDATE outbox SET state=?,ciphertext=NULL,lease_id=NULL,lease_until=NULL WHERE id=? AND lease_id=?",
-    )
-      .bind(state, row.id, lease)
-      .run();
+async function deliver(
+  db: Db,
+  env: ApiEnv,
+  send: SendMail,
+  row: DueRow,
+  lease: string,
+): Promise<boolean> {
   if (row.usable !== 1) {
-    await finish("cancelled");
+    await finishMail(db, row.id, lease, "cancelled").run();
     return false;
   }
-  const to = recipient(env, row.email);
+  const decoded = decodeDeliveryInput(row);
+  if (Result.isFailure(decoded)) {
+    await failDelivery(db, row.id, lease, new InvalidDeliveryError());
+    return false;
+  }
+  const delivery = decoded.success;
   try {
+    const to = recipient(env, delivery.email);
     if (to === null) throw new Error("No test inbox configured");
-    const token = await unseal(env.MAIL_SECRET, row.id, row.ciphertext);
-    await send(
-      row.purpose === "invitation"
-        ? invitationMessage(env, to, row.admin === 1, token)
-        : recoveryMessage(env, to, row.purpose, token),
-      row.id,
-    );
+    const token = await unseal(env.MAIL_SECRET, delivery.id, delivery.ciphertext);
+    const message =
+      delivery.purpose === "invitation"
+        ? invitationMessage(env, to, delivery.admin === 1, token)
+        : recoveryMessage(env, to, delivery.purpose, token);
+    await sendWithTimeout(send, message, delivery.id);
   } catch (error) {
-    report("mail delivery " + row.id, error);
-    const minutes = RETRY_MINUTES[row.retries];
-    if (minutes === undefined) await finish("failed");
-    else
-      await env.DB.prepare(
-        "UPDATE outbox SET retries=retries+1,next_attempt=?,lease_id=NULL,lease_until=NULL WHERE id=? AND lease_id=?",
-      )
-        .bind(env.now() + minutes * 60_000, row.id, lease)
-        .run();
+    const minutes = RETRY_MINUTES[delivery.retries];
+    if (minutes === undefined) {
+      await failDelivery(db, delivery.id, lease, error);
+    } else {
+      const updated = await retryMail(db, delivery.id, lease, env.now() + minutes * MINUTE)
+        .returning({ id: outbox.id })
+        .get();
+      if (updated) report("mail delivery retry " + delivery.id, error);
+    }
     return false;
   }
-  await finish("sent");
+  await finishMail(db, delivery.id, lease, "sent").run();
   return true;
 }
 
 export async function deliverDue(env: ApiEnv, send: SendMail): Promise<number> {
+  const db = openDb(env.DB);
   const now = env.now();
   const lease = crypto.randomUUID();
-  await env.DB.prepare(
-    `UPDATE outbox SET lease_id=?1,lease_until=?2 WHERE id IN (
-       SELECT id FROM outbox WHERE state='queued' AND ciphertext IS NOT NULL AND next_attempt<=?3
-         AND (lease_until IS NULL OR lease_until<=?3) ORDER BY next_attempt LIMIT ?4)`,
-  )
-    .bind(lease, now + LEASE_MS, now, BATCH)
-    .run();
-  const { results } = await env.DB.prepare(
-    `SELECT o.id,o.purpose,o.ciphertext,o.retries,coalesce(i.email,u.email) AS email,
-       i.student_id IS NULL AS admin,
-       (o.expires_at>?2 AND i.revoked_at IS NULL AND i.accepted_at IS NULL) AS usable
-     FROM outbox o LEFT JOIN invitations i ON i.id=o.invitation_id AND i.version=o.version
-     LEFT JOIN user u ON u.id=o.user_id
-     WHERE o.lease_id=?1`,
-  )
-    .bind(lease, now)
-    .all<DueRow>();
-  const sent = await Promise.all(results.map((row) => deliver(env, send, row, lease)));
+  await claimDueMail(db, lease, now, now + LEASE_MS, BATCH).run();
+  const rows = await readLeasedMail(db, lease, now);
+  const sent = await Promise.all(rows.map((row) => deliver(db, env, send, row, lease)));
   return sent.filter(Boolean).length;
 }
 
 // Removes expired working data. Nobody can use any of it any more.
 export async function cleanUp(env: ApiEnv): Promise<void> {
+  const db = openDb(env.DB);
   const now = env.now();
-  await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE outbox SET state='cancelled',ciphertext=NULL,lease_id=NULL,lease_until=NULL
-       WHERE state='queued' AND expires_at<=?`,
-    ).bind(now),
-    env.DB.prepare("DELETE FROM rate_limits WHERE expires_at<=?").bind(now),
-    env.DB.prepare("DELETE FROM session WHERE expires_at<=?").bind(now),
-    env.DB.prepare("DELETE FROM verification WHERE expires_at<=?").bind(now),
-    env.DB.prepare(
-      `DELETE FROM user WHERE pending_attempt_id IN (SELECT id FROM attempts WHERE expires_at<=?)
-         AND NOT EXISTS (SELECT 1 FROM roles r WHERE r.user_id=user.id)
-         AND NOT EXISTS (SELECT 1 FROM students s WHERE s.user_id=user.id)`,
-    ).bind(now),
+  const expiredAt = new Date(now);
+  const expiredAttempts = db
+    .select({ id: attempts.id })
+    .from(attempts)
+    .where(lte(attempts.expiresAt, now));
+  await db.batch([
+    cancelExpiredMail(db, now),
+    db.delete(rateLimits).where(lte(rateLimits.expiresAt, now)),
+    db.delete(session).where(lte(session.expiresAt, expiredAt)),
+    db.delete(verification).where(lte(verification.expiresAt, expiredAt)),
+    db
+      .delete(user)
+      .where(
+        and(
+          inArray(user.pendingAttemptId, expiredAttempts),
+          notExists(db.select({ role: roles.role }).from(roles).where(eq(roles.userId, user.id))),
+          notExists(
+            db.select({ id: students.id }).from(students).where(eq(students.userId, user.id)),
+          ),
+        ),
+      ),
   ]);
 }

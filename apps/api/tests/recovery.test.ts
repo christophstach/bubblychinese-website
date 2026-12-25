@@ -55,6 +55,11 @@ test("a Google student adds a password after a recent sign-in", async () => {
   expect((await signIn(f, EMAIL)).status).toBe(204);
   f.advance(6 * 60_000);
   expect(await setPassword(NEXT, cookie)).toBe(403);
+  expect(await postAuth(f, "/methods/google", {}, { cookie })).toMatchObject({ status: 403 });
+  expect(await postAuth(f, "/methods/unlink", { method: "password" }, { cookie })).toMatchObject({
+    status: 403,
+  });
+  expect(await methods(cookie)).toEqual({ google: true, password: true });
 });
 
 test("changing the password ends every other session", async () => {
@@ -75,6 +80,11 @@ test("Google is linked only to the matching address and one method always stays"
   await setPassword(PASSWORD, first);
   expect(await unlink("google", first)).toBe(204);
   expect(await methods(first)).toEqual({ google: false, password: true });
+  expect(await unlink("password", first)).toBe(409);
+  expect(await methods(first)).toEqual({ google: false, password: true });
+  expect(
+    await f.db.prepare("SELECT count(*) AS n FROM audit WHERE action='account.unlink'").first("n"),
+  ).toBe(1);
   const link = async (person: { id: string; email?: string }) => {
     const start = await postAuth(f, "/methods/google", {}, { cookie: first });
     expect(start.status).toBe(200);
@@ -122,6 +132,22 @@ test("a newer reset link replaces the older one", async () => {
   await run();
   expect(await complete(older)).toBe(404);
   expect(await complete(resetToken())).toBe(204);
+});
+
+test("changing or removing the password invalidates pending reset links", async () => {
+  const { google, setPassword, unlink, request, run, resetToken, complete } = await recovery();
+  const cookie = await google();
+  await setPassword(PASSWORD, cookie);
+  await request(EMAIL);
+  await run();
+  const first = resetToken();
+  await setPassword(NEXT, cookie);
+  expect(await complete(first)).toBe(404);
+  await request(EMAIL);
+  await run();
+  const second = resetToken();
+  expect(await unlink("password", cookie)).toBe(204);
+  expect(await complete(second)).toBe(404);
 });
 
 test("answers never reveal accounts, and Google students get guidance", async () => {
