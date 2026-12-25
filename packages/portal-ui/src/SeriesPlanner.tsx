@@ -122,6 +122,14 @@ function describeRule(weekly: Weekly): string {
   return `${daysLabel} at ${weekly.time}, ${endLabel}`;
 }
 
+// Every Tuesday and Thursday at 10:30
+export function everyText(weekdays: readonly number[], time: string): string {
+  const names = WEEKDAYS.filter(({ value }) => weekdays.includes(value)).map(({ label }) => label);
+  const last = names.at(-1) ?? "";
+  const days = names.length < 2 ? last : names.slice(0, -1).join(", ") + " and " + last;
+  return `Every ${days} at ${time}`;
+}
+
 export type SeriesMode = "member" | "admin" | "rest";
 export type SeriesAnswer<T = readonly PlannedDate[]> =
   | { ok: true; dates: readonly PlannedDate[]; data: T }
@@ -149,6 +157,9 @@ export interface SeriesPlannerOptions<T = readonly PlannedDate[]> {
   // Changing this (e.g. selected student) resets choices and re-plans.
   scope?: () => string;
   initial?: SeriesPlannerInitial;
+  // The first lesson, if it is chosen elsewhere. It sets the first day, the time and one weekday.
+  // Nothing is planned until there is one.
+  first?: () => number | undefined;
   load: (draft: SeriesDraft, signal: AbortSignal) => Promise<SeriesAnswer<T>>;
   // Fires when the user changes a rule field, timezone, skip, or replacement time (not on reload).
   onUserChange?: () => void;
@@ -297,11 +308,34 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
   let running: AbortController | undefined;
   let requestSeq = 0;
   const left = createLeft();
-  const enabled = () => options.enabled?.() ?? true;
+  // These change often without a new value, and every change would plan anew.
+  const zone = createMemo(() => options.timezone());
+  const first = createMemo(() => options.first?.());
+  const enabled = () =>
+    (options.enabled?.() ?? true) && (options.first === undefined || first() !== undefined);
+  // While true, dates around a change of the clocks are still on their way.
+  let restoring = false;
+  // The weekday of the first lesson.
+  const [firstWeekday, setFirstWeekday] = createSignal<number>();
+  let followed: number | undefined;
+  const follow = (start: number, timezone: string) => {
+    const firstDay = dayAt(start, timezone);
+    const weekday = isoWeekday(firstDay);
+    const others =
+      followed === undefined ? [] : ruleState.weekdays.filter((day) => day !== followed);
+    followed = weekday;
+    setFirstWeekday(weekday);
+    setRule({
+      firstDay,
+      time: clockAt(start, timezone).slice(0, 5),
+      weekdays: sortUnique([...others, weekday]),
+    });
+  };
 
   const validRule = createMemo<RuleResult>(() => validateRule(ruleShown()));
 
   const abortRunning = () => {
+    restoring = false;
     running?.abort();
     running = undefined;
   };
@@ -408,6 +442,7 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
 
   const restoreClockDays = async (weekly: Weekly, daysToRestore: readonly string[]) => {
     abortRunning();
+    restoring = true;
     const controller = new AbortController();
     running = controller;
     requestSeq += 1;
@@ -422,6 +457,7 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
     const timezone = untrack(options.timezone);
     const probe = await options.load({ timezone, weekly, starts: null }, controller.signal);
     if (controller.signal.aborted || seq !== requestSeq || left()) return;
+    restoring = false;
     if (!probe.ok) {
       running = undefined;
       applyAnswer({ timezone, weekly, starts: null }, probe, false);
@@ -444,11 +480,13 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
   createEffect(
     () => ({
       enabled: enabled(),
-      timezone: options.timezone(),
+      timezone: zone(),
       scope: options.scope?.() ?? "",
+      first: first(),
     }),
     (current) => {
       if (!current.enabled) {
+        if (started && options.first) options.onUserChange?.();
         abortRunning();
         setSnapshot(emptySnapshot<T>());
         return;
@@ -456,6 +494,7 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
       if (started) options.onUserChange?.();
       started = true;
       untrack(() => {
+        if (current.first !== undefined) follow(current.first, current.timezone);
         resetAndPlan(current.timezone);
       });
       return abortRunning;
@@ -507,6 +546,30 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
     });
   });
 
+  // Plans a longer or shorter series without touching the dates that stay.
+  const resize = (before: readonly string[], nextWeekly: Weekly) => {
+    const after = expandRuleDays(nextWeekly);
+    for (const day of before) {
+      if (!after.includes(day)) {
+        chosenByDay.delete(day);
+        skippedDays.delete(day);
+        clockDates.delete(day);
+      }
+    }
+    const timezone = untrack(options.timezone);
+    const clockNewDays: string[] = [];
+    for (const day of after.filter((entry) => !before.includes(entry))) {
+      const instants = momentsAt(day, nextWeekly.time, timezone);
+      if (instants.length === 1 && instants[0] !== undefined) chosenByDay.set(day, instants[0]);
+      else clockNewDays.push(day);
+    }
+    if (clockNewDays.length > 0) {
+      void restoreClockDays(nextWeekly, clockNewDays);
+      return;
+    }
+    commitExplicit([...chosenByDay.values()]);
+  };
+
   const addWeek = (syncCount: (value: string) => void, syncLastDay: (value: string) => void) => {
     const rule = validateRule(ruleState);
     if (
@@ -517,7 +580,6 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
     )
       return;
     options.onUserChange?.();
-    const prevDays = new Set(rule.ruleDays);
     let nextWeekly: Weekly;
     if (ruleState.endMode === "count") {
       const nextCount = rule.ruleDays.length + 1;
@@ -531,19 +593,23 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
       syncLastDay(nextLast);
       nextWeekly = { ...rule.weekly, end: { lastDay: nextLast } };
     }
-    const newDays = expandRuleDays(nextWeekly).filter((day) => !prevDays.has(day));
-    const timezone = untrack(options.timezone);
-    const clockNewDays: string[] = [];
-    for (const day of newDays) {
-      const instants = momentsAt(day, nextWeekly.time, timezone);
-      if (instants.length === 1 && instants[0] !== undefined) chosenByDay.set(day, instants[0]);
-      else clockNewDays.push(day);
-    }
-    if (clockNewDays.length > 0) {
-      void restoreClockDays(nextWeekly, clockNewDays);
+    resize(rule.ruleDays, nextWeekly);
+  };
+
+  // Like editing the number, but what was chosen or skipped on the other dates stays.
+  const setCount = (count: number) => {
+    const rule = validateRule(ruleState);
+    if (count < 1 || count > MAX_SERIES || restoring) return;
+    if (rule.ok && rule.ruleDays.length === count) return;
+    // Right after a choice, the answer is still on its way, but the choices are known.
+    const isKnown = explicit !== null || untrack(snapshot).status === "ready";
+    if (!untrack(enabled) || !rule.ok || !isKnown) {
+      editRule({ countText: String(count) });
       return;
     }
-    commitExplicit([...chosenByDay.values()]);
+    options.onUserChange?.();
+    setRule({ countText: String(count) });
+    resize(rule.ruleDays, { ...rule.weekly, end: { count } });
   };
 
   const skipDay = (day: string) => {
@@ -582,6 +648,8 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
   };
 
   const toggleWeekday = (weekday: number) => {
+    // The first lesson is on this one.
+    if (options.first && weekday === followed) return;
     const next = ruleState.weekdays.includes(weekday)
       ? ruleState.weekdays.filter((day) => day !== weekday)
       : sortUnique([...ruleState.weekdays, weekday]);
@@ -643,6 +711,8 @@ export function createSeriesPlanner<T = readonly PlannedDate[]>(options: SeriesP
     openDay,
     setOpenDay,
     addWeek,
+    setCount,
+    firstWeekday,
     skipDay,
     includeDay,
     chooseTime,
@@ -716,6 +786,89 @@ function focusElement(elementId: string) {
   document.getElementById(elementId)?.focus();
 }
 
+interface PlannerPartProps<T> {
+  // The id of the whole planner. It can take the focus.
+  id: string;
+  planner: SeriesPlannerState<T>;
+}
+
+export function WeekdayChoice<T = readonly PlannedDate[]>(props: PlannerPartProps<T>) {
+  const planner = () => props.planner;
+  const id = () => props.id;
+  const problem = () => {
+    const rule = planner().validRule();
+    return !rule.ok && rule.field === "weekdays" ? rule.message : undefined;
+  };
+  return (
+    <fieldset
+      class="bc-series__group"
+      aria-describedby={problem() === undefined ? undefined : id() + "-weekdays-error"}
+    >
+      <legend class="bc-field__label">Days</legend>
+      <div class="bc-series__weekdays">
+        <For each={WEEKDAYS}>
+          {(weekday) => (
+            <label class="bc-series__weekday">
+              <input
+                id={id() + "-weekday-" + weekday.value}
+                type="checkbox"
+                aria-label={weekday.label}
+                checked={planner().weekdays().includes(weekday.value)}
+                disabled={planner().firstWeekday() === weekday.value}
+                onChange={() => {
+                  planner().toggleWeekday(weekday.value);
+                }}
+              />
+              <span aria-hidden="true">{weekday.short}</span>
+            </label>
+          )}
+        </For>
+      </div>
+      <Show when={problem()}>
+        {(message) => (
+          <p id={id() + "-weekdays-error"} role="alert" class="bc-field__error">
+            {message()}
+          </p>
+        )}
+      </Show>
+    </fieldset>
+  );
+}
+
+// Why the dates can't be shown.
+export function PlanProblem<T = readonly PlannedDate[]>(props: PlannerPartProps<T>) {
+  const planner = () => props.planner;
+  const id = () => props.id;
+  return (
+    <>
+      <Show when={planner().status() === "failed"}>
+        <Notice tone={isRetryablePlanFailure(planner().failure()) ? "waiting" : "problem"}>
+          <p>{planFailureMessage(planner().failure(), planner().mode)}</p>
+          <Show when={isRetryablePlanFailure(planner().failure())}>
+            <button
+              id={id() + "-plan-retry"}
+              type="button"
+              class={buttonClasses({ variant: "secondary", size: "sm" })}
+              onClick={() => {
+                void planner().reload();
+                focusElement(id());
+              }}
+            >
+              Try again
+            </button>
+          </Show>
+        </Notice>
+      </Show>
+
+      <Show when={planner().status() === "conflict"}>
+        <Notice tone="problem">
+          <p>{planConflictMessage(planner().mode)}</p>
+        </Notice>
+      </Show>
+    </>
+  );
+}
+
 export function SeriesPlanner<T = readonly PlannedDate[]>(props: {
   id: string;
   planner: SeriesPlannerState<T>;
@@ -741,37 +894,7 @@ export function SeriesPlanner<T = readonly PlannedDate[]>(props: {
       <p class="bc-field__hint">
         Weekly days and times are in {timezoneText(planner().timezone())}.
       </p>
-      <fieldset
-        class="bc-series__group"
-        aria-describedby={ruleError()?.field === "weekdays" ? id() + "-weekdays-error" : undefined}
-      >
-        <legend class="bc-field__label">Days</legend>
-        <div class="bc-series__weekdays">
-          <For each={WEEKDAYS}>
-            {(weekday) => (
-              <label class="bc-series__weekday">
-                <input
-                  id={id() + "-weekday-" + weekday.value}
-                  type="checkbox"
-                  aria-label={weekday.label}
-                  checked={planner().weekdays().includes(weekday.value)}
-                  onChange={() => {
-                    planner().toggleWeekday(weekday.value);
-                  }}
-                />
-                <span aria-hidden="true">{weekday.short}</span>
-              </label>
-            )}
-          </For>
-        </div>
-        <Show when={ruleError()?.field === "weekdays" ? ruleError()?.message : undefined}>
-          {(message) => (
-            <p id={id() + "-weekdays-error"} role="alert" class="bc-field__error">
-              {message()}
-            </p>
-          )}
-        </Show>
-      </fieldset>
+      <WeekdayChoice id={id()} planner={planner()} />
 
       <div class="bc-hours__range">
         <div class="bc-field">
@@ -920,29 +1043,8 @@ export function SeriesPlanner<T = readonly PlannedDate[]>(props: {
           <output class="bc-picker__note">Checking dates…</output>
         </Show>
 
-        <Show when={!props.suppressNotice && planner().status() === "failed"}>
-          <Notice tone={isRetryablePlanFailure(planner().failure()) ? "waiting" : "problem"}>
-            <p>{planFailureMessage(planner().failure(), planner().mode)}</p>
-            <Show when={isRetryablePlanFailure(planner().failure())}>
-              <button
-                id={id() + "-plan-retry"}
-                type="button"
-                class={buttonClasses({ variant: "secondary", size: "sm" })}
-                onClick={() => {
-                  void planner().reload();
-                  focusElement(id());
-                }}
-              >
-                Try again
-              </button>
-            </Show>
-          </Notice>
-        </Show>
-
-        <Show when={!props.suppressNotice && planner().status() === "conflict"}>
-          <Notice tone="problem">
-            <p>{planConflictMessage(planner().mode)}</p>
-          </Notice>
+        <Show when={!props.suppressNotice}>
+          <PlanProblem id={id()} planner={planner()} />
         </Show>
 
         <Show when={planner().dates().length > 0}>
@@ -1059,7 +1161,7 @@ export function SeriesPlanner<T = readonly PlannedDate[]>(props: {
                           <div class="bc-picker__times">
                             <For each={date().choices}>
                               {(choice) => (
-                                <label class="bc-picker__option">
+                                <label class="bc-picker__option bc-picker__option--time">
                                   <input
                                     id={id() + "-choice-" + choice}
                                     type="radio"

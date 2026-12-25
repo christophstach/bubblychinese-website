@@ -34,8 +34,11 @@ export { createPrivate } from "./private";
 export {
   createSeriesPlanner,
   defaultFirstDay,
+  everyText,
   isoWeekday,
+  PlanProblem,
   SeriesPlanner,
+  WeekdayChoice,
   type SeriesAnswer,
   type SeriesMode,
   type SeriesPlannerInitial,
