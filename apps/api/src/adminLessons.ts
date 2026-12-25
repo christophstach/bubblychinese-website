@@ -254,7 +254,7 @@ async function surveyFor(env: ApiEnv, studentId: string, { timezone }: Academy):
   return {
     studentId,
     mayOverrule: true,
-    cover: coverNew(ledger, false),
+    cover: coverNew(ledger),
     mayChoose: () => true,
   };
 }

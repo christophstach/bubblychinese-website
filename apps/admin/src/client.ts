@@ -126,7 +126,7 @@ export const adminClient = {
   invite: (id: string, email: string) =>
     request("POST /api/v1/admin/students/:id/invitations", {
       params: { id },
-      body: { email, contactIds: [], reason: "Link created in the admin portal" },
+      body: { email, reason: "Link created in the admin portal" },
       key: crypto.randomUUID(),
     }),
   cancelInvitation: (id: string) =>

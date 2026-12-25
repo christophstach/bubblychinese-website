@@ -8,8 +8,18 @@ const DAY = 86_400_000;
 const soon = Math.ceil(Date.now() / DAY) * DAY + 40 * DAY;
 const ANSWERS: Record<string, unknown> = {
   "/api/v1/me": { userId: "u", portal: "members", roles: ["member"], studentId: "s" },
-  "/api/v1/member/packages": [],
-  "/api/v1/member/terms": { needsPackage: false, timezone: "UTC", lastStart: soon + 60 * DAY },
+  "/api/v1/member/packages": [
+    {
+      id: "p",
+      reference: null,
+      granted: 5,
+      available: 5,
+      startsOn: "2020-01-01",
+      lastDay: "2099-01-01",
+      expired: false,
+    },
+  ],
+  "/api/v1/member/terms": { timezone: "UTC", lastStart: soon + 60 * DAY },
   "/api/v1/member/lessons": [],
   "/api/v1/member/times": [{ from: soon, to: soon }],
 };

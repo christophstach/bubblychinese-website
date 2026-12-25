@@ -39,13 +39,9 @@ export const students = sqliteTable(
     status: text("status", { enum: ["active", "pending", "suspended"] })
       .notNull()
       .default("pending"),
-    enforceCredits: integer("enforce_credits", { mode: "boolean" }).notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [
-    check("student_status", sql`${t.status} in ('active','pending','suspended')`),
-    check("credit_policy", sql`${t.enforceCredits} in (0,1)`),
-  ],
+  (t) => [check("student_status", sql`${t.status} in ('active','pending','suspended')`)],
 );
 export const contacts = sqliteTable(
   "contacts",
@@ -53,13 +49,9 @@ export const contacts = sqliteTable(
     id: id(),
     ...profile(),
     emailKey: text("email_key").notNull(),
-    studentId: studentId(),
     createdAt: createdAt(),
   },
-  (t) => [
-    index("contact_search").on(t.emailKey, t.studentId),
-    index("contact_owner").on(t.studentId),
-  ],
+  (t) => [index("contact_search").on(t.emailKey)],
 );
 
 export const invitations = sqliteTable(
@@ -89,7 +81,6 @@ export const invitations = sqliteTable(
       uniqueIndex("open_admin")
         .on(t.email)
         .where(sql`${open} and ${t.studentId} is null`),
-      index("invite_expiry").on(t.expiresAt),
       check("recipient", sql`${t.email}=lower(trim(${t.email}))`),
       check(
         "accepted",
@@ -97,18 +88,6 @@ export const invitations = sqliteTable(
       ),
     ];
   },
-);
-export const invitationContacts = sqliteTable(
-  "invitation_contacts",
-  {
-    invitationId: text("invitation_id")
-      .notNull()
-      .references(() => invitations.id),
-    contactId: text("contact_id")
-      .notNull()
-      .references(() => contacts.id),
-  },
-  (t) => [primaryKey({ columns: [t.invitationId, t.contactId] })],
 );
 export const attempts = sqliteTable(
   "attempts",

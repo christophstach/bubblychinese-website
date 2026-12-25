@@ -19,7 +19,6 @@ interface InvitationRow {
   revoked_at: number | null;
   accepted_at: number | null;
   delivery: InvitationStatus["delivery"] | null;
-  contact_ids: string | null;
 }
 
 function stateOf(row: InvitationRow, now: number): InvitationStatus["state"] {
@@ -36,8 +35,7 @@ export async function invitationHistory(
   requireAdmin(actor);
   const { results } = await env.DB.prepare(
     `SELECT i.id,i.version,i.email,i.expires_at,i.revoked_at,i.accepted_at,
-       (SELECT o.state FROM outbox o WHERE o.invitation_id=i.id ORDER BY o.created_at DESC LIMIT 1) AS delivery,
-       (SELECT group_concat(c.contact_id) FROM invitation_contacts c WHERE c.invitation_id=i.id) AS contact_ids
+       (SELECT o.state FROM outbox o WHERE o.invitation_id=i.id ORDER BY o.created_at DESC LIMIT 1) AS delivery
      FROM invitations i WHERE i.student_id=? ORDER BY i.version DESC`,
   )
     .bind(studentId)
@@ -49,7 +47,6 @@ export async function invitationHistory(
     expiresAt: row.expires_at,
     state: stateOf(row, env.now()),
     delivery: row.delivery ?? "cancelled",
-    contactIds: row.contact_ids?.split(",") ?? [],
   }));
 }
 
@@ -69,7 +66,6 @@ interface NewInvitation {
   studentId: string | null;
   email: string;
   version: number;
-  contactIds: string[];
   replaces: string | null;
 }
 
@@ -78,7 +74,7 @@ export async function openInvitation(
   env: ApiEnv,
   invitation: NewInvitation,
 ): Promise<{ id: string; token: string; writes: D1PreparedStatement[] }> {
-  const { studentId, email, version, contactIds, replaces } = invitation;
+  const { studentId, email, version, replaces } = invitation;
   const now = env.now();
   const id = crypto.randomUUID();
   const token = randomToken();
@@ -100,12 +96,6 @@ export async function openInvitation(
     writes: [
       ...(replaces === null ? [] : [revokeOpen(env, replaces)]),
       insert,
-      ...contactIds.map((contactId) =>
-        env.DB.prepare(
-          `INSERT INTO invitation_contacts (invitation_id,contact_id)
-           SELECT ?1,id FROM contacts WHERE id=?2 AND student_id IS NULL`,
-        ).bind(id, contactId),
-      ),
       await queueInvitation(env, { invitationId: id, version, token, expiresAt }),
     ],
   };
@@ -134,10 +124,9 @@ export async function issue(
   )
     .bind(actor.userId, studentId, key)
     .first("found");
-  // A new address needs an explicit revocation and a fresh choice of records.
+  // A new address needs an explicit revocation.
   if (replayed === null && previous && previous.email !== email) throw new Failure("Conflict");
 
-  const contactIds = [...new Set([...(previous?.contactIds ?? []), ...input.contactIds])];
   const {
     id: newId,
     token,
@@ -146,7 +135,6 @@ export async function issue(
     studentId,
     email,
     version: (history[0]?.version ?? 0) + 1,
-    contactIds,
     replaces: previous?.id ?? null,
   });
   const id = await commitChange(env.DB, {
@@ -154,7 +142,7 @@ export async function issue(
     action: "invitation.issue",
     target: studentId,
     key,
-    input: { ...input, contactIds: input.contactIds.toSorted() },
+    input,
     reason: input.reason,
     now,
     writes,

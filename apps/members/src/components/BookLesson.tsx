@@ -41,7 +41,6 @@ import { WeeklyForm } from "./WeeklyForm";
 
 const NO_LESSON =
   "You have no lesson left for that day. Choose a day your package covers, or get a new package.";
-const PAY_LATER = "This lesson isn’t part of a package. Ines will arrange the payment with you.";
 
 const covers = ({ startsOn, lastDay, available }: LessonPackage, day: string) =>
   available > 0 && startsOn <= day && day <= lastDay;
@@ -72,7 +71,6 @@ function SeriesBooked(props: {
       .toSorted((a, b) => a.startsAt - b.startsAt);
   const allFailed = () => current().every(({ state }) => state === "failed");
   const anyWaiting = () => current().some(({ state }) => state === "holding");
-  const anyOutstanding = () => current().some(({ outstanding }) => outstanding);
   const tone = () => (allFailed() ? "problem" : anyWaiting() ? "waiting" : "success");
   const heading = () => {
     const count = current().length;
@@ -97,9 +95,6 @@ function SeriesBooked(props: {
           )}
         </For>
       </ul>
-      <Show when={anyOutstanding()}>
-        <p>{PAY_LATER}</p>
-      </Show>
       <div class="bc-portal-actions">
         <a id="book-lessons-link" href="/lessons" class={buttonClasses({ variant: "secondary" })}>
           See your lessons
@@ -195,7 +190,7 @@ function SingleBookingForm(props: {
       flush();
       if (left() || time === "gone") return;
       setProblem(
-        props.terms.needsPackage && !covered(start)
+        !covered(start)
           ? NO_LESSON
           : "We couldn’t book that time. Try again, or choose another time.",
       );
@@ -229,7 +224,7 @@ function SingleBookingForm(props: {
                 {timezoneText(choice.timezone())}, {LESSON_MINUTES.lesson} minutes with Ines on Zoom
               </p>
               <Show when={!covered(start()) && problem() === undefined}>
-                <p>{props.terms.needsPackage ? NO_LESSON : PAY_LATER}</p>
+                <p>{NO_LESSON}</p>
               </Show>
             </div>
           )}
@@ -277,22 +272,13 @@ function BookingForm(props: BookingFormProps) {
   return (
     <div class="bc-stack">
       <div class="bc-portal-card bc-split">
-        <Show
-          when={usable(props.packages) > 0}
-          fallback={
-            <Notice tone="waiting">
-              You have no lessons left. As agreed with Ines, you can still book and pay later.
-            </Notice>
-          }
-        >
-          <p>
-            You have{" "}
-            <strong>
-              {usable(props.packages)} {usable(props.packages) === 1 ? "lesson" : "lessons"}
-            </strong>{" "}
-            left.
-          </p>
-        </Show>
+        <p>
+          You have{" "}
+          <strong>
+            {usable(props.packages)} {usable(props.packages) === 1 ? "lesson" : "lessons"}
+          </strong>{" "}
+          left.
+        </p>
         <ChoiceField
           id="book-mode"
           name="book-mode"
@@ -354,7 +340,7 @@ function Booking(props: {
     flush();
     box?.focus();
   };
-  const blocked = () => props.terms.needsPackage && usable(props.packages) === 0;
+  const blocked = () => usable(props.packages) === 0;
   const reloadPackages = async () => {
     const arrived = await props.reloadPackages();
     flush();
@@ -363,7 +349,7 @@ function Booking(props: {
     if (blocked() && !booked()) focus();
     return arrived;
   };
-  // A lesson or the permission to pay later can have come in the meantime.
+  // A lesson can have come in the meantime.
   const look = async () => {
     if (!blocked() || booked()) return;
     const focused = box?.contains(document.activeElement);
@@ -461,9 +447,6 @@ function Booking(props: {
                             paused={lessons.paused()}
                           />
                           <LessonsPaused lessons={lessons} />
-                          <Show when={view().lesson.outstanding}>
-                            <p>{PAY_LATER}</p>
-                          </Show>
                           <div class="bc-portal-actions">
                             <a
                               id="book-lessons-link"

@@ -708,7 +708,6 @@ test("a student's page has their lessons and a way to book", async () => {
     id: "s-lena",
     name: "Lena Vogt",
     email: "lena@example.test",
-    enforceCredits: true,
   };
   const path = "GET /api/v1/admin/students/s-lena";
   routes.set(path, json({ ...student, status: "active" }));

@@ -174,19 +174,9 @@ test("a settlement is complete, and only one is active per lesson", async () => 
     await expect(settle("a", { ...paid, [missing]: null })).rejects.toThrow(/settlement_payment/u);
   }
   await expect(settle("a", { kind: "waiver" })).rejects.toThrow(/settlement_waiver/u);
-  await expect(settle("a", { ...paid, voided_at: 1 })).rejects.toThrow(/settlement_void/u);
-  await expect(settle("a", { ...paid, void_reason: "Entered twice" })).rejects.toThrow(
-    /settlement_void/u,
-  );
   await settle("a", { ...paid, id: "first-settlement" });
   await expect(settle("a", { kind: "package" })).rejects.toThrow(/UNIQUE constraint failed/u);
-  await expect(
-    db.prepare("UPDATE settlements SET voided_at=1 WHERE id='first-settlement'").run(),
-  ).rejects.toThrow(/settlement_void/u);
-  await db
-    .prepare("UPDATE settlements SET voided_at=1,void_reason='Wrong lesson' WHERE id=?")
-    .bind("first-settlement")
-    .run();
+  await db.prepare("UPDATE settlements SET voided_at=1 WHERE id=?").bind("first-settlement").run();
   await settle("a", { kind: "waiver", reason: "Resettled" });
   await expect(settle("a", { kind: "package" })).rejects.toThrow(/UNIQUE constraint failed/u);
   await settle("b", { kind: "waiver", reason: "Teacher was late" });

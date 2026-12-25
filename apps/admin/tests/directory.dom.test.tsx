@@ -28,7 +28,6 @@ const tom = {
   name: "Tom Li",
   email: "tom@example.test",
   status: "pending",
-  enforceCredits: true,
 };
 const invitation = {
   id: "i-1",
@@ -37,7 +36,6 @@ const invitation = {
   expiresAt: Date.UTC(2027, 0, 5),
   state: "open",
   delivery: "queued",
-  contactIds: [],
 };
 const me = { userId: "ines", portal: "admin", roles: ["admin"], studentId: null };
 

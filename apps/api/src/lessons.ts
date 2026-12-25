@@ -180,12 +180,10 @@ export function timesFor(
 interface Student {
   name: string;
   email: string;
-  enforceCredits: number;
 }
 export async function activeStudent(env: ApiEnv, studentId: string): Promise<Student> {
   const student = await env.DB.prepare(
-    `SELECT name,email,enforce_credits AS enforceCredits FROM students
-     WHERE id=? AND status='active'`,
+    `SELECT name,email FROM students WHERE id=? AND status='active'`,
   )
     .bind(studentId)
     .first<Student>();
@@ -195,9 +193,9 @@ export async function activeStudent(env: ApiEnv, studentId: string): Promise<Stu
 
 // Fails like a booking would, for example while the calendar isn't connected.
 export async function myTerms(env: ApiEnv, actor: Me): Promise<BookingTerms> {
-  const { enforceCredits } = await activeStudent(env, memberId(actor));
+  await activeStudent(env, memberId(actor));
   const { rules, timezone } = await openAcademy(env);
-  return { needsPackage: enforceCredits !== 0, timezone, lastStart: lastStart(env, rules) };
+  return { timezone, lastStart: lastStart(env, rules) };
 }
 
 interface Hold extends Placed {
@@ -208,7 +206,7 @@ interface Hold extends Placed {
   endsAt: number;
   timezone: string;
   cutoffHours: number;
-  // Null leaves the lesson outstanding, for students who may book without one.
+  // Null leaves the lesson outstanding. Only Ines may do that.
   packageId: string | null;
   actor: string;
   rights: BookingRights;
@@ -361,16 +359,14 @@ export const readIds = (result: string): string[] => result.split(",");
 const memberSurvey = async (
   env: ApiEnv,
   studentId: string,
-  { enforceCredits }: Student,
   { timezone }: Academy,
 ): Promise<Survey> => {
-  const mayOwe = enforceCredits === 0;
   const ledger = await openLedger(env, studentId, env.now(), timezone);
   return {
     studentId,
     mayOverrule: false,
-    cover: coverNew(ledger, mayOwe),
-    mayChoose: (startsAt) => mayOwe || ledger.has(startsAt),
+    cover: coverNew(ledger),
+    mayChoose: (startsAt) => ledger.has(startsAt),
   };
 };
 
@@ -380,10 +376,10 @@ export async function planLessons(
   draft: SeriesDraft,
 ): Promise<PlannedDate[]> {
   const studentId = memberId(actor);
-  const student = await activeStudent(env, studentId);
+  await activeStudent(env, studentId);
   const read = readDraft(draft);
   const academy = await openAcademy(env);
-  return planDates(env, academy, await memberSurvey(env, studentId, student, academy), read);
+  return planDates(env, academy, await memberSurvey(env, studentId, academy), read);
 }
 
 export async function bookLessons(
@@ -402,12 +398,12 @@ export async function bookLessons(
     const shared = {
       student,
       timezone,
-      rights: { allowed: "s.status='active'", uncovered: "s.enforce_credits=0" },
+      rights: { allowed: "s.status='active'", uncovered: "0" },
     };
     if (weekly !== null) {
       const draft = readDraft({ weekly, timezone, starts });
       const academy = await openAcademy(env);
-      const survey = await memberSurvey(env, studentId, student, academy);
+      const survey = await memberSurvey(env, studentId, academy);
       const { lessons } = await checkDates(env, academy, survey, draft, []);
       return reserveLessons(
         env,
@@ -419,7 +415,7 @@ export async function bookLessons(
     const academy = await openAcademy(env);
     await requireFree(env, academy, "lesson", startsAt);
     const covering = await packagesOn(env, studentId, startsAt, academy.timezone);
-    const packageId = choosePackage(covering, student.enforceCredits === 0);
+    const packageId = choosePackage(covering, false);
     return reserveLessons(
       env,
       { ...request, reason: "Booked by the student" },

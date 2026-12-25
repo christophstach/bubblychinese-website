@@ -33,7 +33,6 @@ export type StudentSummary = typeof StudentSummarySchema.Type;
 export const StudentSchema = Schema.Struct({
   ...ContactSchema.fields,
   status: studentStatus,
-  enforceCredits: Schema.Boolean,
 });
 export type Student = typeof StudentSchema.Type;
 
@@ -48,7 +47,6 @@ export const StudentChangeSchema = Schema.Struct({
   name: Schema.optionalKey(text(120)),
   // Where Ines writes to. It never changes the address someone signs in with.
   email: Schema.optionalKey(EmailSchema),
-  enforceCredits: Schema.optionalKey(Schema.Boolean),
   suspended: Schema.optionalKey(Schema.Boolean),
   reason: Reason,
 });
@@ -58,17 +56,6 @@ const id = Schema.Struct({ id: Schema.String });
 
 export const DirectoryGroup = HttpApiGroup.make("directory").add(
   HttpApiEndpoint.get("profile", "/api/v1/member/profile", {
-    success: ContactSchema,
-    error: ApiErrors,
-  }),
-  HttpApiEndpoint.get("contacts", "/api/v1/admin/contacts", {
-    query: Schema.Struct({ search: Schema.optionalKey(Schema.String) }),
-    success: Schema.Array(ContactSchema),
-    error: ApiErrors,
-  }),
-  HttpApiEndpoint.post("createContact", "/api/v1/admin/contacts", {
-    headers: IdempotencyHeaders,
-    payload: NewPersonSchema,
     success: ContactSchema,
     error: ApiErrors,
   }),

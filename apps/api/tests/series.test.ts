@@ -148,34 +148,6 @@ test("a package ends within the series on the day Ines's calendar shows", async 
   expect(states(await c.planned(c.rule(3, "16:00", 2)))).toEqual(["free", "no-lesson"]);
 });
 
-test("whoever may owe lessons still can't book over something else", async () => {
-  const c = await planner();
-  await c.run("UPDATE students SET enforce_credits=0 WHERE id='s-mei'");
-  const [first, second] = c.weeks(3, "10:00", 2);
-  c.appointment("dentist", second, second + HOUR);
-  expect((await c.bookWeekly(c.rule(3, "10:00", 2), [first, second])).status).toBe(409);
-  expect(await c.lessons()).toEqual([]);
-});
-
-test("those who may owe lessons see which dates have no package", async () => {
-  const c = await planner();
-  await c.run("UPDATE students SET enforce_credits=0 WHERE id='s-mei'");
-  await c.pack("p", 0, 12, 5);
-  const weekly = c.rule(3, "10:00", 3);
-  const plan = await c.planned(weekly);
-  expect(plan.map(({ status, outstanding }) => [status, outstanding])).toEqual([
-    ["free", false],
-    ["free", false],
-    ["free", true],
-  ]);
-  const lessons = await c.bookedWeekly(weekly, starts(plan).map(Number));
-  expect(lessons.map(({ outstanding, covered }) => [outstanding, covered])).toEqual([
-    [false, "package"],
-    [false, "package"],
-    [true, null],
-  ]);
-});
-
 const MARCH = Date.parse("2026-03-02T12:00:00Z");
 const OCTOBER = Date.parse("2026-10-05T12:00:00Z");
 const ALWAYS = { weekly: Array.from({ length: 7 }, () => [{ from: "00:00", to: "24:00" }]) };

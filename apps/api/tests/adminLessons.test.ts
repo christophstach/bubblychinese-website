@@ -97,7 +97,7 @@ test("each rule Ines goes against is a warning until she accepts it", async () =
   });
 });
 
-test("without a lesson left the booking becomes outstanding, whatever the student may do", async () => {
+test("without a lesson left the booking becomes outstanding", async () => {
   const c = await office();
   await c.pack("empty", 0, 30, 1);
   await firstLesson(await c.bookFor(c.at(3, "10:00")));
@@ -106,9 +106,6 @@ test("without a lesson left the booking becomes outstanding, whatever the studen
   const lesson = await firstLesson(await c.bookFor(c.at(4, "10:00"), ["no-lesson"]));
   expect(lesson).toMatchObject({ outstanding: true, covered: null, packageId: null });
   expect(await c.balances()).toEqual({ empty: 0 });
-  // It is as open for students who may book without a lesson.
-  await c.run("UPDATE students SET enforce_credits=0");
-  expect(await verdict(await c.bookFor(c.at(5, "10:00")))).toEqual([409, ["no-lesson"]]);
 });
 
 test("all warnings come at once, and one that Ines hasn't seen isn't covered", async () => {

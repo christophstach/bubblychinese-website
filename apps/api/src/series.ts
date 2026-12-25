@@ -291,15 +291,15 @@ export async function planDates(
   });
 }
 
-// Pays for new lessons. For those who may owe lessons, nothing is lacking without a package.
+// Pays for new lessons.
 export const coverNew =
-  (ledger: Ledger, mayOwe: boolean) =>
+  (ledger: Ledger) =>
   (startsAt: number): Cover => {
     const { packageId, lacks } = ledger.take(startsAt);
     return {
       packageId,
       outstanding: packageId === null,
-      lacks: mayOwe ? null : lacks,
+      lacks,
       warnings: [],
     };
   };

@@ -32,13 +32,12 @@ test("a visitor books a call and gets a private link, but no account", async () 
   const [lesson] = await c.rows("SELECT * FROM lessons");
   const link = await lessonLink(c.f.env, String(lesson?.id), true);
   expect(await answer.json()).toEqual({ link, startsAt, state: "booked" });
-  expect(await c.rows("SELECT id,name,email,email_key,student_id FROM contacts")).toEqual([
+  expect(await c.rows("SELECT id,name,email,email_key FROM contacts")).toEqual([
     {
       id: lesson?.contact_id,
       name: "Lena Koch",
       email: "Lena@Example.test",
       email_key: ADDRESS,
-      student_id: null,
     },
   ]);
   expect(lesson).toMatchObject({
@@ -168,15 +167,6 @@ test("an address that is known already is answered like a new one", async () => 
   expect(await c.rows("SELECT name FROM contacts WHERE id='c-old'")).toEqual([{ name: "Test" }]);
   expect(await c.rows("SELECT name FROM students WHERE id='s-mei'")).toEqual([{ name: "Test" }]);
   expect(await count(c, "contacts")).toBe(4);
-});
-
-test("a contact that belongs to a student isn't used for a visitor", async () => {
-  const c = await website();
-  await c.f.seedContact("c-mei", "lena@example.test");
-  await c.run("UPDATE contacts SET student_id='s-mei',name='Lena Koch' WHERE id='c-mei'");
-  const { id } = await c.booked(c.at(3, "10:00"));
-  const lesson = await c.lessonOf(id);
-  expect(lesson.contactId).not.toBe("c-mei");
 });
 
 test("only calls and trials with complete, short and plain details are accepted", async () => {

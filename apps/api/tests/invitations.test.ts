@@ -13,9 +13,7 @@ const decodeHistory = Schema.decodeUnknownSync(Schema.Array(InvitationStatusSche
 async function invitations() {
   const base = await academy();
   const { f, ines } = base;
-  await f.seedContact("c-one", "tom@example.test");
-  await f.seedContact("c-two", "tom@example.test");
-  const input = { email: "Tom@Example.test", contactIds: ["c-one"], reason: "New student" };
+  const input = { email: "Tom@Example.test", reason: "New student" };
   const send = async (body: object = input, key?: string) => {
     const response = await ines("/admin/students/s-tom/invitations", "POST", body, key);
     expect(response.status).toBe(200);
@@ -64,20 +62,17 @@ test("a link proves the address without accepting anything", async () => {
   expect(cookie).toMatch(/^__Host-members\.attempt=.+Secure; HttpOnly; SameSite=Lax$/u);
   expect(await attempt(response)).toMatchObject({ invitationId: invite.id, version: 1 });
   expect((await history())[0]?.state).toBe("open");
-  const owner = await f.db.prepare("SELECT student_id FROM contacts WHERE id='c-one'").first();
-  expect(owner).toEqual({ student_id: null });
   f.advance(600_000);
   await expect(attempt(response)).rejects.toMatchObject({ tag: "NotFound" });
 });
 
-test("replacement cancels pending proof and keeps approved contacts", async () => {
+test("replacement cancels pending proof", async () => {
   const { f, input, send, tokenFor, exchange, attempt, history } = await invitations();
   const first = await send();
   const oldToken = await tokenFor(first.id);
   const proof = await exchange(oldToken);
-  const second = await send({ ...input, contactIds: ["c-two"], reason: "Sent again" });
+  const second = await send({ ...input, reason: "Sent again" });
   expect(second.version).toBe(2);
-  expect(second.contactIds.toSorted()).toEqual(["c-one", "c-two"]);
   await expect(attempt(proof)).rejects.toMatchObject({ tag: "NotFound" });
   expect((await exchange(oldToken)).status).toBe(404);
   expect((await history()).map((entry) => [entry.state, entry.delivery])).toEqual([
@@ -117,14 +112,12 @@ test("retries send one invitation and conflicts change nothing", async () => {
   expect(retry.id).toBe(first.id);
   expect((await send(input, "retry-key")).id).toBe(first.id);
   expect(await f.db.prepare("SELECT count(*) AS n FROM outbox").first("n")).toBe(1);
-  await f.db.prepare("UPDATE contacts SET student_id='s-mei' WHERE id='c-two'").run();
   const refused = await Promise.all([
     ines("/admin/students/s-tom/invitations", "POST", { ...input, email: "else@example.test" }),
-    ines("/admin/students/s-tom/invitations", "POST", { ...input, contactIds: ["c-two"] }),
     ines("/admin/students/missing/invitations", "POST", input),
     mei("/admin/students/s-tom/invitations", "POST", input),
   ]);
-  expect(refused.map((response) => response.status)).toEqual([409, 409, 404, 403]);
+  expect(refused.map((response) => response.status)).toEqual([409, 404, 403]);
   expect(await history()).toEqual([first]);
 });
 

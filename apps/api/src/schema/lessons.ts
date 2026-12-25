@@ -145,7 +145,6 @@ export const settlements = sqliteTable(
     receivedOn: text("received_on"),
     reason: text("reason"),
     voidedAt: integer("voided_at"),
-    voidReason: text("void_reason"),
     createdAt: createdAt(),
   },
   (t) => [
@@ -160,7 +159,6 @@ export const settlements = sqliteTable(
       sql`${t.kind}<>'payment' or (${t.amountCents} is not null and ${t.currency} is not null and ${t.method} is not null and ${t.receivedOn} is not null)`,
     ),
     check("settlement_waiver", sql`${t.kind}<>'waiver' or ${t.reason} is not null`),
-    check("settlement_void", sql`(${t.voidedAt} is null)=(${t.voidReason} is null)`),
   ],
 );
 // Who has had a free call or a trial.
