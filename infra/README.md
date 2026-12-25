@@ -43,7 +43,7 @@ Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGIN
 
 ### 4. Continuous & Manual Deployments
 
-Pushes to `main` automatically deploy `staging` after checks, except changes confined to the deploy workflow, `AGENTS.md` and this README. Other branches deploy only on request.
+Pushes to `main` automatically deploy `staging` after checks, except changes confined to the deploy workflow, `AGENTS.md`, `DESIGN.md` and this README. Other branches deploy only on request.
 
 To deploy any repository branch, open **Actions → Deploy → Run workflow**, select that branch and choose `staging`. If the branch predates this workflow, select `main` as the workflow source and enter the branch name in `staging_branch`. Both jobs use the same tested commit. All branches share one staging Worker, so a later deployment replaces the previous one.
 
@@ -105,6 +105,7 @@ Every deployment creates the public website, the student and admin portals, thei
 - Addresses are checked before anything is created. A staging address in production, or the reverse, stops the deployment.
 - Alchemy refuses to delete the production database, so `destroy` fails for production.
 - Alchemy applies new files from `apps/api/migrations` before it updates the API. Never edit an applied file.
+- Before a production migration that drops or rewrites data, record a restore point. Run `pnpm dlx wrangler d1 time-travel info bubblychinese-db` against the academy's account and keep the bookmark it prints with the release notes. `wrangler d1 time-travel restore bubblychinese-db --bookmark=<bookmark>` brings that state back. It overwrites everything written since. The free plan keeps restore points for seven days.
 
 `pnpm dev` needs none of these values. It runs the public site on port 1337, the student portal on 1338, the admin portal on 1339 and a local database, with throwaway secrets. Google sign-in, Google Calendar and email do not work locally.
 
