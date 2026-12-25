@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import type { GoogleEvent } from "../src/calendar/google";
 import { queueJob, runJob, type Job } from "../src/calendar/jobs";
 import { ACCOUNT } from "./calendarGoogle";
@@ -468,4 +468,32 @@ test("an unreachable calendar stays listed until it answers", async () => {
   expect((await c.resolve("a")).status).toBe(409);
   await connectCalendar(c.f, c.google);
   expect((await c.resolve("a")).status).toBe(200);
+});
+
+test("a malformed unclear job payload fails closed without releasing lesson, slot or credit", async () => {
+  const c = await unclearBooking();
+  const written = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+  const [entry] = await c.rows("SELECT id FROM attention WHERE kind='unclear-event'");
+  const [job] = await c.rows("SELECT id FROM calendar_jobs WHERE state='unclear'");
+  const marker = "resolution-secret-marker";
+  await c.run(
+    "UPDATE calendar_jobs SET payload=json_set(payload,'$.progress',json(?)) WHERE id=?",
+    JSON.stringify({ step: marker }),
+    String(job?.id),
+  );
+  const response = await c.resolve(String(entry?.id), {
+    job: String(job?.id),
+    answer: "undone",
+  });
+  expect(response.status).toBe(503);
+  expect(await c.lessonOf(c.id)).toMatchObject({ state: "holding" });
+  expect(await slots(c)).toEqual([c.at(3, "10:00")]);
+  expect(await c.balances()).toEqual({ p: 4 });
+  expect(await c.concerns()).toEqual([{ kind: "unclear-event", lesson_id: c.id }]);
+  const logged = JSON.stringify(written.mock.calls);
+  expect(logged).toContain("InvalidJobPayloadError");
+  expect(logged).not.toContain(marker);
 });

@@ -1,4 +1,3 @@
-import type { Range } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { and, asc, eq, exists, gt, gte, inArray, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -8,40 +7,11 @@ import type { ApiEnv } from "../index";
 import { report } from "../report";
 import { calendarJobs, lessons, slots } from "../schema/lessons";
 import { openCalendar } from "./connection";
-import { CalendarError, type Calendar, type GoogleEvent } from "./google";
-import { failureOf, perform, TooSoon, type Progress, type Work, type Writer } from "./writes";
+import { CalendarError, type Calendar } from "./google";
+import { decodeJob, type Job, type Progress } from "./payload";
+import { failureOf, perform, TooSoon, type Work, type Writer } from "./writes";
 
-// Every write to Ines's calendar is one of these. It is committed together with the lessons it is
-// about and runs right afterwards. The schedule repeats what is left.
-export type Job =
-  | { kind: "create"; seriesId: string | null; lessonIds: string[]; events: GoogleEvent[] }
-  // With packages, the lesson changes from one to the other and is reserved in both until the move
-  // is over. Null is no package, which leaves the lesson outstanding.
-  | {
-      kind: "move";
-      lessonId: string;
-      from: Range;
-      to: Range;
-      packages?: { from: string | null; to: string | null };
-    }
-  | { kind: "cancel"; lessonId: string }
-  // The new slots carry this job's ID as their change_id. queueJob fills in the lessons. Those that
-  // change their package are listed, and reserved in both like a lesson that moves alone.
-  | {
-      kind: "rest";
-      seriesId: string;
-      from: number;
-      events: GoogleEvent[];
-      packages?: PackageMove[];
-      lessonIds?: string[];
-    }
-  // Writes the current Zoom link to one event.
-  | { kind: "zoom"; eventId: string };
-export interface PackageMove {
-  lessonId: string;
-  from: string | null;
-  to: string | null;
-}
+export type { Job, PackageMove } from "./payload";
 // waiting: queued for another attempt, or unclear.
 type JobResult = "done" | "failed" | "waiting";
 
@@ -290,10 +260,8 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
   const lease = crypto.randomUUID();
   const row = await claim(env, id, lease);
   if (!row) return resultOf(env, id);
-  // Only this file writes it.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const job = JSON.parse(row.payload) as Job & { progress?: Progress };
-  const progress = job.progress ?? structuredClone(START);
+  const job = decodeJob(row.payload);
+  const progress: Progress = job.progress ?? structuredClone(START);
   const expired = env.now() >= row.deadline;
   let announced = false;
 

@@ -1,4 +1,10 @@
-import { NavigationGroup, type CalendarStatus, type Me } from "@bubblychinese/contracts";
+import {
+  CallbackQuerySchema,
+  NavigationGroup,
+  type CalendarStatus,
+  type Me,
+} from "@bubblychinese/contracts";
+import { Result, Schema } from "effect";
 import { requireAdmin } from "../directory";
 import { Failure } from "../failure";
 import type { ApiEnv } from "../index";
@@ -188,14 +194,17 @@ async function save(env: ApiEnv, actor: Me, account: string, token: string): Pro
 
 type Problem = "calendar_cancelled" | "calendar_scopes" | "calendar_in_use" | "calendar_failed";
 
+const decodeCallbackQuery = Schema.decodeUnknownResult(CallbackQuerySchema);
+
 async function finish(request: Request, env: ApiEnv): Promise<Problem | null> {
   const { me, sessionId } = await currentSession(request, env, "admin");
   requireAdmin(me);
-  const query = new URL(request.url).searchParams;
-  if (!(await useState(env, query.get("state") ?? "", sessionId))) return "calendar_failed";
-  if (query.get("error") === "access_denied") return "calendar_cancelled";
-  const code = query.get("code");
-  if (code === null) return "calendar_failed";
+  const decoded = decodeCallbackQuery(Object.fromEntries(new URL(request.url).searchParams));
+  if (Result.isFailure(decoded)) return "calendar_failed";
+  const { state, error, code } = decoded.success;
+  if (state === undefined || !(await useState(env, state, sessionId))) return "calendar_failed";
+  if (error === "access_denied") return "calendar_cancelled";
+  if (code === undefined) return "calendar_failed";
   const { accessToken, refreshToken, scopes } = await redeemCode(env, code, redirectUri(env));
   // On Google's page Ines can leave out single permissions.
   if (!SCOPES.every((scope) => scopes.includes(scope))) return "calendar_scopes";

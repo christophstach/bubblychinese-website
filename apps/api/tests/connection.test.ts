@@ -536,3 +536,76 @@ test("a request to Google ends after eight seconds", async () => {
   await expect(calendar.busy(day())).rejects.toMatchObject({ kind: "unclear" });
   expect(timeout).toHaveBeenCalledWith(8000);
 });
+
+test("malformed Google 200 replies fail as unclear and unknown extra fields are stripped", async () => {
+  const { f, ines, page, row, connect, logs } = await visit();
+  const answer = globalThis.fetch;
+  onTestFinished(() => {
+    vi.stubGlobal("fetch", answer);
+  });
+  let override: ((url: URL) => Response | null) | null = null;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(new Request(input, init).url);
+    const custom = override?.(url) ?? null;
+    return custom ? Promise.resolve(custom) : answer(input, init);
+  });
+
+  const secret = "google-raw-body-secret-marker";
+  for (const body of [
+    { access_token: 123, extra: secret },
+    { access_token: "tok", refresh_token: 42, extra: secret },
+    { access_token: "tok", scope: ["calendar"], extra: secret },
+  ]) {
+    override = (url) => (url.pathname === "/token" ? Response.json(body) : null);
+    // oxlint-disable-next-line no-await-in-loop -- each step installs its own response override
+    expect(await connect()).toEqual(page("calendar_failed"));
+  }
+  expect(await row()).toBeNull();
+
+  override = (url) =>
+    url.pathname.endsWith("/calendarList")
+      ? Response.json({ items: [{ id: 123, primary: true, extra: secret }] })
+      : null;
+  expect(await connect()).toEqual(page("calendar_failed"));
+  expect(await row()).toBeNull();
+
+  override = null;
+  expect(await connect()).toEqual(page());
+  expect((await choose(ines, LESSONS)).status).toBe(200);
+  const live = await openCalendar(f.env);
+  if (!live) throw new Error("The calendar should be connected");
+
+  override = (url) =>
+    url.pathname.endsWith("/freeBusy")
+      ? Response.json({ calendars: { [LESSONS]: { busy: [{ start: 1, end: 2 }] } } })
+      : null;
+  await expect(live.busy(day())).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events/bad-event")
+      ? Response.json({ id: "bad-event", attendees: [{ responseStatus: "declined" }] })
+      : null;
+  await expect(live.get("bad-event")).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events")
+      ? Response.json({ timeZone: "UTC", items: [], nextPageToken: 123 })
+      : null;
+  await expect(live.events(day())).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events")
+      ? Response.json({
+          timeZone: "UTC",
+          items: [{ id: "e1", guestsCanModify: "yes" }],
+        })
+      : null;
+  await expect(live.changedSince(null, day())).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events/extra-event")
+      ? Response.json({ id: "extra-event", etag: "ignored", creator: { email: secret } })
+      : null;
+  expect(await live.get("extra-event")).toEqual({ id: "extra-event" });
+  expect(logs()).not.toContain(secret);
+});

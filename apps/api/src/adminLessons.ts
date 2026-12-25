@@ -31,8 +31,8 @@ import {
 import { alias } from "drizzle-orm/sqlite-core";
 import { Context, type Effect, Layer, Schema } from "effect";
 import { dayAt, spanOf } from "./academyTime";
-import type { Job } from "./calendar/jobs";
-import { answersTo, type Progress } from "./calendar/writes";
+import { decodeJob } from "./calendar/payload";
+import { answersTo } from "./calendar/writes";
 import { openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
@@ -291,9 +291,7 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
   const byId = new Map(concerned.map((row) => [row.id, row]));
   const unclear = await Promise.all(
     doubts.map(async ({ job: id, kind, lessonId, payload }) => {
-      // Only jobs.ts writes it.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      const job = JSON.parse(payload) as Job & { progress?: Progress };
+      const job = decodeJob(payload);
       return {
         lessonId,
         doubt: {

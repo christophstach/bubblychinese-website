@@ -1,11 +1,13 @@
-import { GAP_MS, type Range } from "@bubblychinese/contracts";
+import { BookingRulesSchema, GAP_MS, type Range } from "@bubblychinese/contracts";
 import type { D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
+import { Result, Schema } from "effect";
 import { raise, resolve, type AttentionKind } from "../attention";
 import type { ApiEnv } from "../index";
 import { report } from "../report";
 import { openCalendar } from "./connection";
 import { eventRange, hasTimes, isValidDay } from "./events";
-import { CalendarError, type Calendar, type GoogleEvent } from "./google";
+import { CalendarError, type Calendar } from "./google";
+import { decodeJob, decodeWatchPage, type GoogleEvent, type WatchPage } from "./payload";
 import { eventOf } from "./writes";
 
 const MINUTE = 60_000;
@@ -57,54 +59,42 @@ interface OpenAttentionRow {
   kind: AttentionKind;
   lessonId: string | null;
 }
-interface WatchPage {
-  token: string;
-  startedAt: number;
-  from: number;
-  to: number;
-}
 interface UnreachableReset {
   clearPage: boolean;
   clearSince: boolean;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null;
+const decodeRules = Schema.decodeUnknownResult(Schema.fromJsonString(BookingRulesSchema));
 
 const rowsOf = <Row>(result: D1Result | undefined): Row[] =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   (result?.results ?? []) as Row[];
 
-function parseJson(raw: string | null): unknown {
+function parseWatchPage(raw: string | null): WatchPage | null {
   if (raw === null) return null;
   try {
-    return JSON.parse(raw);
-  } catch {
+    return decodeWatchPage(raw);
+  } catch (error) {
+    report("calendar watch page", error);
     return null;
   }
 }
 
-function parseWatchPage(raw: string | null): WatchPage | null {
-  const parsed = parseJson(raw);
-  if (
-    !isRecord(parsed) ||
-    typeof parsed.token !== "string" ||
-    typeof parsed.startedAt !== "number" ||
-    typeof parsed.from !== "number" ||
-    typeof parsed.to !== "number" ||
-    !Number.isFinite(parsed.startedAt) ||
-    !Number.isFinite(parsed.from) ||
-    !Number.isFinite(parsed.to) ||
-    parsed.to <= parsed.from
-  )
-    return null;
-  return { token: parsed.token, startedAt: parsed.startedAt, from: parsed.from, to: parsed.to };
+function weeksAheadOf(raw: string | null): number {
+  if (raw === null) return DEFAULT_WEEKS_AHEAD;
+  const decoded = decodeRules(raw);
+  if (Result.isFailure(decoded)) return DEFAULT_WEEKS_AHEAD;
+  return Math.max(decoded.success.weeksAhead, DEFAULT_WEEKS_AHEAD);
 }
 
-function weeksAheadOf(raw: string | null): number {
-  const parsed = parseJson(raw);
-  if (!isRecord(parsed) || typeof parsed.weeksAhead !== "number") return DEFAULT_WEEKS_AHEAD;
-  return Math.max(parsed.weeksAhead, DEFAULT_WEEKS_AHEAD);
+function decodeRestEvents(payload: string): readonly GoogleEvent[] | null {
+  try {
+    const job = decodeJob(payload);
+    return job.kind === "rest" ? job.events : null;
+  } catch (error) {
+    report("calendar watch rest job", error);
+    return null;
+  }
 }
 
 // Collects event IDs created by open rest jobs before D1 switches the lessons over, so they never
@@ -115,13 +105,11 @@ function addPendingRestEvents(
   recurringIds: Set<string>,
 ): void {
   for (const { kind, payload } of jobs) {
-    if (kind !== "rest") continue;
-    const parsed = parseJson(payload);
-    if (!isRecord(parsed) || !Array.isArray(parsed.events)) continue;
-    for (const entry of parsed.events) {
-      if (!isRecord(entry) || typeof entry.id !== "string") continue;
-      if (Array.isArray(entry.recurrence) && entry.recurrence.length > 0)
-        recurringIds.add(entry.id);
+    if (kind !== "rest" || payload === null) continue;
+    const events = decodeRestEvents(payload);
+    if (!events) continue;
+    for (const entry of events) {
+      if (entry.recurrence && entry.recurrence.length > 0) recurringIds.add(entry.id);
       else lessonEventIds.add(entry.id);
     }
   }

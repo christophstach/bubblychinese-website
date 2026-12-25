@@ -905,3 +905,31 @@ test("malformed all-day end.date and bad personal event times never crash or rai
   expect(kinds).not.toContain("calendar-unreachable");
   expect(kinds).toContain("overlap");
 });
+
+test("corrupt stored watch page and pending rest job payload recover without logging raw values", async () => {
+  const c = await office();
+  const written = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => {
+    written.mockRestore();
+  });
+  const marker = "watch-secret-marker";
+  await c.run(
+    "UPDATE calendar_connection SET watch_page=? WHERE id=1",
+    JSON.stringify({ token: marker, startedAt: 1, from: 10, to: 5 }),
+  );
+  await c.run(
+    `INSERT INTO calendar_jobs (id,kind,series_id,payload,state,next_attempt,deadline,created_at)
+     VALUES ('bad-rest','rest','ser',?,'queued',0,0,0)`,
+    JSON.stringify({ kind: "rest", seriesId: marker, from: 0, events: "nope" }),
+  );
+  c.google.requests.length = 0;
+
+  await watchCalendar(c.f.env);
+  expect(new URL(watchCalls(c)[0]?.url ?? "").searchParams.get("pageToken")).toBeNull();
+  expect(await openAttention(c)).toEqual([]);
+  expect((await connection(c))?.watchPage).toBeNull();
+  const logged = JSON.stringify(written.mock.calls);
+  expect(logged).toContain("InvalidWatchPageError");
+  expect(logged).toContain("InvalidJobPayloadError");
+  expect(logged).not.toContain(marker);
+});

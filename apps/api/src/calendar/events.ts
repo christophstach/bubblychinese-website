@@ -4,7 +4,8 @@ import type { ApiEnv } from "../index";
 import { recipient } from "../mail";
 import { decode, encode } from "../secrets";
 import { recurrenceOf, ruleStart, type RuleDate } from "../weekly";
-import { CalendarError, type GoogleEvent } from "./google";
+import { CalendarError } from "./google";
+import type { GoogleEvent } from "./payload";
 
 // A UUID without dashes uses only characters that Google accepts.
 export const newEventId = (): string => crypto.randomUUID().replaceAll("-", "");

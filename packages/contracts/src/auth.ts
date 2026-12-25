@@ -69,18 +69,19 @@ export const AuthGroup = HttpApiGroup.make("auth").add(
 
 const redirect = HttpApiSchema.WithHeaders(HttpApiSchema.Empty(302), { location: Schema.String });
 const text = Schema.optionalKey(Schema.String);
+export const CallbackQuerySchema = Schema.Struct({ state: text, code: text, error: text });
 
 // Google sends the browser itself here, so these aren't part of AcademyApi and no code can fetch
 // them. Both always lead on to a page of the same portal, with ?error= if something went wrong.
 export const NavigationGroup = HttpApiGroup.make("navigation").add(
   // Also sets the cookies of the new session and removes those of the trip, each by itself.
   HttpApiEndpoint.get("googleReturn", "/api/auth/callback/google", {
-    query: Schema.Struct({ state: text, code: text, error: text }),
+    query: CallbackQuerySchema,
     success: redirect,
   }),
   // Sets no cookies.
   HttpApiEndpoint.get("calendarReturn", "/api/v1/admin/calendar/callback", {
-    query: Schema.Struct({ state: text, code: text, error: text }),
+    query: CallbackQuerySchema,
     success: redirect,
   }),
 );

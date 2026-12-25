@@ -4,23 +4,10 @@ import type { ApiEnv } from "../index";
 import { legacyReleaseLessons as releaseLessons } from "../packages";
 import { readRules } from "../rules";
 import { compactTime, eventTimes, instanceId } from "./events";
-import { CalendarError, type Calendar, type GoogleEvent } from "./google";
-import type { Job, PackageMove } from "./jobs";
+import { CalendarError, type Calendar } from "./google";
+import type { GoogleEvent, Job, PackageMove, Progress } from "./payload";
 
-// Kept with the job, so that a later run goes on where this one ended.
-export interface Progress {
-  // new: nothing was sent to Google yet. sent: something may have been.
-  // ending: all new events of a changed series exist, and its old ones may be gone already.
-  step: "new" | "sent" | "ending";
-  // Until then a write without an answer may still arrive, so nothing counts as missing.
-  landedBy: number;
-  // New events that Google has.
-  live: string[];
-  // Set once the job has failed: the events that still have to go.
-  undo: string[] | null;
-  // Old events that are gone.
-  ended: string[];
-}
+export type { Progress } from "./payload";
 export type Writer = Pick<Calendar, "authorize" | "get" | "create" | "change" | "cancel">;
 export interface Work {
   env: ApiEnv;

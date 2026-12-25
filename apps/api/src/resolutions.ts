@@ -4,8 +4,8 @@ import { settleUnclear } from "./attention";
 import { openCalendar } from "./calendar/connection";
 import { hasTimes } from "./calendar/events";
 import { CalendarError } from "./calendar/google";
-import type { Job } from "./calendar/jobs";
-import { answered, eventOf, placeOf, type Answer, type Progress } from "./calendar/writes";
+import { decodeJob } from "./calendar/payload";
+import { answered, eventOf, placeOf, type Answer } from "./calendar/writes";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
@@ -86,9 +86,7 @@ async function settle(
     .bind(jobId, lessonId)
     .first<{ payload: string }>();
   if (!row) throw new Failure("Conflict");
-  // Only jobs.ts writes it.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const job = JSON.parse(row.payload) as Job & { progress?: Progress };
+  const job = decodeJob(row.payload);
   const results = await answered(env, jobId, job, lessonId, answer);
   if (!results) throw new Failure("Conflict");
   return {

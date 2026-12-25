@@ -1161,6 +1161,29 @@ test("a job that breaks every time goes behind the others", async () => {
   expect(await c.job("other")).toMatchObject({ state: "done" });
 });
 
+test("malformed active progress fails closed without calling Google or releasing credit or slot", async () => {
+  const c = await calendar();
+  await c.book({ a: TUESDAY });
+  const marker = "bad-progress-secret-marker";
+  await c.f.db
+    .prepare(
+      "UPDATE calendar_jobs SET payload=json_set(payload,'$.progress',json(?)) WHERE id='job'",
+    )
+    .bind(JSON.stringify({ step: marker, landedBy: 0, live: [], undo: null, ended: [] }))
+    .run();
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  expect(c.google.requests).toEqual([]);
+  expect(c.calls()).toEqual([]);
+  expect(await c.states()).toEqual({ a: "holding" });
+  expect(await c.slots()).toEqual([["a", TUESDAY]]);
+  expect(await c.balance()).toBe(29);
+  expect(await c.job()).toMatchObject({ state: "queued" });
+  expect(await c.concerns()).toEqual([]);
+  const logged = JSON.stringify(c.errors.mock.calls);
+  expect(logged).toContain("InvalidJobPayloadError");
+  expect(logged).not.toContain(marker);
+});
+
 test("a problem stays listed until every job behind it is settled", async () => {
   const c = await calendar();
   await openDb(c.f.db).batch(c.lesson("a", TUESDAY, { state: "booked" }));
