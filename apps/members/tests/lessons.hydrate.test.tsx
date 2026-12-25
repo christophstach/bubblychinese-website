@@ -9,12 +9,7 @@ const soon = Math.ceil(Date.now() / DAY) * DAY + 40 * DAY;
 const ANSWERS: Record<string, unknown> = {
   "/api/v1/me": { userId: "u", portal: "members", roles: ["member"], studentId: "s" },
   "/api/v1/member/packages": [],
-  "/api/v1/member/terms": {
-    needsPackage: false,
-    timezone: "UTC",
-    firstStart: soon,
-    lastStart: soon + 60 * DAY,
-  },
+  "/api/v1/member/terms": { needsPackage: false, timezone: "UTC", lastStart: soon + 60 * DAY },
   "/api/v1/member/lessons": [],
   "/api/v1/member/times": [{ from: soon, to: soon }],
 };

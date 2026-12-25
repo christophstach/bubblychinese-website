@@ -17,14 +17,7 @@ import { queueJob, runJob } from "./calendar/jobs";
 import { newPlace, type Placed } from "./calendar/writes";
 import { memberId } from "./directory";
 import { Failure } from "./failure";
-import {
-  firstStart,
-  freeTimes,
-  lastStart,
-  openAcademy,
-  requireFree,
-  type Academy,
-} from "./freeTimes";
+import { freeTimes, lastStart, openAcademy, requireFree, type Academy } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { limit } from "./limits";
 import { commitChange, replaySafe, type Change } from "./operations";
@@ -204,12 +197,7 @@ export async function activeStudent(env: ApiEnv, studentId: string): Promise<Stu
 export async function myTerms(env: ApiEnv, actor: Me): Promise<BookingTerms> {
   const { enforceCredits } = await activeStudent(env, memberId(actor));
   const { rules, timezone } = await openAcademy(env);
-  return {
-    needsPackage: enforceCredits !== 0,
-    timezone,
-    firstStart: firstStart(env, rules),
-    lastStart: lastStart(env, rules),
-  };
+  return { needsPackage: enforceCredits !== 0, timezone, lastStart: lastStart(env, rules) };
 }
 
 interface Hold extends Placed {

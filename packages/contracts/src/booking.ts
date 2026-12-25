@@ -13,13 +13,6 @@ export interface Range {
   from: number;
   to: number;
 }
-// Lessons left in a package are announced this many days before its last one.
-const EXPIRY_NOTICE_DAYS = 14;
-// The latest last day that is announced today. Days are written as 2027-01-12.
-export const lastAnnouncedDay = (today: string): string =>
-  new Date(Date.parse(today + "T00:00:00Z") + EXPIRY_NOTICE_DAYS * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
 // What Ines confirms before she books or moves a lesson against her own rules.
 // appointment: something else is in her calendar then, or too close. no-lesson: no package covers
 // it, so it becomes outstanding. late: the student could no longer move it themselves.

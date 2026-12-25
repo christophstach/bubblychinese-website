@@ -194,12 +194,19 @@ export const BookingTermsSchema = Schema.Struct({
   needsPackage: Schema.Boolean,
   // The days of a package are days in this timezone.
   timezone: Schema.String,
-  // Students can't book anything before this moment any more.
-  firstStart: Schema.Finite,
   // Nothing after this moment can be booked yet.
   lastStart: Schema.Finite,
 });
 export type BookingTerms = typeof BookingTermsSchema.Type;
+
+// What a student loses after one day, in however many packages.
+export const MyExpiringSchema = Schema.Struct({
+  lessons: Schema.Finite,
+  lastDay: Schema.String,
+  // Only Ines can still book them, because she wants to know about a lesson some time before.
+  late: Schema.Boolean,
+});
+export type MyExpiring = typeof MyExpiringSchema.Type;
 
 const lessonId = Schema.Struct({ id: Schema.String });
 export const between = {
@@ -224,6 +231,11 @@ export const LessonGroup = HttpApiGroup.make("lessons").add(
   // Upcoming ones in the order of their time, then the others with the newest first.
   HttpApiEndpoint.get("myLessons", "/api/v1/member/lessons", {
     success: Schema.Array(LessonSchema),
+    error: ApiErrors,
+  }),
+  // Lessons that expire soon and aren't booked. The first to expire come first.
+  HttpApiEndpoint.get("myExpiring", "/api/v1/member/expiring", {
+    success: Schema.Array(MyExpiringSchema),
     error: ApiErrors,
   }),
   HttpApiEndpoint.get("myTerms", "/api/v1/member/terms", {
@@ -330,7 +342,7 @@ export const AttentionSchema = Schema.Struct({
 });
 export type Attention = typeof AttentionSchema.Type;
 
-// What one student loses after one day, in however many packages.
+// The same for Ines, about one of her students.
 export const ExpiringSchema = Schema.Struct({
   studentId: Schema.String,
   name: Schema.String,

@@ -1,5 +1,4 @@
-import type { Expiring, LessonPackage } from "@bubblychinese/contracts";
-import { lastAnnouncedDay } from "@bubblychinese/contracts/booking";
+import type { Expiring } from "@bubblychinese/contracts";
 
 export const longDate = (day: string) =>
   new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(
@@ -7,18 +6,5 @@ export const longDate = (day: string) =>
   );
 export const lessons = (count: number) => count + (count === 1 ? " lesson" : " lessons");
 
-type Lost = Pick<Expiring, "lessons" | "lastDay">;
-export const expiryText = (lost: Lost): string =>
+export const expiryText = (lost: Pick<Expiring, "lessons" | "lastDay">): string =>
   `${lessons(lost.lessons)} ${lost.lessons === 1 ? "expires" : "expire"} on ${longDate(lost.lastDay)}.`;
-
-// What a student loses soon, added up for each last day. The first to expire comes first.
-export function expiringSoon(packages: readonly LessonPackage[], today: string): Lost[] {
-  const until = lastAnnouncedDay(today);
-  const byDay = new Map<string, number>();
-  for (const { available, expired, lastDay } of packages)
-    if (!expired && available > 0 && lastDay <= until)
-      byDay.set(lastDay, (byDay.get(lastDay) ?? 0) + available);
-  return Array.from(byDay, ([lastDay, count]) => ({ lastDay, lessons: count })).toSorted((a, b) =>
-    a.lastDay.localeCompare(b.lastDay),
-  );
-}

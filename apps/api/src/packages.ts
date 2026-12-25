@@ -2,16 +2,18 @@ import type {
   LessonPackage,
   LessonTime,
   Me,
+  MyExpiring,
   NewPackage,
   PackageChange,
 } from "@bubblychinese/contracts";
-import { lastAnnouncedDay } from "@bubblychinese/contracts/booking";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { dayAt, startOfNextDay } from "./academyTime";
 import { memberId, requireAdmin } from "./directory";
 import { Failure } from "./failure";
+import { firstStart } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { commitChange } from "./operations";
+import { readRules } from "./rules";
 import { readSettings } from "./settings";
 
 const DAY_MS = 86_400_000;
@@ -48,6 +50,13 @@ export async function packagesOf(env: ApiEnv, studentId: string): Promise<Lesson
   }));
 }
 
+// Lessons left in a package are announced this many days before its last one.
+const EXPIRY_NOTICE_DAYS = 14;
+const lastAnnouncedDay = (env: ApiEnv, timezone: string): string =>
+  new Date(Date.parse(dayAt(env.now(), timezone) + "T00:00:00Z") + EXPIRY_NOTICE_DAYS * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+
 // Lessons that expire soon, for each student who isn't suspended and each last day. The joins keep
 // their order, so that the index on a student's packages finds those that are still valid.
 export const expiringSoon = (env: ApiEnv, timezone: string, limit: number): D1PreparedStatement =>
@@ -57,7 +66,22 @@ export const expiringSoon = (env: ApiEnv, timezone: string, limit: number): D1Pr
        CROSS JOIN credit_entries c ON c.package_id=p.id
      WHERE s.status<>'suspended' AND p.expires_at>?1 AND p.last_day<=?2
      GROUP BY s.id,p.last_day HAVING sum(c.lessons)>0 ORDER BY p.last_day,s.name,s.id LIMIT ?3`,
-  ).bind(env.now(), lastAnnouncedDay(dayAt(env.now(), timezone)), limit);
+  ).bind(env.now(), lastAnnouncedDay(env, timezone), limit);
+
+// Doesn't ask Google, so that a page can show it while the calendar can't be reached.
+export async function myExpiring(env: ApiEnv, actor: Me): Promise<MyExpiring[]> {
+  const [rules, { timezone }] = await Promise.all([readRules(env), readSettings(env)]);
+  const { results } = await env.DB.prepare(
+    `SELECT sum(c.lessons) AS lessons,p.last_day AS lastDay
+     FROM packages p JOIN credit_entries c ON c.package_id=p.id
+     WHERE p.student_id=? AND p.expires_at>? AND p.last_day<=?
+     GROUP BY p.last_day HAVING sum(c.lessons)>0 ORDER BY p.last_day`,
+  )
+    .bind(memberId(actor), env.now(), lastAnnouncedDay(env, timezone))
+    .all<Omit<MyExpiring, "late">>();
+  const firstDay = dayAt(firstStart(env, rules), timezone);
+  return results.map(({ lessons, lastDay }) => ({ lessons, lastDay, late: lastDay < firstDay }));
+}
 
 export function myPackages(env: ApiEnv, actor: Me): Promise<LessonPackage[]> {
   return packagesOf(env, memberId(actor));
