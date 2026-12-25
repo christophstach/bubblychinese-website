@@ -95,7 +95,8 @@ export const DirectoryGroup = HttpApiGroup.make("directory").add(
     success: StudentSchema,
     error: ApiErrors,
   }),
-  // Only for students without orders, packages and lessons. Anyone else is a conflict.
+  // Takes their orders, payments, packages and lessons along, and cancels what is ahead in the
+  // calendar. A conflict while a calendar change of theirs is open.
   HttpApiEndpoint.post("deleteStudent", "/api/v1/admin/students/:id/delete", {
     params: id,
     headers: IdempotencyHeaders,

@@ -75,7 +75,7 @@ test("Ines and her students stay apart", async ({ open }) => {
   await ana.reload();
   await expect(ana.getByText("Ana Silva")).toBeVisible();
 
-  // Neither has ordered or booked anything, so Ines can delete Tom. Then his password is gone too.
+  // Ines deletes Tom. Then his password is gone too.
   await button(ines, "Delete student…").click();
   await button(ines, "Delete for good").click();
   await ines.waitForURL("**/students");
