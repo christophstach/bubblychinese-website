@@ -55,7 +55,3 @@ export async function currentSession(
 
 export const principal = async (request: Request, env: ApiEnv, portal: Portal): Promise<Me> =>
   (await currentSession(request, env, portal)).me;
-
-export async function revokeAll(db: D1Database, userId: string): Promise<void> {
-  await db.prepare("DELETE FROM session WHERE user_id=?").bind(userId).run();
-}

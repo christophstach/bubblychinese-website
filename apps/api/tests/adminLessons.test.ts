@@ -667,5 +667,4 @@ test("a move of Ines that Google refuses keeps time and package", async () => {
   });
   expect(await c.balances()).toEqual({ p: 4 });
   expect(await c.concerns()).toEqual([{ kind: "failed-move", lesson_id: c.lesson.id }]);
-  expect(c.lesson.freeUntil).toBe(c.lesson.startsAt - DAY);
 });

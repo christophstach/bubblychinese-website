@@ -11,7 +11,7 @@ const API = "https://www.googleapis.com/calendar/v3/";
 const DAY_MS = 86_400_000;
 const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
-export interface GoogleRequest {
+interface GoogleRequest {
   method: string;
   url: string;
   authorization: string | null;

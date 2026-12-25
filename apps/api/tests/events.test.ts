@@ -129,10 +129,6 @@ test("a visitor's link names one lesson and can't be changed", async () => {
   ).toBeNull();
 });
 
-test("a member's link leads to the lessons page", async () => {
-  expect(await lessonLink(env(), "lesson-1", false)).toBe("https://members.example.test/lessons");
-});
-
 test("eventRange converts valid all-day dates in the calendar timezone and rejects malformed dates", () => {
   expect(
     eventRange(

@@ -17,7 +17,7 @@ export const Brand = () => (
   </a>
 );
 
-export interface Phrase {
+interface Phrase {
   hanzi: string;
   pinyin: string;
   meaning: string;

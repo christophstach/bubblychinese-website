@@ -1,7 +1,7 @@
 import type { FailureTag, NewOrder } from "@bubblychinese/contracts";
 import { request } from "./request";
 
-export type OrderResult = { reference: string } | { problem: string };
+type OrderResult = { reference: string } | { problem: string };
 
 const PROBLEMS: Partial<Record<FailureTag, string>> = {
   Validation: "Check your name and email address, then try again.",

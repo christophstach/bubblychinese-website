@@ -209,9 +209,6 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
-      vitest:
-        specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.12)(jsdom@31.2.0(@noble/hashes@2.5.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
 
   apps/admin:
     dependencies:
@@ -224,12 +221,6 @@ importers:
       '@bubblychinese/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@fontsource-variable/fraunces':
-        specifier: ^5.3.2
-        version: 5.3.2
-      '@fontsource-variable/plus-jakarta-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@solidjs/web':
         specifier: ^2.0.5
         version: 2.0.5(solid-js@2.0.5)
@@ -316,12 +307,6 @@ importers:
       '@bubblychinese/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@fontsource-variable/fraunces':
-        specifier: ^5.3.2
-        version: 5.3.2
-      '@fontsource-variable/plus-jakarta-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@solidjs/web':
         specifier: ^2.0.5
         version: 2.0.5(solid-js@2.0.5)
@@ -386,9 +371,6 @@ importers:
       '@tanstack/solid-router':
         specifier: 2.0.0-rc.12
         version: 2.0.0-rc.12(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
-      effect:
-        specifier: ^4.2.1
-        version: 4.2.1
       solid-js:
         specifier: ^2.0.5
         version: 2.0.5
@@ -470,9 +452,6 @@ importers:
         specifier: ^5.108.9
         version: 5.108.9
     devDependencies:
-      '@solidjs/vite-plugin':
-        specifier: ^3.0.1
-        version: 3.0.1(@babel/core@7.29.19(supports-color@10.2.2))(@solidjs/web@2.0.5(solid-js@2.0.5))(@testing-library/jest-dom@7.0.1(@testing-library/dom@10.4.2)(vitest@5.1.2(@types/node@26.6.12)(jsdom@31.2.0(@noble/hashes@2.5.1))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))))(solid-js@2.0.5)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))
       '@solidjs/web':
         specifier: ^2.0.5
         version: 2.0.5(solid-js@2.0.5)

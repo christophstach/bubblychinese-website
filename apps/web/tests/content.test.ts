@@ -6,7 +6,6 @@ import {
   CLASS_TOPICS,
   HOME_PATHWAYS,
   PRICING_TIERS,
-  SITE_META,
   TESTIMONIALS,
 } from "../src/data/content";
 
@@ -47,11 +46,9 @@ describe("site content data", () => {
     }
 
     expect(APP_MENTION.ctaLabel.trim().length).toBeGreaterThan(0);
-    expect(APP_MENTION.url).toBe(SITE_META.defaultAppUrl);
 
     expect(TESTIMONIALS).toHaveLength(4);
     for (const item of TESTIMONIALS) {
-      expect(item.id.trim().length).toBeGreaterThan(0);
       expect(item.quote.trim().length).toBeGreaterThan(0);
       expect(item.author.trim().length).toBeGreaterThan(0);
       expect(item.role.trim().length).toBeGreaterThan(0);

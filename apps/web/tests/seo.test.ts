@@ -130,23 +130,22 @@ describe("SEO & social preview metadata", () => {
     );
     expect(findMetaContent(pngTags, "og:image:type")).toBe("image/png");
 
-    const webpOverrideTags = buildPageSeoHeadTags(
+    const webpTags = buildPageSeoHeadTags(
       {
         title: "Custom WebP",
         description: "WebP preview",
         path: "/custom-webp",
-        ogImage: "https://cdn.bubblychinese.academy/share-image",
-        ogImageType: "image/webp",
+        ogImage: "https://cdn.bubblychinese.academy/share-image.webp",
       },
       "https://bubblychinese.academy",
     );
-    expect(findMetaContent(webpOverrideTags, "og:image")).toBe(
-      "https://cdn.bubblychinese.academy/share-image",
+    expect(findMetaContent(webpTags, "og:image")).toBe(
+      "https://cdn.bubblychinese.academy/share-image.webp",
     );
-    expect(findMetaContent(webpOverrideTags, "og:image:secure_url")).toBe(
-      "https://cdn.bubblychinese.academy/share-image",
+    expect(findMetaContent(webpTags, "og:image:secure_url")).toBe(
+      "https://cdn.bubblychinese.academy/share-image.webp",
     );
-    expect(findMetaContent(webpOverrideTags, "og:image:type")).toBe("image/webp");
+    expect(findMetaContent(webpTags, "og:image:type")).toBe("image/webp");
   });
 
   it("omits canonical and og:url while adding robots noindex on noindex pages", () => {

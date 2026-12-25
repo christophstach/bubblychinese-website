@@ -6,7 +6,6 @@ interface SectionHeaderProps {
   description?: string;
   align?: "left" | "center";
   headingId?: string;
-  class?: string;
 }
 
 export function SectionHeader(props: SectionHeaderProps) {
@@ -14,13 +13,7 @@ export function SectionHeader(props: SectionHeaderProps) {
 
   return (
     <div
-      class={[
-        "bc-section-header",
-        isCentered() ? "bc-section-header--center" : "bc-section-header--left",
-        props.class,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      class={`bc-section-header ${isCentered() ? "bc-section-header--center" : "bc-section-header--left"}`}
     >
       <p class="bc-section-header__eyebrow">{props.eyebrow}</p>
       <h2 id={props.headingId} class="bc-section-header__title">

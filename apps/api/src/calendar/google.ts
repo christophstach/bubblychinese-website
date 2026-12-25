@@ -38,13 +38,13 @@ export class CalendarError extends Error {
   }
 }
 
-export interface EventList {
+interface EventList {
   events: GoogleEvent[];
   // The calendar's own. An event with only a date lasts from midnight to midnight there.
   timezone: string;
 }
 
-export interface ChangedEvents extends EventList {
+interface ChangedEvents extends EventList {
   nextPageToken: string | null;
 }
 
@@ -153,7 +153,7 @@ export async function accessWith(env: ApiEnv, refreshToken: string): Promise<str
   return String(fields.access_token);
 }
 
-export interface Grant {
+interface Grant {
   accessToken: string;
   refreshToken: string | null;
   scopes: string[];

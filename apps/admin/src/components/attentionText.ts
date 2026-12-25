@@ -137,7 +137,7 @@ export const STILL: Partial<Record<Kind, string>> = {
   "calendar-unreachable": "Google Calendar still can’t be reached.",
 };
 
-export interface Question {
+interface Question {
   text: string;
   // For a series of which only a part arrived.
   first?: string;

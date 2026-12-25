@@ -9,9 +9,9 @@ const LIMIT_MS = 20 * MINUTE_MS;
 const delayAfter = (waited: number) => (waited < QUICK_MS ? 10_000 : MINUTE_MS);
 
 // Enough to tell whether something is still open.
-export type Settling = Pick<Lesson, "id" | "state" | "changing">;
+type Settling = Pick<Lesson, "id" | "state" | "changing">;
 // Google hasn't confirmed the booking or a change yet.
-export const isSettling = ({ state, changing }: Settling): boolean =>
+const isSettling = ({ state, changing }: Settling): boolean =>
   state === "holding" || changing !== null;
 
 export const isUpcoming = ({ state, endsAt }: Lesson, now: number): boolean =>

@@ -29,7 +29,7 @@ export const booking = (change: Partial<GuestBooking> = {}): GuestBooking => {
   };
 };
 
-export interface Sent {
+interface Sent {
   route: string;
   // Everything after the path.
   search: string;
@@ -110,27 +110,9 @@ export const pick = async (name: string | RegExp) => {
   fireEvent.click(await screen.findByRole("radio", { name }));
   flush();
 };
-// Common times are listed. The timeline has all others.
-export const pickStart = async (start: string) => {
-  const listed = await screen.findAllByRole("radio", { name: /^\d\d:\d\d/u });
-  const isListed = listed.some((radio) => radio.getAttribute("aria-label")?.startsWith(start));
-  if (isListed) {
-    await pick(start);
-    return;
-  }
-  if (!screen.queryByRole("slider")) await press("Show more times");
-  const slider = screen.getByRole("slider");
-  fireEvent.keyDown(slider, { key: "PageDown" });
-  for (let steps = 0; steps < 300; steps += 1) {
-    if (slider.getAttribute("aria-valuetext") === start) return;
-    fireEvent.keyDown(slider, { key: steps < 50 ? "PageDown" : "ArrowRight" });
-    flush();
-  }
-  throw new Error("No start at " + start);
-};
 export const chooseTime = async (start = "10:00", day = "Tuesday 12 January 2027") => {
   await pick(day);
-  await pickStart(start);
+  await pick(start);
 };
 export const type = (label: string | RegExp, value: string) => {
   fireEvent.input(screen.getByLabelText(label), { target: { value } });

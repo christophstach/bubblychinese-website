@@ -24,36 +24,24 @@ The stack uses `Cloudflare.Website.Vite` to build and deploy `apps/web` directly
    - **Account → Workers Scripts → Edit**
    - **Account → Secrets Store → Edit** (for remote Alchemy state via `Cloudflare.state()`)
    - _(Optional, only if binding `CUSTOM_DOMAIN`)_ **Zone → Zone → Read** and **Zone → Workers Routes → Edit** (scoped to the `bubblychinese.academy` zone)
-   - _(Only for the student platform, section 7)_ **Account → D1 → Edit**
+   - _(Only for the student platform, section 6)_ **Account → D1 → Edit**
 3. Create each token and copy it once (Cloudflare will not display it again).
 
 ### 3. Configure GitHub Actions Environments, Secrets & Variables
 
 In the GitHub repository, open **Settings → Environments** and allow all repository branches for `staging` using branch rules `*` and `**/*`. Keep `production` limited to the `main` branch. Only deploy trusted branches because their code runs with staging credentials. In **each** environment's secrets, add:
 
-| Secret                  | Required | Description                                                                                      |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_API_TOKEN`  | Yes      | Separate least-privilege Account API Token created in step 2 (`staging` or `production`)         |
-| `CLOUDFLARE_ACCOUNT_ID` | Yes      | Cloudflare Account ID from step 1                                                                |
-| `CUSTOM_DOMAIN`         | No       | Custom hostname (e.g. `bubblychinese.academy`) once the zone is active on Cloudflare             |
-| `INQUIRY_TO_EMAIL`      | No       | Verified Cloudflare destination email address; attaches a `send_email` binding (`INQUIRY_EMAIL`) |
-| `INQUIRY_WEBHOOK_URL`   | No       | Optional webhook URL (e.g. Discord/Slack/n8n) notified on `/api/inquiry` submissions             |
-| `TURNSTILE_SECRET_KEY`  | No       | Optional Cloudflare Turnstile secret for server-side inquiry verification                        |
+| Secret                  | Required | Description                                                                              |
+| ----------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | Yes      | Separate least-privilege Account API Token created in step 2 (`staging` or `production`) |
+| `CLOUDFLARE_ACCOUNT_ID` | Yes      | Cloudflare Account ID from step 1                                                        |
+| `CUSTOM_DOMAIN`         | No       | Custom hostname (e.g. `bubblychinese.academy`) once the zone is active on Cloudflare     |
 
 Avoid repository-level copies of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` so GitHub Actions never falls back across environments.
 
-Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL`, `VITE_APP_URL`, `INQUIRY_FROM_EMAIL` (sender address on your Cloudflare Email Service domain, e.g. `Bubbly Chinese <hello@bubblychinese.academy>`; defaults to `noreply@bubblychinese.academy`) (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
+Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL` and `VITE_APP_URL` (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
 
-### 4. Enabling Inquiry Emails with Cloudflare Email Service
-
-Cloudflare Workers Free Tier supports sending inquiry emails for free when sending to a verified destination address in your Cloudflare account:
-
-1. Onboard your custom domain (e.g. `bubblychinese.academy`) onto Cloudflare and enable **Email Service / Email Sending** (Cloudflare configures SPF/DKIM/DMARC records automatically).
-2. In the Cloudflare dashboard under **Email → Email Routing → Destination addresses**, add Ines's inbox address and confirm the verification email.
-3. Add `INQUIRY_TO_EMAIL` (that verified destination address) and optionally `INQUIRY_FROM_EMAIL` (on your Cloudflare domain, e.g. `Bubbly Chinese <hello@bubblychinese.academy>`) in GitHub Actions **Settings → Secrets and variables → Actions**.
-4. Re-run the **Deploy** workflow. `alchemy.run.ts` automatically attaches the `INQUIRY_EMAIL` (`send_email`) binding restricted to that verified destination address.
-
-### 5. Continuous & Manual Deployments
+### 4. Continuous & Manual Deployments
 
 Pushes to `main` automatically deploy `staging` after checks, except changes confined to the deploy workflow, `AGENTS.md` and this README. Other branches deploy only on request.
 
@@ -91,11 +79,11 @@ To tear down deployed resources:
 pnpm --filter @bubblychinese/infra destroy
 ```
 
-### 6. Remote Alchemy State Store
+### 5. Remote Alchemy State Store
 
 Remote stages (`plan`, `deploy`, `destroy`) use `Cloudflare.state()` so resource diffs and custom domains persist across CI runs. Local development (`alchemy dev`) automatically uses `Alchemy.localState()` inside `.alchemy/`.
 
-### 7. Student Platform
+### 6. Student Platform
 
 Every deployment creates the public website, the student and admin portals, their private API Worker and the D1 database. All values below are required unless noted. If one is missing, the deployment stops before it changes anything.
 

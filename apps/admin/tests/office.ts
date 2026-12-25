@@ -98,7 +98,7 @@ export const today = (change: Partial<Today> = {}): Today => ({
 export const shown = <T>(...items: T[]) => ({ items, more: false });
 const settings: AcademySettings = { timezone: "Asia/Taipei", wise: "", paypal: "", bank: "" };
 
-export interface Sent {
+interface Sent {
   route: string;
   query: URLSearchParams;
   key: string | null;
@@ -121,7 +121,7 @@ export function sent(route: string, index = 0): Sent {
 const ADMIN = "/api/v1/admin/";
 export const TODAY = `GET ${ADMIN}today`;
 export const ORDERS = `GET ${ADMIN}orders`;
-export const STUDENTS = `GET ${ADMIN}students`;
+const STUDENTS = `GET ${ADMIN}students`;
 export const LESSONS = `GET ${ADMIN}lessons`;
 export const LESSON = `GET ${ADMIN}lessons/l-1`;
 export const TIMES = `GET ${ADMIN}times`;

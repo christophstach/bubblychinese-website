@@ -2,7 +2,7 @@ import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types"
 import { Failure } from "./failure";
 import { digest } from "./limits";
 
-export interface Operation {
+interface Operation {
   actor: string;
   action: string;
   target: string;

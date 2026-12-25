@@ -1,4 +1,4 @@
-import defaultSpriteUrl from "../assets/boba-mascot-sprite.svg?url";
+import spriteUrl from "../assets/boba-mascot-sprite.svg?url";
 
 export type BobaMood = "waving" | "curious" | "happy" | "studying";
 
@@ -7,13 +7,11 @@ interface BobaMascotProps {
   size?: number | string;
   class?: string;
   label?: string;
-  spriteHref?: string;
 }
 
 export function BobaMascot(props: BobaMascotProps) {
   const mood = () => props.mood ?? "waving";
   const dimension = () => props.size ?? 160;
-  const spriteHref = () => `${props.spriteHref ?? defaultSpriteUrl}#boba-${mood()}`;
 
   return (
     <svg
@@ -27,7 +25,7 @@ export function BobaMascot(props: BobaMascotProps) {
       aria-hidden={props.label ? undefined : "true"}
       class={["bc-mascot", props.class].filter(Boolean).join(" ")}
     >
-      <use href={spriteHref()} />
+      <use href={`${spriteUrl}#boba-${mood()}`} />
     </svg>
   );
 }

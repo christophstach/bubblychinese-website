@@ -8,7 +8,6 @@ interface AccordionItem {
 
 interface AccordionProps {
   items: readonly AccordionItem[];
-  class?: string | undefined;
 }
 
 export function Accordion(props: AccordionProps) {
@@ -39,7 +38,7 @@ export function Accordion(props: AccordionProps) {
   };
 
   return (
-    <div class={["bc-accordion", props.class].filter(Boolean).join(" ")}>
+    <div class="bc-accordion">
       <For each={props.items}>
         {(item, index) => {
           const triggerId = `${instanceId}-trigger-${item.id}`;

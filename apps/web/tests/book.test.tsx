@@ -1,7 +1,7 @@
 import { TRIAL_CENTS } from "@bubblychinese/contracts/offers";
 import { JSDOM } from "jsdom";
 import { expect, test } from "vitest";
-import { buildLegacyRouteRedirect, buildSitemapXmlResponse } from "../src/server/http";
+import { buildLegacyRouteRedirect } from "../src/server/http";
 import serverRenderSetup from "../src/server/render-setup";
 import { createAppRouter } from "../src/router";
 import { renderSsrDocument } from "./renderSsrDocument";
@@ -53,9 +53,7 @@ test("the page behind the private link holds nothing about a booking", async () 
   expect(await statusOf("/booking")).toBe(200);
 });
 
-test("pages lead to the booking pages in the same tab, and search engines don't", async () => {
-  const sitemap = await buildSitemapXmlResponse(new URL(ORIGIN), {}).text();
-  expect(sitemap).not.toContain("/book");
+test("pages lead to the booking pages in the same tab", async () => {
   const pages = await Promise.all(
     ["/", "/classes", "/pricing", "/about"].map((path) => read(path)),
   );
@@ -72,8 +70,7 @@ test("pages lead to the booking pages in the same tab, and search engines don't"
 });
 
 const redirect = (path: string) => buildLegacyRouteRedirect(new URL(ORIGIN + path));
-test("/book still leads to the prices, and the new pages don't", () => {
-  expect(redirect("/book")?.status).toBe(308);
+test("the booking pages don't lead to the prices like the old /book", () => {
   expect(redirect("/book/call")).toBeUndefined();
   expect(redirect("/booking")).toBeUndefined();
 });

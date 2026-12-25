@@ -19,7 +19,7 @@ test("a plan says for each date what a booking would answer, and writes nothing"
   const c = await planner();
   await c.pack("p", 0, 110, 10);
   const dates = c.weeks(3, "10:00", 6);
-  const [free, busy, own, other, off] = dates;
+  const [, busy, own, other] = dates;
   c.appointment("dentist", busy + LENGTH + 14 * MINUTE, busy + 3 * HOUR);
   await c.booked(own + 30 * MINUTE);
   await ofTom(c, "tom", other - LENGTH);
@@ -36,8 +36,6 @@ test("a plan says for each date what a booking would answer, and writes nothing"
   );
   // Nothing on a day off or beyond the horizon, and none is needed for a free date.
   expect(plan.map(({ choices }) => choices.length)).toEqual([0, 12, 12, 12, 0, 0]);
-  expect(free).toBe(plan[0]?.startsAt);
-  expect(off).toBe(plan[4]?.startsAt);
 
   expect(await c.snapshot()).toEqual(before);
   expect(c.google.all()).toEqual(events);

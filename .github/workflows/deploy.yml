@@ -208,10 +208,6 @@ jobs:
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
           VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
-          INQUIRY_TO_EMAIL: ${{ vars.INQUIRY_TO_EMAIL || secrets.INQUIRY_TO_EMAIL }}
-          INQUIRY_FROM_EMAIL: ${{ vars.INQUIRY_FROM_EMAIL }}
-          INQUIRY_WEBHOOK_URL: ${{ secrets.INQUIRY_WEBHOOK_URL }}
-          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
           MEMBERS_URL: ${{ vars.MEMBERS_URL }}
           ADMIN_URL: ${{ vars.ADMIN_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}

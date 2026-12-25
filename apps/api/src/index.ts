@@ -13,7 +13,7 @@ import { prepareRecoveries } from "./recovery";
 import { report } from "./report";
 import { cleanUp, deliverDue, mailer, type MailBinding, type SendMail } from "./mail";
 
-export interface ApiBindings {
+interface ApiBindings {
   STAGE: string;
   ORIGINS: Record<Site, string>;
   DB: D1Database;

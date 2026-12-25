@@ -58,7 +58,7 @@ export function followLinks(site: Pages): () => void {
   };
 }
 
-export interface Arrival {
+interface Arrival {
   token: string | null;
   error: string | null;
 }

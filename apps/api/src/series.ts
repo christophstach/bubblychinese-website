@@ -59,7 +59,7 @@ export interface Survey {
   // Starts that stay as they are. Only the other dates of the series matter for them.
   kept?: ReadonlySet<number>;
 }
-export interface SurveyedDate {
+interface SurveyedDate {
   startsAt: number | null;
   status: PlannedDate["status"];
   // What a booking of this date would answer, whatever Ines confirms.

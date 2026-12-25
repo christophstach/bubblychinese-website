@@ -64,7 +64,7 @@ export function isNonProductionRequest(url: URL, env: RuntimeEnv): boolean {
   return hostname.startsWith("staging.") || hostname.endsWith(".workers.dev");
 }
 
-export function resolveConfiguredSiteOrigin(env: RuntimeEnv): string {
+function resolveConfiguredSiteOrigin(env: RuntimeEnv): string {
   const configured = readEnvString(env, "SITE_URL") ?? readEnvString(env, "VITE_SITE_URL");
   if (configured) {
     return configured.replace(/\/+$/u, "");

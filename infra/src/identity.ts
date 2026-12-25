@@ -122,7 +122,7 @@ export const platform = (stage: string, publicUrl: string, domain: string | unde
         memo: { include: ["**/*", "../../packages/*/src/**"], lockfile: true },
         assets: { runWorkerFirst: WORKER_FIRST.portal },
         compatibility: { flags: ["nodejs_compat"] },
-        env: { STAGE: stage, SITE_URL: origins[site], VITE_SITE_URL: origins.public, API: api },
+        env: { SITE_URL: origins[site], VITE_SITE_URL: origins.public, API: api },
       });
     yield* portal("Members", "members");
     yield* portal("Admin", "admin");

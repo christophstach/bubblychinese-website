@@ -82,7 +82,7 @@ export function createTimeEntry({ timed, timezone, near, present }: TimeEntryOpt
     chosen: () => (byHand() ? [OTHER, day(), clock(), which()].join(" ") : String(choice.start())),
   };
 }
-export type TimeEntryState = ReturnType<typeof createTimeEntry>;
+type TimeEntryState = ReturnType<typeof createTimeEntry>;
 
 // The id begins the IDs of all controls. The element with the id itself can take the focus.
 export function TimeEntry(props: { id: string; entry: TimeEntryState }) {

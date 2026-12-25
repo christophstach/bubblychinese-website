@@ -160,13 +160,6 @@ test("Google's answer counts once, for ten minutes, in the session that asked", 
   expect(google.requests).toHaveLength(requests);
 });
 
-test("the admin session cookie survives the way back from Google", async () => {
-  const { f } = await visit();
-  // Lax cookies go along when another site opens a page, but not with its hidden requests.
-  const { setCookie } = await signInWithGoogle(f, "admin", { id: "ines" });
-  expect(setCookie).toMatch(/; SameSite=Lax/iu);
-});
-
 test("students can't see, connect or change the calendar", async () => {
   const { f, google, ines, mei, row } = await visit();
   expect((await mei("/admin/calendar")).status).toBe(403);

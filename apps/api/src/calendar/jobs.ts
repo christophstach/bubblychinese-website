@@ -39,7 +39,7 @@ export interface PackageMove {
   to: string | null;
 }
 // waiting: queued for another attempt, or unclear.
-export type JobResult = "done" | "failed" | "waiting";
+type JobResult = "done" | "failed" | "waiting";
 
 const MINUTE = 60_000;
 const GIVE_UP_MS = 15 * MINUTE;
