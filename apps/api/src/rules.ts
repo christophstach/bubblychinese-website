@@ -4,12 +4,16 @@ import {
   type Hours,
   type Me,
 } from "@bubblychinese/contracts";
-import { Schema } from "effect";
+import { eq } from "drizzle-orm";
+import { Context, type Effect, Layer, Schema } from "effect";
+import { commitChange } from "./batch";
 import { queueZoomJobs } from "./calendar/jobs";
+import { openDb } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { commitChange } from "./operations";
+import { fromPromise } from "./runtime";
+import { settings } from "./schema/orders";
 
 // Without hours, nobody can book.
 const DEFAULTS: BookingRules = {
@@ -23,9 +27,11 @@ const DEFAULTS: BookingRules = {
 const decode = Schema.decodeUnknownSync(Schema.fromJsonString(BookingRulesSchema));
 
 export async function readRules(env: ApiEnv): Promise<BookingRules> {
-  const stored = await env.DB.prepare("SELECT value FROM settings WHERE key='booking'").first<{
-    value: string;
-  }>();
+  const stored = await openDb(env.DB)
+    .select({ value: settings.value })
+    .from(settings)
+    .where(eq(settings.key, "booking"))
+    .get();
   return stored ? decode(stored.value) : DEFAULTS;
 }
 
@@ -57,7 +63,9 @@ export async function saveRules(
       .toSorted((a, b) => a.day.localeCompare(b.day)),
   };
   const previous = await readRules(env);
-  await commitChange(env.DB, {
+  const db = openDb(env.DB);
+  const value = JSON.stringify(rules);
+  await commitChange(db, {
     actor,
     action: "booking.rules",
     target: "settings",
@@ -66,11 +74,29 @@ export async function saveRules(
     reason: "Changed by the administrator",
     now: env.now(),
     writes: [
-      env.DB.prepare(
-        "INSERT INTO settings (key,value) VALUES ('booking',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-      ).bind(JSON.stringify(rules)),
+      db
+        .insert(settings)
+        .values({ key: "booking", value })
+        .onConflictDoUpdate({ target: settings.key, set: { value } }),
     ],
     cleanup: previous.zoomUrl === rules.zoomUrl ? [] : [queueZoomJobs(env)],
   });
   return rules;
+}
+
+interface RulesOperations {
+  readonly read: (actor: Me) => Effect.Effect<BookingRules, Failure>;
+  readonly save: (actor: Me, input: BookingRules) => Effect.Effect<BookingRules, Failure>;
+}
+export class Rules extends Context.Service<Rules, RulesOperations>()("academy/Rules") {
+  static layer(env: ApiEnv): Layer.Layer<Rules> {
+    return Layer.succeed(Rules, {
+      read: (actor) =>
+        fromPromise(() => {
+          requireAdmin(actor);
+          return readRules(env);
+        }),
+      save: (actor, input) => fromPromise(() => saveRules(env, actor, input)),
+    });
+  }
 }

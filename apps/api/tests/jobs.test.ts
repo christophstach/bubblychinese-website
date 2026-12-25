@@ -3,7 +3,7 @@ import type { D1PreparedStatement } from "@cloudflare/workers-types";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { instanceId } from "../src/calendar/events";
 import type { GoogleEvent } from "../src/calendar/google";
-import { queueJob, runDueJobs, runJob, type Job } from "../src/calendar/jobs";
+import { legacyQueueJob as queueJob, runDueJobs, runJob, type Job } from "../src/calendar/jobs";
 import { runSchedule } from "../src/index";
 import { legacyCreditEntry as creditEntry } from "../src/packages";
 import { fixture } from "./fixture";

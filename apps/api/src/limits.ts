@@ -65,7 +65,7 @@ export async function dailyLimit(
   key: string,
   max: number,
 ): Promise<{
-  write: D1PreparedStatement;
+  write: ReturnType<typeof countUp>;
   // Says that it is this limit, before the work and if the commit fails.
   guard: <T>(commit: () => Promise<T>) => Promise<T>;
 }> {
@@ -80,10 +80,8 @@ export async function dailyLimit(
       .get();
     if (counted && counted.count >= max) throw new Failure("Throttled");
   };
-  // The batch it belongs to still takes raw statements.
-  const write = countUp(db, id, now, DAY_MS, max).toSQL();
   return {
-    write: env.DB.prepare(write.sql).bind(...write.params),
+    write: countUp(db, id, now, DAY_MS, max),
     guard: async (commit) => {
       await check();
       try {
@@ -93,6 +91,24 @@ export async function dailyLimit(
         throw error;
       }
     },
+  };
+}
+
+// Temporary for unmigrated lessonChanges.ts; remove once lessonChanges moves to batch.ts.
+export async function legacyDailyLimit(
+  env: ApiEnv,
+  scope: string,
+  key: string,
+  max: number,
+): Promise<{
+  write: D1PreparedStatement;
+  guard: <T>(commit: () => Promise<T>) => Promise<T>;
+}> {
+  const { write, guard } = await dailyLimit(env, scope, key, max);
+  const built = write.toSQL();
+  return {
+    write: env.DB.prepare(built.sql).bind(...built.params),
+    guard,
   };
 }
 

@@ -73,8 +73,15 @@ test("two bookings at once for one time leave one lesson", async () => {
   // Too close to each other is the same as at once.
   const answers = await Promise.all([c.book(startsAt), c.book(startsAt + LENGTH + 10 * MINUTE)]);
   expect(statuses(answers)).toEqual([200, 409]);
-  expect(await c.lessons()).toHaveLength(1);
+  const lessons = await c.lessons();
+  expect(lessons).toHaveLength(1);
   expect(await c.balances()).toEqual({ p: 4 });
+  const heldSlots = await c.rows("SELECT lesson_id FROM slots");
+  expect(heldSlots).toHaveLength(1);
+  expect(heldSlots[0]?.lesson_id).toBe(lessons[0]?.id);
+  expect(await c.rows("SELECT id FROM credit_entries WHERE kind='reserve'")).toHaveLength(1);
+  expect(await c.rows("SELECT id FROM calendar_jobs")).toHaveLength(1);
+  expect(await c.rows("SELECT id FROM audit WHERE action='lesson.book'")).toHaveLength(1);
 });
 
 test("two bookings at once can't both take the last lesson", async () => {

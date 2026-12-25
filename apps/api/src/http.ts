@@ -3,15 +3,8 @@ import { AcademyApi } from "@bubblychinese/contracts";
 import { Context, Effect, Layer } from "effect";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
-import { Directory, memberId, requireAdmin } from "./directory";
-import {
-  adminLesson,
-  adminTimes,
-  bookForStudent,
-  lessonsBetween,
-  planForStudent,
-  today,
-} from "./adminLessons";
+import { Directory, memberId } from "./directory";
+import { AdminLessons, adminLesson } from "./adminLessons";
 import { AttendanceService } from "./attendance";
 import { Attempts } from "./attempts";
 import {
@@ -31,27 +24,17 @@ import {
 import { calendarStatus, chooseCalendar, startConnection } from "./calendar/connection";
 import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
-import {
-  bookVisit,
-  cancelVisit,
-  moveVisit,
-  readIntroductions,
-  readVisit,
-  setIntroduction,
-  visitMoveTimes,
-  visitTerms,
-  visitTimes,
-} from "./guests";
+import { GuestLessons, IntroductionsService } from "./guests";
 import { Invitations } from "./invitations";
 import { cancelLesson, moveLesson } from "./lessonChanges";
-import { bookLessons, myLessons, myTerms, myTimes, planLessons } from "./lessons";
+import { Lessons } from "./lessons";
 import { Orders } from "./orders";
 import { Packages } from "./packages";
 import { createResetLink } from "./recovery";
 import { Removal } from "./removal";
 import { report } from "./report";
 import { resolveAttention } from "./resolutions";
-import { readRules, saveRules } from "./rules";
+import { Rules } from "./rules";
 import { changeRest, planRest } from "./seriesChanges";
 import { fromPromise, noEnvironment } from "./runtime";
 import { Identity, type Current } from "./session";
@@ -80,7 +63,12 @@ type Services =
   | Orders
   | Packages
   | Settings
-  | AttendanceService;
+  | AttendanceService
+  | Rules
+  | Lessons
+  | AdminLessons
+  | GuestLessons
+  | IntroductionsService;
 const built = new WeakMap<ApiEnv, Context.Context<Services>>();
 function servicesOf(env: ApiEnv): Context.Context<Services> {
   const services =
@@ -96,6 +84,11 @@ function servicesOf(env: ApiEnv): Context.Context<Services> {
         Packages.layer(env),
         Settings.layer(env),
         AttendanceService.layer(env),
+        Rules.layer(env),
+        Lessons.layer(env),
+        AdminLessons.layer(env),
+        GuestLessons.layer(env),
+        IntroductionsService.layer(env),
       ),
     );
   built.set(env, services);
@@ -276,34 +269,62 @@ const guest = HttpApiBuilder.group(AcademyApi, "guest", (handlers) =>
 
 const guestLessons = HttpApiBuilder.group(AcademyApi, "guestLessons", (handlers) =>
   handlers
-    .handle("guestTerms", () => attempt(({ request, env }) => visitTerms(request, env)))
+    .handle("guestTerms", () =>
+      answered(({ request }) => Effect.flatMap(GuestLessons, (service) => service.terms(request))),
+    )
     .handle("guestTimes", ({ query }) =>
-      attempt(({ request, env }) => visitTimes(request, env, query)),
+      answered(({ request }) =>
+        Effect.flatMap(GuestLessons, (service) => service.times(request, query)),
+      ),
     )
     .handle("bookVisit", ({ payload, headers }) =>
-      attempt(({ request, env }) => bookVisit(request, env, payload, headers["idempotency-key"])),
+      answered(({ request }) =>
+        Effect.flatMap(GuestLessons, (service) =>
+          service.book(request, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("guestBooking", ({ payload }) =>
-      attempt(({ request, env }) => readVisit(request, env, payload.token)),
+      answered(({ request }) =>
+        Effect.flatMap(GuestLessons, (service) => service.read(request, payload.token)),
+      ),
     )
     .handle("guestMoveTimes", ({ payload }) =>
-      attempt(({ request, env }) => visitMoveTimes(request, env, payload.token, payload)),
+      answered(({ request }) =>
+        Effect.flatMap(GuestLessons, (service) =>
+          service.moveTimes(request, payload.token, payload),
+        ),
+      ),
     )
     .handle("moveVisit", ({ payload, headers }) =>
-      attempt(({ request, env }) => moveVisit(request, env, payload, headers["idempotency-key"])),
+      answered(({ request }) =>
+        Effect.flatMap(GuestLessons, (service) =>
+          service.move(request, payload, headers["idempotency-key"]),
+        ),
+      ),
     )
     .handle("cancelVisit", ({ payload, headers }) =>
-      attempt(({ request, env }) => cancelVisit(request, env, payload, headers["idempotency-key"])),
+      answered(({ request }) =>
+        Effect.flatMap(GuestLessons, (service) =>
+          service.cancel(request, payload, headers["idempotency-key"]),
+        ),
+      ),
     ),
 );
 
 const introductions = HttpApiBuilder.group(AcademyApi, "introductions", (handlers) =>
   handlers
     .handle("introductions", ({ payload }) =>
-      signedIn((env, me) => readIntroductions(env, me, payload.email)),
+      asSignedIn((me) =>
+        Effect.flatMap(IntroductionsService, (service) => service.read(me, payload.email)),
+      ),
     )
     .handle("setIntroduction", ({ payload, headers }) =>
-      signedIn((env, me) => setIntroduction(env, me, payload, headers["idempotency-key"])),
+      asSignedIn((me) =>
+        Effect.flatMap(IntroductionsService, (service) =>
+          service.set(me, payload, headers["idempotency-key"]),
+        ),
+      ),
     ),
 );
 
@@ -364,13 +385,10 @@ const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
 
 const rules = HttpApiBuilder.group(AcademyApi, "rules", (handlers) =>
   handlers
-    .handle("hours", () =>
-      signedIn((env, me) => {
-        requireAdmin(me);
-        return readRules(env);
-      }),
-    )
-    .handle("saveHours", ({ payload }) => signedIn((env, me) => saveRules(env, me, payload))),
+    .handle("hours", () => asSignedIn((me) => Effect.flatMap(Rules, (service) => service.read(me))))
+    .handle("saveHours", ({ payload }) =>
+      asSignedIn((me) => Effect.flatMap(Rules, (service) => service.save(me, payload))),
+    ),
 );
 
 const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
@@ -390,18 +408,28 @@ const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
 
 const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
   handlers
-    .handle("myLessons", () => signedIn((env, me) => myLessons(env, me)))
+    .handle("myLessons", () =>
+      asSignedIn((me) => Effect.flatMap(Lessons, (service) => service.mine(me))),
+    )
     .handle("myExpiring", () =>
       asSignedIn((me) => Effect.flatMap(Packages, (service) => service.myExpiring(me))),
     )
-    .handle("myTerms", () => signedIn((env, me) => myTerms(env, me)))
-    .handle("times", ({ query }) => signedIn((env, me) => myTimes(env, me, query)))
+    .handle("myTerms", () =>
+      asSignedIn((me) => Effect.flatMap(Lessons, (service) => service.terms(me))),
+    )
+    .handle("times", ({ query }) =>
+      asSignedIn((me) => Effect.flatMap(Lessons, (service) => service.times(me, query))),
+    )
     .handle("bookLessons", ({ payload, headers }) =>
-      signedIn((env, me) =>
-        bookLessons(env, me, memberId(me), payload, headers["idempotency-key"]),
+      asSignedIn((me) =>
+        Effect.flatMap(Lessons, (service) =>
+          service.book(me, memberId(me), payload, headers["idempotency-key"]),
+        ),
       ),
     )
-    .handle("planLessons", ({ payload }) => signedIn((env, me) => planLessons(env, me, payload)))
+    .handle("planLessons", ({ payload }) =>
+      asSignedIn((me) => Effect.flatMap(Lessons, (service) => service.plan(me, payload))),
+    )
     .handle("moveLesson", ({ params, payload, headers }) =>
       signedIn((env, me) =>
         moveLesson(
@@ -427,17 +455,29 @@ const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
 
 const adminLessons = HttpApiBuilder.group(AcademyApi, "adminLessons", (handlers) =>
   handlers
-    .handle("today", () => signedIn((env, me) => today(env, me)))
-    .handle("lessons", ({ query }) => signedIn((env, me) => lessonsBetween(env, me, query)))
-    .handle("lesson", ({ params }) => signedIn((env, me) => adminLesson(env, me, params.id)))
-    .handle("timesForAdmin", ({ query }) => signedIn((env, me) => adminTimes(env, me, query)))
+    .handle("today", () =>
+      asSignedIn((me) => Effect.flatMap(AdminLessons, (service) => service.today(me))),
+    )
+    .handle("lessons", ({ query }) =>
+      asSignedIn((me) => Effect.flatMap(AdminLessons, (service) => service.list(me, query))),
+    )
+    .handle("lesson", ({ params }) =>
+      asSignedIn((me) => Effect.flatMap(AdminLessons, (service) => service.read(me, params.id))),
+    )
+    .handle("timesForAdmin", ({ query }) =>
+      asSignedIn((me) => Effect.flatMap(AdminLessons, (service) => service.times(me, query))),
+    )
     .handle("bookForStudent", ({ params, payload, headers }) =>
-      signedIn((env, me) =>
-        bookForStudent(env, me, params.id, payload, headers["idempotency-key"]),
+      asSignedIn((me) =>
+        Effect.flatMap(AdminLessons, (service) =>
+          service.book(me, params.id, payload, headers["idempotency-key"]),
+        ),
       ),
     )
     .handle("planForStudent", ({ params, payload }) =>
-      signedIn((env, me) => planForStudent(env, me, params.id, payload)),
+      asSignedIn((me) =>
+        Effect.flatMap(AdminLessons, (service) => service.plan(me, params.id, payload)),
+      ),
     )
     .handle("planRest", ({ params, payload }) =>
       signedIn((env, me) => planRest(env, me, params.id, payload)),

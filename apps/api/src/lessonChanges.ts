@@ -1,6 +1,6 @@
 import type { Lesson, Me, Warning } from "@bubblychinese/contracts";
 import { raisePaidCancellation } from "./attention";
-import { queueJob, runJob } from "./calendar/jobs";
+import { legacyQueueJob as queueJob, runJob } from "./calendar/jobs";
 import { memberId, requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import { despite, openAcademy, requireAccepted, requireFree, warningsAt } from "./freeTimes";
@@ -10,14 +10,13 @@ import {
   freeUntil,
   isOutstanding,
   lessonRow,
-  NOTHING_OPEN,
   ownLesson,
   readLessons,
   requireOpenLink,
   visitorLesson,
   type LessonRow,
 } from "./lessons";
-import { dailyLimit, limit } from "./limits";
+import { legacyDailyLimit as dailyLimit, limit } from "./limits";
 import { commitChange, GUEST, replaySafe } from "./operations";
 import {
   choosePackage,
@@ -42,6 +41,10 @@ type Canceller =
 // Google writes to the address for every move of a visitor, whose address nobody has checked.
 const VISITOR_MOVES = 3;
 
+// Temporary for Commit 1; removed when lessonChanges moves to Drizzle in Commit 2.
+const NOTHING_OPEN = `NOT EXISTS (SELECT 1 FROM calendar_jobs j
+  WHERE j.state IN ('queued','unclear') AND ((j.lesson_id=l.id AND j.kind IN ('move','cancel'))
+    OR (j.series_id=l.series_id AND j.kind='rest')))`;
 // Still as it was read (?1 to ?4), and nothing else is changing it. Takes the lesson as l.
 const UNCHANGED = `l.id=?1 AND l.starts_at=?2 AND l.package_id IS ?3 AND l.starts_at>?4
   AND l.state='booked' AND l.outcome IS NULL AND ${NOTHING_OPEN}`;

@@ -8,22 +8,22 @@ import {
   type Warning,
 } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { ne } from "drizzle-orm";
 import { adminLessonsOf, withDespite } from "./adminLessons";
 import { raisePaidCancellation } from "./attention";
 import { seriesEvents } from "./calendar/events";
-import { queueJob, runJobs, type PackageMove } from "./calendar/jobs";
+import { legacyQueueJob as queueJob, runJobs, type PackageMove } from "./calendar/jobs";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import { lengthOf, openAcademy, type Academy } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import {
   freeUntil,
-  holdLessons,
   isOutstanding,
   joinIds,
+  legacyHoldLessons as holdLessons,
   lessonRow,
   readIds,
-  SELECT,
   type LessonRow,
 } from "./lessons";
 import { commitChange, replaySafe } from "./operations";
@@ -32,6 +32,7 @@ import {
   legacyReleaseLessons as releaseLessons,
   openLedger,
 } from "./packages";
+import { students } from "./schema/academy";
 import {
   checkDates,
   planDates,
@@ -41,6 +42,17 @@ import {
   type NewLesson,
   type Survey,
 } from "./series";
+
+// Temporary for Commit 1; removed when seriesChanges moves to Drizzle in Commit 2.
+const SELECT = `SELECT l.id,l.kind,l.starts_at AS startsAt,l.ends_at AS endsAt,l.timezone,l.state,
+  l.outcome,l.series_id AS seriesId,l.student_id AS studentId,l.package_id AS packageId,
+  l.cutoff_hours AS cutoffHours,l.occurrence_at AS occurrenceAt,
+  (SELECT kind FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL) AS settlement,
+  coalesce((SELECT kind FROM calendar_jobs WHERE lesson_id=l.id AND kind IN ('move','cancel')
+     AND state IN ('queued','unclear')),
+   (SELECT 'move' FROM calendar_jobs j JOIN slots s ON s.lesson_id=l.id AND s.change_id=j.id
+     WHERE j.series_id=l.series_id AND j.kind='rest' AND j.state IN ('queued','unclear')
+       AND l.state='booked')) AS changing FROM lessons l`;
 
 // Takes the lesson as l: ?1 is the series, ?2 now and ?3 the first date to replace. queueJob finds
 // the same lessons, because Google drops all of them with the old event.
@@ -344,7 +356,7 @@ export async function changeRest(
             lessons: added,
             timezone,
             series: { ...draft, id: seriesId },
-            rights: { allowed: "s.status<>'suspended'", uncovered: "1" },
+            rights: { allowed: ne(students.status, "suspended"), uncovered: true },
             actor,
           });
     const cancelJobs = dropped.map(({ id }) => ({ id, jobId: crypto.randomUUID() }));

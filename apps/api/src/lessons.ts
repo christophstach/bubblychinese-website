@@ -11,60 +11,124 @@ import {
   type SeriesDraft,
 } from "@bubblychinese/contracts";
 import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  not,
+  notExists,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import { Context, type Effect, Layer, Schema } from "effect";
 import { isTimezone } from "./academyTime";
+import { commitChange } from "./batch";
 import { lessonEvent, newEventId, seriesEvents, type Series } from "./calendar/events";
 import { queueJob, runJob } from "./calendar/jobs";
 import { newPlace, type Placed } from "./calendar/writes";
+import { openDb, type Db } from "./db";
 import { memberId } from "./directory";
 import { Failure } from "./failure";
 import { freeTimes, lastStart, openAcademy, requireFree, type Academy } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { limit } from "./limits";
-import { commitChange, replaySafe, type Change } from "./operations";
-import {
-  choosePackage,
-  legacyCreditEntry as creditEntry,
-  openLedger,
-  packagesOn,
-} from "./packages";
+import { replaySafe, type Change } from "./operations";
+import { choosePackage, creditEntry, openLedger, packagesOn } from "./packages";
 import { readRules } from "./rules";
+import { fromPromise } from "./runtime";
+import { students } from "./schema/academy";
+import { calendarJobs, lessons, settlements, slots } from "./schema/lessons";
+import { packages } from "./schema/orders";
 import { checkDates, coverNew, planDates, readDraft, type NewLesson, type Survey } from "./series";
 
 const HOUR_MS = 3_600_000;
 const SHOWN = 100;
+const OPEN_JOB_STATES = ["queued", "unclear"] as const;
 
-export interface LessonRow {
-  id: string;
-  kind: LessonKind;
-  startsAt: number;
-  endsAt: number;
-  timezone: string;
-  state: Lesson["state"];
-  outcome: Lesson["outcome"];
-  changing: Lesson["changing"];
-  seriesId: string | null;
-  studentId: string | null;
-  packageId: string | null;
-  cutoffHours: number;
-  occurrenceAt: number | null;
-  settlement: "package" | "payment" | "waiver" | null;
-}
-// Takes the lesson as l.
-export const LESSON_FIELDS = `l.id,l.kind,l.starts_at AS startsAt,l.ends_at AS endsAt,l.timezone,l.state,
-  l.outcome,l.series_id AS seriesId,l.student_id AS studentId,l.package_id AS packageId,
-  l.cutoff_hours AS cutoffHours,l.occurrence_at AS occurrenceAt,
-  (SELECT kind FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL) AS settlement,
-  coalesce((SELECT kind FROM calendar_jobs WHERE lesson_id=l.id AND kind IN ('move','cancel')
-     AND state IN ('queued','unclear')),
-   (SELECT 'move' FROM calendar_jobs j JOIN slots s ON s.lesson_id=l.id AND s.change_id=j.id
-     WHERE j.series_id=l.series_id AND j.kind='rest' AND j.state IN ('queued','unclear')
-       AND l.state='booked')) AS changing`;
-export const SELECT = `SELECT ${LESSON_FIELDS} FROM lessons l`;
+const decodeSettlement = Schema.decodeUnknownSync(
+  Schema.NullOr(Schema.Literals(["package", "payment", "waiver"])),
+);
+const decodeChanging = Schema.decodeUnknownSync(Schema.NullOr(Schema.Literals(["move", "cancel"])));
+
+// Projection for the lessons table; callers may join additional tables alongside it.
+export const lessonFields = (db: Db) => {
+  const activeSettlement = db
+    .select({ kind: settlements.kind })
+    .from(settlements)
+    .where(and(eq(settlements.lessonId, lessons.id), isNull(settlements.voidedAt)));
+  const directChange = db
+    .select({ kind: calendarJobs.kind })
+    .from(calendarJobs)
+    .where(
+      and(
+        eq(calendarJobs.lessonId, lessons.id),
+        inArray(calendarJobs.kind, ["move", "cancel"]),
+        inArray(calendarJobs.state, OPEN_JOB_STATES),
+      ),
+    );
+  const seriesMove = db
+    .select({ kind: sql<"move">`'move'`.as("kind") })
+    .from(calendarJobs)
+    .innerJoin(slots, and(eq(slots.lessonId, lessons.id), eq(slots.changeId, calendarJobs.id)))
+    .where(
+      and(
+        eq(calendarJobs.seriesId, lessons.seriesId),
+        eq(calendarJobs.kind, "rest"),
+        inArray(calendarJobs.state, OPEN_JOB_STATES),
+        eq(lessons.state, "booked"),
+      ),
+    );
+  return {
+    id: lessons.id,
+    kind: lessons.kind,
+    startsAt: lessons.startsAt,
+    endsAt: lessons.endsAt,
+    timezone: lessons.timezone,
+    state: lessons.state,
+    outcome: lessons.outcome,
+    seriesId: lessons.seriesId,
+    studentId: lessons.studentId,
+    packageId: lessons.packageId,
+    cutoffHours: lessons.cutoffHours,
+    occurrenceAt: lessons.occurrenceAt,
+    settlement: sql<"package" | "payment" | "waiver" | null>`(${activeSettlement})`
+      .mapWith(decodeSettlement)
+      .as("settlement"),
+    changing: sql<"move" | "cancel" | null>`coalesce((${directChange}), (${seriesMove}))`
+      .mapWith(decodeChanging)
+      .as("changing"),
+  };
+};
+
+export const selectLessons = (db: Db) => db.select(lessonFields(db)).from(lessons);
+export type LessonRow = Awaited<ReturnType<ReturnType<typeof selectLessons>["all"]>>[number];
 
 // Nothing is moving or cancelling the lesson, by itself or with the rest of its series.
-export const NOTHING_OPEN = `NOT EXISTS (SELECT 1 FROM calendar_jobs j
-  WHERE j.state IN ('queued','unclear') AND ((j.lesson_id=l.id AND j.kind IN ('move','cancel'))
-    OR (j.series_id=l.series_id AND j.kind='rest')))`;
+export const nothingOpen = (db: Db) =>
+  notExists(
+    db
+      .select({ id: calendarJobs.id })
+      .from(calendarJobs)
+      .where(
+        and(
+          inArray(calendarJobs.state, OPEN_JOB_STATES),
+          or(
+            and(
+              eq(calendarJobs.lessonId, lessons.id),
+              inArray(calendarJobs.kind, ["move", "cancel"]),
+            ),
+            and(eq(calendarJobs.seriesId, lessons.seriesId), eq(calendarJobs.kind, "rest")),
+          ),
+        ),
+      ),
+  );
 
 export const freeUntil = ({ startsAt, cutoffHours }: LessonRow): number =>
   startsAt - cutoffHours * HOUR_MS;
@@ -73,8 +137,7 @@ export const freeUntil = ({ startsAt, cutoffHours }: LessonRow): number =>
 const coveredBy = ({ state, packageId, settlement }: LessonRow): Lesson["covered"] =>
   state === "failed" ? null : packageId === null ? settlement : "package";
 
-// A lesson that was given back in time costs nothing, so nothing is owed for it. OUTSTANDING in
-// adminLessons.ts says the same for lists.
+// A lesson that was given back in time costs nothing, so nothing is owed for it.
 export const isOutstanding = (row: LessonRow) =>
   row.kind !== "call" && coveredBy(row) === null && isTaken(row);
 const isTaken = ({ state, outcome, changing }: LessonRow) =>
@@ -102,36 +165,34 @@ async function show(env: ApiEnv, rows: readonly LessonRow[]): Promise<Lesson[]> 
 
 // For callers that have checked whose lessons these are.
 export async function readLessons(env: ApiEnv, ids: readonly string[]): Promise<Lesson[]> {
-  const { results } = await env.DB.prepare(
-    SELECT + " WHERE l.id IN (SELECT value FROM json_each(?)) ORDER BY l.starts_at",
-  )
-    .bind(JSON.stringify(ids))
-    .all<LessonRow>();
-  return show(env, results);
+  if (ids.length === 0) return [];
+  const rows = await selectLessons(openDb(env.DB))
+    .where(sql`${lessons.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`)
+    .orderBy(asc(lessons.startsAt))
+    .all();
+  return show(env, rows);
 }
 
 // For callers that have checked who may see it.
 export async function lessonRow(env: ApiEnv, id: string): Promise<LessonRow> {
-  const row = await env.DB.prepare(SELECT + " WHERE l.id=?")
-    .bind(id)
-    .first<LessonRow>();
+  const row = await selectLessons(openDb(env.DB)).where(eq(lessons.id, id)).get();
   if (!row) throw new Failure("NotFound");
   return row;
 }
 
 export async function ownLesson(env: ApiEnv, actor: Me, id: string): Promise<LessonRow> {
-  const row = await env.DB.prepare(SELECT + " WHERE l.id=? AND l.student_id=?")
-    .bind(id, memberId(actor))
-    .first<LessonRow>();
+  const row = await selectLessons(openDb(env.DB))
+    .where(and(eq(lessons.id, id), eq(lessons.studentId, memberId(actor))))
+    .get();
   if (!row) throw new Failure("NotFound");
   return row;
 }
 
 // For callers that have checked the private link.
 export async function visitorLesson(env: ApiEnv, id: string): Promise<LessonRow> {
-  const row = await env.DB.prepare(SELECT + " WHERE l.id=? AND l.contact_id IS NOT NULL")
-    .bind(id)
-    .first<LessonRow>();
+  const row = await selectLessons(openDb(env.DB))
+    .where(and(eq(lessons.id, id), isNotNull(lessons.contactId)))
+    .get();
   if (!row) throw new Failure("NotFound");
   return row;
 }
@@ -143,21 +204,21 @@ export function requireOpenLink(env: ApiEnv, { state, changing, endsAt }: Lesson
 }
 
 export async function myLessons(env: ApiEnv, actor: Me): Promise<Lesson[]> {
-  const upcoming = "(l.state IN ('holding','booked') AND l.ends_at>?2)";
-  const list = (rest: string) =>
-    env.DB.prepare(SELECT + " WHERE l.student_id=?1 AND " + rest + " LIMIT ?3").bind(
-      memberId(actor),
-      env.now(),
-      SHOWN,
-    );
-  const lists = await env.DB.batch<LessonRow>([
-    list(upcoming + " ORDER BY l.starts_at"),
-    list("NOT " + upcoming + " ORDER BY l.starts_at DESC"),
+  const db = openDb(env.DB);
+  const now = env.now();
+  const studentId = memberId(actor);
+  const upcoming = and(inArray(lessons.state, ["holding", "booked"]), gt(lessons.endsAt, now));
+  const [ahead, past] = await db.batch([
+    selectLessons(db)
+      .where(and(eq(lessons.studentId, studentId), upcoming))
+      .orderBy(asc(lessons.startsAt))
+      .limit(SHOWN),
+    selectLessons(db)
+      .where(and(eq(lessons.studentId, studentId), not(upcoming)))
+      .orderBy(desc(lessons.startsAt))
+      .limit(SHOWN),
   ]);
-  return show(
-    env,
-    lists.flatMap(({ results }) => results),
-  );
+  return show(env, [...ahead, ...past]);
 }
 
 export async function myTimes(
@@ -187,11 +248,11 @@ interface Student {
   email: string;
 }
 export async function activeStudent(env: ApiEnv, studentId: string): Promise<Student> {
-  const student = await env.DB.prepare(
-    `SELECT name,email FROM students WHERE id=? AND status='active'`,
-  )
-    .bind(studentId)
-    .first<Student>();
+  const student = await openDb(env.DB)
+    .select({ name: students.name, email: students.email })
+    .from(students)
+    .where(and(eq(students.id, studentId), eq(students.status, "active")))
+    .get();
   if (!student) throw new Failure("Forbidden");
   return student;
 }
@@ -216,41 +277,64 @@ interface Hold extends Placed {
   actor: string;
   rights: BookingRights;
 }
-// What the commit has to check about the student, who is s.
+// What the commit has to check about the student.
 interface BookingRights {
   // Whether they can get a lesson at all.
-  allowed: string;
+  allowed: SQL;
   // Whether it may stay outstanding.
-  uncovered: string;
+  uncovered: boolean;
 }
 // Changes nothing, and so fails, if the student or the package has changed since they were read.
-const holdLesson = (env: ApiEnv, hold: Hold): D1PreparedStatement[] => [
-  env.DB.prepare(
-    `INSERT INTO lessons (id,kind,student_id,starts_at,ends_at,timezone,cutoff_hours,package_id,
-       event_id,created_at,series_id,occurrence_at)
-     SELECT ?1,'lesson',s.id,?3,?4,?5,?6,?7,?8,?9,?10,?11 FROM students s
-     WHERE s.id=?2 AND ${hold.rights.allowed} AND iif(?7 IS NULL,${hold.rights.uncovered},
-       EXISTS (SELECT 1 FROM packages WHERE id=?7 AND expires_at>?3))`,
-  ).bind(
-    hold.id,
-    hold.studentId,
-    hold.startsAt,
-    hold.endsAt,
-    hold.timezone,
-    hold.cutoffHours,
-    hold.packageId,
-    hold.eventId,
-    env.now(),
-    hold.seriesId,
-    hold.occurrenceAt,
+// Synchronous so the builders join a batch instead of executing on await.
+const holdLesson = (env: ApiEnv, db: Db, hold: Hold) => [
+  db.insert(lessons).select((qb) =>
+    qb
+      .select({
+        id: sql<string>`${hold.id}`.as("id"),
+        kind: sql<"lesson">`'lesson'`.as("kind"),
+        studentId: students.id,
+        contactId: sql<string | null>`NULL`.as("contact_id"),
+        startsAt: sql<number>`${hold.startsAt}`.as("starts_at"),
+        endsAt: sql<number>`${hold.endsAt}`.as("ends_at"),
+        timezone: sql<string>`${hold.timezone}`.as("timezone"),
+        cutoffHours: sql<number>`${hold.cutoffHours}`.as("cutoff_hours"),
+        goals: sql<string | null>`NULL`.as("goals"),
+        paymentMethod: sql<"wise" | "paypal" | "bank" | null>`NULL`.as("payment_method"),
+        seriesId: sql<string | null>`${hold.seriesId}`.as("series_id"),
+        packageId: sql<string | null>`${hold.packageId}`.as("package_id"),
+        eventId: sql<string>`${hold.eventId}`.as("event_id"),
+        occurrenceAt: sql<number | null>`${hold.occurrenceAt}`.as("occurrence_at"),
+        state: sql<"holding">`'holding'`.as("state"),
+        outcome: sql<"attended" | "missed" | "late" | null>`NULL`.as("outcome"),
+        createdAt: sql<number>`${env.now()}`.as("created_at"),
+      })
+      .from(students)
+      .where(
+        and(
+          eq(students.id, hold.studentId),
+          hold.rights.allowed,
+          hold.packageId === null
+            ? hold.rights.uncovered
+              ? sql`1`
+              : sql`0`
+            : exists(
+                db
+                  .select({ id: packages.id })
+                  .from(packages)
+                  .where(
+                    and(eq(packages.id, hold.packageId), gt(packages.expiresAt, hold.startsAt)),
+                  ),
+              ),
+        ),
+      ),
   ),
   // A trigger refuses it next to another one.
-  env.DB.prepare("INSERT INTO slots (lesson_id,series_id,starts_at,ends_at) VALUES (?,?,?,?)").bind(
-    hold.id,
-    hold.seriesId,
-    hold.startsAt,
-    hold.endsAt,
-  ),
+  db.insert(slots).values({
+    lessonId: hold.id,
+    seriesId: hold.seriesId,
+    startsAt: hold.startsAt,
+    endsAt: hold.endsAt,
+  }),
   ...(hold.packageId === null
     ? []
     : [
@@ -285,16 +369,22 @@ interface Holding {
   actor: { userId: string };
 }
 // The writes that hold the times and lessons, with the job that writes the events, for a commit.
-export async function holdLessons(
-  env: ApiEnv,
-  holding: Holding,
-): Promise<{ ids: string[]; jobId: string; writes: D1PreparedStatement[] }> {
-  const { academy, studentId, student, lessons, timezone, series, rights, actor } = holding;
+export async function holdLessons(env: ApiEnv, holding: Holding) {
+  const {
+    academy,
+    studentId,
+    student,
+    lessons: planned,
+    timezone,
+    series,
+    rights,
+    actor,
+  } = holding;
   const { zoomUrl, cutoffHours } = academy.rules;
   const { name, email } = student;
   const length = LESSON_MINUTES.lesson * 60_000;
   const jobId = crypto.randomUUID();
-  const holds = lessons.map(({ startsAt, packageId }) => ({
+  const holds = planned.map(({ startsAt, packageId }) => ({
     id: crypto.randomUUID(),
     startsAt,
     endsAt: startsAt + length,
@@ -316,6 +406,7 @@ export async function holdLessons(
         ),
       );
   const seriesId = series?.id ?? null;
+  const db = openDb(env.DB);
   return {
     ids,
     jobId,
@@ -323,7 +414,7 @@ export async function holdLessons(
       ...holds.flatMap((hold) => {
         const place = newPlace(events, hold.startsAt);
         if (!place) throw new Error("A new lesson has no event");
-        return holdLesson(env, {
+        return holdLesson(env, db, {
           ...hold,
           ...place,
           studentId,
@@ -339,6 +430,22 @@ export async function holdLessons(
   };
 }
 
+// Temporary for unmigrated seriesChanges.ts; remove once seriesChanges moves to batch.ts.
+export async function legacyHoldLessons(
+  env: ApiEnv,
+  holding: Holding,
+): Promise<{ ids: string[]; jobId: string; writes: D1PreparedStatement[] }> {
+  const result = await holdLessons(env, holding);
+  return {
+    ids: result.ids,
+    jobId: result.jobId,
+    writes: result.writes.map((write) => {
+      const built = write.toSQL();
+      return env.DB.prepare(built.sql).bind(...built.params);
+    }),
+  };
+}
+
 // The request has the student as its target. Returns the new lessons for readIds.
 export async function reserveLessons(
   env: ApiEnv,
@@ -347,7 +454,7 @@ export async function reserveLessons(
 ): Promise<string> {
   const { actor, target: studentId } = request;
   const { ids, jobId, writes } = await holdLessons(env, { ...holding, actor, studentId });
-  const result = await commitChange(env.DB, {
+  const result = await commitChange(openDb(env.DB), {
     ...request,
     now: env.now(),
     writes,
@@ -403,17 +510,17 @@ export async function bookLessons(
     const shared = {
       student,
       timezone,
-      rights: { allowed: "s.status='active'", uncovered: "0" },
+      rights: { allowed: eq(students.status, "active"), uncovered: false },
     };
     if (weekly !== null) {
       const draft = readDraft({ weekly, timezone, starts });
       const academy = await openAcademy(env);
       const survey = await memberSurvey(env, studentId, academy);
-      const { lessons } = await checkDates(env, academy, survey, draft, []);
+      const { lessons: planned } = await checkDates(env, academy, survey, draft, []);
       return reserveLessons(
         env,
         { ...request, reason: "Booked weekly by the student" },
-        { ...shared, academy, lessons, series: { ...draft, id: crypto.randomUUID() } },
+        { ...shared, academy, lessons: planned, series: { ...draft, id: crypto.randomUUID() } },
       );
     }
     const startsAt = singleStart(input);
@@ -428,4 +535,29 @@ export async function bookLessons(
     );
   });
   return readLessons(env, readIds(booked));
+}
+
+interface LessonsOperations {
+  readonly mine: (actor: Me) => Effect.Effect<Lesson[], Failure>;
+  readonly terms: (actor: Me) => Effect.Effect<BookingTerms, Failure>;
+  readonly times: (actor: Me, query: TimesQuery) => Effect.Effect<Range[], Failure>;
+  readonly book: (
+    actor: Me,
+    studentId: string,
+    input: Booking,
+    key: string,
+  ) => Effect.Effect<Lesson[], Failure>;
+  readonly plan: (actor: Me, draft: SeriesDraft) => Effect.Effect<PlannedDate[], Failure>;
+}
+export class Lessons extends Context.Service<Lessons, LessonsOperations>()("academy/Lessons") {
+  static layer(env: ApiEnv): Layer.Layer<Lessons> {
+    return Layer.succeed(Lessons, {
+      mine: (actor) => fromPromise(() => myLessons(env, actor)),
+      terms: (actor) => fromPromise(() => myTerms(env, actor)),
+      times: (actor, query) => fromPromise(() => myTimes(env, actor, query)),
+      book: (actor, studentId, input, key) =>
+        fromPromise(() => bookLessons(env, actor, studentId, input, key)),
+      plan: (actor, draft) => fromPromise(() => planLessons(env, actor, draft)),
+    });
+  }
 }

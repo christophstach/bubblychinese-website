@@ -106,20 +106,6 @@ export const expiringSoon = (env: ApiEnv, timezone: string, limit: number) =>
     .orderBy(asc(packages.lastDay), asc(students.name), asc(students.id))
     .limit(limit);
 
-// Temporary for unmigrated Task 9 callers; remove once adminLessons moves to batch.ts.
-export const legacyExpiringSoon = (
-  env: ApiEnv,
-  timezone: string,
-  limit: number,
-): D1PreparedStatement =>
-  env.DB.prepare(
-    `SELECT s.id AS studentId,s.name,sum(c.lessons) AS lessons,p.last_day AS lastDay
-     FROM students s CROSS JOIN packages p ON p.student_id=s.id
-       CROSS JOIN credit_entries c ON c.package_id=p.id
-     WHERE s.status<>'suspended' AND p.expires_at>?1 AND p.last_day<=?2
-     GROUP BY s.id,p.last_day HAVING sum(c.lessons)>0 ORDER BY p.last_day,s.name,s.id LIMIT ?3`,
-  ).bind(env.now(), lastAnnouncedDay(env, timezone), limit);
-
 // Doesn't ask Google, so that a page can show it while the calendar can't be reached.
 export async function myExpiring(env: ApiEnv, actor: Me): Promise<MyExpiring[]> {
   const studentId = memberId(actor);

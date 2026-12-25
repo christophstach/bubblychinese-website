@@ -110,6 +110,7 @@ test("of two bookings at once with one address, one stays", async () => {
   expect(await count(c, "slots")).toBe(1);
   expect(await count(c, "contacts")).toBe(1);
   expect(await count(c, "calendar_jobs")).toBe(1);
+  expect(await count(c, "audit")).toBe(1);
   expect(await c.used()).toHaveLength(1);
 });
 
