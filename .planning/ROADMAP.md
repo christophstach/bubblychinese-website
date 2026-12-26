@@ -14,6 +14,7 @@ The platform already runs on staging, and nobody has used it for real yet. This 
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Clear Ways Between Website and Portal** - Students find the portal, arrive where they wanted to go and see what comes next
+- [ ] **Phase 1.1: Consolidate UI Packages** (INSERTED) - Keep only reusable components in `packages/ui` and move app-specific components directly into their apps
 - [ ] **Phase 2: Email to Students** - Invitations and password links arrive by email through Cloudflare, and costs are capped
 - [ ] **Phase 3: Trial Run on Staging** - Every journey is walked through, and confusing places are fixed
 - [ ] **Phase 4: Launch** - Ines teaches her real students through the platform, without Calendly
@@ -37,6 +38,26 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Notes**:
 
 - PACK-01 and PACK-02 are already built in pull request #20 (branch `feat/packages-in-portal`), which is still open. This phase starts after it is merged and only verifies them.
+
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 1.1: Consolidate UI Packages (INSERTED)
+
+**Goal:** Keep `packages/ui` strictly for reusable UI components and move app-specific components directly into their owning apps (`apps/web`, `apps/members`, `apps/admin`), removing the split across multiple UI packages.
+**Depends on**: Phase 1
+**Requirements**: None (architectural refactor — preserves existing behavior and tests)
+**Success Criteria** (what must be TRUE):
+
+1. Only one UI package (`packages/ui`) exists for reusable UI components; no app-specific components remain under `packages/`
+2. Single-app components (`ProfileView`, `WeekdayChoice`, `DayLeaf`, `LessonTime`, `SeriesPlanner`, and any single-app components identified during audit) live directly under their owning app's `src/components/`
+3. Non-UI shared portal utilities (`client.ts`, `server.ts`, `navigation.ts`, `cached.ts`, `private.ts`, `session.ts`, etc.) are cleanly separated from UI components, with no redundant `@bubblychinese/ui` re-exports
+4. `AGENTS.md`, workspace dependencies, and imports reflect the consolidated structure, and `pnpm check` and `pnpm test:identity` pass
+
+**Notes**:
+
+- Promoted from todo `.planning/todos/done/2026-12-26-consolidate-ui-packages-and-relocate-app-specific-components.md`.
+- Runs immediately after Phase 1 so the UI package boundary is clean before further portal, email, and trial-run work.
 
 **Plans**: TBD
 **UI hint**: yes
@@ -111,11 +132,12 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 → 2 → 3 → 4
+Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 
 | Phase                                    | Plans Complete | Status      | Completed |
 | ---------------------------------------- | -------------- | ----------- | --------- |
 | 1. Clear Ways Between Website and Portal | 0/TBD          | Not started | -         |
+| 1.1. Consolidate UI Packages             | 0/TBD          | Not started | -         |
 | 2. Email to Students                     | 0/TBD          | Not started | -         |
 | 3. Trial Run on Staging                  | 0/TBD          | Not started | -         |
 | 4. Launch                                | 0/TBD          | Not started | -         |

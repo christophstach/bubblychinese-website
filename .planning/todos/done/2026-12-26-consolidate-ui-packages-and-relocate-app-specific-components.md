@@ -1,5 +1,6 @@
 ---
 created: 2026-12-26T07:37:12Z
+promoted_to: Phase 1.1
 title: Consolidate UI packages and move app-specific components into their apps
 area: ui
 files:

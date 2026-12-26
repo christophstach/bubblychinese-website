@@ -2,7 +2,7 @@
 gsd_state_version: "1.0"
 status: planning
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,10 +20,10 @@ See: .planning/PROJECT.md (updated 2026-12-26)
 
 ## Current Position
 
-Phase: 1 of 4 (Clear Ways Between Website and Portal)
+Phase: 1 of 5 (Clear Ways Between Website and Portal)
 Plan: 0 of TBD in current phase
 Status: Ready to plan
-Last activity: 2026-12-26 — Roadmap created
+Last activity: 2026-12-26 — Phase 1.1 inserted (Consolidate UI Packages)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -62,7 +62,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-- [ui] Consolidate UI packages and move app-specific components into their apps (`.planning/todos/pending/2026-12-26-consolidate-ui-packages-and-relocate-app-specific-components.md`)
+None yet.
 
 ### Blockers/Concerns
 
