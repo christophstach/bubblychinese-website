@@ -5,10 +5,17 @@ import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { YouTubeFacade } from "../src/components/YouTubeFacade";
 import { ogCoverUrl } from "../src/lib/assets";
+import { getMembersUrl } from "../src/lib/env";
 import { renderSsrDocument } from "./renderSsrDocument";
 
 interface AxeApi {
   readonly run: (context: globalThis.Document, options?: RunOptions) => Promise<AxeResults>;
+}
+
+interface LinkSummary {
+  readonly text: string;
+  readonly href: string | null;
+  readonly target: string | null;
 }
 
 interface RouteA11yReport {
@@ -18,8 +25,22 @@ interface RouteA11yReport {
   readonly h1Count: number;
   readonly mainIds: readonly string[];
   readonly hasSkipLink: boolean;
+  readonly headerSignIn: LinkSummary | null;
+  readonly footerSignIn: LinkSummary | null;
   readonly duplicateIds: readonly string[];
   readonly missingAriaLabelledByIds: readonly string[];
+}
+
+function readLinkSummary(doc: globalThis.Document, id: string): LinkSummary | null {
+  const el = doc.getElementById(id);
+  if (!el) {
+    return null;
+  }
+  return {
+    text: (el.textContent ?? "").trim(),
+    href: el.getAttribute("href"),
+    target: el.getAttribute("target"),
+  };
 }
 
 function isAxeApi(value: unknown): value is AxeApi {
@@ -92,6 +113,8 @@ async function inspectHtmlA11y(html: string, url: string): Promise<RouteA11yRepo
       h1Count,
       mainIds,
       hasSkipLink,
+      headerSignIn: readLinkSummary(doc, "header-link-signin"),
+      footerSignIn: readLinkSummary(doc, "footer-link-signin"),
       duplicateIds,
       missingAriaLabelledByIds,
     };
@@ -127,6 +150,17 @@ describe("DOM accessibility audit (axe-core)", () => {
       expect(report.h1Count).toBe(1);
       expect(report.mainIds).toEqual(["main-content"]);
       expect(report.hasSkipLink).toBe(true);
+      const membersUrl = getMembersUrl();
+      expect(report.headerSignIn).toEqual({
+        text: "Sign in",
+        href: membersUrl,
+        target: null,
+      });
+      expect(report.footerSignIn).toEqual({
+        text: "Sign in",
+        href: membersUrl,
+        target: null,
+      });
       expect(report.duplicateIds).toEqual([]);
       expect(report.missingAriaLabelledByIds).toEqual([]);
     });
