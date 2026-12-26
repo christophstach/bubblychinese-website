@@ -1,35 +1,49 @@
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { and, desc, eq, gt, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import type { Attempt } from "./attempts";
-import type { ApiEnv } from "./index";
-import { normalizeEmail } from "./db";
+import { commitChange, type Write } from "./batch";
+import { normalizeEmail, openDb, type Db } from "./db";
 import { Failure } from "./failure";
-import { commitChange } from "./operations";
+import type { ApiEnv } from "./index";
 import { dropProofs, openInvitation } from "./invitations";
+import { invitations, outbox, roles, students } from "./schema/academy";
+import { user } from "./schema/auth";
 
-function memberWrites(env: ApiEnv, userId: string, studentId: string) {
-  return [
-    env.DB.prepare(
-      `UPDATE students SET user_id=?1,status='active'
-       WHERE id=?2 AND status<>'suspended' AND (user_id IS NULL OR user_id=?1)`,
-    ).bind(userId, studentId),
-    env.DB.prepare(
-      `INSERT INTO roles (user_id,role,created_at) VALUES (?,'member',?)
-       ON CONFLICT(user_id,role) DO UPDATE SET role=excluded.role`,
-    ).bind(userId, env.now()),
-  ];
-}
+const memberWrites = (db: Db, now: number, userId: string, studentId: string): Write[] => [
+  db
+    .update(students)
+    .set({ userId, status: "active" })
+    .where(
+      and(
+        eq(students.id, studentId),
+        ne(students.status, "suspended"),
+        or(isNull(students.userId), eq(students.userId, userId)),
+      ),
+    ),
+  db
+    .insert(roles)
+    .values({ userId, role: "member", createdAt: now })
+    .onConflictDoUpdate({
+      target: [roles.userId, roles.role],
+      set: { role: sql`excluded.role` },
+    }),
+];
 
-const NO_ADMIN = "NOT EXISTS (SELECT 1 FROM roles WHERE role='admin')";
+const noAdmin = (db: Db) =>
+  notExists(db.select({ userId: roles.userId }).from(roles).where(eq(roles.role, "admin")));
 
 // An existing administrator closes this path.
-function adminWrites(env: ApiEnv, userId: string) {
-  return [
-    env.DB.prepare(
-      `INSERT INTO roles (user_id,role,created_at)
-       SELECT ?1,'admin',?2 WHERE ${NO_ADMIN}`,
-    ).bind(userId, env.now()),
-  ];
-}
+const adminWrites = (db: Db, now: number, userId: string): Write[] => [
+  db.insert(roles).select((qb) =>
+    qb
+      .select({
+        userId: sql`${userId}`.mapWith(roles.userId).as("user_id"),
+        role: sql`'admin'`.mapWith(roles.role).as("role"),
+        createdAt: sql`${now}`.mapWith(roles.createdAt).as("created_at"),
+      })
+      .from(sql`(SELECT 1)`)
+      .where(noAdmin(db)),
+  ),
+];
 
 // Grants access, or changes nothing.
 // Writes in account create the user first, in the same batch.
@@ -37,20 +51,32 @@ export async function accept(
   env: ApiEnv,
   attempt: Attempt,
   userId: string,
-  account: D1PreparedStatement[] = [],
+  account: Write[] = [],
 ): Promise<void> {
+  const db = openDb(env.DB);
   const now = env.now();
-  const invitation = await env.DB.prepare("SELECT student_id FROM invitations WHERE id=?")
-    .bind(attempt.invitationId)
-    .first<{ student_id: string | null }>();
+  const invitation = await db
+    .select({ studentId: invitations.studentId })
+    .from(invitations)
+    .where(eq(invitations.id, attempt.invitationId))
+    .get();
   if (!invitation) throw new Failure("NotFound");
-  const { student_id: studentId } = invitation;
-  const consume: D1PreparedStatement = env.DB.prepare(
-    `UPDATE invitations SET accepted_at=?1,accepted_by=?2
-     WHERE id=?3 AND version=?4 AND email=(SELECT email FROM user WHERE id=?2)
-       AND expires_at>?1 AND revoked_at IS NULL AND accepted_at IS NULL`,
-  ).bind(now, userId, attempt.invitationId, attempt.version);
-  await commitChange(env.DB, {
+  const { studentId } = invitation;
+  const userEmail = db.select({ email: user.email }).from(user).where(eq(user.id, userId));
+  const consume = db
+    .update(invitations)
+    .set({ acceptedAt: now, acceptedBy: userId })
+    .where(
+      and(
+        eq(invitations.id, attempt.invitationId),
+        eq(invitations.version, attempt.version),
+        inArray(invitations.email, userEmail),
+        gt(invitations.expiresAt, now),
+        isNull(invitations.revokedAt),
+        isNull(invitations.acceptedAt),
+      ),
+    );
+  await commitChange(db, {
     actor: { userId },
     action: "invitation.accept",
     target: attempt.invitationId,
@@ -61,35 +87,47 @@ export async function accept(
     writes: [
       ...account,
       consume,
-      ...(studentId === null ? adminWrites(env, userId) : memberWrites(env, userId, studentId)),
-      env.DB.prepare("UPDATE user SET pending_attempt_id=NULL WHERE id=?").bind(userId),
+      ...(studentId === null
+        ? adminWrites(db, now, userId)
+        : memberWrites(db, now, userId, studentId)),
+      db.update(user).set({ pendingAttemptId: null }).where(eq(user.id, userId)),
     ],
-    cleanup: dropProofs(env, attempt.invitationId),
+    cleanup: dropProofs(db, now, attempt.invitationId),
   });
 }
 
-export const awaitsAdmin = async (env: ApiEnv): Promise<boolean> =>
-  Boolean(env.ADMIN_EMAIL?.trim()) &&
-  (await env.DB.prepare(`SELECT ${NO_ADMIN} AS open`).first("open")) === 1;
+export const awaitsAdmin = async (env: ApiEnv): Promise<boolean> => {
+  if (!env.ADMIN_EMAIL?.trim()) return false;
+  const admin = await openDb(env.DB)
+    .select({ userId: roles.userId })
+    .from(roles)
+    .where(eq(roles.role, "admin"))
+    .get();
+  return admin === undefined;
+};
 
 // The configured address needs no invitation while nobody administers the academy.
 export const isFirstAdmin = async (env: ApiEnv, email: string): Promise<boolean> =>
   normalizeEmail(env.ADMIN_EMAIL ?? "") === normalizeEmail(email) && (await awaitsAdmin(env));
 
 export async function claimFirstAdmin(env: ApiEnv, userId: string): Promise<void> {
-  const user = await env.DB.prepare("SELECT email FROM user WHERE id=? AND email_verified=1")
-    .bind(userId)
-    .first<{ email: string }>();
-  if (!user || !(await isFirstAdmin(env, user.email))) return;
-  await commitChange(env.DB, {
+  const db = openDb(env.DB);
+  const found = await db
+    .select({ email: user.email })
+    .from(user)
+    .where(and(eq(user.id, userId), eq(user.emailVerified, true)))
+    .get();
+  if (!found || !(await isFirstAdmin(env, found.email))) return;
+  const now = env.now();
+  await commitChange(db, {
     actor: { userId },
     action: "admin.first-sign-in",
     target: userId,
     key: crypto.randomUUID(),
     input: null,
     reason: "The configured address signed in first",
-    now: env.now(),
-    writes: adminWrites(env, userId),
+    now,
+    writes: adminWrites(db, now, userId),
   });
 }
 
@@ -97,45 +135,53 @@ export async function claimFirstAdmin(env: ApiEnv, userId: string): Promise<void
 export async function ensureBootstrap(
   env: ApiEnv,
 ): Promise<"issued" | "already-issued" | "closed" | "not-configured"> {
-  const email = env.ADMIN_EMAIL?.trim().toLowerCase();
+  const email = env.ADMIN_EMAIL ? normalizeEmail(env.ADMIN_EMAIL) : "";
   if (!email) return "not-configured";
-  const admin = await env.DB.prepare("SELECT 1 AS found FROM roles WHERE role='admin'").first(
-    "found",
-  );
-  if (admin !== null) return "closed";
-  const latest = await env.DB.prepare(
-    `SELECT i.id,i.version,i.email,i.expires_at,
-       (i.revoked_at IS NULL AND i.accepted_at IS NULL) AS open,
-       EXISTS (SELECT 1 FROM outbox o WHERE o.invitation_id=i.id AND o.state='failed') AS undelivered
-     FROM invitations i WHERE i.student_id IS NULL ORDER BY i.created_at DESC,i.version DESC LIMIT 1`,
-  ).first<{
-    id: string;
-    version: number;
-    email: string;
-    expires_at: number;
-    open: number;
-    undelivered: number;
-  }>();
-  const open = latest?.open === 1 ? latest : null;
+  const db = openDb(env.DB);
+  const now = env.now();
+  const admin = await db
+    .select({ userId: roles.userId })
+    .from(roles)
+    .where(eq(roles.role, "admin"))
+    .get();
+  if (admin !== undefined) return "closed";
+  const latest = await db
+    .select({
+      id: invitations.id,
+      version: invitations.version,
+      email: invitations.email,
+      expiresAt: invitations.expiresAt,
+      revokedAt: invitations.revokedAt,
+      acceptedAt: invitations.acceptedAt,
+      undelivered: sql`EXISTS (
+        SELECT 1 FROM ${outbox}
+        WHERE ${outbox.invitationId}=${invitations.id} AND ${outbox.state}='failed'
+      )`.mapWith(Number),
+    })
+    .from(invitations)
+    .where(isNull(invitations.studentId))
+    .orderBy(desc(invitations.createdAt), desc(invitations.version))
+    .get();
+  const open = latest && latest.revokedAt === null && latest.acceptedAt === null ? latest : null;
   // A failed delivery would otherwise lock everyone out until the link expires.
-  if (open?.email === email && open.expires_at > env.now() && open.undelivered === 0)
+  if (open?.email === email && open.expiresAt > now && open.undelivered === 0)
     return "already-issued";
-  const { id, writes } = await openInvitation(env, {
+  const { id, writes } = await openInvitation(db, env, {
     studentId: null,
     email,
     version: (latest?.version ?? 0) + 1,
     replaces: open?.id ?? null,
   });
-  await commitChange(env.DB, {
+  await commitChange(db, {
     actor: { userId: "system" },
     action: "admin.bootstrap",
     target: email,
     key: id,
     input: { email },
     reason: "No administrator exists yet",
-    now: env.now(),
+    now,
     writes,
-    cleanup: open ? dropProofs(env, open.id) : [],
+    cleanup: open ? dropProofs(db, now, open.id) : [],
   });
   return "issued";
 }

@@ -11,7 +11,7 @@ import {
 import { contacts, students } from "./academy";
 import { packages } from "./orders";
 
-const id = () => text("id").primaryKey();
+const id = () => text("id").notNull();
 const createdAt = () => integer("created_at").notNull();
 const startsAt = () => integer("starts_at").notNull();
 const endsAt = () => integer("ends_at").notNull();
@@ -44,6 +44,7 @@ export const lessons = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
     index("lesson_time").on(t.startsAt),
     index("lesson_student").on(t.studentId, t.startsAt),
     index("lesson_contact").on(t.contactId),
@@ -98,6 +99,7 @@ export const calendarJobs = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
     index("due_job").on(t.state, t.nextAttempt),
     index("job_lesson").on(t.lessonId),
     index("job_series").on(t.seriesId),
@@ -149,6 +151,7 @@ export const settlements = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
     uniqueIndex("active_settlement")
       .on(t.lessonId)
       .where(sql`${t.voidedAt} is null`),
@@ -199,6 +202,7 @@ export const attention = sqliteTable(
     resolvedAt: integer("resolved_at"),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
     // SQLite treats nulls as different, so a missing lesson counts as ''.
     // drizzle-kit splits this expression at its comma. The line in 0002 was fixed by hand.
     uniqueIndex("open_attention")

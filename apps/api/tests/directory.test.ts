@@ -67,13 +67,16 @@ test("suspension ends access and restoring returns the earlier state", async () 
 
 test("invalid input is rejected before anything is written", async () => {
   const { f, ines } = await academy();
+  const badCursors = ["broken", '["only-one"]', "[1,2]", '["a","b","c"]'];
   const rejected = await Promise.all([
     ines("/admin/students", "POST", { name: "Ana", email: "not an address" }),
     ines("/admin/students", "POST", { name: " ", email: "ana@example.test" }),
     ines("/admin/students", "POST", { name: "Ana", email: "ana@example.test" }, "short"),
     ines("/admin/students/s-mei", "PATCH", { suspended: true }),
-    ines("/admin/students?cursor=broken"),
+    ...badCursors.map((cursor) => ines("/admin/students?cursor=" + encodeURIComponent(cursor))),
   ]);
-  expect(rejected.map((response) => response.status)).toEqual([400, 400, 400, 400, 400]);
+  expect(rejected.map((response) => response.status)).toEqual(rejected.map(() => 400));
+  const bodies = await Promise.all(rejected.slice(4).map((response) => response.json()));
+  for (const body of bodies) expect(body).toMatchObject({ _tag: "Validation" });
   expect(await f.db.prepare("SELECT count(*) AS n FROM audit").first("n")).toBe(0);
 });

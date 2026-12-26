@@ -19,13 +19,7 @@ import type {
   StudentSummary,
 } from "@bubblychinese/contracts";
 import { answers } from "@bubblychinese/contracts/answers/admin";
-import {
-  createRequest,
-  googleUrl,
-  pick,
-  type Result,
-  type Timed,
-} from "@bubblychinese/portal-ui/client";
+import { createRequest, pick, type Result, type Timed } from "@bubblychinese/portal-ui/client";
 
 const request = createRequest(answers);
 
@@ -180,7 +174,7 @@ export const adminClient = {
   hours: (signal: AbortSignal) => request("GET /api/v1/admin/hours", { signal }),
   saveHours: (rules: BookingRules) => request("PATCH /api/v1/admin/hours", { body: rules }),
   calendar: (signal: AbortSignal) => request("GET /api/v1/admin/calendar", { signal }),
-  connectCalendar: () => pick(request("POST /api/v1/admin/calendar/connect", {}), googleUrl),
+  connectCalendar: () => pick(request("POST /api/v1/admin/calendar/connect", {}), ({ url }) => url),
   chooseCalendar: (calendarId: string) =>
     request("PATCH /api/v1/admin/calendar", { body: { calendarId } }),
 };

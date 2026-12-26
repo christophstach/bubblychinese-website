@@ -1,10 +1,11 @@
-import type { D1Database } from "@cloudflare/workers-types";
 import { expect, onTestFinished, test } from "vitest";
 import { digest } from "../src/limits";
 import { PASSWORD } from "./accounts";
 import { migrate } from "./migrate";
 import { callbackPath, cookiesOf, googleUrl } from "./google";
+import { REQUEST_LIMIT } from "../../../infra/src/stage";
 import { builtWorker, ORIGINS } from "./worker";
+import { asDatabase } from "./asDatabase";
 
 test("the built Worker starts on workerd and denies anonymous reads", async () => {
   const worker = await builtWorker();
@@ -19,8 +20,7 @@ test("the built Worker starts on workerd and denies anonymous reads", async () =
 test("a student activates with Google and adds a password on the built Worker", async () => {
   const worker = await builtWorker();
   onTestFinished(() => worker.dispose());
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await worker.getD1Database("DB", "api");
+  const db = asDatabase(await worker.getD1Database("DB", "api"));
   await migrate(db);
   const now = Date.now();
   await db.batch([
@@ -62,4 +62,45 @@ test("a student activates with Google and adds a password on the built Worker", 
   const signedIn = await call("/api/auth/sign-in/email", [], credentials);
   expect(signedIn.status).toBe(204);
   expect((await call("/api/v1/me", cookiesOf(signedIn))).status).toBe(200);
+});
+
+const padded = (bytes: number) =>
+  JSON.stringify({ email: "a@b.test", form: { website: "", filledMs: 2000 } }).padEnd(bytes, " ");
+
+test("the built Worker refuses large bodies and floods with Cloudflare's own binding", async () => {
+  const worker = await builtWorker();
+  onTestFinished(() => worker.dispose());
+  const db = asDatabase(await worker.getD1Database("DB", "api"));
+  await migrate(db);
+  const post = async (path: string, body: string, source: string) =>
+    (
+      await worker.dispatchFetch(ORIGINS.members + path, {
+        method: "POST",
+        headers: {
+          "x-academy-site": "members",
+          "x-academy-source": source,
+          "content-type": "application/json",
+          origin: ORIGINS.members,
+        },
+        body,
+      })
+    ).status;
+  const recover = "/api/auth/recovery/request";
+  expect(await post(recover, padded(256 * 1024), "192.0.2.1")).toBe(204);
+  expect(await post(recover, padded(256 * 1024 + 1), "192.0.2.1")).toBe(400);
+  const counted = () =>
+    db.prepare("SELECT count FROM rate_limits WHERE key LIKE 'recovery:source:%'").first("count");
+  expect(await counted()).toBe(1);
+  // Nothing is written for these, because their body is no request at all.
+  let status = 400;
+  let sent = 0;
+  // The local binding begins anew with every minute, which can happen once meanwhile.
+  while (status === 400 && sent < 3 * REQUEST_LIMIT.limit) {
+    // oxlint-disable-next-line no-await-in-loop -- counted one after the other
+    status = await post(recover, "{}", "192.0.2.1");
+    sent += 1;
+  }
+  expect(status).toBe(429);
+  expect(await counted()).toBe(1);
+  expect(await post(recover, "{}", "192.0.2.2")).toBe(400);
 });

@@ -7,7 +7,7 @@ export function go(url: string): void {
 // What the links need from the site's router.
 interface Pages {
   open: (href: string) => void;
-  prepare: (path: string) => void;
+  preload: (path: string) => void;
 }
 let pages: Pages | undefined;
 
@@ -47,7 +47,7 @@ export function followLinks(site: Pages): () => void {
   };
   const near = (event: Event) => {
     const url = pageBehind(event);
-    if (url) site.prepare(url.pathname);
+    if (url) site.preload(url.pathname);
   };
   document.addEventListener("click", press);
   document.addEventListener("pointerover", near);

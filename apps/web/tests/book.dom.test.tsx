@@ -1,5 +1,7 @@
+import { MIN_FILL_MS } from "@bubblychinese/contracts/constants";
 import { TRIAL_CENTS } from "@bubblychinese/contracts/offers";
 import type { Introduction } from "@bubblychinese/contracts";
+import { FORM_CHECK_FIELD } from "@bubblychinese/ui";
 import { render, screen, waitFor, within } from "@solidjs/testing-library";
 import axe from "axe-core";
 import { flush } from "solid-js";
@@ -48,6 +50,16 @@ const violations = async (container: Element) => {
 
 /* Booking */
 
+const readFilledMs = (body: unknown): number | undefined => {
+  if (typeof body !== "object" || body === null || !("form" in body)) return undefined;
+  const { form } = body;
+  if (typeof form !== "object" || form === null || !("filledMs" in form)) return undefined;
+  return typeof form.filledMs === "number" ? form.filledMs : undefined;
+};
+const withoutForm = (body: unknown): Record<string, unknown> => {
+  if (typeof body !== "object" || body === null) return {};
+  return Object.fromEntries(Object.entries(body).filter(([key]) => key !== "form"));
+};
 const booked = vi.fn<(token: string) => void>();
 beforeEach(() => {
   booked.mockClear();
@@ -105,13 +117,19 @@ test("a time within the window says that nothing is free any more", async () => 
 });
 
 test("booking sends what was chosen once and passes on the private link", async () => {
-  show();
+  const { container } = show();
   await fill();
+  const trap = container.querySelector<HTMLInputElement>(`input[name="${FORM_CHECK_FIELD}"]`);
+  expect(trap).not.toBeNull();
+  expect(trap).toHaveAttribute("tabindex", "-1");
+  expect(trap).toHaveAttribute("autocomplete", "off");
+  expect(trap?.closest(".bc-honeypot")).toHaveAttribute("aria-hidden", "true");
   await submit();
+  await later(MIN_FILL_MS);
   await waitFor(() => {
     expect(booked).toHaveBeenCalledExactlyOnceWith(TOKEN);
   });
-  expect(sentTo(BOOK).map(({ body }) => body)).toEqual([
+  expect(sentTo(BOOK).map(({ body }) => body)).toMatchObject([
     {
       kind: "call",
       name: "Lena Koch",
@@ -119,8 +137,20 @@ test("booking sends what was chosen once and passes on the private link", async 
       goals: "Order food",
       timezone: "Europe/Berlin",
       startsAt: TUESDAY,
+      form: { website: "" },
     },
   ]);
+  expect(readFilledMs(sentTo(BOOK)[0]?.body)).toBeGreaterThanOrEqual(MIN_FILL_MS);
+});
+
+test("fast booking waits for the minimum fill time and cancels cleanly on unmount", async () => {
+  const view = show();
+  await fill();
+  await submit();
+  expect(sentTo(BOOK)).toHaveLength(0);
+  view.unmount();
+  await later(MIN_FILL_MS + 100);
+  expect(sentTo(BOOK)).toHaveLength(0);
 });
 
 test("a trial needs a payment method and says what it costs", async () => {
@@ -140,6 +170,7 @@ test("a trial needs a payment method and says what it costs", async () => {
   expect(sentTo(BOOK)).toEqual([]);
   await pick("Taiwanese bank transfer");
   await submit("trial");
+  await later(MIN_FILL_MS);
   await waitFor(() => {
     expect(sentTo(BOOK)[0]?.body).toMatchObject({ kind: "trial", method: "bank" });
   });
@@ -171,6 +202,7 @@ test("after a refusal the text stays, the times are fresh, and there is a way to
   routes.set(BOOK, status(409));
   const asked = sentTo(TIMES).length;
   await submit();
+  await later(MIN_FILL_MS);
   await problem(/can’t be booked online/u);
   const alert = screen.getByRole("alert");
   // An earlier answer may have been lost, so this can't tell whether something is booked.
@@ -200,6 +232,7 @@ test("a time that is gone by now is named and no longer offered", async () => {
     return new Response(null, { status: 409 });
   });
   await submit();
+  await later(MIN_FILL_MS);
   await problem("Tuesday 12 January 2027, 10:00 is no longer available");
   // It may be this visitor's own booking, whose answer was lost.
   await problem("If you booked before, look for Google’s invitation in your email.");
@@ -213,6 +246,7 @@ test("a booking that Google refuses stays on the form like any refusal", async (
   await fill();
   routes.set(BOOK, json({ link: LINK, startsAt: TUESDAY, state: "failed" }));
   await submit();
+  await later(MIN_FILL_MS);
   await problem(/can’t be booked online/u);
   expect(booked).not.toHaveBeenCalled();
 });
@@ -224,6 +258,7 @@ test("without an answer, only the same request can be sent again", async () => {
   // Enter in a field, which is about to be locked.
   screen.getByLabelText("Your name").focus();
   await submit();
+  await later(MIN_FILL_MS);
   await problem("we can’t tell whether your call on Tuesday 12 January 2027, 10:00 is booked");
   expect(screen.getByLabelText("Your name")).toBeDisabled();
   expect(screen.getByRole("button", { name: "Change timezone" })).toBeDisabled();
@@ -244,7 +279,7 @@ test("without an answer, only the same request can be sent again", async () => {
   const sent = sentTo(BOOK);
   expect(sent).toHaveLength(3);
   expect(new Set(sent.map(({ key }) => key)).size).toBe(1);
-  expect(sent[2]?.body).toEqual(sent[0]?.body);
+  expect(withoutForm(sent[2]?.body)).toEqual(withoutForm(sent[0]?.body));
 });
 
 test("a refusal after a lost answer opens the form again", async () => {
@@ -252,6 +287,7 @@ test("a refusal after a lost answer opens the form again", async () => {
   await fill();
   routes.set(BOOK, lost);
   await submit();
+  await later(MIN_FILL_MS);
   await problem("we can’t tell");
   routes.set(BOOK, status(409));
   await press("Try again");
@@ -275,7 +311,12 @@ test("wrong details and too many tries are explained, and a change is a new requ
   await fill();
   routes.set(BOOK, status(400));
   await submit();
+  await later(MIN_FILL_MS);
   await problem("Check your name, email address");
+  expect(within(screen.getByRole("alert")).getByRole("link")).toHaveAttribute(
+    "href",
+    "https://instagram.com/bubbly.chinese",
+  );
   routes.set(BOOK, status(429));
   type("Email", "bo@example.test");
   await submit();

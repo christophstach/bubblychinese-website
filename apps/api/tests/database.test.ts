@@ -1,11 +1,71 @@
-import { expect, test } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { DrizzleQueryError } from "drizzle-orm/errors";
+import { sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { describe, expect, test, vi } from "vitest";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
-import type { D1Database } from "@cloudflare/workers-types";
 import { fixture } from "./fixture";
 import { migrate } from "./migrate";
-import { commitOnce } from "../src/operations";
+import { commitChange, commitOnce, type Write } from "../src/batch";
+import { openDb } from "../src/db";
+import { operationOf } from "../src/operations";
+import { audit, operations, students, writeGuard } from "../src/schema/academy";
+import { asDatabase } from "./asDatabase";
 
 const op = { actor: "actor", action: "claim", target: "s", key: "key", fingerprint: "digest" };
+const change = {
+  actor: { userId: "actor" },
+  action: "claim",
+  target: "s",
+  key: "key",
+  input: { id: "s", lessons: 1 },
+  reason: "test",
+  now: 1,
+};
+const failed = (message: string) =>
+  new DrizzleQueryError("insert", undefined, new Error("D1_ERROR", { cause: new Error(message) }));
+const nowhere = sqliteTable("nowhere", { id: text("id") });
+
+interface Writes {
+  activate: (id: string) => Write;
+  remove: (id: string) => Write;
+  record: () => Write;
+  broken: () => Write;
+}
+type Choose = (from: Writes) => Write[];
+
+const start = async (onTestFinished: (dispose: () => Promise<void>) => void) => {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  await f.seedStudent("s");
+  const orm = openDb(f.db);
+  const writes: Writes = {
+    activate: (id: string) =>
+      orm
+        .update(students)
+        .set({ status: "active" })
+        .where(and(eq(students.id, id), eq(students.status, "pending"))),
+    remove: (id: string) => orm.delete(students).where(eq(students.id, id)),
+    record: () =>
+      orm.insert(audit).values({
+        id: crypto.randomUUID(),
+        actor: "actor",
+        action: "claim",
+        target: "s",
+        reason: "test",
+        createdAt: 0,
+      }),
+    broken: () => orm.delete(nowhere),
+  };
+  return {
+    orm,
+    commit: {
+      once: (by: typeof op, pick: Choose, result: string, cleanup?: Choose) =>
+        commitOnce(orm, by, pick(writes), result, cleanup?.(writes)),
+      change: (pick: Choose, result: string) =>
+        commitChange(orm, { ...change, writes: pick(writes), result }),
+    },
+  };
+};
 test("one user cannot own two students", async ({ onTestFinished }) => {
   const f = await fixture();
   onTestFinished(f.dispose);
@@ -25,34 +85,81 @@ test("a test starts empty, and an ended one cannot write anymore", async ({ onTe
   expect(() => ended.db.prepare("DELETE FROM students")).toThrow("revoked");
   expect(await f.db.prepare("SELECT count(*) AS n FROM students").first("n")).toBe(0);
 });
-test("a failed precondition rolls back the batch", async ({ onTestFinished }) => {
-  const f = await fixture();
-  onTestFinished(f.dispose);
-  await f.seedStudent("s");
-  const activate = (id: string) =>
-    f.db.prepare("UPDATE students SET status='active' WHERE id=? AND status='pending'").bind(id);
-  await expect(commitOnce(f.db, op, [activate("s"), activate("missing")], "s")).rejects.toThrow();
-  expect(await f.db.prepare("SELECT status FROM students").first("status")).toBe("pending");
-  expect(await commitOnce(f.db, op, [activate("s")], "s")).toBe("s");
-});
-test("repeat operations return the first result", async ({ onTestFinished }) => {
-  const f = await fixture();
-  onTestFinished(f.dispose);
-  const submit = (result: string, fingerprint = op.fingerprint) =>
-    commitOnce(
-      f.db,
-      { ...op, fingerprint },
-      [
-        f.db.prepare(
-          "INSERT INTO audit (id,actor,action,target,reason,created_at) VALUES ('event','actor','claim','s','test',0)",
-        ),
-      ],
-      result,
+describe("batch", () => {
+  test("a failed precondition rolls back the batch", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    await expect(
+      commit.once(op, (w) => [w.activate("s"), w.activate("missing")], "s"),
+    ).rejects.toMatchObject({ tag: "Conflict" });
+    expect(await orm.select({ status: students.status }).from(students)).toEqual([
+      { status: "pending" },
+    ]);
+    expect(await commit.once(op, (w) => [w.activate("s")], "s")).toBe("s");
+  });
+  test("a losing write records no audit", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    await expect(commit.change((w) => [w.activate("missing")], "s")).rejects.toMatchObject({
+      tag: "Conflict",
+    });
+    expect(await orm.select().from(audit)).toEqual([]);
+    expect(await orm.select().from(operations)).toEqual([]);
+    expect(await orm.select().from(writeGuard)).toEqual([]);
+  });
+  test("a change leaves one operation, one audit entry and no guards", async ({
+    onTestFinished,
+  }) => {
+    const { orm, commit } = await start(onTestFinished);
+    expect(await commit.change((w) => [w.activate("s")], "done")).toBe("done");
+    const { actor, action, target, key, fingerprint } = await operationOf(change);
+    const done = { actor, action, target };
+    expect(await orm.select().from(operations)).toMatchObject([
+      { ...done, key, fingerprint, result: "done" },
+    ]);
+    expect(await orm.select().from(audit)).toMatchObject([
+      { ...done, reason: "test", createdAt: 1 },
+    ]);
+    expect(await orm.select().from(writeGuard)).toEqual([]);
+  });
+  test("repeat operations return the first result", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    const submit = (result: string, fingerprint = op.fingerprint) =>
+      commit.once({ ...op, fingerprint }, (w) => [w.record()], result);
+    const results = await Promise.all([submit("a"), submit("b")]);
+    expect(results[1]).toBe(results[0]);
+    expect(await orm.$count(audit)).toBe(1);
+    await expect(submit("c", "different")).rejects.toMatchObject({ tag: "Conflict" });
+  });
+  test("cleanup may match nothing", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    const cleanup = commit.once(
+      op,
+      (w) => [w.activate("s")],
+      "s",
+      (w) => [w.remove("missing"), w.remove("s")],
     );
-  const results = await Promise.all([submit("a"), submit("b")]);
-  expect(results[1]).toBe(results[0]);
-  expect(await f.db.prepare("SELECT count(*) FROM audit").first("count(*)")).toBe(1);
-  await expect(submit("c", "different")).rejects.toMatchObject({ tag: "Conflict" });
+    expect(await cleanup).toBe("s");
+    expect(await orm.$count(students)).toBe(0);
+  });
+  test("an unexpected error is not a conflict", async ({ onTestFinished }) => {
+    const { orm, commit } = await start(onTestFinished);
+    const error: unknown = await commit
+      .once(op, (w) => [w.activate("s"), w.broken()], "s")
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toHaveProperty("tag");
+    expect(await orm.$count(operations)).toBe(0);
+  });
+});
+test("a constraint failure inside a wrapped error is a conflict", async ({ onTestFinished }) => {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  const orm = openDb(f.db);
+  const batch = vi.spyOn(orm, "batch");
+  batch.mockRejectedValueOnce(failed("CHECK constraint failed: write_matched"));
+  await expect(commitOnce(orm, op, [], "s")).rejects.toMatchObject({ tag: "Conflict" });
+  const lost = failed("Network connection lost");
+  batch.mockRejectedValueOnce(lost);
+  await expect(commitOnce(orm, op, [], "s")).rejects.toBe(lost);
 });
 test("contacts can share a search key and retain their original address", async ({
   onTestFinished,
@@ -94,8 +201,7 @@ async function emptyD1(onTestFinished: (dispose: () => Promise<void>) => void) {
     }),
   );
   onTestFinished(() => mf.dispose());
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await mf.getD1Database("DB");
+  const db = asDatabase(await mf.getD1Database("DB"));
   const rows = async (sql: string) => (await db.prepare(sql).all()).results;
   return { db, rows };
 }

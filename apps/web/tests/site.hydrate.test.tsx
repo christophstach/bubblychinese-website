@@ -13,6 +13,10 @@ test("the pricing page hydrates its server markup and works", async () => {
   const [first, second] = triggers;
   if (!first || !second) throw new Error("The page has no questions");
 
+  const probe = document.querySelector<HTMLElement>("[data-probe]");
+  const serverId = probe?.dataset.probe;
+  expect(serverId).toBeTruthy();
+
   const { default: App } = await import("../src/app");
   hydrate(
     () => (
@@ -35,5 +39,7 @@ test("the pricing page hydrates its server markup and works", async () => {
   });
   expect([...document.querySelectorAll(".bc-accordion__trigger")]).toEqual(triggers);
   expect(document.querySelectorAll("h1")).toHaveLength(1);
+  expect(globalThis.clientProbeId).toBe(serverId);
+  expect(document.querySelector("[data-probe]")).toBe(probe);
   expect([...problems.mock.calls, ...warnings.mock.calls]).toEqual([]);
 });

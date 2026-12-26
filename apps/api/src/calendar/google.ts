@@ -1,25 +1,19 @@
 import type { CalendarChoice, Range } from "@bubblychinese/contracts";
+import { Result } from "effect";
 import type { ApiEnv } from "../index";
+import {
+  decodeCalendarList,
+  decodeEventList,
+  decodeFreeBusyCalendar,
+  decodeFreeBusyResponse,
+  decodeGoogleError,
+  decodeGoogleEvent,
+  decodeTokenError,
+  decodeTokenResponse,
+  type GoogleEvent,
+} from "./payload";
 
-// The fields of Google's event resource that the platform reads or writes.
-export interface GoogleEvent {
-  id: string;
-  // A deleted event can still be read. It is "cancelled".
-  status?: string;
-  summary?: string;
-  description?: string;
-  location?: string;
-  start?: { dateTime?: string; date?: string; timeZone?: string };
-  end?: GoogleEvent["start"];
-  recurrence?: string[];
-  recurringEventId?: string;
-  originalStartTime?: GoogleEvent["start"];
-  attendees?: { email: string; responseStatus?: string }[];
-  transparency?: string;
-  visibility?: string;
-  guestsCanModify?: boolean;
-  guestsCanInviteOthers?: boolean;
-}
+export type { GoogleEvent } from "./payload";
 
 // refused: Google said no, so this request wrote nothing and asking again won't help. An earlier
 // request whose end was unclear may still have written something.
@@ -86,13 +80,6 @@ const MAX_PAGES = 10;
 const EVENT_FIELDS =
   "timeZone,nextPageToken,items(id,status,summary,description,location,start,end,recurrence,recurringEventId,originalStartTime,attendees(email,responseStatus),transparency,visibility,guestsCanModify,guestsCanInviteOthers)";
 
-type Fields = Record<string, unknown>;
-const isFields = (value: unknown): value is Fields => typeof value === "object" && value !== null;
-const isEvent = (value: unknown): value is GoogleEvent =>
-  isFields(value) && typeof value.id === "string";
-const fieldsOf = (value: unknown): Fields => (isFields(value) ? value : {});
-const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
-
 interface Answer {
   status: number;
   // Null if it can't be read.
@@ -119,10 +106,15 @@ async function ask(url: string, init: RequestInit): Promise<Answer> {
 const succeeded = ({ status }: Answer) => status >= 200 && status < 300;
 
 // Google also answers 403 when it wants us to slow down.
-const isLimit = ({ body }: Answer) =>
-  listOf(fieldsOf(fieldsOf(body).error).errors).some((entry) =>
-    /limitExceeded$|quotaExceeded$/iu.test(String(fieldsOf(entry).reason)),
+function isLimit({ body }: Answer): boolean {
+  const decoded = decodeGoogleError(body);
+  return (
+    Result.isSuccess(decoded) &&
+    decoded.success.error.errors.some(
+      ({ reason }) => reason !== undefined && /limitExceeded$|quotaExceeded$/iu.test(reason),
+    )
   );
+}
 
 function problem(answer: Answer): CalendarError {
   const { status } = answer;
@@ -131,7 +123,7 @@ function problem(answer: Answer): CalendarError {
   return new CalendarError(later ? "unclear" : "refused", "http_" + status);
 }
 
-async function tokens(env: ApiEnv, grant: Record<string, string>): Promise<Fields> {
+async function tokens(env: ApiEnv, grant: Record<string, string>) {
   const answer = await ask("https://oauth2.googleapis.com/token", {
     method: "POST",
     body: new URLSearchParams({
@@ -140,17 +132,18 @@ async function tokens(env: ApiEnv, grant: Record<string, string>): Promise<Field
       ...grant,
     }),
   });
-  const fields = fieldsOf(answer.body);
-  if (fields.error === "invalid_grant") throw new CalendarError("disconnected", "invalid_grant");
+  if (Result.isSuccess(decodeTokenError(answer.body)))
+    throw new CalendarError("disconnected", "invalid_grant");
   // Any other failure is about our settings or a bad moment, and nothing was written.
-  if (!succeeded(answer) || typeof fields.access_token !== "string")
-    throw new CalendarError("unclear", "token_" + answer.status);
-  return fields;
+  if (!succeeded(answer)) throw new CalendarError("unclear", "token_" + answer.status);
+  const decoded = decodeTokenResponse(answer.body);
+  if (Result.isFailure(decoded)) throw new CalendarError("unclear", "token_" + answer.status);
+  return decoded.success;
 }
 
 export async function accessWith(env: ApiEnv, refreshToken: string): Promise<string> {
-  const fields = await tokens(env, { grant_type: "refresh_token", refresh_token: refreshToken });
-  return String(fields.access_token);
+  const token = await tokens(env, { grant_type: "refresh_token", refresh_token: refreshToken });
+  return token.access_token;
 }
 
 interface Grant {
@@ -159,15 +152,15 @@ interface Grant {
   scopes: string[];
 }
 export async function redeemCode(env: ApiEnv, code: string, redirectUri: string): Promise<Grant> {
-  const fields = await tokens(env, {
+  const token = await tokens(env, {
     grant_type: "authorization_code",
     code,
     redirect_uri: redirectUri,
   });
   return {
-    accessToken: String(fields.access_token),
-    refreshToken: typeof fields.refresh_token === "string" ? fields.refresh_token : null,
-    scopes: typeof fields.scope === "string" ? fields.scope.split(" ") : [],
+    accessToken: token.access_token,
+    refreshToken: token.refresh_token ?? null,
+    scopes: token.scope === undefined ? [] : token.scope.split(" "),
   };
 }
 
@@ -187,19 +180,15 @@ export async function ownedCalendars(
     headers: bearer(accessToken),
   });
   if (!succeeded(answer)) throw problem(answer);
-  const entries = listOf(fieldsOf(answer.body).items).filter((entry) => isFields(entry));
+  const decoded = decodeCalendarList(answer.body);
+  if (Result.isFailure(decoded)) throw new CalendarError("unclear", "calendar_list_missing");
+  const entries = decoded.success.items ?? [];
   const primary = entries.find((entry) => entry.primary === true);
-  if (typeof primary?.id !== "string") throw new CalendarError("unclear", "no_primary_calendar");
-  const calendars = entries.flatMap(({ id, summary, summaryOverride }) =>
-    typeof id === "string"
-      ? [
-          {
-            id,
-            name: [summaryOverride, summary, id].find((name) => typeof name === "string") ?? id,
-          },
-        ]
-      : [],
-  );
+  if (!primary) throw new CalendarError("unclear", "no_primary_calendar");
+  const calendars = entries.map(({ id, summary, summaryOverride }) => ({
+    id,
+    name: summaryOverride ?? summary ?? id,
+  }));
   return { account: primary.id, calendars };
 }
 
@@ -212,9 +201,8 @@ function parts({ from, to }: Range): Range[] {
   return result;
 }
 
-function readBusy(entry: unknown): Range {
-  const { start, end } = fieldsOf(entry);
-  const range = { from: Date.parse(String(start)), to: Date.parse(String(end)) };
+function readBusy({ start, end }: { start: string; end: string }): Range {
+  const range = { from: Date.parse(start), to: Date.parse(end) };
   if (Number.isNaN(range.from) || Number.isNaN(range.to))
     throw new CalendarError("unclear", "bad_busy_time");
   return range;
@@ -254,11 +242,14 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
       items: [{ id: calendarId }],
     });
     if (!succeeded(answer)) throw problem(answer);
-    const { busy, errors } = fieldsOf(fieldsOf(fieldsOf(answer.body).calendars)[calendarId]);
-    // An error here comes with an empty list, which must not look like free time.
-    if (!Array.isArray(busy) || errors !== undefined)
+    const response = decodeFreeBusyResponse(answer.body);
+    if (Result.isFailure(response) || !Object.hasOwn(response.success.calendars, calendarId))
       throw new CalendarError("unclear", "busy_times_missing");
-    return busy.map((entry) => readBusy(entry));
+    const entry = decodeFreeBusyCalendar(response.success.calendars[calendarId]);
+    // An error here comes with an empty list, which must not look like free time.
+    if (Result.isFailure(entry) || entry.success.errors !== undefined)
+      throw new CalendarError("unclear", "busy_times_missing");
+    return entry.success.busy.map((item) => readBusy(item));
   };
 
   const readPage = async (
@@ -278,14 +269,12 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     });
     const answer = await call(all + "?" + String(query));
     if (!succeeded(answer)) throw problem(answer);
-    const { items = [], nextPageToken, timeZone } = fieldsOf(answer.body);
-    if (!isFields(answer.body) || !Array.isArray(items) || !items.every((item) => isEvent(item)))
-      throw new CalendarError("unclear", "events_missing");
-    if (typeof timeZone !== "string") throw new CalendarError("unclear", "no_timezone");
+    const decoded = decodeEventList(answer.body);
+    if (Result.isFailure(decoded)) throw new CalendarError("unclear", "events_missing");
     return {
-      events: items,
-      timezone: timeZone,
-      nextPageToken: typeof nextPageToken === "string" ? nextPageToken : null,
+      events: [...(decoded.success.items ?? [])],
+      timezone: decoded.success.timeZone,
+      nextPageToken: decoded.success.nextPageToken ?? null,
     };
   };
 
@@ -297,8 +286,7 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
     const found: GoogleEvent[] = [];
     let page: string | undefined;
     for (let count = 0; count < maxPages; count += 1) {
-      // Each page names the next one.
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- each page names the next one
       const result = await readPage(range, PAGE_EVENTS, filter, page);
       found.push(...result.events);
       if (result.nextPageToken === null) return { events: found, timezone: result.timezone };
@@ -317,8 +305,9 @@ export function calendarClient(calendarId: string, access: () => Promise<string>
       const answer = await call(one(eventId));
       if (answer.status === 404 || answer.status === 410) return null;
       if (!succeeded(answer)) throw problem(answer);
-      if (!isEvent(answer.body)) throw new CalendarError("unclear", "event_missing");
-      return answer.body;
+      const decoded = decodeGoogleEvent(answer.body);
+      if (Result.isFailure(decoded)) throw new CalendarError("unclear", "event_missing");
+      return decoded.success;
     },
     create: (event) => write(all, "POST", event, [409]),
     change: async (eventId, patch) => {

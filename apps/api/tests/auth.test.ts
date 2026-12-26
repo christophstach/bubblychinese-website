@@ -1,8 +1,12 @@
 import type { Portal, Role } from "@bubblychinese/contracts";
+import { Effect } from "effect";
 import { expect, onTestFinished, test } from "vitest";
 import { SESSION_SECONDS } from "../src/auth";
+import api from "../src/index";
+import { Identity } from "../src/session";
 import { fixture, type Fixture } from "./fixture";
 import { googleUrl, signInWithGoogle } from "./google";
+import { captureLogs } from "./logs";
 
 async function academy() {
   const f = await fixture();
@@ -145,8 +149,7 @@ test("sign-in starts are throttled per source and reset", async () => {
     (await f.request("/api/auth/sign-in/google", post({}, "", source))).status;
   const statuses: number[] = [];
   for (let count = 0; count < 11; count += 1)
-    // Starts must be counted in order.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- starts must be counted in order
     statuses.push(await start("192.0.2.1"));
   expect(statuses).toEqual([...Array.from({ length: 10 }, () => 200), 429]);
   expect(await start("192.0.2.2")).toBe(200);
@@ -154,4 +157,107 @@ test("sign-in starts are throttled per source and reset", async () => {
   expect(await start("192.0.2.1")).toBe(200);
   const keys = await f.db.prepare("SELECT key FROM rate_limits").all();
   expect(JSON.stringify(keys.results)).not.toContain("192.0.2");
+});
+
+test.each([
+  ["GET", "/methods", 401],
+  ["POST", "/sign-in/email", 400],
+  ["POST", "/sign-in/google", 200],
+  ["POST", "/sign-out", 401],
+  ["POST", "/enroll/google", 404],
+  // The body is read before the invitation, but the session before the body.
+  ["POST", "/enroll/password", 400],
+  ["POST", "/methods/google", 401],
+  ["POST", "/methods/password", 401],
+  ["POST", "/methods/unlink", 401],
+  ["POST", "/recovery/request", 400],
+  ["POST", "/recovery/complete", 400],
+  // Only these paths with exactly these methods are open.
+  ["GET", "/sign-in/email", 403],
+  ["HEAD", "/methods", 403],
+  ["POST", "/callback/google", 403],
+  ["POST", "/sign-out/", 403],
+  ["POST", "/Sign-Out", 403],
+  ["POST", "/sign%2Dout", 403],
+])(
+  "a stranger's %s %s answers %i, and a refusal says nothing else",
+  async (method, path, status) => {
+    const { f } = await academy();
+    const body = method === "POST" ? { body: "no JSON" } : {};
+    const response = await f.request("/api/auth" + path, { method, ...body });
+    expect(response.status).toBe(status);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    if (status === 200) return;
+    expect(await response.text()).toBe("");
+    expect(response.headers.has("content-type")).toBe(false);
+    expect(response.headers.getSetCookie()).toEqual([]);
+  },
+);
+
+test("signing out answers without a body and passes on each cookie by itself", async () => {
+  const { f } = await academy();
+  const cookie = await cookieFor(f, "mei", "members");
+  const response = await f.request("/api/auth/sign-out", post({}, cookie));
+  expect(response.status).toBe(204);
+  expect(await response.text()).toBe("");
+  const cookies = response.headers.getSetCookie();
+  expect(cookies.length).toBeGreaterThan(1);
+  for (const one of cookies) expect(one).toMatch(/^__Host-members\.[^,]+; Max-Age=0; /u);
+});
+
+test("a missing secret refuses every request before a session or a count is written", async () => {
+  const { f } = await academy();
+  const { entries, written } = captureLogs();
+  const { MEMBERS_AUTH_SECRET: _, ...incomplete } = f.env;
+  const start = () =>
+    new Request(f.env.ORIGINS.members + "/api/auth/sign-in/google", {
+      method: "POST",
+      headers: { "x-academy-site": "members", origin: f.env.ORIGINS.members },
+    });
+  const refused = await api.fetch(start(), incomplete);
+  expect(refused.status).toBe(500);
+  expect(await refused.text()).toBe("");
+  expect(refused.headers.get("cache-control")).toBe("private, no-store");
+  expect(refused.headers.getSetCookie()).toEqual([]);
+  expect(entries()).toMatchObject([{ operation: "Api.readBindings", failure: "Validation" }]);
+  expect(written()).not.toContain(f.env.ADMIN_AUTH_SECRET);
+  // The scheduled run fails with the names, so Cloudflare shows what is missing.
+  await expect(api.scheduled(null, incomplete)).rejects.toThrow(
+    "Missing or invalid bindings: MEMBERS_AUTH_SECRET",
+  );
+  for (const table of ["session", "verification", "rate_limits"])
+    // oxlint-disable-next-line no-await-in-loop -- each table is an independent case
+    expect(await f.db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n")).toBe(0);
+  expect((await api.fetch(start(), f.env)).status).toBe(200);
+  await expect(api.scheduled(null, incomplete)).rejects.toThrow("MEMBERS_AUTH_SECRET");
+});
+
+test("the identity of a request is a typed answer, and a fault is not called a refusal", async () => {
+  const { f } = await academy();
+  const cookie = await cookieFor(f, "mei", "members");
+  const as = (portal: Portal, value = cookie) =>
+    Identity.pipe(
+      Effect.flatMap((identity) =>
+        identity.current(
+          new Request(f.env.ORIGINS[portal] + "/api/v1/me", { headers: { cookie: value } }),
+          portal,
+        ),
+      ),
+      Effect.provide(Identity.layer(f.env)),
+    );
+  const { me: known } = await Effect.runPromise(as("members"));
+  expect(known).toMatchObject({ userId: "mei", portal: "members" });
+  expect(await Effect.runPromise(Effect.flip(as("members", "")))).toMatchObject({
+    tag: "Unauthenticated",
+  });
+  const { operations } = captureLogs();
+  await f.db.prepare("ALTER TABLE roles RENAME TO away").run();
+  const [read, methods] = await Promise.all([
+    me(f, cookie, "members"),
+    f.request("/api/auth/methods", { headers: { cookie } }),
+  ]);
+  expect(read.status).toBe(503);
+  expect(await read.text()).toMatch(/^\{"_tag":"TemporaryFailure","requestId":"[\da-f-]{36}"\}$/u);
+  expect([methods.status, await methods.text()]).toEqual([500, ""]);
+  expect(new Set(operations())).toEqual(new Set(["Auth.methods", "Identity.me"]));
 });

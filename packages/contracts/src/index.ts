@@ -6,6 +6,7 @@ export type * from "./routes";
 export * from "./directory";
 export * from "./invitations";
 export * from "./accounts";
+export * from "./auth";
 export * from "./constants";
 export * from "./booking";
 export * from "./offers";

@@ -1116,4 +1116,15 @@
   .bc-link-box > output:empty {
     display: none;
   }
+
+  .bc-honeypot {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline-start: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
 }

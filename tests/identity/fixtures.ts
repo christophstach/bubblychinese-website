@@ -49,8 +49,7 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
-  // Playwright reads the needed fixtures from this pattern, so it must be written like this.
-  // oxlint-disable-next-line no-empty-pattern
+  // oxlint-disable-next-line no-empty-pattern -- Playwright reads the needed fixtures from this pattern
   academy: async ({}, use) => {
     const academy = await startAcademy();
     await use(academy);

@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as ConfigProvider from "effect/ConfigProvider";
@@ -6,7 +6,7 @@ import * as Effect from "effect/Effect";
 import { expect, test } from "vitest";
 import { platformSettings } from "../src/identity";
 import { copyMigrations } from "../src/migrations";
-import { platformLayout, stageOrigins } from "../src/stage";
+import { OBSERVABILITY, platformLayout, stageOrigins } from "../src/stage";
 
 const production = {
   public: "https://bubblychinese.academy",
@@ -65,6 +65,7 @@ test("staging and production share no identity resources", () => {
     layout.api.name,
     layout.members.name,
     layout.admin.name,
+    layout.requestLimit.namespaceId,
   ];
   expect(names(live).filter((name) => names(trial).includes(name))).toEqual([]);
   expect(names(live)).toEqual([
@@ -72,6 +73,7 @@ test("staging and production share no identity resources", () => {
     "bubblychinese-api",
     "bubblychinese-members",
     "bubblychinese-admin",
+    1001,
   ]);
 });
 
@@ -89,12 +91,26 @@ test("the API has no public address and each portal uses its own domain", () => 
   expect("domain" in trial.members).toBe(false);
 });
 
-test("Alchemy gets every migration without the Drizzle journal it rejects", async () => {
+test("Alchemy gets every migration as one flat SQL file without snapshots", async () => {
   const target = await mkdtemp(join(tmpdir(), "migrations-"));
   try {
     copyMigrations(target);
-    const source = await readdir(new URL("../../apps/api/migrations", import.meta.url));
-    expect(await readdir(target)).toEqual(source.filter((name) => name.endsWith(".sql")));
+    const source = new URL("../../apps/api/migrations/", import.meta.url);
+    const folders = (await readdir(source, { withFileTypes: true }))
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .toSorted();
+    const copies = (await readdir(target, { withFileTypes: true })).toSorted((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    expect(copies.filter((copy) => !copy.isFile() || !copy.name.endsWith(".sql"))).toEqual([]);
+    expect(
+      await Promise.all(copies.map((copy) => readFile(join(target, copy.name), "utf8"))),
+    ).toEqual(
+      await Promise.all(
+        folders.map((folder) => readFile(new URL(`${folder}/migration.sql`, source), "utf8")),
+      ),
+    );
   } finally {
     await rm(target, { recursive: true });
   }
@@ -126,9 +142,10 @@ test("staging needs every value and stops without one", async () => {
     ADMIN_EMAIL: "ines@example.test",
     MAIL_REDIRECT: "inbox@example.test",
   });
+  const complete: Record<string, string> = COMPLETE;
   await Promise.all(
-    Object.keys(COMPLETE).map(async (name) => {
-      const { [name]: _missing, ...rest } = COMPLETE as Record<string, string>;
+    Object.keys(complete).map(async (name) => {
+      const { [name]: _missing, ...rest } = complete;
       await expect(settings("staging", rest)).rejects.toThrow(name);
     }),
   );
@@ -139,8 +156,17 @@ test("staging needs every value and stops without one", async () => {
   );
 });
 
-test("request addresses stay out of the logs of the private Workers", () => {
+test("the API gets a rate limit whose counters no other stage shares", async () => {
+  const { env } = await settings("staging", COMPLETE);
+  expect(env.REQUEST_LIMIT).toMatchObject({
+    name: "REQUEST_LIMIT",
+    namespaceId: "1002",
+    simple: { limit: 240, period: 60 },
+  });
+});
+
+test("request addresses stay out of the logs of every Worker", () => {
   const { api, members, admin } = platformLayout("production", production);
-  for (const worker of [api, members, admin])
-    expect(worker.observability.logs).toEqual({ enabled: true, invocationLogs: false });
+  for (const worker of [api, members, admin]) expect(worker.observability).toBe(OBSERVABILITY);
+  expect(OBSERVABILITY).toEqual({ enabled: true, logs: { enabled: true, invocationLogs: false } });
 });

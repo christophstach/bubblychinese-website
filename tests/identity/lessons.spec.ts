@@ -53,7 +53,7 @@ async function expectAccessible(page: Page, context: string) {
   await page.evaluate(await axeScript);
   const violations = await page.evaluate(async () => {
     // Runs serialized inside the browser page, so this guard must stay inside page.evaluate.
-    // oxlint-disable-next-line unicorn/consistent-function-scoping
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- one person clicks one thing after the other
     const isAxeApi = (value: unknown): value is AxeApi =>
       typeof value === "object" &&
       value !== null &&
@@ -98,7 +98,7 @@ async function setupAcademy(ines: Page, options: { checkHoursA11y?: boolean } = 
 
   // Open all 7 weekdays from 00:00 until midnight (00:00 means 24:00) so tests pass any time.
   for (const day of WEEKDAYS) {
-    /* oxlint-disable no-await-in-loop */
+    /* oxlint-disable no-await-in-loop -- one person clicks one thing after the other */
     await ines.locator(`#hours-${day}-add`).click();
     await ines.locator(`#hours-${day}-from-0`).fill("00:00");
     await ines.locator(`#hours-${day}-to-0`).fill("00:00");
@@ -138,7 +138,7 @@ async function pickFreeTime(
   const monthHeading = page.locator(`.bc-picker__month:has(#${prefix}-next) p[aria-live="polite"]`);
   let chosenDay: string | undefined;
   for (let monthStep = 0; monthStep < 3 && chosenDay === undefined; monthStep += 1) {
-    /* oxlint-disable no-await-in-loop */
+    /* oxlint-disable no-await-in-loop -- one person clicks one thing after the other */
     const ids = await dayLocator.evaluateAll((elements) => elements.map((el) => el.id));
     const match = ids
       .map((id) => ({ id, day: id.slice(`${prefix}-day-`.length) }))

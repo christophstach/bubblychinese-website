@@ -15,6 +15,7 @@ export {
   TextArea,
   TextField,
 } from "./components/fields";
+export { createFormCheck, FORM_CHECK_FIELD, FormCheckField } from "./components/formCheck";
 export { createCopy } from "./components/copy";
 export { createProblem } from "./components/createProblem";
 export { LinkBox } from "./components/LinkBox";

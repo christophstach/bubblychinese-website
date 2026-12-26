@@ -7,8 +7,7 @@ import { usePageSeo } from "../lib/seo";
 export const Route = createFileRoute("/buy/$id")({
   // An unknown package is an error, never another package.
   loader: ({ params }) => {
-    // The router recognizes its own object here, which is not an Error.
-    // oxlint-disable-next-line typescript/only-throw-error
+    // oxlint-disable-next-line typescript/only-throw-error -- the router's own object, which is not an Error
     if (!findOffer(params.id)) throw notFound();
   },
   component: BuyPage,

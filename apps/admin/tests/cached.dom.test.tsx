@@ -1,5 +1,6 @@
+import { answers } from "@bubblychinese/contracts/answers/admin";
 import { createCached } from "@bubblychinese/portal-ui";
-import { createRequest } from "@bubblychinese/portal-ui/client";
+import { createRequest, portalClient } from "@bubblychinese/portal-ui/client";
 import { go } from "@bubblychinese/portal-ui/navigation";
 import { render, screen, waitFor } from "@solidjs/testing-library";
 import { beforeEach, expect, test, vi } from "vitest";
@@ -95,9 +96,51 @@ test("after a change, the next page asks before it shows anything", async () => 
   await screen.findByText("Mei");
   first.unmount();
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
-  const request = createRequest({ "POST /api/v1/admin/students/:id/delete": "nothing" });
-  await request("POST /api/v1/admin/students/:id/delete", { params: { id: "s" }, key: "key-1" });
+  const request = createRequest(answers);
+  await request("POST /api/v1/admin/students/:id/delete", {
+    params: { id: "s" },
+    key: "key-12345",
+  });
   show(load);
+  expect(screen.getByText("loading")).toBeVisible();
+});
+
+test.each([
+  ["signing in", () => portalClient.signIn("mei@example.test", "password")],
+  ["signing out", () => portalClient.signOut()],
+  ["a new password by email", () => portalClient.completeRecovery("token", "p".repeat(12))],
+])("%s takes every answer away, even without an answer", async (_, change) => {
+  const { load, answer } = source();
+  const first = show(load);
+  answer(named("Mei"));
+  await screen.findByText("Mei");
+  // Nobody knows whether the request arrived.
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError("offline"));
+  // What is on the page belongs to that session too.
+  await change();
+  show(load);
+  expect(screen.getByText("loading")).toBeVisible();
+  first.unmount();
+});
+
+test("changing how someone signs in counts as a change, and a lookup doesn't", async () => {
+  const { load, answer } = source();
+  const first = show(load, { freshFor: 60_000 });
+  answer(named("Mei"));
+  await screen.findByText("Mei");
+  first.unmount();
+  const fetched = vi.spyOn(globalThis, "fetch");
+  fetched.mockResolvedValue(new Response(null, { status: 404 }));
+  await portalClient.exchange("token");
+  await portalClient.requestRecovery("mei@example.test", { website: "", filledMs: 2000 });
+  await portalClient.startGoogle("methods");
+  // Never sent, so nothing changed.
+  await portalClient.setPassword("too short");
+  const second = show(load, { freshFor: 60_000 });
+  expect(screen.getByText("Mei")).toBeVisible();
+  second.unmount();
+  await portalClient.removeMethod("google");
+  show(load, { freshFor: 60_000 });
   expect(screen.getByText("loading")).toBeVisible();
 });
 

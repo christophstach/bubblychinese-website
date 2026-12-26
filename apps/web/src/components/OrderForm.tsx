@@ -7,8 +7,10 @@ import {
 } from "@bubblychinese/contracts/offers";
 import {
   ChoiceField,
+  createFormCheck,
   createRetryKey,
   createTask,
+  FormCheckField,
   Notice,
   readForm,
   SubmitButton,
@@ -16,6 +18,7 @@ import {
 } from "@bubblychinese/ui";
 import { createSignal, Show } from "solid-js";
 import { placeOrder } from "../lib/order";
+import { AskInes } from "./AskInes";
 
 const OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_NAMES[value] }));
 
@@ -24,6 +27,7 @@ export function OrderForm(props: { offer: Offer }) {
   const [placed, setPlaced] = createSignal<{ reference: string; order: NewOrder }>();
   const { busy, run } = createTask();
   const { keyFor } = createRetryKey();
+  const waitFormCheck = createFormCheck();
   const submit = (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
     const field = readForm(event);
     void run(async () => {
@@ -34,7 +38,9 @@ export function OrderForm(props: { offer: Offer }) {
         email: field("email").trim(),
         method: PAYMENT_METHODS.find((entry) => entry === field("method")) ?? "wise",
       };
-      const result = await placeOrder(order, keyFor(order));
+      const form = await waitFormCheck(field);
+      if (!form) return;
+      const result = await placeOrder(order, form, keyFor(order));
       if ("reference" in result) setPlaced({ reference: result.reference, order });
       else setProblem(result.problem);
     });
@@ -44,6 +50,7 @@ export function OrderForm(props: { offer: Offer }) {
       when={placed()}
       fallback={
         <form method="post" novalidate onSubmit={submit} class="bc-checkout">
+          <FormCheckField />
           <div class="bc-checkout__main">
             <div class="bc-field-row">
               <TextField name="name" label="Your name" autocomplete="name" />
@@ -78,7 +85,15 @@ export function OrderForm(props: { offer: Offer }) {
                 <dd>${totalCents(props.offer) / 100} USD</dd>
               </div>
             </dl>
-            <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
+            <Show when={problem()}>
+              {(message) => (
+                <Notice tone="problem">
+                  <p>
+                    {message()} Or <AskInes id="buy-ask" text="write to Ines on Instagram" />.
+                  </p>
+                </Notice>
+              )}
+            </Show>
             <SubmitButton busy={busy() && "Sending your order…"}>
               Order {props.offer.lessons} classes
             </SubmitButton>

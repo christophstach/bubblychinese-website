@@ -1,6 +1,7 @@
 import {
   LESSON_MINUTES,
   type BookedVisit,
+  type FormCheck,
   type GuestBooking,
   type Introduction,
   type IntroductionChange,
@@ -11,13 +12,16 @@ import {
   type Visit,
   type VisitTerms,
 } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { and, asc, eq, gt, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { Context, type Effect, Layer } from "effect";
 import { isTimezone } from "./academyTime";
+import { commitChange, type Write } from "./batch";
 import { lessonEvent, lessonLink, newEventId, readLink } from "./calendar/events";
 import { queueJob, runJob } from "./calendar/jobs";
-import { mailboxKey, normalizeEmail } from "./db";
+import { mailboxKey, normalizeEmail, openDb, type Db } from "./db";
 import { requireAdmin, studentsUsing } from "./directory";
 import { Failure } from "./failure";
+import { checkForm } from "./formCheck";
 import { lastStart, openAcademy, requireFree } from "./freeTimes";
 import type { ApiEnv } from "./index";
 import { cancelLesson, moveLesson } from "./lessonChanges";
@@ -31,7 +35,10 @@ import {
   type LessonRow,
 } from "./lessons";
 import { dailyLimit, digest, limitSource, sourceOf } from "./limits";
-import { commitChange, GUEST, replaySafe } from "./operations";
+import { GUEST, replaySafe } from "./operations";
+import { named } from "./runtime";
+import { contacts } from "./schema/academy";
+import { introductions, lessons, slots } from "./schema/lessons";
 
 // Enough for a page that waits for Google, and for looking through every week.
 const LOOKS = 100;
@@ -60,8 +67,13 @@ export async function visitTimes(
 
 // The contact of the same person, if there is one. Another name with the same address is a new
 // one, so nobody can rename someone whose address they know.
-const CONTACT = `SELECT id FROM contacts WHERE email_key=?1 AND name=?2
-  ORDER BY created_at,rowid LIMIT 1`;
+const findContact = (db: Db, emailKey: string, name: string) =>
+  db
+    .select({ id: contacts.id })
+    .from(contacts)
+    .where(and(eq(contacts.emailKey, emailKey), eq(contacts.name, name)))
+    .orderBy(asc(contacts.createdAt), sql`"contacts"."rowid"`)
+    .limit(1);
 
 interface Hold {
   id: string;
@@ -70,46 +82,51 @@ interface Hold {
   cutoffHours: number;
 }
 // Fails as a whole if the address or the time is used by then.
-const holdVisit = (env: ApiEnv, visit: Visit, hold: Hold): D1PreparedStatement[] => {
+// Synchronous so the builders join a batch instead of executing on await.
+const holdVisit = (env: ApiEnv, db: Db, visit: Visit, hold: Hold): Write[] => {
   const { id, eventId, endsAt, cutoffHours } = hold;
   const { kind, name, goals, timezone, startsAt } = visit;
   const emailKey = normalizeEmail(visit.email);
+  const now = env.now();
+  const newContactId = crypto.randomUUID();
   return [
-    env.DB.prepare(
-      `INSERT INTO contacts (id,name,email,email_key,created_at)
-       SELECT coalesce((${CONTACT}),?3),?2,?4,?1,?5 WHERE true
-       ON CONFLICT(id) DO UPDATE SET id=id`,
-    ).bind(emailKey, name, crypto.randomUUID(), visit.email, env.now()),
-    env.DB.prepare(
-      `INSERT INTO lessons (id,kind,contact_id,starts_at,ends_at,timezone,cutoff_hours,goals,
-         payment_method,event_id,created_at)
-       SELECT ?3,?4,(${CONTACT}),?5,?6,?7,?8,?9,?10,?11,?12`,
-    ).bind(
-      emailKey,
-      name,
+    db
+      .insert(contacts)
+      .values({
+        id: sql`coalesce((${findContact(db, emailKey, name)}), ${newContactId})`.mapWith(
+          contacts.id,
+        ),
+        name,
+        email: visit.email,
+        emailKey,
+        createdAt: now,
+      })
+      .onConflictDoUpdate({ target: contacts.id, set: { id: contacts.id } }),
+    db.insert(lessons).values({
       id,
       kind,
+      contactId: sql`(${findContact(db, emailKey, name)})`.mapWith(contacts.id),
       startsAt,
       endsAt,
       timezone,
       cutoffHours,
       goals,
-      visit.kind === "trial" ? visit.method : null,
+      paymentMethod: visit.kind === "trial" ? visit.method : null,
       eventId,
-      env.now(),
-    ),
+      createdAt: now,
+    }),
     // One call and one trial per address.
-    env.DB.prepare("INSERT INTO introductions (email_key,kind,lesson_id) VALUES (?,?,?)").bind(
-      mailboxKey(visit.email),
+    db.insert(introductions).values({
+      emailKey: mailboxKey(visit.email),
       kind,
-      id,
-    ),
+      lessonId: id,
+    }),
     // A trigger refuses it next to another one.
-    env.DB.prepare("INSERT INTO slots (lesson_id,starts_at,ends_at) VALUES (?,?,?)").bind(
-      id,
+    db.insert(slots).values({
+      lessonId: id,
       startsAt,
       endsAt,
-    ),
+    }),
   ];
 };
 
@@ -118,6 +135,7 @@ export async function bookVisit(
   request: Request,
   env: ApiEnv,
   visit: Visit,
+  form: FormCheck,
   key: string,
 ): Promise<BookedVisit> {
   const { kind, name, email, goals, timezone, startsAt } = visit;
@@ -126,6 +144,7 @@ export async function bookVisit(
   // The operation keeps only the ID. The link is written again for every answer.
   const booked = await replaySafe(env.DB, operation, async () => {
     await limitSource(request, env, "guest-book");
+    checkForm(form);
     const byAll = await dailyLimit(env, "guest-book:all", "all", DAILY.all);
     const bySource = await dailyLimit(env, "guest-book:source", sourceOf(request), DAILY.source);
     // Without a word of its own, because it would tell that the address has booked.
@@ -145,7 +164,8 @@ export async function bookVisit(
         const endsAt = startsAt + LESSON_MINUTES[kind] * 60_000;
         const lesson = { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor: true };
         const event = await lessonEvent(env, eventId, lesson, zoomUrl);
-        return commitChange(env.DB, {
+        const db = openDb(env.DB);
+        return commitChange(db, {
           ...operation,
           reason: "Booked on the website",
           now: env.now(),
@@ -153,7 +173,7 @@ export async function bookVisit(
             byAll.write,
             bySource.write,
             byAddress.write,
-            ...holdVisit(env, visit, { id, eventId, endsAt, cutoffHours }),
+            ...holdVisit(env, db, visit, { id, eventId, endsAt, cutoffHours }),
             queueJob(env, jobId, {
               kind: "create",
               seriesId: null,
@@ -249,8 +269,12 @@ export async function cancelVisit(
 
 /* Ines decides who gets another one */
 
-// Takes the lesson as l and the time as ?1.
-const AHEAD = "l.state IN ('holding','booked') AND l.outcome IS NULL AND l.ends_at>?1";
+const ahead = (now: number) =>
+  and(
+    inArray(lessons.state, ["holding", "booked"]),
+    isNull(lessons.outcome),
+    gt(lessons.endsAt, now),
+  );
 
 export async function readIntroductions(
   env: ApiEnv,
@@ -258,13 +282,18 @@ export async function readIntroductions(
   email: string,
 ): Promise<Introductions> {
   requireAdmin(actor);
-  const [{ results }, matches] = await Promise.all([
-    env.DB.prepare(
-      `SELECT i.kind,l.id,l.starts_at AS startsAt,coalesce(${AHEAD},0) AS ahead
-     FROM introductions i LEFT JOIN lessons l ON l.id=i.lesson_id WHERE i.email_key=?2`,
-    )
-      .bind(env.now(), mailboxKey(email))
-      .all<{ kind: Introduction; id: string | null; startsAt: number | null; ahead: number }>(),
+  const [results, matches] = await Promise.all([
+    openDb(env.DB)
+      .select({
+        kind: introductions.kind,
+        id: lessons.id,
+        startsAt: lessons.startsAt,
+        ahead: sql`coalesce(${ahead(env.now())}, 0)`.mapWith(Number),
+      })
+      .from(introductions)
+      .leftJoin(lessons, eq(lessons.id, introductions.lessonId))
+      .where(eq(introductions.emailKey, mailboxKey(email)))
+      .all(),
     studentsUsing(env.DB, email),
   ]);
   const use = (kind: Introduction): IntroductionUse => {
@@ -291,18 +320,33 @@ export async function setIntroduction(
   const { email, kind, used } = input;
   const { state } = (await readIntroductions(env, actor, email))[kind];
   const emailKey = mailboxKey(email);
+  const db = openDb(env.DB);
+  const now = env.now();
   const write = used
-    ? env.DB.prepare(
-        `INSERT INTO introductions (email_key,kind) VALUES (?,?)
-         ON CONFLICT DO UPDATE SET kind=kind`,
-      ).bind(emailKey, kind)
-    : env.DB.prepare(
+    ? db
+        .insert(introductions)
+        .values({ emailKey, kind })
+        .onConflictDoUpdate({
+          target: [introductions.emailKey, introductions.kind],
+          set: { kind: introductions.kind },
+        })
+    : db
+        .delete(introductions)
         // A booking that is ahead has to be cancelled first.
-        `DELETE FROM introductions WHERE email_key=?2 AND kind=?3 AND NOT EXISTS
-           (SELECT 1 FROM lessons l WHERE l.id=introductions.lesson_id AND ${AHEAD})`,
-      ).bind(env.now(), emailKey, kind);
+        .where(
+          and(
+            eq(introductions.emailKey, emailKey),
+            eq(introductions.kind, kind),
+            notExists(
+              db
+                .select({ id: lessons.id })
+                .from(lessons)
+                .where(and(eq(lessons.id, introductions.lessonId), ahead(now))),
+            ),
+          ),
+        );
   if (used !== (state !== "free"))
-    await commitChange(env.DB, {
+    await commitChange(db, {
       actor,
       action: "introduction.change",
       // The history stays for good, so it doesn't name the address.
@@ -310,8 +354,79 @@ export async function setIntroduction(
       key,
       input,
       reason: used ? `Marked the ${NAMES[kind]} as used` : `Allowed another ${NAMES[kind]}`,
-      now: env.now(),
+      now,
       writes: [write],
     });
   return readIntroductions(env, actor, email);
+}
+
+interface GuestLessonsOperations {
+  readonly terms: (request: Request) => Effect.Effect<VisitTerms, Failure>;
+  readonly times: (
+    request: Request,
+    query: Range & { kind: Introduction },
+  ) => Effect.Effect<Range[], Failure>;
+  readonly book: (
+    request: Request,
+    visit: Visit,
+    form: FormCheck,
+    key: string,
+  ) => Effect.Effect<BookedVisit, Failure>;
+  readonly read: (request: Request, token: string) => Effect.Effect<GuestBooking, Failure>;
+  readonly moveTimes: (
+    request: Request,
+    token: string,
+    range: Range,
+  ) => Effect.Effect<Range[], Failure>;
+  readonly move: (
+    request: Request,
+    input: { token: string; startsAt: number },
+    key: string,
+  ) => Effect.Effect<GuestBooking, Failure>;
+  readonly cancel: (
+    request: Request,
+    input: { token: string; acceptLate: boolean },
+    key: string,
+  ) => Effect.Effect<GuestBooking, Failure>;
+}
+export class GuestLessons extends Context.Service<GuestLessons, GuestLessonsOperations>()(
+  "academy/GuestLessons",
+) {
+  static layer(env: ApiEnv): Layer.Layer<GuestLessons> {
+    return Layer.succeed(GuestLessons, {
+      terms: (request) => named("GuestLessons.terms", () => visitTerms(request, env)),
+      times: (request, query) => named("GuestLessons.times", () => visitTimes(request, env, query)),
+      book: (request, visit, form, key) =>
+        named("GuestLessons.book", () => bookVisit(request, env, visit, form, key)),
+      read: (request, token) => named("GuestLessons.read", () => readVisit(request, env, token)),
+      moveTimes: (request, token, range) =>
+        named("GuestLessons.moveTimes", () => visitMoveTimes(request, env, token, range)),
+      move: (request, input, key) =>
+        named("GuestLessons.move", () => moveVisit(request, env, input, key)),
+      cancel: (request, input, key) =>
+        named("GuestLessons.cancel", () => cancelVisit(request, env, input, key)),
+    });
+  }
+}
+
+interface IntroductionsOperations {
+  readonly read: (actor: Me, email: string) => Effect.Effect<Introductions, Failure>;
+  readonly set: (
+    actor: Me,
+    input: IntroductionChange,
+    key: string,
+  ) => Effect.Effect<Introductions, Failure>;
+}
+export class IntroductionsService extends Context.Service<
+  IntroductionsService,
+  IntroductionsOperations
+>()("academy/Introductions") {
+  static layer(env: ApiEnv): Layer.Layer<IntroductionsService> {
+    return Layer.succeed(IntroductionsService, {
+      read: (actor, email) =>
+        named("Introductions.read", () => readIntroductions(env, actor, email)),
+      set: (actor, input, key) =>
+        named("Introductions.set", () => setIntroduction(env, actor, input, key)),
+    });
+  }
 }

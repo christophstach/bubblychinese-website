@@ -1,61 +1,41 @@
-import { FAILURE_STATUS, type Site } from "@bubblychinese/contracts";
-import { privateResponse } from "@bubblychinese/site-api";
-import type { D1Database } from "@cloudflare/workers-types";
+import { FAILURE_STATUS, NavigationGroup, type Site } from "@bubblychinese/contracts";
+import { privateResponse, readBody, refusal } from "@bubblychinese/site-api";
+import { Effect } from "effect";
 import { ensureBootstrap } from "./acceptance";
-import { authRoute } from "./authRoutes";
+import { AUTH_ROUTES, finishGoogle, GOOGLE_RETURN } from "./authRoutes";
 import { caller, InvalidCaller } from "./boundary";
-import { CALENDAR_CALLBACK, finishConnection } from "./calendar/connection";
+import { finishConnection } from "./calendar/connection";
 import { JOB_REQUESTS, runDueJobs } from "./calendar/jobs";
 import { WATCH_REQUEST_BUDGET, watchCalendarIfDue } from "./calendar/watch";
 import { Failure } from "./failure";
 import { handler } from "./http";
+import { isFlood } from "./limits";
 import { prepareRecoveries } from "./recovery";
-import { report } from "./report";
-import { cleanUp, deliverDue, mailer, type MailBinding, type SendMail } from "./mail";
+import { tagOf, LOGGING, report, reportNow, type OperationName } from "./report";
+import { decodeBindings, type ApiBindings } from "./runtime";
+import { cleanUp, deliverDue, mailer, type SendMail } from "./mail";
 
-interface ApiBindings {
-  STAGE: string;
-  ORIGINS: Record<Site, string>;
-  DB: D1Database;
-  MEMBERS_AUTH_SECRET: string;
-  ADMIN_AUTH_SECRET: string;
-  MAIL_SECRET: string;
-  // Mixed into every password hash. Losing it makes all passwords unusable.
-  PASSWORD_PEPPER: string;
-  // Keep the old value here after a change until everyone has signed in again.
-  PASSWORD_PEPPER_PREVIOUS?: string;
-  // The administrator to invite while none exists.
-  ADMIN_EMAIL?: string;
-  // Required outside production. All mail goes here instead of to students.
-  MAIL_REDIRECT?: string;
-  MAIL_FROM?: string;
-  // Cloudflare Email Service. The free plan only reaches verified addresses of the account.
-  EMAIL?: MailBinding;
-  GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;
-  // A Google project of its own, so its warning and limits never touch sign-in.
-  CALENDAR_CLIENT_ID: string;
-  CALENDAR_CLIENT_SECRET: string;
-  // Seals the calendar's refresh token and signs visitors' links. After a change Ines has to
-  // connect again, and links sent before stop working.
-  CALENDAR_SECRET: string;
-}
 export interface ApiEnv extends ApiBindings {
   now: () => number;
 }
 
-function failureStatus(request: Request, error: unknown) {
+function failureStatus(error: unknown) {
   if (error instanceof InvalidCaller) return 403;
   if (error instanceof Failure) return FAILURE_STATUS[error.tag];
-  report(new URL(request.url).pathname, error);
+  reportNow("Api.answer", tagOf(error));
   return 500;
 }
 
 function answer(request: Request, env: ApiEnv, site: Site): Promise<Response> {
   const { pathname } = new URL(request.url);
-  if (site !== "public" && pathname.startsWith("/api/auth/")) return authRoute(request, env, site);
+  if (site !== "public" && pathname.startsWith("/api/auth/")) {
+    const route = request.method + " " + pathname;
+    if (!AUTH_ROUTES.has(route)) return Promise.resolve(new Response(null, { status: 403 }));
+    if (route === GOOGLE_RETURN) return finishGoogle(request, env, site);
+  }
   // Answers with a redirect, like the way back from a Google sign-in.
-  if (site === "admin" && request.method === "GET" && pathname === CALENDAR_CALLBACK)
+  const { method, path } = NavigationGroup.endpoints.calendarReturn;
+  if (site === "admin" && request.method === method && pathname === path)
     return finishConnection(request, env);
   return handler(request, env, site);
 }
@@ -63,44 +43,64 @@ function answer(request: Request, env: ApiEnv, site: Site): Promise<Response> {
 export async function handle(request: Request, env: ApiEnv): Promise<Response> {
   try {
     const site = caller(request, env.ORIGINS);
-    return privateResponse(await answer(request, env, site));
+    if (await isFlood(request, env)) return refusal(request, "Throttled");
+    // The sites check this too, but the API doesn't rely on them.
+    const body = await readBody(request, site);
+    if (body === "too-large") return refusal(request, "Validation");
+    const { url, method, headers } = request;
+    const read = body === null ? request : new Request(url, { method, headers, body });
+    return privateResponse(await answer(read, env, site));
   } catch (error) {
-    return privateResponse(new Response(null, { status: failureStatus(request, error) }));
+    return privateResponse(new Response(null, { status: failureStatus(error) }));
   }
 }
 
 export async function runSchedule(env: ApiEnv, send: SendMail | null): Promise<void> {
   // None of them may stop another. Calendar jobs come last, because they can take a minute.
   let watchSpent = 0;
-  const steps: [string, () => Promise<unknown>][] = [
-    ["bootstrap", () => ensureBootstrap(env)],
-    ["recoveries", () => prepareRecoveries(env)],
-    ["mail", () => (send ? deliverDue(env, send) : Promise.resolve())],
-    ["cleanup", () => cleanUp(env)],
+  const steps: [OperationName, () => Promise<unknown>][] = [
+    ["Schedule.bootstrap", () => ensureBootstrap(env)],
+    ["Schedule.recoveries", () => prepareRecoveries(env)],
+    ["Schedule.mail", () => (send ? deliverDue(env, send) : Promise.resolve())],
+    ["Schedule.cleanUp", () => cleanUp(env)],
     [
-      "calendar watch",
+      "Schedule.calendarWatch",
       async () => {
         watchSpent = WATCH_REQUEST_BUDGET;
         watchSpent = await watchCalendarIfDue(env);
       },
     ],
-    ["calendar jobs", () => runDueJobs(env, Math.max(0, JOB_REQUESTS - watchSpent))],
+    ["Schedule.calendarJobs", () => runDueJobs(env, Math.max(0, JOB_REQUESTS - watchSpent))],
   ];
-  for (const [name, step] of steps) {
-    try {
-      // Later steps send what earlier ones prepare.
-      // oxlint-disable-next-line no-await-in-loop
-      await step();
-    } catch (error) {
-      report("schedule: " + name, error);
-    }
-  }
+  // One after another, because later steps send what earlier ones prepare.
+  const all = Effect.forEach(
+    steps,
+    ([name, step]) =>
+      Effect.catchDefect(Effect.promise(step), (error) => report(name, tagOf(error))),
+    { discard: true },
+  );
+  await Effect.runPromise(Effect.provideContext(all, LOGGING));
+}
+
+// Cloudflare hands every request of an instance the same object, so it is checked only once.
+const environments = new WeakMap<object, ApiEnv>();
+function environmentOf(bindings: object): ApiEnv {
+  const env = environments.get(bindings) ?? { ...decodeBindings(bindings), now: Date.now };
+  environments.set(bindings, env);
+  return env;
 }
 
 export default {
-  fetch: (request: Request, env: ApiBindings) => handle(request, { ...env, now: Date.now }),
-  scheduled: (_event: unknown, bindings: ApiBindings) => {
-    const env = { ...bindings, now: Date.now };
-    return runSchedule(env, mailer(env));
+  async fetch(request: Request, bindings: object): Promise<Response> {
+    try {
+      return await handle(request, environmentOf(bindings));
+    } catch {
+      reportNow("Api.readBindings", "Validation");
+      return privateResponse(new Response(null, { status: 500 }));
+    }
+  },
+  async scheduled(_event: unknown, bindings: object): Promise<void> {
+    const env = environmentOf(bindings);
+    await runSchedule(env, mailer(env));
   },
 };

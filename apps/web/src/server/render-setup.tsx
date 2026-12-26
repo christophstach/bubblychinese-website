@@ -9,18 +9,9 @@ const serverRenderSetup: StartServerRenderSetup = async (event) => {
   const router = createAppRouter({ url, nonce });
   await router.load();
 
-  const hasNotFound = router.state.matches.some((match) => {
-    const candidate = match as {
-      status?: string;
-      _notFound?: boolean;
-      globalNotFound?: boolean;
-    };
-    return (
-      candidate.status === "notFound" ||
-      Boolean(candidate._notFound) ||
-      Boolean(candidate.globalNotFound)
-    );
-  });
+  const hasNotFound = router.state.matches.some(
+    ({ status, _notFound: isMissing }) => status === "notFound" || isMissing === true,
+  );
 
   if (hasNotFound) {
     event.response.status = 404;

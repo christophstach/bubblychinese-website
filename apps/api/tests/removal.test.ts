@@ -15,7 +15,7 @@ async function rooms() {
 }
 
 test("deleting a student also ends their sign-in, and a retry gets the same answer", async () => {
-  const { mei, ines, count } = await rooms();
+  const { f, mei, ines, count } = await rooms();
   expect((await mei("/member/profile")).status).toBe(200);
   expect((await ines(remove, "POST", undefined, "delete-mei-1")).status).toBe(204);
   expect((await mei("/member/profile")).status).toBe(401);
@@ -25,6 +25,14 @@ test("deleting a student also ends their sign-in, and a retry gets the same answ
   expect(await count("roles", "user_id='mei'")).toBe(0);
   expect(await count("audit", "action='student.delete' AND target='s-mei'")).toBe(1);
   expect((await ines(remove, "POST", undefined, "delete-mei-1")).status).toBe(204);
+  expect(await count("audit", "action='student.delete' AND target='s-mei'")).toBe(1);
+  expect(
+    (
+      await f.db
+        .prepare("SELECT result FROM operations WHERE action='student.delete' AND target='s-mei'")
+        .all()
+    ).results,
+  ).toEqual([{ result: "s-mei" }]);
   expect((await ines(remove, "POST")).status).toBe(404);
   expect((await ines("/admin/students/s-tom")).status).toBe(200);
 });

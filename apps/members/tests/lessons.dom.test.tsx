@@ -108,11 +108,12 @@ beforeEach(() => {
   routes.set(LESSONS, json([]));
   vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
     const url = new URL(path, "https://members.example.test");
+    const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     const request = {
       route: (init?.method ?? "GET") + " " + url.pathname,
       query: url.searchParams,
       key: new Headers(init?.headers).get("idempotency-key"),
-      body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined,
+      body,
     };
     requests.push(request);
     const answer = routes.get(request.route) ?? status(500);
@@ -1236,7 +1237,7 @@ test("a session that ends during a booking leads to sign-in and nothing else", a
     problems.push(problem);
   };
   process.on("unhandledRejection", note);
-  vi.spyOn(console, "error").mockImplementation(note);
+  const errors = vi.spyOn(console, "error").mockImplementation(note);
   routes.set(BOOK, status(409));
   render(() => <BookLesson />);
   await chooseTime();
@@ -1249,5 +1250,5 @@ test("a session that ends during a booking leads to sign-in and nothing else", a
   expect(screen.queryByRole("button", { name: /^Book/u })).toBeNull();
   expect(problems).toEqual([]);
   process.off("unhandledRejection", note);
-  vi.mocked(console.error).mockRestore();
+  errors.mockRestore();
 });

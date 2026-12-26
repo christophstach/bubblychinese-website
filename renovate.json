@@ -51,6 +51,10 @@
       "matchPackageNames": ["alchemy", "/^@alchemy\\.run\\//"]
     },
     {
+      "groupName": "Drizzle",
+      "matchPackageNames": ["drizzle-orm", "drizzle-kit"]
+    },
+    {
       "groupName": "Fontsource",
       "matchPackageNames": ["/^@fontsource(?:-variable)?\\//"]
     },

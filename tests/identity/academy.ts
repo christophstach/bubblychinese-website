@@ -1,4 +1,3 @@
-import type { D1Database } from "@cloudflare/workers-types";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -7,7 +6,10 @@ import { build } from "vite";
 import { CALENDAR_CLIENT, SimulatedCalendar } from "../../apps/api/tests/calendarGoogle";
 import { tokensFor } from "../../apps/api/tests/googleAnswers";
 import { migrate } from "../../apps/api/tests/migrate";
+import { REQUEST_LIMIT } from "../../infra/src/stage";
 import { WORKER_FIRST } from "../../infra/src/worker-first";
+import { asDatabase } from "../../apps/api/tests/asDatabase";
+import { buffer } from "node:stream/consumers";
 
 const SITES = ["public", "members", "admin"] as const;
 type Site = (typeof SITES)[number];
@@ -90,16 +92,15 @@ async function answer(
   response: ServerResponse,
 ) {
   const url = new URL(request.url ?? "/", ORIGINS[site]);
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of request as AsyncIterable<Uint8Array>) chunks.push(chunk);
-  const headers = Object.entries(request.headers).flatMap(([name, value]) =>
-    typeof value === "string" && !HOP.has(name) ? [[name, value] as [string, string]] : [],
+  const body = await buffer(request);
+  const headers = Object.entries(request.headers).flatMap(([name, value]): [string, string][] =>
+    typeof value === "string" && !HOP.has(name) ? [[name, value]] : [],
   );
   const result = await mf.dispatchFetch(url.href, {
     method: request.method ?? "GET",
     headers,
     redirect: "manual",
-    ...(chunks.length > 0 ? { body: Buffer.concat(chunks) } : {}),
+    ...(body.length > 0 ? { body } : {}),
   });
   response.statusCode = result.status;
   for (const [name, value] of result.headers)
@@ -143,6 +144,7 @@ export async function startAcademy() {
           name: "api",
           script: script.api,
           d1Databases: ["DB"],
+          ratelimits: { REQUEST_LIMIT: { namespace_id: "1", simple: REQUEST_LIMIT } },
           outboundService: async (request: {
             url: string;
             method: string;
@@ -181,8 +183,7 @@ export async function startAcademy() {
       ],
     }),
   );
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await mf.getD1Database("DB", "api");
+  const db = asDatabase(await mf.getD1Database("DB", "api"));
   await migrate(db);
   const apiWorker = await mf.getWorker("api");
   const runSchedule = async () => {

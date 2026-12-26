@@ -1,7 +1,18 @@
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
-import { normalizeEmail } from "./db";
+import {
+  AuthGroup,
+  GuestGroup,
+  GuestLessonGroup,
+  InvitationGroup,
+  NavigationGroup,
+} from "@bubblychinese/contracts";
+import type { D1Database } from "@cloudflare/workers-types";
+import { and, eq, gt, lt, lte, or, sql } from "drizzle-orm";
+import { FindMyWay } from "effect/http";
+import { normalizeEmail, openDb, type Db } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
+import { tagOf, reportNow } from "./report";
+import { rateLimits } from "./schema/academy";
 
 const WINDOW_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
@@ -16,6 +27,23 @@ export async function digest(value: string): Promise<string> {
 // Keys are digested so addresses never reach the table in readable form.
 const keyOf = async (scope: string, key: string) => scope + ":" + (await digest(key));
 
+// Counts one more, or starts again once the window is over. With a max it never counts further.
+function countUp(db: Db, key: string, now: number, windowMs: number, max?: number) {
+  const over = lte(rateLimits.expiresAt, now);
+  const hasRoom = max === undefined ? undefined : or(over, lt(rateLimits.count, max));
+  return db
+    .insert(rateLimits)
+    .values({ key, count: 1, expiresAt: now + windowMs })
+    .onConflictDoUpdate({
+      target: rateLimits.key,
+      set: {
+        count: sql`CASE WHEN ${over} THEN 1 ELSE ${rateLimits.count}+1 END`,
+        expiresAt: sql`CASE WHEN ${over} THEN excluded.expires_at ELSE ${rateLimits.expiresAt} END`,
+      },
+      ...(hasRoom ? { setWhere: hasRoom } : {}),
+    });
+}
+
 export async function limit(
   db: D1Database,
   scope: string,
@@ -23,17 +51,10 @@ export async function limit(
   nowMs: number,
   max = MAX_ATTEMPTS,
 ): Promise<void> {
-  const count = await db
-    .prepare(
-      `INSERT INTO rate_limits (key,count,expires_at) VALUES (?1,1,?2)
-       ON CONFLICT(key) DO UPDATE SET
-         count=CASE WHEN expires_at<=?3 THEN 1 ELSE count+1 END,
-         expires_at=CASE WHEN expires_at<=?3 THEN ?2 ELSE expires_at END
-       RETURNING count`,
-    )
-    .bind(await keyOf(scope, key), nowMs + WINDOW_MS, nowMs)
-    .first<number>("count");
-  if (count === null || count > max) throw new Failure("Throttled");
+  const counted = await countUp(openDb(db), await keyOf(scope, key), nowMs, WINDOW_MS, max)
+    .returning({ count: rateLimits.count })
+    .get();
+  if (!counted || counted.count > max) throw new Failure("Throttled");
 }
 
 // Counts only what is committed, within a day from the first one. The count is a write of the same
@@ -44,26 +65,23 @@ export async function dailyLimit(
   key: string,
   max: number,
 ): Promise<{
-  write: D1PreparedStatement;
+  write: ReturnType<typeof countUp>;
   // Says that it is this limit, before the work and if the commit fails.
   guard: <T>(commit: () => Promise<T>) => Promise<T>;
 }> {
   const id = await keyOf(scope + ":day", key);
   const now = env.now();
+  const db = openDb(env.DB);
   const check = async () => {
-    const count = await env.DB.prepare("SELECT count FROM rate_limits WHERE key=? AND expires_at>?")
-      .bind(id, now)
-      .first<number>("count");
-    if (count !== null && count >= max) throw new Failure("Throttled");
+    const counted = await db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(and(eq(rateLimits.key, id), gt(rateLimits.expiresAt, now)))
+      .get();
+    if (counted && counted.count >= max) throw new Failure("Throttled");
   };
   return {
-    write: env.DB.prepare(
-      `INSERT INTO rate_limits (key,count,expires_at) VALUES (?1,1,?2)
-       ON CONFLICT(key) DO UPDATE SET
-         count=CASE WHEN expires_at<=?3 THEN 1 ELSE count+1 END,
-         expires_at=CASE WHEN expires_at<=?3 THEN ?2 ELSE expires_at END
-       WHERE expires_at<=?3 OR count<?4`,
-    ).bind(id, now + DAY_MS, now, max),
+    write: countUp(db, id, now, DAY_MS, max),
     guard: async (commit) => {
       await check();
       try {
@@ -111,4 +129,39 @@ export const limitSource = (
 export async function limitSignIn(request: Request, env: ApiEnv, email: string): Promise<void> {
   await limitSource(request, env, "sign-in");
   await limit(env.DB, "sign-in:target", normalizeEmail(email), env.now());
+}
+
+// Everything a stranger may ask that is counted in the database or finishes sign-in. The router
+// decides which one a request means, because it accepts other spellings of the same path too.
+const openRoutes = FindMyWay.make<string>();
+for (const { method, path, identifier } of [
+  ...Object.values(GuestGroup.endpoints),
+  ...Object.values(GuestLessonGroup.endpoints),
+  InvitationGroup.endpoints.exchange,
+  AuthGroup.endpoints.signInWithPassword,
+  AuthGroup.endpoints.signInWithGoogle,
+  AuthGroup.endpoints.enrollWithGoogle,
+  AuthGroup.endpoints.enrollWithPassword,
+  AuthGroup.endpoints.requestRecovery,
+  AuthGroup.endpoints.completeRecovery,
+  NavigationGroup.endpoints.googleReturn,
+])
+  openRoutes.on(method, path, identifier);
+
+// Stops a flood from one network before it costs a write. Cloudflare counts roughly and in each
+// location by itself, so this only stands in front of the exact limits.
+export async function isFlood(request: Request, env: ApiEnv): Promise<boolean> {
+  // The API answers HEAD like GET.
+  const method = request.method === "HEAD" ? "GET" : request.method;
+  const { pathname } = new URL(request.url);
+  // oxlint-disable-next-line unicorn/no-array-callback-reference -- a router, not a list
+  const route = openRoutes.find(method, pathname);
+  if (route === undefined) return false;
+  try {
+    const key = route.handler + ":" + sourceOf(request);
+    return !(await env.REQUEST_LIMIT.limit({ key })).success;
+  } catch (error) {
+    reportNow("RequestLimit.check", tagOf(error));
+    return false;
+  }
 }

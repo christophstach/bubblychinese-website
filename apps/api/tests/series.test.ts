@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { compactTime } from "../src/calendar/events";
 import { adminLessonsIn, nth, planner, queriesOf, type Planner } from "./planner";
 import { DAY, DOWN, HOUR, MINUTE, NO, statuses, verdict } from "./classroom";
+import { textWith } from "./matchers";
 
 const LENGTH = 50 * MINUTE;
 const NAMES = ["", "MO", "TU", "WE", "TH", "FR", "SA", "SU"];
@@ -466,8 +467,7 @@ test("a rule or start that can't be right is refused", async () => {
   ];
   const answers = [];
   for (const [rule, chosen] of bad)
-    // The limit of ten attempts isn't the point here.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the limit of ten attempts isn't the point here
     answers.push(await c.run("DELETE FROM rate_limits"), await c.bookWeekly(rule, chosen));
   expect(
     answers.filter((answer) => answer instanceof Response).map(({ status }) => status),
@@ -573,7 +573,7 @@ test("only the student and Ines plan and book, and nobody for a suspended studen
   expect((await c.bookWeeklyFor(weekly, c.weeks(3, "10:00", 2), ["no-lesson"])).status).toBe(409);
 });
 
-const path = (id: string) => expect.stringContaining("/events/" + id) as unknown;
+const path = (id: string) => textWith("/events/" + id);
 
 // One date moves to another time of its day, for the student and for Ines.
 test.each(["student", "Ines"])("%s moves and cancels single dates of a series", async (who) => {

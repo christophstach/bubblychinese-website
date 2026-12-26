@@ -1,15 +1,31 @@
 import { OrderSummarySchema } from "@bubblychinese/contracts";
+import { count as sqlCount } from "drizzle-orm";
 import { Schema } from "effect";
+import { openDb } from "../src/db";
+import { audit, operations, students } from "../src/schema/academy";
+import { creditEntries, orders, packages, payments } from "../src/schema/orders";
 import { academy } from "./academy";
 import type { Fixture } from "./fixture";
 
+const TABLES = {
+  orders,
+  payments,
+  packages,
+  credit_entries: creditEntries,
+  students,
+  audit,
+  operations,
+} as const;
+
 const readOrders = Schema.decodeUnknownSync(Schema.Array(OrderSummarySchema));
 
+export const FORM = { website: "", filledMs: 2000 };
 export const BUYER = {
   name: "Lena Koch",
   email: "Lena@Example.test",
   packageId: "pack-10",
   method: "wise",
+  form: FORM,
 };
 export const RECEIPT = {
   studentId: null,
@@ -52,6 +68,8 @@ export async function shop() {
     if (!order) throw new Error("The order is missing");
     return order;
   };
-  const count = (table: string) => a.f.db.prepare("SELECT count(*) AS n FROM " + table).first("n");
-  return { ...a, list, place, count };
+  const db = openDb(a.f.db);
+  const count = async (table: keyof typeof TABLES) =>
+    (await db.select({ n: sqlCount() }).from(TABLES[table]).get())?.n ?? 0;
+  return { ...a, db, list, place, count };
 }

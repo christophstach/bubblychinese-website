@@ -6,6 +6,8 @@ import { unseal } from "../src/secrets";
 import { academy } from "./academy";
 import { ACCOUNT, LESSONS, type Mishap } from "./calendarGoogle";
 import { googleCalendar, googleUrl, signInWithGoogle } from "./google";
+import { captureLogs } from "./logs";
+import { anyText } from "./matchers";
 
 const DAY = 86_400_000;
 const NOON = Date.parse("2027-01-05T12:00:00Z");
@@ -46,10 +48,7 @@ const choose = (person: Person, calendarId: string) =>
 async function visit() {
   const google = googleCalendar();
   const { f, ines, mei } = await academy();
-  const written = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    written.mockRestore();
-  });
+  const { entries, written } = captureLogs();
   const page = (error?: string) => ({
     status: 302,
     location: f.env.ORIGINS.admin + "/hours" + (error === undefined ? "" : "?error=" + error),
@@ -73,7 +72,8 @@ async function visit() {
     row,
     connect,
     book,
-    logs: () => JSON.stringify(written.mock.calls),
+    entries,
+    logs: written,
   };
 }
 
@@ -179,7 +179,7 @@ test.each(SCOPES)("a connection without %s is refused", async (missing) => {
 });
 
 test("a cancelled or failed trip to Google changes nothing and logs nothing private", async () => {
-  const { google, ines, page, row, connect, logs } = await visit();
+  const { google, ines, page, row, connect, entries, logs } = await visit();
   const cancelled = new URL(google.consent(await start(ines)));
   cancelled.searchParams.delete("code");
   cancelled.searchParams.set("error", "access_denied");
@@ -189,7 +189,10 @@ test("a cancelled or failed trip to Google changes nothing and logs nothing priv
   google.failNext({ status: 403 });
   expect(await connect()).toEqual(page("calendar_failed"));
   expect(await row()).toBeNull();
-  expect(logs()).toContain("CalendarError");
+  expect(entries()).toMatchObject([
+    { operation: "CalendarConnection.returnFromGoogle", failure: "TemporaryFailure" },
+    { operation: "CalendarConnection.returnFromGoogle", failure: "TemporaryFailure" },
+  ]);
   expect(logs()).not.toMatch(/simulated-|@example/u);
 });
 
@@ -216,7 +219,7 @@ test.each(["holding", "booked"])(
     google.revoke();
     expect(await state(ines)).toMatchObject({ state: "disconnected", calendars: null });
     expect(await connect()).toEqual(page());
-    expect(await row()).toEqual({ ...before, sealed_token: expect.any(String) as unknown });
+    expect(await row()).toEqual({ ...before, sealed_token: anyText() });
     expect(await state(ines)).toMatchObject({ state: "connected", calendarName: "Lessons" });
 
     const reconnected = await row();
@@ -373,7 +376,7 @@ test("a date that a rule lost is cancelled, and can't be deleted or changed", as
     // oxlint-disable-next-line no-await-in-loop -- one after another
     expect(await calendar.get(String(id))).toMatchObject({
       status: "cancelled",
-      start: { dateTime: expect.any(String) as unknown },
+      start: { dateTime: anyText() },
     });
     for (const method of ["change", "cancel"] as const)
       // oxlint-disable-next-line no-await-in-loop -- one after another
@@ -416,8 +419,7 @@ test.each(writes)("a failed %s tells a refusal from an unclear end", async (_, w
   google.put(event("old"));
   for (const [mishap, kind] of outcomes) {
     google.failNext(mishap);
-    // Each call takes the one mishap prepared for it.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each call takes the one mishap prepared for it
     const error: unknown = await write(calendar).catch((thrown: unknown) => thrown);
     expect(error, JSON.stringify(mishap)).toMatchObject({ name: "CalendarError", kind });
     expect(String(error)).not.toContain(ACCOUNT);
@@ -433,7 +435,7 @@ test("a lost token request is unclear, and the next call asks again", async () =
   const { f, google, calendar } = await connected();
   for (const mishap of ["lost-before", { status: 500 }, { status: 401 }] as const) {
     google.failNext(mishap, "token");
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each step takes the answer prepared for it
     await expect(calendar.create(event("one"))).rejects.toMatchObject({ kind: "unclear" });
   }
   await calendar.create(event("one"));
@@ -473,7 +475,7 @@ test("busy times come in parts of 60 days and leave out free and cancelled event
   expect(await calendar.busy(range)).toEqual([lesson(NOON), lesson(NOON + 111 * DAY)]);
   const parts = google.requests
     .filter(({ url }) => url.endsWith("/freeBusy"))
-    .map(({ body }) => JSON.parse(body) as unknown);
+    .map(({ body }): unknown => JSON.parse(body));
   expect(parts).toEqual([part(NOON, NOON + 60 * DAY), part(NOON + 60 * DAY, NOON + 112 * DAY)]);
 });
 
@@ -535,4 +537,77 @@ test("a request to Google ends after eight seconds", async () => {
   });
   await expect(calendar.busy(day())).rejects.toMatchObject({ kind: "unclear" });
   expect(timeout).toHaveBeenCalledWith(8000);
+});
+
+test("malformed Google 200 replies fail as unclear and unknown extra fields are stripped", async () => {
+  const { f, ines, page, row, connect, logs } = await visit();
+  const answer = globalThis.fetch;
+  onTestFinished(() => {
+    vi.stubGlobal("fetch", answer);
+  });
+  let override: ((url: URL) => Response | null) | null = null;
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(new Request(input, init).url);
+    const custom = override?.(url) ?? null;
+    return custom ? Promise.resolve(custom) : answer(input, init);
+  });
+
+  const secret = "google-raw-body-secret-marker";
+  for (const body of [
+    { access_token: 123, extra: secret },
+    { access_token: "tok", refresh_token: 42, extra: secret },
+    { access_token: "tok", scope: ["calendar"], extra: secret },
+  ]) {
+    override = (url) => (url.pathname === "/token" ? Response.json(body) : null);
+    // oxlint-disable-next-line no-await-in-loop -- each step installs its own response override
+    expect(await connect()).toEqual(page("calendar_failed"));
+  }
+  expect(await row()).toBeNull();
+
+  override = (url) =>
+    url.pathname.endsWith("/calendarList")
+      ? Response.json({ items: [{ id: 123, primary: true, extra: secret }] })
+      : null;
+  expect(await connect()).toEqual(page("calendar_failed"));
+  expect(await row()).toBeNull();
+
+  override = null;
+  expect(await connect()).toEqual(page());
+  expect((await choose(ines, LESSONS)).status).toBe(200);
+  const live = await openCalendar(f.env);
+  if (!live) throw new Error("The calendar should be connected");
+
+  override = (url) =>
+    url.pathname.endsWith("/freeBusy")
+      ? Response.json({ calendars: { [LESSONS]: { busy: [{ start: 1, end: 2 }] } } })
+      : null;
+  await expect(live.busy(day())).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events/bad-event")
+      ? Response.json({ id: "bad-event", attendees: [{ responseStatus: "declined" }] })
+      : null;
+  await expect(live.get("bad-event")).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events")
+      ? Response.json({ timeZone: "UTC", items: [], nextPageToken: 123 })
+      : null;
+  await expect(live.events(day())).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events")
+      ? Response.json({
+          timeZone: "UTC",
+          items: [{ id: "e1", guestsCanModify: "yes" }],
+        })
+      : null;
+  await expect(live.changedSince(null, day())).rejects.toMatchObject({ kind: "unclear" });
+
+  override = (url) =>
+    url.pathname.endsWith("/events/extra-event")
+      ? Response.json({ id: "extra-event", etag: "ignored", creator: { email: secret } })
+      : null;
+  expect(await live.get("extra-event")).toEqual({ id: "extra-event" });
+  expect(logs()).not.toContain(secret);
 });

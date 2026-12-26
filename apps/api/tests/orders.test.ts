@@ -1,9 +1,12 @@
 import { OFFERS } from "@bubblychinese/contracts";
+import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
-import { BUYER, buy, shop } from "./shop";
+import { audit } from "../src/schema/academy";
+import { orders } from "../src/schema/orders";
+import { BUYER, buy, FORM, shop } from "./shop";
 
 test("an order copies its terms from the server and ignores a sent price", async () => {
-  const { f, list, ines } = await shop();
+  const { f, db, list, count, ines } = await shop();
   await Promise.all(
     OFFERS.map(({ id }) => buy(f, { ...BUYER, packageId: id, amountCents: 1, lessons: 99 })),
   );
@@ -27,7 +30,18 @@ test("an order copies its terms from the server and ignores a sent price", async
     studentId: null,
     matches: [],
   });
-  expect(await f.db.prepare("SELECT count(*) AS n FROM students").first("n")).toBe(2);
+  expect(await count("students")).toBe(2);
+  const persisted = await db
+    .select({
+      offerId: orders.offerId,
+      lessons: orders.lessons,
+      weeks: orders.weeks,
+      amountCents: orders.amountCents,
+    })
+    .from(orders)
+    .where(eq(orders.id, order?.id ?? ""))
+    .get();
+  expect(persisted).toEqual({ offerId: "pack-24", lessons: 24, weeks: 16, amountCents: 84_000 });
 });
 
 test("a repeated order is stored once", async () => {
@@ -36,8 +50,33 @@ test("a repeated order is stored once", async () => {
   const [first, second] = await Promise.all(twice.map((response) => response.text()));
   expect(first).toContain("BCA-");
   expect(second).toBe(first);
+  const replayed = await buy(
+    f,
+    { ...BUYER, form: { website: "", filledMs: FORM.filledMs - 500 } },
+    { key: "same-key-1" },
+  );
+  expect(replayed.status).toBe(200);
+  expect(await replayed.text()).toBe(first);
   expect(await count("orders")).toBe(1);
   expect((await buy(f, { ...BUYER, name: "Bo" }, { key: "same-key-1" })).status).toBe(409);
+});
+
+test("bot-like order submissions are refused without creating records or daily counts", async () => {
+  const { f, count } = await shop();
+  const refused = await Promise.all([
+    buy(f, { ...BUYER, form: { website: "https://spam.example", filledMs: FORM.filledMs + 1000 } }),
+    buy(f, { ...BUYER, form: { website: "", filledMs: FORM.filledMs - 1 } }),
+  ]);
+  expect(refused.map((response) => response.status)).toEqual([400, 400]);
+  expect(await count("orders")).toBe(0);
+  expect(await count("audit")).toBe(0);
+  expect(await count("operations")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM lessons").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM calendar_jobs").first("n")).toBe(0);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM outbox").first("n")).toBe(0);
+  expect(
+    await f.db.prepare("SELECT count(*) AS n FROM rate_limits WHERE key LIKE '%:day:%'").first("n"),
+  ).toBe(0);
 });
 
 test("the answer looks the same for a student and a stranger", async () => {
@@ -93,7 +132,7 @@ test("the website reaches nothing but ordering", async () => {
 });
 
 test("Ines saves how to pay, and an order shows the text for its method", async () => {
-  const { ines, place, f } = await shop();
+  const { ines, place, db } = await shop();
   const saved = {
     timezone: "Europe/Berlin",
     wise: "Wise to @ines",
@@ -109,6 +148,6 @@ test("Ines saves how to pay, and an order shows the text for its method", async 
   expect(await (await ines("/admin/orders/" + order.id)).json()).toMatchObject({
     instructions: "Wise to @ines",
   });
-  const audit = await f.db.prepare("SELECT * FROM audit").all();
-  expect(JSON.stringify(audit.results)).not.toContain("Secret 123");
+  const entries = await db.select().from(audit).all();
+  expect(JSON.stringify(entries)).not.toContain("Secret 123");
 });

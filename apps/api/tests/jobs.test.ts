@@ -1,13 +1,18 @@
 import type { Range } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
+import { eq } from "drizzle-orm";
 import { expect, onTestFinished, test, vi } from "vitest";
+import type { Write } from "../src/batch";
 import { instanceId } from "../src/calendar/events";
 import type { GoogleEvent } from "../src/calendar/google";
 import { queueJob, runDueJobs, runJob, type Job } from "../src/calendar/jobs";
+import { openDb } from "../src/db";
 import { runSchedule } from "../src/index";
 import { creditEntry } from "../src/packages";
+import { lessons, slots } from "../src/schema/lessons";
+import { packages as packagesTable } from "../src/schema/orders";
 import { fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";
+import { captureLogs } from "./logs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -35,28 +40,30 @@ async function calendar({ connected = true } = {}) {
   const f = await fixture(NOW);
   onTestFinished(f.dispose);
   const google = googleCalendar(f.env.now);
-  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    errors.mockRestore();
-  });
+  const logs = captureLogs();
   await f.seedStudent("s");
-  await f.db.batch([
-    f.db
-      .prepare(
-        `INSERT INTO packages (id,student_id,starts_on,last_day,expires_at,created_at)
-       VALUES ('p','s','2027-01-01','2027-12-31',?,0)`,
-      )
-      .bind(NOW + 300 * DAY),
+  const db = openDb(f.db);
+  await db.batch([
+    db.insert(packagesTable).values({
+      id: "p",
+      studentId: "s",
+      startsOn: "2027-01-01",
+      lastDay: "2027-12-31",
+      expiresAt: NOW + 300 * DAY,
+      createdAt: 0,
+    }),
     creditEntry(f.env, { packageId: "p", kind: "grant", lessons: 30, reason: "", actor: "ines" }),
   ]);
   if (connected) await connectCalendar(f, google);
 
   const holdSlot = (id: string, time: Range, seriesId: string | null, changeId: string | null) =>
-    f.db
-      .prepare(
-        "INSERT INTO slots (lesson_id,series_id,starts_at,ends_at,change_id) VALUES (?,?,?,?,?)",
-      )
-      .bind(id, seriesId, time.from, time.to, changeId);
+    db.insert(slots).values({
+      lessonId: id,
+      seriesId,
+      startsAt: time.from,
+      endsAt: time.to,
+      changeId,
+    });
   // What the booking code writes together with a job.
   const lesson = (
     id: string,
@@ -70,16 +77,24 @@ async function calendar({ connected = true } = {}) {
       eventId?: string;
       occurrenceAt?: number | null;
       seriesId?: string | null;
-      state?: string;
+      state?: "holding" | "booked" | "cancelled" | "failed";
     } = {},
-  ): D1PreparedStatement[] => [
-    f.db
-      .prepare(
-        `INSERT INTO lessons (id,kind,student_id,starts_at,ends_at,timezone,cutoff_hours,series_id,
-           package_id,event_id,occurrence_at,state,created_at)
-         VALUES (?,'lesson','s',?,?,'Europe/Berlin',24,?,'p',?,?,?,0)`,
-      )
-      .bind(id, startsAt, startsAt + LENGTH, seriesId, eventId, occurrenceAt, state),
+  ): [Write, ...Write[]] => [
+    db.insert(lessons).values({
+      id,
+      kind: "lesson",
+      studentId: "s",
+      startsAt,
+      endsAt: startsAt + LENGTH,
+      timezone: "Europe/Berlin",
+      cutoffHours: 24,
+      seriesId,
+      packageId: "p",
+      eventId,
+      occurrenceAt,
+      state,
+      createdAt: 0,
+    }),
     holdSlot(id, at(startsAt), seriesId, null),
     creditEntry(f.env, {
       packageId: "p",
@@ -90,13 +105,16 @@ async function calendar({ connected = true } = {}) {
       lessonId: id,
     }),
   ];
-  const queue = (id: string, job: Job, before: D1PreparedStatement[] = []) =>
-    f.db.batch([...before, queueJob(f.env, id, job)]);
+  const queue = (id: string, job: Job, before: Write[] = []) => {
+    const jobWrite = queueJob(f.env, id, job);
+    const [first, ...more] = before;
+    return first ? db.batch([first, ...more, jobWrite]) : db.batch([jobWrite]);
+  };
   const rows = async (sql: string) => (await f.db.prepare(sql).all()).results;
   return {
     f,
     google,
-    errors,
+    logs,
     lesson,
     holdSlot,
     queue,
@@ -113,10 +131,10 @@ async function calendar({ connected = true } = {}) {
         },
         Object.entries(starts).flatMap(([id, startsAt]) => lesson(id, startsAt)),
       ),
-    states: async () =>
+    states: async (): Promise<unknown> =>
       Object.fromEntries(
         (await rows("SELECT id,state FROM lessons")).map(({ id, state }) => [id, state]),
-      ) as unknown,
+      ),
     slots: async () =>
       (await rows("SELECT lesson_id,starts_at FROM slots ORDER BY starts_at")).map((slot) => [
         slot.lesson_id,
@@ -292,6 +310,54 @@ test("a run that died is taken over, and its late result is ignored", async () =
   expect(await c.job()).toEqual({ state: "done", retries: 0 });
 });
 
+test("a superseded run attempting to save progress leaves the active winner's lease unchanged", async () => {
+  const c = await calendar();
+  await c.book({ a: TUESDAY, b: TUESDAY + DAY });
+  const answered = globalThis.fetch;
+  onTestFinished(() => {
+    vi.stubGlobal("fetch", answered);
+  });
+  let posts = 0;
+  const winnerPayload = JSON.stringify({
+    kind: "create",
+    seriesId: null,
+    lessonIds: ["a", "b"],
+    events: [event("ea", TUESDAY), event("eb", TUESDAY + DAY)],
+    progress: { step: "sent", landedBy: NOW + 99 * MINUTE, live: ["ea"], undo: null, ended: [] },
+  });
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await answered(input, init);
+    if (init?.method === "POST" && new Request(input).url.includes("/events")) {
+      posts += 1;
+      if (posts === 2) {
+        c.f.advance(3 * MINUTE);
+        await c.f.db
+          .prepare(
+            "UPDATE calendar_jobs SET lease_id='winner',lease_until=?,payload=? WHERE id='job'",
+          )
+          .bind(c.f.env.now() + 2 * MINUTE, winnerPayload)
+          .run();
+        return Response.json({}, { status: 403 });
+      }
+    }
+    return response;
+  });
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  expect(
+    await c.f.db
+      .prepare(
+        "SELECT state,lease_id AS leaseId,lease_until AS leaseUntil,payload FROM calendar_jobs WHERE id='job'",
+      )
+      .first(),
+  ).toEqual({
+    state: "queued",
+    leaseId: "winner",
+    leaseUntil: c.f.env.now() + 2 * MINUTE,
+    payload: winnerPayload,
+  });
+  expect(await c.states()).toEqual({ a: "holding", b: "holding" });
+});
+
 test("a write is tried again after 1, 2, 4 and 7 minutes and given up after 15", async () => {
   const c = await calendar();
   await c.book({ a: TUESDAY });
@@ -300,14 +366,13 @@ test("a write is tried again after 1, 2, 4 and 7 minutes and given up after 15",
   for (const minutes of [1, 2, 4, 7]) {
     c.google.requests.length = 0;
     c.f.advance(minutes * MINUTE - 1);
-    // The clock moves between runs, so they must stay in order.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs, so they must stay in order
     await runDueJobs(c.f.env);
     expect(c.calls()).toEqual([]);
     c.f.advance(1);
     c.google.failNext("none");
     c.google.failNext(DOWN);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     await runDueJobs(c.f.env);
     expect(c.calls()).toEqual(["GET ea", "POST"]);
   }
@@ -470,7 +535,7 @@ async function moving() {
   const c = await calendar();
   const later = TUESDAY + 2 * HOUR;
   c.google.put(event("ea", TUESDAY));
-  await c.f.db.batch(c.lesson("a", TUESDAY, { state: "booked" }));
+  await openDb(c.f.db).batch(c.lesson("a", TUESDAY, { state: "booked" }));
   await c.queue("job", { kind: "move", lessonId: "a", from: at(TUESDAY), to: at(later) }, [
     c.holdSlot("a", at(later), null, null),
   ]);
@@ -517,14 +582,17 @@ async function changingPackage(to: "q" | null = "q") {
   const c = await calendar();
   const later = TUESDAY + 2 * HOUR;
   c.google.put(event("ea", TUESDAY));
-  await c.f.db.batch([
+  const db = openDb(c.f.db);
+  await db.batch([
     ...c.lesson("a", TUESDAY, { state: "booked" }),
-    c.f.db
-      .prepare(
-        `INSERT INTO packages (id,student_id,starts_on,last_day,expires_at,created_at)
-         VALUES ('q','s','2027-01-01','2027-12-31',?,0)`,
-      )
-      .bind(NOW + 300 * DAY),
+    db.insert(packagesTable).values({
+      id: "q",
+      studentId: "s",
+      startsOn: "2027-01-01",
+      lastDay: "2027-12-31",
+      expiresAt: NOW + 300 * DAY,
+      createdAt: 0,
+    }),
     creditEntry(c.f.env, { packageId: "q", kind: "grant", lessons: 3, reason: "", actor: "ines" }),
   ]);
   const packages = { from: "p", to };
@@ -690,7 +758,7 @@ const part = (occurrenceAt: number) => ({
   eventId: "old",
   occurrenceAt,
   seriesId: "series",
-  state: "booked",
+  state: "booked" as const,
 });
 // Three Tuesdays in one repeating event. b was moved to Wednesday before.
 async function series() {
@@ -698,7 +766,7 @@ async function series() {
   const dates = [TUESDAY, TUESDAY + WEEK, TUESDAY + 2 * WEEK] as const;
   c.google.put(weekly("old", TUESDAY, 3));
   c.google.put(event(instanceId("old", dates[1]), dates[1] + DAY, { recurringEventId: "old" }));
-  await c.f.db.batch([
+  await openDb(c.f.db).batch([
     ...c.lesson("a", dates[0], part(dates[0])),
     ...c.lesson("b", dates[1] + DAY, part(dates[1])),
     ...c.lesson("c", dates[2], part(dates[2])),
@@ -799,7 +867,7 @@ test("the rest of a series moves to new events, and past lessons keep theirs", a
 test("a refused change to the rest leaves the series as it was", async () => {
   const c = await rest();
   const before = await c.rows(lessonRows);
-  const slots = await c.slots();
+  const heldSlots = await c.slots();
   await c.queue("job", c.change, heldBy(c));
   c.google.failNext("none");
   c.google.failNext(NO);
@@ -807,7 +875,7 @@ test("a refused change to the rest leaves the series as it was", async () => {
   expect(c.google.read("new")).toMatchObject({ status: "cancelled" });
   expect(c.google.read("old")).toEqual(weekly("old", TUESDAY, 3));
   expect(await c.rows(lessonRows)).toEqual(before);
-  expect(await c.slots()).toEqual(slots);
+  expect(await c.slots()).toEqual(heldSlots);
   expect(await c.concerns()).toEqual([["failed-move", "b"]]);
 });
 
@@ -840,7 +908,7 @@ test("a change to the rest without a time for every lesson changes nothing", asy
 const extra = (c: Awaited<ReturnType<typeof rest>>) => {
   const startsAt = c.dates[2] + 5 * DAY;
   c.google.put(event("own", startsAt));
-  return c.f.db.batch(
+  return openDb(c.f.db).batch(
     c.lesson("d", startsAt, { eventId: "own", seriesId: "series", state: "booked" }),
   );
 };
@@ -884,11 +952,13 @@ test("a change that fails after its first events were sent removes them", async 
 async function movedAhead() {
   const c = await rest();
   const [first, second] = c.dates;
-  await c.f.db.batch([
-    c.f.db.prepare("DELETE FROM slots WHERE lesson_id='b'"),
-    c.f.db
-      .prepare("UPDATE lessons SET starts_at=?1,ends_at=?2 WHERE id='b'")
-      .bind(first + DAY, first + DAY + LENGTH),
+  const db = openDb(c.f.db);
+  await db.batch([
+    db.delete(slots).where(eq(slots.lessonId, "b")),
+    db
+      .update(lessons)
+      .set({ startsAt: first + DAY, endsAt: first + DAY + LENGTH })
+      .where(eq(lessons.id, "b")),
     c.holdSlot("b", at(first + DAY), "series", null),
   ]);
   c.google.put(event(instanceId("old", second), first + DAY, { recurringEventId: "old" }));
@@ -934,7 +1004,7 @@ test("old events of their own and dates moved past the change are cancelled one 
   // a was moved from the first Tuesday to behind the change, and b has an event of its own.
   c.google.put(weekly("old", TUESDAY, 2));
   c.google.put(event("own", next));
-  await c.f.db.batch([
+  await openDb(c.f.db).batch([
     ...c.lesson("a", next + DAY, {
       eventId: "old",
       occurrenceAt: TUESDAY,
@@ -953,7 +1023,7 @@ test("old events of their own and dates moved past the change are cancelled one 
       events: [weekly("new", next, 2)],
     },
     [
-      c.f.db.prepare("DELETE FROM slots WHERE lesson_id='b'"),
+      openDb(c.f.db).delete(slots).where(eq(slots.lessonId, "b")),
       c.holdSlot("b", at(next), "series", "job"),
       c.holdSlot("a", at(next + WEEK), "series", "job"),
     ],
@@ -1003,7 +1073,7 @@ test("a new Zoom link changes only the location, once the event exists", async (
 
 test("Ines sees a Zoom link that Google refused", async () => {
   const c = await calendar();
-  await c.f.db.batch(c.lesson("a", TUESDAY, { state: "booked" }));
+  await openDb(c.f.db).batch(c.lesson("a", TUESDAY, { state: "booked" }));
   await c.queue("job", { kind: "zoom", eventId: "ea" });
   expect(await runJob(c.f.env, "job")).toBe("failed");
   expect(await c.concerns()).toEqual([["unclear-event", "a"]]);
@@ -1136,9 +1206,33 @@ test("a job that breaks every time goes behind the others", async () => {
   expect(await c.job("other")).toMatchObject({ state: "done" });
 });
 
+test("malformed active progress fails closed without calling Google or releasing credit or slot", async () => {
+  const c = await calendar();
+  await c.book({ a: TUESDAY });
+  const marker = "bad-progress-secret-marker";
+  await c.f.db
+    .prepare(
+      "UPDATE calendar_jobs SET payload=json_set(payload,'$.progress',json(?)) WHERE id='job'",
+    )
+    .bind(JSON.stringify({ step: marker, landedBy: 0, live: [], undo: null, ended: [] }))
+    .run();
+  expect(await runJob(c.f.env, "job")).toBe("waiting");
+  expect(c.google.requests).toEqual([]);
+  expect(c.calls()).toEqual([]);
+  expect(await c.states()).toEqual({ a: "holding" });
+  expect(await c.slots()).toEqual([["a", TUESDAY]]);
+  expect(await c.balance()).toBe(29);
+  expect(await c.job()).toMatchObject({ state: "queued" });
+  expect(await c.concerns()).toEqual([]);
+  expect(c.logs.entries()).toMatchObject([
+    { operation: "CalendarJobs.run", failure: "Validation" },
+  ]);
+  expect(c.logs.written()).not.toContain(marker);
+});
+
 test("a problem stays listed until every job behind it is settled", async () => {
   const c = await calendar();
-  await c.f.db.batch(c.lesson("a", TUESDAY, { state: "booked" }));
+  await openDb(c.f.db).batch(c.lesson("a", TUESDAY, { state: "booked" }));
   await c.queue("zoom", { kind: "zoom", eventId: "ea" });
   expect(await runJob(c.f.env, "zoom")).toBe("failed");
   c.google.put(event("ea", TUESDAY));
@@ -1187,5 +1281,7 @@ test("the schedule runs jobs, and their failure stops neither mail nor cleanup",
   ]);
   await runSchedule(c.f.env, null);
   expect(await c.rows("SELECT * FROM rate_limits")).toEqual([]);
-  expect(JSON.stringify(c.errors.mock.calls)).toContain("calendar jobs");
+  expect(c.logs.operations()).toContain("Schedule.calendarJobs");
+  expect(c.logs.operations()).not.toContain("Schedule.mail");
+  expect(c.logs.operations()).not.toContain("Schedule.cleanUp");
 });

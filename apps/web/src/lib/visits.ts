@@ -1,5 +1,6 @@
 import type {
   BookedVisit,
+  FormCheck,
   GuestBooking,
   Introduction,
   Range,
@@ -26,8 +27,10 @@ export const visits = {
   terms: (signal: AbortSignal) => open(request("GET /api/v1/guest/terms", { signal })),
   times: (kind: Introduction) => (range: Range, signal: AbortSignal) =>
     open(request("GET /api/v1/guest/times", { query: { kind, ...range }, signal })),
-  book: (visit: Visit, key: string) =>
-    open(pick(request("POST /api/v1/guest/bookings", { body: visit, key }), readBooked)),
+  book: (visit: Visit, form: FormCheck, key: string) =>
+    open(
+      pick(request("POST /api/v1/guest/bookings", { body: { ...visit, form }, key }), readBooked),
+    ),
   // Null: the link doesn't open a booking, or not any more.
   booking: async (token: string, signal: AbortSignal): Promise<Result<GuestBooking | null>> => {
     const result = await open(request("POST /api/v1/guest/booking", { body: { token }, signal }));

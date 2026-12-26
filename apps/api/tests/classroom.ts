@@ -8,13 +8,15 @@ import {
 } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Schema } from "effect";
-import { onTestFinished, vi } from "vitest";
 import type { GoogleEvent } from "../src/calendar/google";
 import { runDueJobs } from "../src/calendar/jobs";
+import { openDb } from "../src/db";
 import { creditEntry } from "../src/packages";
+import { packages } from "../src/schema/orders";
 import { academy } from "./academy";
 import type { Fixture } from "./fixture";
 import { connectCalendar, googleCalendar } from "./google";
+import { captureLogs } from "./logs";
 
 export const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
@@ -53,10 +55,7 @@ export async function classroom({
   const a = await academy(now);
   const { f, mei } = a;
   const google = googleCalendar(f.env.now);
-  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  onTestFinished(() => {
-    errors.mockRestore();
-  });
+  const logs = captureLogs();
   if (connected) await connectCalendar(f, google);
 
   const today = Math.floor(f.env.now() / DAY) * DAY;
@@ -92,22 +91,27 @@ export async function classroom({
   return {
     ...a,
     google,
+    logs,
     day,
     rules,
     rows,
     // A moment some days from now, such as at(3, "10:00").
     at: (days: number, time: string) => Date.parse(day(days) + "T" + time + ":00Z"),
     // Valid from one day up to and including another.
-    pack: (id: string, from: number, to: number, lessons = 5, studentId = "s-mei") =>
-      f.db.batch([
-        f.db
-          .prepare(
-            `INSERT INTO packages (id,student_id,starts_on,last_day,expires_at,created_at)
-             VALUES (?,?,?,?,?,0)`,
-          )
-          .bind(id, studentId, day(from), day(to), today + (to + 1) * DAY),
+    pack: (id: string, from: number, to: number, lessons = 5, studentId = "s-mei") => {
+      const db = openDb(f.db);
+      return db.batch([
+        db.insert(packages).values({
+          id,
+          studentId,
+          startsOn: day(from),
+          lastDay: day(to),
+          expiresAt: today + (to + 1) * DAY,
+          createdAt: 0,
+        }),
         creditEntry(f.env, { packageId: id, kind: "grant", lessons, reason: "", actor: "ines" }),
-      ]),
+      ]);
+    },
     // How many lessons each package has left.
     balances: async (): Promise<unknown> =>
       Object.fromEntries(

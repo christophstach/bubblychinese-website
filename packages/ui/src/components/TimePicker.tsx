@@ -118,8 +118,7 @@ export function createTimeChoice(options: TimeChoiceOptions) {
       const last = options.last?.();
       if (signal.aborted || (last !== undefined && month > monthOf(dayAt(last, state.timezone))))
         return first;
-      // One after the other, because most often the first month is enough.
-      // oxlint-disable-next-line no-await-in-loop
+      // oxlint-disable-next-line no-await-in-loop -- most often the first month is enough
       found = { month, starts: await read(month, signal) };
     }
     return found.starts?.length ? found : first;

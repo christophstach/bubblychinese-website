@@ -1,16 +1,20 @@
 import { LessonPackageSchema } from "@bubblychinese/contracts";
+import { eq } from "drizzle-orm";
 import { Schema } from "effect";
 import { expect, test } from "vitest";
-import { creditEntry, packagesOf } from "../src/packages";
+import { creditEntry, packagesOf, releaseLessons } from "../src/packages";
+import { audit, operations } from "../src/schema/academy";
+import { creditEntries, packages, payments } from "../src/schema/orders";
 import { BUYER, RECEIPT, shop } from "./shop";
+import { anyText } from "./matchers";
 
 const confirmed = Schema.decodeUnknownSync(Schema.Struct({ studentId: Schema.String }));
 const lessonPackages = Schema.decodeUnknownSync(Schema.Array(LessonPackageSchema));
 
 test("confirming a payment adds the student, the payment and the lessons", async () => {
-  const { f, ines, place, list } = await shop();
+  const { db, ines, place, list } = await shop();
   const order = await place();
-  const answer = await ines("/admin/orders/" + order.id + "/confirm", "POST", RECEIPT);
+  const answer = await ines("/admin/orders/" + order.id + "/confirm", "POST", RECEIPT, "confirm-1");
   expect(answer.status).toBe(200);
   const { studentId } = confirmed(await answer.json());
   expect(await (await ines("/admin/students/" + studentId)).json()).toMatchObject({
@@ -20,7 +24,7 @@ test("confirming a payment adds the student, the payment and the lessons", async
   });
   expect(await (await ines("/admin/students/" + studentId + "/packages")).json()).toEqual([
     {
-      id: expect.any(String) as unknown,
+      id: anyText(),
       reference: order.reference,
       granted: 10,
       available: 10,
@@ -30,15 +34,42 @@ test("confirming a payment adds the student, the payment and the lessons", async
     },
   ]);
   expect((await list())[0]?.state).toBe("paid");
-  const payment = await f.db.prepare("SELECT * FROM payments").first();
-  expect(payment).toMatchObject({ amount_cents: 40_000, currency: "USD", method: "wise" });
-  const expiry = await f.db.prepare("SELECT expires_at FROM packages").first("expires_at");
+  const replay = await ines("/admin/orders/" + order.id + "/confirm", "POST", RECEIPT, "confirm-1");
+  expect(replay.status).toBe(200);
+  expect(confirmed(await replay.json())).toEqual({ studentId });
+  const storedPayments = await db
+    .select({
+      amountCents: payments.amountCents,
+      currency: payments.currency,
+      method: payments.method,
+    })
+    .from(payments)
+    .all();
+  expect(storedPayments).toEqual([{ amountCents: 40_000, currency: "USD", method: "wise" }]);
+  const storedEntries = await db
+    .select({ kind: creditEntries.kind, lessons: creditEntries.lessons })
+    .from(creditEntries)
+    .all();
+  expect(storedEntries).toEqual([{ kind: "grant", lessons: 10 }]);
+  const expiry = await db.select({ expiresAt: packages.expiresAt }).from(packages).get();
   // Midnight in Taipei after 15 March.
-  expect(expiry).toBe(Date.parse("2027-03-15T16:00:00Z"));
+  expect(expiry?.expiresAt).toBe(Date.parse("2027-03-15T16:00:00Z"));
+  const confirmAudits = await db
+    .select({ action: audit.action, target: audit.target, reason: audit.reason })
+    .from(audit)
+    .where(eq(audit.action, "order.confirm"))
+    .all();
+  expect(confirmAudits).toEqual([
+    {
+      action: "order.confirm",
+      target: order.id,
+      reason: "Payment received for " + order.reference,
+    },
+  ]);
 });
 
 test("two confirmations at once grant the lessons once", async () => {
-  const { ines, place, count } = await shop();
+  const { db, ines, place, count } = await shop();
   const order = await place();
   const confirm = (key?: string) =>
     ines("/admin/orders/" + order.id + "/confirm", "POST", RECEIPT, key);
@@ -49,14 +80,37 @@ test("two confirmations at once grant the lessons once", async () => {
   expect(answers.every((answer) => [200, 409].includes(answer.status))).toBe(true);
   expect((await confirm()).status).toBe(409);
   const counts = await Promise.all(
-    ["payments", "packages", "credit_entries"].map((table) => count(table)),
+    (["payments", "packages", "credit_entries"] as const).map((table) => count(table)),
   );
   expect(counts).toEqual([1, 1, 1]);
   expect(await count("students")).toBe(3);
+  expect(
+    await db
+      .select({
+        amountCents: payments.amountCents,
+        currency: payments.currency,
+        method: payments.method,
+      })
+      .from(payments)
+      .all(),
+  ).toEqual([{ amountCents: 40_000, currency: "USD", method: "wise" }]);
+  expect(
+    await db
+      .select({ kind: creditEntries.kind, lessons: creditEntries.lessons })
+      .from(creditEntries)
+      .all(),
+  ).toEqual([{ kind: "grant", lessons: 10 }]);
+  expect(
+    await db
+      .select({ action: audit.action, target: audit.target })
+      .from(audit)
+      .where(eq(audit.action, "order.confirm"))
+      .all(),
+  ).toEqual([{ action: "order.confirm", target: order.id }]);
 });
 
 test("Ines can choose an existing student, who then sees the lessons", async () => {
-  const { f, ines, mei, place } = await shop();
+  const { ines, mei, place, count } = await shop();
   const order = await place({ ...BUYER, email: "S-Mei@example.test" });
   expect(await (await ines("/admin/orders/" + order.id)).json()).toMatchObject({
     matches: [{ id: "s-mei", name: "Test", status: "active" }],
@@ -65,11 +119,11 @@ test("Ines can choose an existing student, who then sees the lessons", async () 
   const receipt = { ...RECEIPT, studentId: "s-mei" };
   expect((await ines("/admin/orders/" + order.id + "/confirm", "POST", receipt)).status).toBe(200);
   expect(await (await mei("/member/packages")).json()).toMatchObject([{ available: 10 }]);
-  expect(await f.db.prepare("SELECT count(*) AS n FROM students").first("n")).toBe(2);
+  expect(await count("students")).toBe(2);
 });
 
 test("a refused confirmation leaves nothing behind", async () => {
-  const { f, ines, place, count } = await shop();
+  const { f, db, ines, place, count } = await shop();
   await f.db.prepare("UPDATE students SET status='suspended' WHERE id='s-tom'").run();
   const order = await place();
   const confirm = (change: object) =>
@@ -87,8 +141,26 @@ test("a refused confirmation leaves nothing behind", async () => {
   expect((await confirm({})).status).toBe(503);
   await f.db.prepare("ALTER TABLE away RENAME TO credit_entries").run();
   expect(
-    await Promise.all(["payments", "packages", "students"].map((table) => count(table))),
-  ).toEqual([0, 0, 2]);
+    await Promise.all(
+      (["payments", "packages", "credit_entries", "students"] as const).map((table) =>
+        count(table),
+      ),
+    ),
+  ).toEqual([0, 0, 0, 2]);
+  expect(
+    await db
+      .select({ action: audit.action })
+      .from(audit)
+      .where(eq(audit.action, "order.confirm"))
+      .all(),
+  ).toEqual([]);
+  expect(
+    await db
+      .select({ action: operations.action })
+      .from(operations)
+      .where(eq(operations.action, "order.confirm"))
+      .all(),
+  ).toEqual([]);
   expect((await confirm({})).status).toBe(200);
 });
 
@@ -146,7 +218,7 @@ test("Ines enters an existing student's lessons and corrects them with a reason"
 });
 
 test("lessons stop counting right after midnight in Ines's timezone", async () => {
-  const { f, ines } = await shop();
+  const { f, db, ines } = await shop();
   const today = new Date(f.env.now()).toISOString().slice(0, 10);
   await ines("/admin/students/s-tom/packages", "POST", {
     lessons: 2,
@@ -154,7 +226,8 @@ test("lessons stop counting right after midnight in Ines's timezone", async () =
     lastDay: today,
     reason: "Bought before",
   });
-  const end = Number(await f.db.prepare("SELECT expires_at FROM packages").first("expires_at"));
+  const end = (await db.select({ expiresAt: packages.expiresAt }).from(packages).get())?.expiresAt;
+  if (end === undefined) throw new Error("Package expiry is missing");
   const expired = async () => (await packagesOf(f.env, "s-tom")).map((entry) => entry.expired);
   f.advance(end - f.env.now() - 1);
   expect(await expired()).toEqual([false]);
@@ -193,4 +266,75 @@ test("a reserved lesson lowers the balance once, and using it changes nothing mo
   expect(await available()).toBe(1);
   await enter("release", 1);
   expect(await available()).toBe(2);
+});
+
+test("releaseLessons gives back reserved lessons once, respecting consume and package filter", async () => {
+  const { f, db, ines } = await shop();
+  await ines("/admin/students/s-tom/packages", "POST", {
+    lessons: 2,
+    startsOn: "2026-12-01",
+    lastDay: "2027-06-30",
+    reason: "First",
+  });
+  await ines("/admin/students/s-tom/packages", "POST", {
+    lessons: 1,
+    startsOn: "2026-12-01",
+    lastDay: "2027-07-31",
+    reason: "Second",
+  });
+  const [secondPack, firstPack] = await packagesOf(f.env, "s-tom");
+  if (!firstPack || !secondPack) throw new Error("Packages are missing");
+  await f.db.batch(
+    ["a", "b", "c"].map((id, index) =>
+      f.db
+        .prepare(
+          `INSERT INTO lessons (id,kind,student_id,starts_at,ends_at,timezone,cutoff_hours,event_id,created_at)
+           VALUES (?1,'lesson','s-tom',?2,?3,'UTC',24,?4,0)`,
+        )
+        .bind(id, index * 10, index * 10 + 1, "event-" + id),
+    ),
+  );
+  await db.batch([
+    creditEntry(f.env, {
+      packageId: firstPack.id,
+      lessonId: "a",
+      kind: "reserve",
+      lessons: -1,
+      reason: "Hold a",
+      actor: "ines",
+    }),
+    creditEntry(f.env, {
+      packageId: firstPack.id,
+      lessonId: "b",
+      kind: "reserve",
+      lessons: -1,
+      reason: "Hold b",
+      actor: "ines",
+    }),
+    creditEntry(f.env, {
+      packageId: firstPack.id,
+      lessonId: "b",
+      kind: "consume",
+      lessons: 0,
+      reason: "Use b",
+      actor: "ines",
+    }),
+    creditEntry(f.env, {
+      packageId: secondPack.id,
+      lessonId: "c",
+      kind: "reserve",
+      lessons: -1,
+      reason: "Hold c",
+      actor: "ines",
+    }),
+  ]);
+  await releaseLessons(f.env, ["a", "b", "c"], "Cancelled", "ines", firstPack.id).run();
+  await releaseLessons(f.env, ["a", "b", "c"], "Cancelled again", "ines", firstPack.id).run();
+  const after = await packagesOf(f.env, "s-tom");
+  expect(after.find((entry) => entry.id === firstPack.id)?.available).toBe(1);
+  expect(after.find((entry) => entry.id === secondPack.id)?.available).toBe(0);
+  await releaseLessons(f.env, ["c"], "Cancelled", "ines").run();
+  expect(
+    (await packagesOf(f.env, "s-tom")).find((entry) => entry.id === secondPack.id)?.available,
+  ).toBe(1);
 });

@@ -1,10 +1,12 @@
 import { expect, test } from "vitest";
+import { expiringSoon } from "../src/packages";
 import { classroom, office } from "./classroom";
 
 const expiringFor = async ({ mei }: Pick<Awaited<ReturnType<typeof classroom>>, "mei">) => {
   const response = await mei("/member/expiring");
   expect(response.status).toBe(200);
-  return (await response.json()) as unknown;
+  const answer: unknown = await response.json();
+  return answer;
 };
 
 test("a student sees which lessons expire within two weeks, added up for each day", async () => {
@@ -63,4 +65,24 @@ test("expiring lessons are shown without a calendar, but only to members", async
   expect(await expiringFor(c)).toMatchObject([{ lessons: 1 }]);
   expect((await c.f.request("/api/v1/member/expiring", {}, "members")).status).toBe(401);
   expect((await c.ines("/member/expiring")).status).toBe(403);
+});
+
+test("expiringSoon groups valid lessons across unsuspended students with limit", async () => {
+  const c = await office();
+  await c.pack("mei-early", -30, 2, 1);
+  await c.pack("mei-late", -30, 10, 3);
+  await c.pack("mei-late-2", -10, 10, 2);
+  await c.pack("mei-far", -30, 15, 4);
+  await c.pack("mei-expired", -30, -1, 5);
+  await c.pack("tom-soon", -30, 1, 2, "s-tom");
+  await c.pack("mei-empty", -30, 3, 1);
+  await c.booked(c.at(3, "10:00"));
+  await c.run("UPDATE students SET status='suspended' WHERE id='s-tom'");
+  expect(await expiringSoon(c.f.env, "UTC", 1).all()).toEqual([
+    { studentId: "s-mei", name: "Test", lessons: 1, lastDay: c.day(2) },
+  ]);
+  expect(await expiringSoon(c.f.env, "UTC", 10).all()).toEqual([
+    { studentId: "s-mei", name: "Test", lessons: 1, lastDay: c.day(2) },
+    { studentId: "s-mei", name: "Test", lessons: 5, lastDay: c.day(10) },
+  ]);
 });

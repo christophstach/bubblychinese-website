@@ -31,8 +31,10 @@ export function forgetAnswers(): void {
   client.clear();
 }
 // After a change, only what is on the page asks again. Anything else could show the state before.
-whenChanged(() => {
-  client.removeQueries({ type: "inactive" });
+// When a session begins or ends, nothing may stay, because it can belong to somebody else.
+whenChanged((change) => {
+  if (change === "session") forgetAnswers();
+  else client.removeQueries({ type: "inactive" });
 });
 
 class Refused extends Error {

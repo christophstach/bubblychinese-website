@@ -8,10 +8,15 @@ import type {
   StudentSummary,
 } from "@bubblychinese/contracts";
 import type { D1Database } from "@cloudflare/workers-types";
-import { normalizeEmail } from "./db";
+import { and, count, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { Context, type Effect, Layer, Result, Schema } from "effect";
+import { commitChange } from "./batch";
+import { normalizeEmail, openDb } from "./db";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
-import { commitChange } from "./operations";
+import { named } from "./runtime";
+import { attempts, invitations, students } from "./schema/academy";
+import { session, user } from "./schema/auth";
 
 export function requireAdmin(actor: Me) {
   if (actor.portal !== "admin" || !actor.roles.includes("admin")) throw new Failure("Forbidden");
@@ -24,34 +29,33 @@ export function memberId(actor: Me): string {
 
 export async function memberProfile(db: D1Database, actor: Me): Promise<Contact> {
   const id = memberId(actor);
-  const row = await db
-    .prepare("SELECT id,name,email FROM students WHERE id=? AND user_id=?")
-    .bind(id, actor.userId)
-    .first<Contact>();
+  const row = await openDb(db)
+    .select({ id: students.id, name: students.name, email: students.email })
+    .from(students)
+    .where(and(eq(students.id, id), eq(students.userId, actor.userId)))
+    .get();
   if (!row) throw new Failure("NotFound");
   return row;
 }
 
 // Students who use this address, for contact or to sign in.
-export async function studentsUsing(db: D1Database, email: string): Promise<StudentSummary[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT s.id,s.name,s.status FROM students s LEFT JOIN user u ON u.id=s.user_id
-       WHERE lower(trim(s.email))=?1 OR u.email=?1 ORDER BY s.name,s.id`,
-    )
-    .bind(normalizeEmail(email))
-    .all<StudentSummary>();
-  return results;
+export function studentsUsing(db: D1Database, email: string): Promise<StudentSummary[]> {
+  const normalized = normalizeEmail(email);
+  return openDb(db)
+    .select({ id: students.id, name: students.name, status: students.status })
+    .from(students)
+    .leftJoin(user, eq(user.id, students.userId))
+    .where(or(eq(sql`lower(trim(${students.email}))`, normalized), eq(user.email, normalized)))
+    .orderBy(students.name, students.id)
+    .all();
 }
 
-function parseCursor(cursor: string): [string, string] {
-  try {
-    const value: unknown = JSON.parse(cursor);
-    if (Array.isArray(value) && typeof value[0] === "string" && typeof value[1] === "string")
-      return [value[0], value[1]];
-  } catch {
-    // Fall through to the same answer as any other unusable cursor.
-  }
+const CursorSchema = Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String]));
+const decodeCursor = Schema.decodeUnknownResult(CursorSchema);
+
+function parseCursor(cursor: string): readonly [string, string] {
+  const result = decodeCursor(cursor);
+  if (Result.isSuccess(result)) return result.success;
   throw new Failure("Validation");
 }
 
@@ -62,42 +66,40 @@ export async function listStudents(
   pageSize = 50,
 ): Promise<StudentPage> {
   requireAdmin(actor);
-  const after = cursor === null ? ["", ""] : parseCursor(cursor);
-  const [rows, count] = await db.batch<StudentSummary & { total: number }>([
-    db
-      .prepare(
-        `SELECT s.id,s.name,s.status FROM students s WHERE (s.name,s.id)>(?,?) ORDER BY s.name,s.id LIMIT ?`,
-      )
-      .bind(...after, pageSize + 1),
-    db.prepare("SELECT count(*) AS total FROM students"),
+  const [afterName, afterId] = cursor === null ? ["", ""] : parseCursor(cursor);
+  const orm = openDb(db);
+  const [found, counted] = await orm.batch([
+    orm
+      .select({ id: students.id, name: students.name, status: students.status })
+      .from(students)
+      .where(sql`(${students.name},${students.id})>(${afterName},${afterId})`)
+      .orderBy(students.name, students.id)
+      .limit(pageSize + 1),
+    orm.select({ total: count() }).from(students),
   ]);
-  const found = rows?.results ?? [];
-  const items = found.slice(0, pageSize).map(({ id, name, status }) => ({ id, name, status }));
+  const items = found.slice(0, pageSize);
   const last = items.at(-1);
   return {
     items,
-    total: count?.results[0]?.total ?? 0,
+    total: counted[0]?.total ?? 0,
     next: found.length > pageSize && last ? JSON.stringify([last.name, last.id]) : null,
   };
 }
 
-interface StudentRow extends Contact {
-  status: Student["status"];
-}
-
 export async function readStudent(db: D1Database, actor: Me, id: string): Promise<Student> {
   requireAdmin(actor);
-  const row = await db
-    .prepare("SELECT id,name,email,status FROM students WHERE id=?")
-    .bind(id)
-    .first<StudentRow>();
+  const row = await openDb(db)
+    .select({
+      id: students.id,
+      name: students.name,
+      email: students.email,
+      status: students.status,
+    })
+    .from(students)
+    .where(eq(students.id, id))
+    .get();
   if (!row) throw new Failure("NotFound");
-  return {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    status: row.status,
-  };
+  return row;
 }
 
 export async function createStudent(
@@ -107,22 +109,21 @@ export async function createStudent(
   key: string,
 ): Promise<Student> {
   requireAdmin(actor);
+  const db = openDb(env.DB);
+  const now = env.now();
   const newId = crypto.randomUUID();
-  const id = await commitChange(env.DB, {
+  const id = await commitChange(db, {
     actor,
     action: "student.create",
     target: "students",
     key,
     input,
     reason: "Student added by the administrator",
-    now: env.now(),
+    now,
     writes: [
-      env.DB.prepare("INSERT INTO students (id,name,email,created_at) VALUES (?,?,?,?)").bind(
-        newId,
-        input.name,
-        input.email,
-        env.now(),
-      ),
+      db
+        .insert(students)
+        .values({ id: newId, name: input.name, email: input.email, createdAt: now }),
     ],
     result: newId,
   });
@@ -137,40 +138,83 @@ export async function changeStudent(
   key: string,
 ): Promise<Student> {
   await readStudent(env.DB, actor, id);
+  const db = openDb(env.DB);
+  const now = env.now();
   const { suspended } = input;
   // Only acceptance activates a student. Lifting a suspension restores the earlier state.
-  const update = env.DB.prepare(
-    `UPDATE students SET name=coalesce(?2,name), email=coalesce(?3,email),
-       status=CASE ?4 WHEN 1 THEN 'suspended'
-         WHEN 0 THEN CASE WHEN user_id IS NULL THEN 'pending' ELSE 'active' END
-         ELSE status END
-     WHERE id=?1`,
-  ).bind(
-    id,
-    input.name ?? null,
-    input.email ?? null,
-    suspended === undefined ? null : Number(suspended),
-  );
-  await commitChange(env.DB, {
+  const update = db
+    .update(students)
+    .set({
+      name: input.name ?? students.name,
+      email: input.email ?? students.email,
+      status:
+        suspended === undefined
+          ? students.status
+          : suspended
+            ? "suspended"
+            : sql`CASE WHEN ${students.userId} IS NULL THEN 'pending' ELSE 'active' END`.mapWith(
+                students.status,
+              ),
+    })
+    .where(eq(students.id, id));
+  const studentUser = db
+    .select({ userId: students.userId })
+    .from(students)
+    .where(eq(students.id, id));
+  const studentInvitations = db
+    .select({ id: invitations.id })
+    .from(invitations)
+    .where(eq(invitations.studentId, id));
+  await commitChange(db, {
     actor,
     action: "student.change",
     target: id,
     key,
     input,
     reason: input.reason,
-    now: env.now(),
+    now,
     writes: [update],
     cleanup: suspended
       ? [
-          env.DB.prepare(
-            "DELETE FROM session WHERE audience='members' AND user_id=(SELECT user_id FROM students WHERE id=?)",
-          ).bind(id),
-          env.DB.prepare(
-            `UPDATE attempts SET consumed_at=? WHERE consumed_at IS NULL
-             AND invitation_id IN (SELECT id FROM invitations WHERE student_id=?)`,
-          ).bind(env.now(), id),
+          db
+            .delete(session)
+            .where(and(eq(session.audience, "members"), inArray(session.userId, studentUser))),
+          db
+            .update(attempts)
+            .set({ consumedAt: now })
+            .where(
+              and(isNull(attempts.consumedAt), inArray(attempts.invitationId, studentInvitations)),
+            ),
         ]
       : [],
   });
   return readStudent(env.DB, actor, id);
+}
+
+interface DirectoryOperations {
+  readonly profile: (actor: Me) => Effect.Effect<Contact, Failure>;
+  readonly list: (actor: Me, cursor: string | null) => Effect.Effect<StudentPage, Failure>;
+  readonly read: (actor: Me, id: string) => Effect.Effect<Student, Failure>;
+  readonly create: (actor: Me, input: NewPerson, key: string) => Effect.Effect<Student, Failure>;
+  readonly change: (
+    actor: Me,
+    id: string,
+    input: StudentChange,
+    key: string,
+  ) => Effect.Effect<Student, Failure>;
+}
+export class Directory extends Context.Service<Directory, DirectoryOperations>()(
+  "academy/Directory",
+) {
+  static layer(env: ApiEnv): Layer.Layer<Directory> {
+    return Layer.succeed(Directory, {
+      profile: (actor) => named("Directory.profile", () => memberProfile(env.DB, actor)),
+      list: (actor, cursor) => named("Directory.list", () => listStudents(env.DB, actor, cursor)),
+      read: (actor, id) => named("Directory.read", () => readStudent(env.DB, actor, id)),
+      create: (actor, input, key) =>
+        named("Directory.create", () => createStudent(env, actor, input, key)),
+      change: (actor, id, input, key) =>
+        named("Directory.change", () => changeStudent(env, actor, id, input, key)),
+    });
+  }
 }

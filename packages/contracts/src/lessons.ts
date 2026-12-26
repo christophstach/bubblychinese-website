@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { GoogleStartSchema } from "./accounts";
 import { MAX_SERIES, WARNINGS } from "./booking";
 import { IdempotencyHeaders, Reason } from "./directory";
 import { ApiErrors } from "./errors";
@@ -60,7 +61,7 @@ export const CalendarGroup = HttpApiGroup.make("calendar").add(
     error: ApiErrors,
   }),
   HttpApiEndpoint.post("connectCalendar", "/api/v1/admin/calendar/connect", {
-    success: Schema.Struct({ url: Schema.String }),
+    success: GoogleStartSchema,
     error: ApiErrors,
   }),
   HttpApiEndpoint.patch("chooseCalendar", "/api/v1/admin/calendar", {
@@ -78,7 +79,7 @@ export const WeeklySchema = Schema.Struct({
   weekdays: Schema.Array(count(1, 7)).check(
     Schema.isMinLength(1),
     Schema.isMaxLength(7),
-    Schema.makeFilter((days) => new Set(days).size === days.length),
+    Schema.makeFilter((days) => new Set(days).size === days.length, { onlyInApi: true }),
   ),
   // On the clock of the booking's timezone, like the days. Lessons start every five minutes.
   time: Schema.String.check(Schema.isPattern(/^(?:[01]\d|2[0-3]):[0-5][05]$/u)),

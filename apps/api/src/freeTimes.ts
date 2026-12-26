@@ -7,14 +7,17 @@ import {
   type Range,
   type Warning,
 } from "@bubblychinese/contracts";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { openHours, possibleStarts } from "./availability";
 import { openCalendar } from "./calendar/connection";
 import { eventRange } from "./calendar/events";
 import type { Calendar } from "./calendar/google";
-import { eventOf, type Placed } from "./calendar/writes";
+import { eventOf } from "./calendar/writes";
+import { openDb } from "./db";
 import { Failure, Unconfirmed } from "./failure";
 import type { ApiEnv } from "./index";
 import { readRules } from "./rules";
+import { lessons as lessonsTable, slots } from "./schema/lessons";
 import { readSettings } from "./settings";
 
 const HOUR_MS = 3_600_000;
@@ -61,12 +64,11 @@ async function busyExcept(
   range: Range,
   moving: readonly string[],
 ): Promise<Range[]> {
-  const { results } = await env.DB.prepare(
-    `SELECT event_id AS eventId,occurrence_at AS occurrenceAt FROM lessons
-     WHERE id IN (SELECT value FROM json_each(?))`,
-  )
-    .bind(JSON.stringify(moving))
-    .all<Placed>();
+  const results = await openDb(env.DB)
+    .select({ eventId: lessonsTable.eventId, occurrenceAt: lessonsTable.occurrenceAt })
+    .from(lessonsTable)
+    .where(sql`${lessonsTable.id} IN (SELECT value FROM json_each(${JSON.stringify(moving)}))`)
+    .all();
   const own = new Set(results.map((place) => eventOf(place)));
   const { events, timezone } = await calendar.events(range);
   return events
@@ -89,21 +91,26 @@ export async function takenNear(
   moving: readonly string[] = [],
 ): Promise<Taken> {
   const range = { from: open.from - GAP_MS, to: open.to + GAP_MS };
-  const [slots, busy] = await Promise.all([
+  const [takenSlots, busy] = await Promise.all([
     // No slot is a day long, so the index narrows the search from both sides.
-    env.DB.prepare(
-      `SELECT s.starts_at AS "from",s.ends_at AS "to",l.student_id AS studentId
-       FROM slots s JOIN lessons l ON l.id=s.lesson_id
-       WHERE s.starts_at>?1-?4 AND s.starts_at<?2 AND s.ends_at>?1
-         AND s.lesson_id NOT IN (SELECT value FROM json_each(?3))`,
-    )
-      .bind(range.from, range.to, JSON.stringify(moving), DAY_MS)
-      .all<Taken["lessons"][number]>(),
+    openDb(env.DB)
+      .select({ from: slots.startsAt, to: slots.endsAt, studentId: lessonsTable.studentId })
+      .from(slots)
+      .innerJoin(lessonsTable, eq(lessonsTable.id, slots.lessonId))
+      .where(
+        and(
+          gt(slots.startsAt, range.from - DAY_MS),
+          lt(slots.startsAt, range.to),
+          gt(slots.endsAt, range.from),
+          sql`${slots.lessonId} NOT IN (SELECT value FROM json_each(${JSON.stringify(moving)}))`,
+        ),
+      )
+      .all(),
     moving.length === 0
       ? academy.calendar.busy(range)
       : busyExcept(env, academy.calendar, range, moving),
   ]);
-  return { lessons: slots.results, busy };
+  return { lessons: takenSlots, busy };
 }
 
 // Nobody can start a lesson then, whatever Ines confirms.

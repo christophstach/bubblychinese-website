@@ -7,24 +7,22 @@ import {
   newEventId,
   readLink,
   type EventLesson,
+  type EventSettings,
 } from "../src/calendar/events";
-import type { ApiEnv } from "../src/index";
+import { textLike } from "./matchers";
 
 const NOON = Date.parse("2027-01-12T12:00:00Z");
 const ZOOM = "https://zoom.example.test/j/1?pwd=a&b=c";
-const env = (change: Partial<ApiEnv> = {}) =>
-  // Nothing here reaches the database.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  ({
-    STAGE: "production",
-    ORIGINS: {
-      members: "https://members.example.test",
-      admin: "https://admin.example.test",
-      public: "https://public.example.test",
-    },
-    CALENDAR_SECRET: "calendar-seal-secret-calendar-seal-xx",
-    ...change,
-  }) as ApiEnv;
+const env = (change: Partial<EventSettings> = {}): EventSettings => ({
+  STAGE: "production",
+  ORIGINS: {
+    members: "https://members.example.test",
+    admin: "https://admin.example.test",
+    public: "https://public.example.test",
+  },
+  CALENDAR_SECRET: "calendar-seal-secret-calendar-seal-xx",
+  ...change,
+});
 const lesson: EventLesson = {
   id: "lesson-1",
   kind: "trial",
@@ -63,7 +61,7 @@ test("an event is private, belongs to Ines and leads to Zoom and the booking", a
 test("a student's event names the student and the goals, a visitor's never does", async () => {
   expect(await written({ visitor: false, goals: "HSK 3" })).toMatchObject({
     summary: "Trial lesson: Mei",
-    description: expect.stringMatching(/^Student: Mei<br>Goals: HSK 3<br><a /u) as unknown,
+    description: textLike(/^Student: Mei<br>Goals: HSK 3<br><a /u),
   });
   const visit = await written({ kind: "call", goals: "HSK 3" });
   expect(visit.summary).toBe("Free call");

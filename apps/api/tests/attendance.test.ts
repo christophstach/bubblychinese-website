@@ -1,4 +1,8 @@
+import { asc, eq, sql } from "drizzle-orm";
 import { expect, test } from "vitest";
+import { openDb } from "../src/db";
+import { audit } from "../src/schema/academy";
+import { settlements } from "../src/schema/lessons";
 import {
   DOWN,
   firstLesson,
@@ -67,7 +71,12 @@ test.each(["attended", "missed"])(
     expect(await c.balances()).toEqual({ p: 4 });
     expect(await c.entries()).toEqual([RESERVED, USED]);
     expect(
-      await c.rows("SELECT reason FROM audit WHERE action='lesson.mark' ORDER BY rowid"),
+      await openDb(c.f.db)
+        .select({ reason: audit.reason })
+        .from(audit)
+        .where(eq(audit.action, "lesson.mark"))
+        .orderBy(asc(sql`rowid`))
+        .all(),
     ).toEqual([first, other, first].map((outcome) => ({ reason: "Marked as " + outcome })));
   },
 );
@@ -161,22 +170,36 @@ test.each([
   expect(settled).toMatchObject({ outstanding: false, covered, payment });
   expect((await settle()).status).toBe(200);
   for (const again of [PAYMENT, WAIVER, inPackage()])
-    // One after another, so that each is refused for its own reason.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each is refused for its own reason
     expect((await c.settle(c.id, again)).status).toBe(409);
   expect(await c.balances()).toEqual({ p: covered === "package" ? 4 : 5 });
-  expect(await c.rows("SELECT kind,amount_cents,received_on,reason FROM settlements")).toEqual(
+  const db = openDb(c.f.db);
+  expect(
+    await db
+      .select({
+        kind: settlements.kind,
+        amountCents: settlements.amountCents,
+        receivedOn: settlements.receivedOn,
+        reason: settlements.reason,
+      })
+      .from(settlements)
+      .all(),
+  ).toEqual(
     covered === "package"
       ? []
       : [
           covered === "payment"
-            ? { kind: "payment", amount_cents: 4500, received_on: "2027-01-04", reason: null }
-            : { kind: "waiver", amount_cents: null, received_on: null, reason: WAIVER.reason },
+            ? { kind: "payment", amountCents: 4500, receivedOn: "2027-01-04", reason: null }
+            : { kind: "waiver", amountCents: null, receivedOn: null, reason: WAIVER.reason },
         ],
   );
-  expect(await c.rows("SELECT actor FROM audit WHERE action='lesson.settle'")).toEqual([
-    { actor: "ines" },
-  ]);
+  expect(
+    await db
+      .select({ actor: audit.actor })
+      .from(audit)
+      .where(eq(audit.action, "lesson.settle"))
+      .all(),
+  ).toEqual([{ actor: "ines" }]);
 });
 
 test("a lesson settled with a package goes back into it like any other", async () => {
@@ -289,7 +312,9 @@ test("two settlements at once leave one", async () => {
     expect((await c.settle(c.id, inPackage())).status).toBe(200);
   });
   expect((await c.settle(c.id, PAYMENT)).status).toBe(409);
-  expect(await c.rows("SELECT kind FROM settlements")).toEqual([]);
+  expect(await openDb(c.f.db).select({ kind: settlements.kind }).from(settlements).all()).toEqual(
+    [],
+  );
   const second = await firstLesson(await c.bookFor(c.at(40, "10:00"), ["no-lesson"]));
   await c.pack("q", 35, 50);
   c.beforeCommit(async () => {
@@ -319,7 +344,7 @@ test("a lesson isn't settled while it moves, is cancelled, or its series changes
   await c.minutes(1);
   expect(await c.lessonOf(c.id)).toMatchObject({ covered: "package", outstanding: false });
   expect(await c.balances()).toEqual({ p: 4 });
-  expect(await c.rows("SELECT * FROM settlements")).toEqual([]);
+  expect(await openDb(c.f.db).select({ id: settlements.id }).from(settlements).all()).toEqual([]);
 
   const other = await firstLesson(await c.bookFor(c.at(40, "10:00"), ["no-lesson"]));
   c.beforeCommit(() => openRest(c));
@@ -397,14 +422,26 @@ test.each([PAYMENT, WAIVER])(
     expect((await c.settle(c.id, as)).status).toBe(200);
     expect((await undo()).status).toBe(200);
     expect(await c.lessonOf(c.id)).toMatchObject({ outstanding: false, covered: as.kind });
+    const db = openDb(c.f.db);
     expect(
-      await c.rows("SELECT kind,voided_at IS NULL AS counts FROM settlements ORDER BY rowid"),
+      await db
+        .select({
+          kind: settlements.kind,
+          counts: sql`${settlements.voidedAt} IS NULL`.mapWith(Number),
+        })
+        .from(settlements)
+        .orderBy(asc(sql`rowid`))
+        .all(),
     ).toEqual([
       { kind: as.kind, counts: 0 },
       { kind: as.kind, counts: 1 },
     ]);
     expect(
-      await c.rows("SELECT actor,reason FROM audit WHERE action='lesson.settle.undo'"),
+      await db
+        .select({ actor: audit.actor, reason: audit.reason })
+        .from(audit)
+        .where(eq(audit.action, "lesson.settle.undo"))
+        .all(),
     ).toEqual([{ actor: "ines", reason: "Entered twice" }]);
   },
 );

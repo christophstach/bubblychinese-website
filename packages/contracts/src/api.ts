@@ -1,4 +1,5 @@
 import { HttpApi } from "effect/http-api";
+import { AuthGroup } from "./auth";
 import { DirectoryGroup } from "./directory";
 import { GuestLessonGroup, IntroductionGroup } from "./guests";
 import { IdentityGroup } from "./identity";
@@ -8,6 +9,7 @@ import { GuestGroup, OrderGroup } from "./orders";
 
 export const AcademyApi = HttpApi.make("academy").add(
   IdentityGroup,
+  AuthGroup,
   DirectoryGroup,
   InvitationGroup,
   GuestGroup,

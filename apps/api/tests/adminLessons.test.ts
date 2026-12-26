@@ -26,6 +26,7 @@ import {
   WAIVER,
   ZOOM,
 } from "./classroom";
+import { objectWith, textWith } from "./matchers";
 
 type Office = Awaited<ReturnType<typeof office>>;
 const ALL = [...WARNINGS];
@@ -82,10 +83,9 @@ test("each rule Ines goes against is a warning until she accepts it", async () =
     [c.at(113, "10:00"), "horizon"],
   ];
   for (const [startsAt, warning] of cases) {
-    // One after another, because each uses up the next answer.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after another, because each uses up the next answer
     expect(await verdict(await c.bookFor(startsAt))).toEqual([409, [warning]]);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- each uses up the next answer
     if (startsAt !== c.at(4, "11:10")) await firstLesson(await c.bookFor(startsAt, [warning]));
   }
   await c.rules(allDay);
@@ -141,7 +141,8 @@ test("a time that is over, off the grid, or not on a day of the weekly rule can'
   await c.pack("p", 0, 30);
   expect(await verdict(await c.bookFor(c.at(-1, "10:00"), ALL))).toEqual([400]);
   expect(await verdict(await c.bookFor(c.at(3, "10:00") + MINUTE, ALL))).toEqual([400]);
-  const weekly = { weekdays: [2], time: "10:00", firstDay: c.day(3), end: { count: 1 } };
+  const otherWeekday = new Date(c.day(4)).getUTCDay() || 7;
+  const weekly = { weekdays: [otherWeekday], time: "10:00", firstDay: c.day(3), end: { count: 1 } };
   const body = { timezone: "Europe/Berlin", starts: [c.at(3, "10:00")], acceptedWarnings: [] };
   const book = (change: object) => c.post("/students/s-mei/lessons", { ...body, ...change });
   expect((await book({ weekly })).status).toBe(400);
@@ -196,8 +197,7 @@ test("Ines isn't limited to a few bookings in ten minutes", async () => {
   const c = await office();
   await c.pack("p", 0, 30, 20);
   for (let day = 3; day < 15; day += 1)
-    // One after another, as she would.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after another, as she would
     expect((await c.bookFor(c.at(day, "10:00"))).status).toBe(200);
 });
 
@@ -349,9 +349,7 @@ test("a paid lesson that was used up is listed too, a waived one never", async (
   await c.cancelFor(paid.id, true);
   await c.cancelFor(waived.id);
   expect(await c.concerns()).toEqual([{ kind: "paid-cancellation", lesson_id: paid.id }]);
-  expect(await c.rows("SELECT details FROM attention")).toEqual([
-    { details: expect.stringContaining("used up") as unknown },
-  ]);
+  expect(await c.rows("SELECT details FROM attention")).toEqual([{ details: textWith("used up") }]);
 });
 
 test("a payment recorded right before a cancellation is noticed", async () => {
@@ -418,7 +416,7 @@ test("today's list has names, groups and what a message needs", async () => {
         details: "No.",
         seenAt: 5,
         doubts: [],
-        lesson: expect.objectContaining({
+        lesson: objectWith({
           id: "refused",
           kind: "trial",
           startsAt: c.at(6, "10:00"),
@@ -426,7 +424,7 @@ test("today's list has names, groups and what a message needs", async () => {
           email: "c-lena@example.test",
           paymentMethod: "wise",
           outstanding: false,
-        }) as unknown,
+        }),
       },
     ],
     more: false,
@@ -448,8 +446,7 @@ test("today is a day in Ines's timezone", async () => {
 test("today says when a list is cut", async () => {
   const c = await office();
   for (let index = 0; index < 31; index += 1)
-    // One after another is fine for a test database.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after another is fine for a test database
     await c.put("l" + index, c.at(-40 + index, "10:00"));
   const before = await c.today();
   expect(before.toMark).toMatchObject({ more: true });
@@ -647,7 +644,7 @@ test.each<[string, Me["portal"], Me["roles"], string | null]>([
   expect(results).toEqual(
     results.map(() => ({
       status: "rejected",
-      reason: expect.objectContaining({ tag: "Forbidden" }) as unknown,
+      reason: objectWith({ tag: "Forbidden" }),
     })),
   );
   expect(await c.lessons()).toEqual([c.lesson]);

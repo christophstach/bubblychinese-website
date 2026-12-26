@@ -1,11 +1,12 @@
 import { LESSON_MINUTES, type Me } from "@bubblychinese/contracts";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { lessonLink } from "../src/calendar/events";
 import { queueJob, runJob } from "../src/calendar/jobs";
 import { mailboxKey } from "../src/db";
 import { readIntroductions } from "../src/guests";
 import { DAY, DOWN, holdCommits, HOUR, MINUTE, NO, PAYMENT, statuses, WAIVER } from "./classroom";
-import { CALL, plain, sorted, TRIAL, website, type Booked, type Website } from "./visitors";
+import { CALL, FORM, plain, sorted, TRIAL, website, readBooked, type Website } from "./visitors";
+import { anyText } from "./matchers";
 
 const ADDRESS = "lena@example.test";
 const REFUSED = { status: 409 };
@@ -110,6 +111,7 @@ test("of two bookings at once with one address, one stays", async () => {
   expect(await count(c, "slots")).toBe(1);
   expect(await count(c, "contacts")).toBe(1);
   expect(await count(c, "calendar_jobs")).toBe(1);
+  expect(await count(c, "audit")).toBe(1);
   expect(await c.used()).toHaveLength(1);
 });
 
@@ -302,11 +304,11 @@ test("free times fit the kind, and the terms say how far they go", async () => {
 test("a repeated booking gives the same link and is made once", async () => {
   const c = await website();
   const startsAt = c.at(3, "10:00");
-  const book = () => c.book(startsAt, {}, { key: "same-key-1" });
-  const answers = [...(await Promise.all([book(), book()])), await book()];
+  const book = (filledMs = FORM.filledMs) =>
+    c.book(startsAt, { form: { website: "", filledMs } }, { key: "same-key-1" });
+  const answers = [...(await Promise.all([book(), book()])), await book(FORM.filledMs - 1000)];
   expect(statuses(answers)).toEqual([200, 200, 200]);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const bodies = (await Promise.all(answers.map((answer) => answer.json()))) as Booked[];
+  const bodies = await Promise.all(answers.map((answer) => readBooked(answer)));
   expect(new Set(bodies.map(({ link }) => link)).size).toBe(1);
   // The state is the one of the moment, not of the first answer.
   expect(bodies.at(-1)).toMatchObject({ startsAt, state: "booked" });
@@ -314,9 +316,33 @@ test("a repeated booking gives the same link and is made once", async () => {
   expect((await c.book(startsAt, { name: "Bo" }, { key: "same-key-1" })).status).toBe(409);
 });
 
+test("bot-like booking submissions are refused without creating records or daily counts", async () => {
+  const c = await website();
+  const startsAt = c.at(3, "10:00");
+  const asked = c.google.requests.length;
+  const refused = await Promise.all([
+    c.book(startsAt, { form: { website: "https://spam.example", filledMs: FORM.filledMs + 1000 } }),
+    c.book(startsAt, { form: { website: "", filledMs: FORM.filledMs - 1 } }),
+  ]);
+  expect(statuses(refused)).toEqual([400, 400]);
+  expect(c.google.requests).toHaveLength(asked);
+  expect(await count(c, "contacts")).toBe(0);
+  expect(await count(c, "lessons")).toBe(0);
+  expect(await count(c, "introductions")).toBe(0);
+  expect(await count(c, "slots")).toBe(0);
+  expect(await count(c, "calendar_jobs")).toBe(0);
+  expect(await count(c, "audit")).toBe(0);
+  expect(await count(c, "operations")).toBe(0);
+  expect(await count(c, "outbox")).toBe(0);
+  expect(
+    await c.f.db
+      .prepare("SELECT count(*) AS n FROM rate_limits WHERE key LIKE '%:day:%'")
+      .first("n"),
+  ).toBe(0);
+});
+
 test("the link's code is kept nowhere and never logged", async () => {
   const c = await website();
-  const log = vi.mocked(console.error);
   failEvent(c, DOWN);
   const { token } = await c.booked(c.at(3, "10:00"));
   await c.minutes(1);
@@ -326,8 +352,8 @@ test("the link's code is kept nowhere and never logged", async () => {
   await c.minutes(1);
   expect(await c.show(token)).toMatchObject({ status: 404 });
   const code = token.slice(token.indexOf(".") + 1);
-  expect(log.mock.calls.length).toBeGreaterThan(0);
-  expect(JSON.stringify(log.mock.calls)).not.toContain(code);
+  expect(c.logs.operations()).toContain("CalendarJobs.attempt");
+  expect(c.logs.written()).not.toContain(code);
   expect(JSON.stringify(await c.everything())).not.toContain(code);
 });
 
@@ -623,8 +649,7 @@ test("one address gets two bookings a day, however often they are cancelled", as
   const round = async (startsAt: number, change: object = {}) => {
     const answer = await c.book(startsAt, change);
     if (answer.status !== 200) return plain(answer);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const { link } = (await answer.json()) as Booked;
+    const { link } = await readBooked(answer);
     expect((await c.cancelIt(link.slice(link.indexOf("#") + 1))).status).toBe(200);
     c.f.advance(11 * MINUTE);
     return { status: 200 };
@@ -656,18 +681,17 @@ test("what follows a plus in an address doesn't make another one", async () => {
   for (const part of ["+1", "+two+2"]) {
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     const { token, id } = await c.booked(c.at(3, "10:00"), spelled(part));
-    // Typed addresses stay as they are, for the invitation too.
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- typed addresses stay as they are, for the invitation too
     expect(await c.lessonOf(id)).toMatchObject(spelled(part));
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     expect((await eventOf(c, id))?.attendees).toEqual([spelled(part)]);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     expect(await c.used()).toMatchObject([{ email_key: ADDRESS }]);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     expect((await c.book(c.at(4, "10:00"), spelled("+other"))).status).toBe(409);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     expect((await c.cancelIt(token)).status).toBe(200);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- one after the other, as a loop would do it
     expect(await c.used()).toEqual([]);
   }
   expect((await c.rows("SELECT email_key FROM contacts")).map((row) => row.email_key)).toEqual([
@@ -963,9 +987,7 @@ test("a visitor who books at that moment isn't given another one", async () => {
     await c.booked(c.at(3, "10:00"));
   });
   expect((await setUsed(c, "call", false)).status).toBe(409);
-  expect(await c.used()).toMatchObject([
-    { kind: "call", lesson_id: expect.any(String) as unknown },
-  ]);
+  expect(await c.used()).toMatchObject([{ kind: "call", lesson_id: anyText() }]);
 });
 
 test("Ines sees and decides about a mailbox, however its address is written", async () => {

@@ -5,6 +5,9 @@ import { FetchHttpClient } from "effect/http";
 import { build } from "vite";
 import { expect, onTestFinished, test } from "vitest";
 import { fixture } from "./fixture";
+import { anyText } from "./matchers";
+
+type Client = Effect.Success<ReturnType<typeof makeClient>>;
 
 test("me requires a portal session", async () => {
   const f = await fixture();
@@ -23,8 +26,35 @@ test("me requires a portal session", async () => {
   );
   expect(denial).toMatchObject({
     _tag: "Unauthenticated",
-    requestId: expect.any(String) as unknown,
+    requestId: anyText(),
   });
+});
+
+test("the typed client understands sign-in answers that have only a status", async () => {
+  const f = await fixture();
+  onTestFinished(f.dispose);
+  const baseUrl = f.env.ORIGINS.members;
+  const ask = <A, E>(call: (client: Client) => Effect.Effect<A, E>) =>
+    makeClient(baseUrl).pipe(
+      Effect.flatMap(call),
+      Effect.provide(FetchHttpClient.layer),
+      Effect.provideService(FetchHttpClient.Fetch, async (input, init) => {
+        const { url, method, headers, body } = new Request(input, init);
+        const text = body === null ? null : await new Response(body).text();
+        return f.request(url, { method, headers, body: text });
+      }),
+      Effect.runPromise,
+    );
+  const email = "mei@example.test";
+  const payload = { email, password: "correct horse battery" };
+  const denial = await ask(({ auth }) => Effect.flip(auth.signInWithPassword({ payload })));
+  expect(denial).toEqual({ _tag: "Unauthenticated" });
+  // Fails if the answer isn't the declared one.
+  await ask(({ auth }) =>
+    auth.requestRecovery({ payload: { email, form: { website: "", filledMs: 2000 } } }),
+  );
+  const { url } = await ask(({ auth }) => auth.signInWithGoogle());
+  expect(new URL(url).origin).toBe("https://accounts.google.com");
 });
 
 test("errors are safe to display", async () => {
@@ -35,7 +65,7 @@ test("errors are safe to display", async () => {
   const response = await portal(new Request(baseUrl + "/api/v1/me"));
   expect(await response.json()).toEqual({
     _tag: "Unauthenticated",
-    requestId: expect.any(String) as unknown,
+    requestId: anyText(),
   });
   const profile = {
     userId: "test",

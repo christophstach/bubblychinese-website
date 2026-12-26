@@ -36,7 +36,7 @@ test("Ines and her students stay apart", async ({ open }) => {
   for (const { id, name } of people) {
     const email = id + "@example.test";
     // Ines works in one window, so she invites one person at a time.
-    /* oxlint-disable no-await-in-loop */
+    /* oxlint-disable no-await-in-loop -- one person clicks one thing after the other */
     await addStudent(ines, name, email);
     const page = await open({ id });
     await activateWithPassword(page, await copyLink(ines, "Create invitation link"));

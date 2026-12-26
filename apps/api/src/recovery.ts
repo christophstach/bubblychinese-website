@@ -1,12 +1,15 @@
 import type { Me, Portal, ResetLink } from "@bubblychinese/contracts";
-import type { D1PreparedStatement } from "@cloudflare/workers-types";
-import { normalizeEmail } from "./db";
+import { and, asc, eq, gt, like, ne, sql } from "drizzle-orm";
+import { commitChange, type Write } from "./batch";
+import { normalizeEmail, openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { digest } from "./limits";
-import { commitChange } from "./operations";
+import { queueRecovery, type RecoveryPurpose } from "./outbox";
 import { hashPassword } from "./passwords";
+import { students } from "./schema/academy";
+import { account, session, user, verification } from "./schema/auth";
 import { randomToken, seal } from "./secrets";
 import { rolesFor } from "./session";
 
@@ -19,81 +22,103 @@ const BATCH = 5;
 const resetId = async (portal: Portal, token: string) =>
   "reset:" + portal + ":" + (await digest(token));
 
-const remember = (env: ApiEnv, identifier: string, value: string, lifetime: number) =>
-  env.DB.prepare("INSERT INTO verification (id,identifier,value,expires_at) VALUES (?,?,?,?)").bind(
-    crypto.randomUUID(),
+// Synchronous so the builder joins a batch instead of executing on await.
+const remember = (db: Db, identifier: string, value: string, expiresAt: number) =>
+  db.insert(verification).values({
+    id: crypto.randomUUID(),
     identifier,
     value,
-    env.now() + lifetime,
-  );
+    expiresAt: new Date(expiresAt),
+  });
 
-export const dropResets = (env: ApiEnv, userId: string): D1PreparedStatement[] => [
-  env.DB.prepare("DELETE FROM verification WHERE value=? AND identifier LIKE 'reset:%'").bind(
-    userId,
-  ),
+export const dropResets = (db: Db, userId: string, keep?: string): Write[] => [
+  db
+    .delete(verification)
+    .where(
+      and(
+        eq(verification.value, userId),
+        like(verification.identifier, "reset:%"),
+        keep === undefined ? undefined : ne(verification.identifier, keep),
+      ),
+    ),
 ];
 
 // Only notes the address. The schedule looks it up later, so neither the answer nor
 // its timing shows whether an account exists.
 export async function requestRecovery(env: ApiEnv, portal: Portal, email: string): Promise<void> {
   await remember(
-    env,
+    openDb(env.DB),
     "recover:" + portal + ":" + crypto.randomUUID(),
     normalizeEmail(email),
-    REQUEST_MS,
+    env.now() + REQUEST_MS,
   ).run();
 }
 
 interface RequestRow {
   id: string;
   identifier: string;
-  email: string;
-  user_id: string | null;
-  has_password: number;
+  userId: string | null;
+  hasPassword: number;
 }
 
-async function prepare(env: ApiEnv, row: RequestRow): Promise<void> {
+async function prepare(db: Db, env: ApiEnv, row: RequestRow): Promise<void> {
   const portal: Portal = row.identifier.startsWith("recover:admin:") ? "admin" : "members";
-  const done = env.DB.prepare("DELETE FROM verification WHERE id=?").bind(row.id);
-  if (row.user_id === null || (await rolesFor(env.DB, row.user_id, portal)).roles.length === 0) {
+  const done = db.delete(verification).where(eq(verification.id, row.id));
+  if (row.userId === null || (await rolesFor(env.DB, row.userId, portal)).roles.length === 0) {
     await done.run();
     return;
   }
   const token = randomToken();
   const id = crypto.randomUUID();
   const now = env.now();
-  await env.DB.batch([
+  const expiresAt = now + RESET_MS;
+  const purpose: RecoveryPurpose =
+    row.hasPassword === 1 ? `reset:${portal}` : `google-help:${portal}`;
+  const [identifier, ciphertext] = await Promise.all([
+    row.hasPassword === 1 ? resetId(portal, token) : Promise.resolve(null),
+    seal(env.MAIL_SECRET, id, token),
+  ]);
+  await db.batch([
     done,
-    ...dropResets(env, row.user_id),
-    ...(row.has_password === 1
-      ? [remember(env, await resetId(portal, token), row.user_id, RESET_MS)]
-      : []),
+    ...dropResets(db, row.userId),
+    ...(identifier === null ? [] : [remember(db, identifier, row.userId, expiresAt)]),
     // The unique delivery key undoes all of this if another run got here first.
-    env.DB.prepare(
-      `INSERT INTO outbox (id,delivery_key,user_id,purpose,version,ciphertext,next_attempt,created_at,expires_at)
-       VALUES (?1,?2,?3,?4,1,?5,?6,?6,?7)`,
-    ).bind(
+    queueRecovery(db, {
       id,
-      "recovery:" + row.id,
-      row.user_id,
-      (row.has_password === 1 ? "reset:" : "google-help:") + portal,
-      await seal(env.MAIL_SECRET, id, token),
+      requestId: row.id,
+      userId: row.userId,
+      purpose,
+      ciphertext,
       now,
-      now + RESET_MS,
-    ),
+      expiresAt,
+    }),
   ]);
 }
 
 export async function prepareRecoveries(env: ApiEnv): Promise<void> {
-  const { results } = await env.DB.prepare(
-    `SELECT v.id,v.identifier,v.value AS email,u.id AS user_id,
-       EXISTS (SELECT 1 FROM account a WHERE a.user_id=u.id AND a.provider_id='credential') AS has_password
-     FROM verification v LEFT JOIN user u ON u.email=v.value
-     WHERE v.identifier LIKE 'recover:%' AND v.expires_at>? ORDER BY v.created_at LIMIT ${BATCH}`,
-  )
-    .bind(env.now())
-    .all<RequestRow>();
-  await Promise.all(results.map((row) => prepare(env, row)));
+  const db = openDb(env.DB);
+  const rows = await db
+    .select({
+      id: verification.id,
+      identifier: verification.identifier,
+      userId: user.id,
+      hasPassword: sql`EXISTS (
+        SELECT 1 FROM ${account}
+        WHERE ${account.userId}=${user.id} AND ${account.providerId}='credential'
+      )`.mapWith(Number),
+    })
+    .from(verification)
+    .leftJoin(user, eq(user.email, verification.value))
+    .where(
+      and(
+        like(verification.identifier, "recover:%"),
+        gt(verification.expiresAt, new Date(env.now())),
+      ),
+    )
+    .orderBy(asc(verification.createdAt))
+    .limit(BATCH)
+    .all();
+  await Promise.all(rows.map((row) => prepare(db, env, row)));
 }
 
 // Makes a reset link for Ines to send herself. It replaces every earlier one.
@@ -103,20 +128,27 @@ export async function createResetLink(
   studentId: string,
 ): Promise<ResetLink> {
   requireAdmin(actor);
-  const student = await env.DB.prepare(
-    `SELECT s.status,s.user_id,
-       EXISTS (SELECT 1 FROM account a WHERE a.user_id=s.user_id AND a.provider_id='credential') AS has_password
-     FROM students s WHERE s.id=?`,
-  )
-    .bind(studentId)
-    .first<{ status: string; user_id: string | null; has_password: number }>();
+  const db = openDb(env.DB);
+  const student = await db
+    .select({
+      status: students.status,
+      userId: students.userId,
+      hasPassword: sql`EXISTS (
+        SELECT 1 FROM ${account}
+        WHERE ${account.userId}=${students.userId} AND ${account.providerId}='credential'
+      )`.mapWith(Number),
+    })
+    .from(students)
+    .where(eq(students.id, studentId))
+    .get();
   if (!student) throw new Failure("NotFound");
-  if (student.status !== "active" || student.user_id === null || student.has_password === 0)
+  if (student.status !== "active" || student.userId === null || student.hasPassword === 0)
     throw new Failure("Conflict");
   const token = randomToken();
   const now = env.now();
-  await env.DB.batch(dropResets(env, student.user_id));
-  await commitChange(env.DB, {
+  const expiresAt = now + HANDED_RESET_MS;
+  const identifier = await resetId("members", token);
+  await commitChange(db, {
     actor,
     action: "account.reset-link",
     target: studentId,
@@ -124,11 +156,12 @@ export async function createResetLink(
     input: null,
     reason: "Reset link made by the administrator",
     now,
-    writes: [remember(env, await resetId("members", token), student.user_id, HANDED_RESET_MS)],
+    writes: [remember(db, identifier, student.userId, expiresAt)],
+    cleanup: dropResets(db, student.userId, identifier),
   });
   return {
     link: env.ORIGINS.members + "/reset#" + token,
-    expiresAt: now + HANDED_RESET_MS,
+    expiresAt,
   };
 }
 
@@ -138,15 +171,19 @@ export async function completeRecovery(
   token: string,
   password: string,
 ): Promise<void> {
+  const db = openDb(env.DB);
   const identifier = await resetId(portal, token);
   const now = env.now();
-  const userId = await env.DB.prepare(
-    "SELECT value FROM verification WHERE identifier=? AND expires_at>?",
-  )
-    .bind(identifier, now)
-    .first<string>("value");
-  if (userId === null) throw new Failure("NotFound");
-  await commitChange(env.DB, {
+  const nowDate = new Date(now);
+  const found = await db
+    .select({ userId: verification.value })
+    .from(verification)
+    .where(and(eq(verification.identifier, identifier), gt(verification.expiresAt, nowDate)))
+    .get();
+  if (!found) throw new Failure("NotFound");
+  const { userId } = found;
+  const hashed = await hashPassword(env, password);
+  await commitChange(db, {
     actor: { userId },
     action: "account.recover",
     target: userId,
@@ -155,14 +192,14 @@ export async function completeRecovery(
     reason: "Reset link used",
     now,
     writes: [
-      env.DB.prepare("DELETE FROM verification WHERE identifier=?").bind(identifier),
-      env.DB.prepare(
-        "UPDATE account SET password=?,updated_at=? WHERE user_id=? AND provider_id='credential'",
-      ).bind(await hashPassword(env, password), now, userId),
+      db
+        .delete(verification)
+        .where(and(eq(verification.identifier, identifier), gt(verification.expiresAt, nowDate))),
+      db
+        .update(account)
+        .set({ password: hashed, updatedAt: nowDate })
+        .where(and(eq(account.userId, userId), eq(account.providerId, "credential"))),
     ],
-    cleanup: [
-      env.DB.prepare("DELETE FROM session WHERE user_id=?").bind(userId),
-      ...dropResets(env, userId),
-    ],
+    cleanup: [db.delete(session).where(eq(session.userId, userId)), ...dropResets(db, userId)],
   });
 }

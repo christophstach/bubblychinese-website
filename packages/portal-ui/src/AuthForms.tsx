@@ -1,7 +1,15 @@
 import type { FailureTag, Portal } from "@bubblychinese/contracts";
 import { createSignal, onSettled, Show } from "solid-js";
 import { portalClient } from "./client";
-import { createTask, Notice, readForm, SubmitButton, TextField } from "@bubblychinese/ui";
+import {
+  createFormCheck,
+  createTask,
+  FormCheckField,
+  Notice,
+  readForm,
+  SubmitButton,
+  TextField,
+} from "@bubblychinese/ui";
 import { PasswordField, passwordProblem } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage } from "./messages";
@@ -73,13 +81,25 @@ export function RecoverForm(props: PortalProps) {
   const [sentTo, setSentTo] = createSignal<string>();
   const [problem, setProblem] = createSignal<string>();
   const { busy, run } = createTask();
+  const waitFormCheck = createFormCheck();
   const submit = (event: Submit) => {
-    const email = readForm(event)("email").trim();
+    const field = readForm(event);
+    const email = field("email").trim();
     void run(async () => {
       setProblem(undefined);
-      const result = await portalClient.requestRecovery(email);
+      const form = await waitFormCheck(field);
+      if (!form) return;
+      const result = await portalClient.requestRecovery(email, form);
       if (result.ok) setSentTo(email);
-      else setProblem(failureMessage(result.failure, { Validation: "Enter your email address." }));
+      else
+        setProblem(
+          failureMessage(result.failure, {
+            Validation:
+              props.portal === "members"
+                ? "Enter your email address, or ask Ines for a link."
+                : "Enter your email address.",
+          }),
+        );
     });
   };
   return (
@@ -87,6 +107,7 @@ export function RecoverForm(props: PortalProps) {
       when={sentTo()}
       fallback={
         <form method="post" novalidate onSubmit={submit} class="bc-portal-form">
+          <FormCheckField />
           <p>Enter the email address you sign in with. We’ll send you a link.</p>
           <TextField
             name="email"
@@ -140,9 +161,9 @@ export function ResetForm(_props: PortalProps) {
       setProblem(passwordProblem(password));
       if (passwordProblem(password) !== undefined) return;
       const secret = token();
-      const result = secret
+      const result: { ok: true } | { ok: false; failure: FailureTag } = secret
         ? await portalClient.completeRecovery(secret, password)
-        : { ok: false as const, failure: "NotFound" as FailureTag };
+        : { ok: false, failure: "NotFound" };
       if (result.ok) setOutcome("saved");
       else if (result.failure === "NotFound") setOutcome("unusable");
       else setProblem(failureMessage(result.failure));

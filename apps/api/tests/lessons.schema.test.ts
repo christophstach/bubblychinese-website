@@ -2,9 +2,12 @@ import { LESSON_MINUTES, STEP_MS } from "@bubblychinese/contracts/booking";
 import type { D1Database } from "@cloudflare/workers-types";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { expect, onTestFinished, test } from "vitest";
-import { commitOnce } from "../src/operations";
+import { commitOnce } from "../src/batch";
+import { openDb } from "../src/db";
+import { slots } from "../src/schema/lessons";
 import { fixture } from "./fixture";
 import { migrate } from "./migrate";
+import { asDatabase } from "./asDatabase";
 
 const MINUTE = 60_000;
 const NOON = Date.parse("2027-01-05T12:00:00Z");
@@ -195,10 +198,16 @@ test("an email address has each introduction once", async () => {
 test("a taken slot answers a repeat-safe write with a conflict", async () => {
   const db = await database();
   await db.batch([lesson(db, "a"), lesson(db, "b"), slot(db, "a", NOON, 50)]);
+  const orm = openDb(db);
   const op = { actor: "mei", action: "book", target: "b", key: "key", fingerprint: "digest" };
-  await expect(commitOnce(db, op, [slot(db, "b", NOON, 50)], "b")).rejects.toMatchObject({
-    tag: "Conflict",
-  });
+  await expect(
+    commitOnce(
+      orm,
+      op,
+      [orm.insert(slots).values({ lessonId: "b", startsAt: NOON, endsAt: NOON + 50 * MINUTE })],
+      "b",
+    ),
+  ).rejects.toMatchObject({ tag: "Conflict" });
 });
 
 test("a held slot can't be changed, only removed and held again", async () => {
@@ -311,8 +320,7 @@ test("adding the lesson tables keeps packages and their entries", async () => {
     }),
   );
   onTestFinished(() => mf.dispose());
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  const db: D1Database = await mf.getD1Database("DB");
+  const db = asDatabase(await mf.getD1Database("DB"));
   await migrate(db, 0, 2);
   await db.batch(
     [

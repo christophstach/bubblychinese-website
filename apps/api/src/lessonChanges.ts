@@ -1,6 +1,10 @@
 import type { Lesson, Me, Warning } from "@bubblychinese/contracts";
+import { and, eq, exists, gt, isNotNull, isNull, notExists, or, sql, type SQL } from "drizzle-orm";
+import { Context, type Effect, Layer } from "effect";
 import { raisePaidCancellation } from "./attention";
+import { commitChange } from "./batch";
 import { queueJob, runJob } from "./calendar/jobs";
+import { openDb, type Db } from "./db";
 import { memberId, requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import { despite, openAcademy, requireAccepted, requireFree, warningsAt } from "./freeTimes";
@@ -10,7 +14,7 @@ import {
   freeUntil,
   isOutstanding,
   lessonRow,
-  NOTHING_OPEN,
+  nothingOpen,
   ownLesson,
   readLessons,
   requireOpenLink,
@@ -18,16 +22,20 @@ import {
   type LessonRow,
 } from "./lessons";
 import { dailyLimit, limit } from "./limits";
-import { commitChange, GUEST, replaySafe } from "./operations";
+import { GUEST, replaySafe } from "./operations";
 import { choosePackage, creditEntry, packagesOn, releaseLessons } from "./packages";
+import { named } from "./runtime";
+import { students } from "./schema/academy";
+import { introductions, lessons, settlements, slots } from "./schema/lessons";
+import { packages as packagesTable } from "./schema/orders";
 
 // Who changes a lesson. A visitor has proved it with the private link.
-type Mover =
+export type Mover =
   | { kind: "member"; me: Me }
   | { kind: "visitor"; source: string }
   // The reason is only needed to overrule the cancellation window.
   | { kind: "admin"; me: Me; acceptedWarnings: readonly Warning[]; reason: string | null };
-type Canceller =
+export type Canceller =
   // Without acceptLate, a cancellation that would use up the lesson is refused.
   | { kind: "member"; me: Me; acceptLate: boolean }
   | { kind: "visitor"; source: string; acceptLate: boolean }
@@ -37,28 +45,40 @@ type Canceller =
 // Google writes to the address for every move of a visitor, whose address nobody has checked.
 const VISITOR_MOVES = 3;
 
-// Still as it was read (?1 to ?4), and nothing else is changing it. Takes the lesson as l.
-const UNCHANGED = `l.id=?1 AND l.starts_at=?2 AND l.package_id IS ?3 AND l.starts_at>?4
-  AND l.state='booked' AND l.outcome IS NULL AND ${NOTHING_OPEN}`;
-const asRead = (env: ApiEnv, { id, startsAt, packageId }: LessonRow) =>
-  [id, startsAt, packageId, env.now()] as const;
+// Still as it was read, and nothing else is changing it.
+const unchanged = (db: Db, env: ApiEnv, { id, startsAt, packageId }: LessonRow) =>
+  and(
+    eq(lessons.id, id),
+    eq(lessons.startsAt, startsAt),
+    packageId === null ? isNull(lessons.packageId) : eq(lessons.packageId, packageId),
+    gt(lessons.startsAt, env.now()),
+    eq(lessons.state, "booked"),
+    isNull(lessons.outcome),
+    nothingOpen(db),
+  );
 
-// What the commit has to check about whoever makes the change. Takes the lesson as l.
+// What the commit has to check about whoever makes the change.
 interface Rights {
-  allowed: string;
+  allowed: (db: Db) => SQL;
   // Whether a lesson may lose its package and become outstanding.
-  uncovered: string;
+  uncovered: boolean;
 }
 // A member may be suspended after the request was let in.
 const memberRights: Rights = {
-  allowed: "EXISTS (SELECT 1 FROM students WHERE id=l.student_id AND status='active')",
-  uncovered: "0",
+  allowed: (db) =>
+    exists(
+      db
+        .select({ id: students.id })
+        .from(students)
+        .where(and(eq(students.id, lessons.studentId), eq(students.status, "active"))),
+    ),
+  uncovered: false,
 };
 // Ines may also change the lessons of suspended students and visitors.
-const adminRights: Rights = { allowed: "1", uncovered: "1" };
+const adminRights: Rights = { allowed: () => sql`1`, uncovered: true };
 
 // The link has proved everything about a visitor.
-const visitorRights: Rights = { allowed: "l.contact_id IS NOT NULL", uncovered: "1" };
+const visitorRights: Rights = { allowed: () => isNotNull(lessons.contactId), uncovered: true };
 
 interface Own {
   me: { userId: string };
@@ -188,9 +208,32 @@ export async function moveLesson(
 
     const from = { from: lesson.startsAt, to: lesson.endsAt };
     const to = { from: startsAt, to: startsAt + lesson.endsAt - lesson.startsAt };
-    const packages =
+    const packageMove =
       packageId === lesson.packageId ? null : { from: lesson.packageId, to: packageId };
     const jobId = crypto.randomUUID();
+    const db = openDb(env.DB);
+    const packageCheck =
+      packageId === null
+        ? rights.uncovered
+          ? sql`1`
+          : isNull(lessons.packageId)
+        : and(
+            exists(
+              db
+                .select({ id: packagesTable.id })
+                .from(packagesTable)
+                .where(and(eq(packagesTable.id, packageId), gt(packagesTable.expiresAt, to.from))),
+            ),
+            or(
+              isNotNull(lessons.packageId),
+              notExists(
+                db
+                  .select({ id: settlements.id })
+                  .from(settlements)
+                  .where(and(eq(settlements.lessonId, lessons.id), isNull(settlements.voidedAt))),
+              ),
+            ),
+          );
     const change = {
       ...request,
       reason,
@@ -198,15 +241,19 @@ export async function moveLesson(
       writes: [
         ...(daily ? [daily.write] : []),
         // Also checks again whether the package still covers the time, or the lesson may go without.
-        env.DB.prepare(
-          `INSERT INTO slots (lesson_id,series_id,starts_at,ends_at)
-           SELECT l.id,l.series_id,?5,?6 FROM lessons l WHERE ${UNCHANGED} AND ${rights.allowed}
-             AND iif(?7 IS NULL,l.package_id IS NULL OR ${rights.uncovered},
-               EXISTS (SELECT 1 FROM packages WHERE id=?7 AND expires_at>?5)
-                 AND (l.package_id IS NOT NULL
-                   OR NOT EXISTS (SELECT 1 FROM settlements WHERE lesson_id=l.id AND voided_at IS NULL)))`,
-        ).bind(...asRead(env, lesson), to.from, to.to, packageId),
-        ...(packages === null || packageId === null
+        db.insert(slots).select((qb) =>
+          qb
+            .select({
+              lessonId: lessons.id,
+              seriesId: lessons.seriesId,
+              startsAt: sql`${to.from}`.mapWith(slots.startsAt).as("starts_at"),
+              endsAt: sql`${to.to}`.mapWith(slots.endsAt).as("ends_at"),
+              changeId: sql`NULL`.mapWith(slots.changeId).as("change_id"),
+            })
+            .from(lessons)
+            .where(and(unchanged(db, env, lesson), rights.allowed(db), packageCheck)),
+        ),
+        ...(packageMove === null || packageId === null
           ? []
           : [
               creditEntry(env, {
@@ -223,11 +270,11 @@ export async function moveLesson(
           lessonId: id,
           from,
           to,
-          ...(packages === null ? {} : { packages }),
+          ...(packageMove === null ? {} : { packages: packageMove }),
         }),
       ],
     };
-    const commit = () => commitChange(env.DB, change);
+    const commit = () => commitChange(db, change);
     const result = await (daily ? daily.guard(commit) : commit());
     await runJob(env, jobId);
     return result;
@@ -273,14 +320,16 @@ export async function cancelLesson(
             ]
           : [releaseLessons(env, [id], reason, me.userId)];
     const jobId = crypto.randomUUID();
-    const result = await commitChange(env.DB, {
+    const db = openDb(env.DB);
+    const result = await commitChange(db, {
       ...request,
       reason,
       now: env.now(),
       writes: [
-        env.DB.prepare(
-          `UPDATE lessons AS l SET outcome=?5 WHERE ${UNCHANGED} AND ${rights.allowed}`,
-        ).bind(...asRead(env, lesson), used ? "late" : null),
+        db
+          .update(lessons)
+          .set({ outcome: used ? "late" : null })
+          .where(and(unchanged(db, env, lesson), rights.allowed(db))),
         ...entry,
         queueJob(env, jobId, { kind: "cancel", lessonId: id }),
       ],
@@ -288,11 +337,32 @@ export async function cancelLesson(
       cleanup: [
         raisePaidCancellation(env, id, used),
         // The address may book another call or trial.
-        ...(used ? [] : [env.DB.prepare("DELETE FROM introductions WHERE lesson_id=?").bind(id)]),
+        ...(used ? [] : [db.delete(introductions).where(eq(introductions.lessonId, id))]),
       ],
     });
     await runJob(env, jobId);
     return result;
   });
   return reread(env, id);
+}
+
+interface LessonChangesOperations {
+  readonly move: (
+    by: Mover,
+    id: string,
+    startsAt: number,
+    key: string,
+  ) => Effect.Effect<Lesson, Failure>;
+  readonly cancel: (by: Canceller, id: string, key: string) => Effect.Effect<Lesson, Failure>;
+}
+export class LessonChanges extends Context.Service<LessonChanges, LessonChangesOperations>()(
+  "academy/LessonChanges",
+) {
+  static layer(env: ApiEnv): Layer.Layer<LessonChanges> {
+    return Layer.succeed(LessonChanges, {
+      move: (by, id, startsAt, key) =>
+        named("LessonChanges.move", () => moveLesson(env, by, id, startsAt, key)),
+      cancel: (by, id, key) => named("LessonChanges.cancel", () => cancelLesson(env, by, id, key)),
+    });
+  }
 }

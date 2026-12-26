@@ -1,9 +1,17 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  primaryKey,
+  check,
+  index,
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { students } from "./academy";
 import { lessons } from "./lessons";
 
-const id = () => text("id").primaryKey();
+const id = () => text("id").notNull();
 const createdAt = () => integer("created_at").notNull();
 const method = () => text("method", { enum: ["wise", "paypal", "bank"] }).notNull();
 
@@ -12,7 +20,7 @@ export const orders = sqliteTable(
   "orders",
   {
     id: id(),
-    reference: text("reference").notNull().unique(),
+    reference: text("reference").notNull(),
     name: text("name").notNull(),
     email: text("email").notNull(),
     method: method(),
@@ -28,6 +36,8 @@ export const orders = sqliteTable(
     closedAt: integer("closed_at"),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
+    uniqueIndex("orders_reference_unique").on(t.reference),
     index("order_state").on(t.state, t.createdAt),
     check("order_states", sql`${t.state} in ('pending','paid','cancelled')`),
     check("order_method", sql`${t.method} in ('wise','paypal','bank')`),
@@ -41,7 +51,6 @@ export const payments = sqliteTable(
     id: id(),
     orderId: text("order_id")
       .notNull()
-      .unique()
       .references(() => orders.id),
     amountCents: integer("amount_cents").notNull(),
     currency: text("currency").notNull(),
@@ -49,7 +58,11 @@ export const payments = sqliteTable(
     receivedOn: text("received_on").notNull(),
     createdAt: createdAt(),
   },
-  (t) => [check("payment_amount", sql`${t.amountCents}>0`)],
+  (t) => [
+    primaryKey({ columns: [t.id] }),
+    uniqueIndex("payments_order_id_unique").on(t.orderId),
+    check("payment_amount", sql`${t.amountCents}>0`),
+  ],
 );
 export const packages = sqliteTable(
   "packages",
@@ -58,9 +71,7 @@ export const packages = sqliteTable(
     studentId: text("student_id")
       .notNull()
       .references(() => students.id),
-    orderId: text("order_id")
-      .unique()
-      .references(() => orders.id),
+    orderId: text("order_id").references(() => orders.id),
     startsOn: text("starts_on").notNull(),
     lastDay: text("last_day").notNull(),
     // The first moment after the last day, in Ines's timezone when it was set.
@@ -68,6 +79,8 @@ export const packages = sqliteTable(
     createdAt: createdAt(),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
+    uniqueIndex("packages_order_id_unique").on(t.orderId),
     index("package_student").on(t.studentId, t.expiresAt),
     check("package_days", sql`${t.lastDay}>=${t.startsOn}`),
   ],
@@ -82,13 +95,13 @@ export const creditEntries = sqliteTable(
       .references(() => packages.id),
     kind: text("kind", { enum: ["grant", "reserve", "release", "consume", "correct"] }).notNull(),
     lessons: integer("lessons").notNull(),
-    // Required for reserve, release and consume, with fixed lesson deltas. 0002 adds those checks by hand.
-    lessonId: text("lesson_id").references(() => lessons.id),
     reason: text("reason").notNull(),
     actor: text("actor").notNull(),
     createdAt: createdAt(),
+    lessonId: text("lesson_id").references(() => lessons.id),
   },
   (t) => [
+    primaryKey({ columns: [t.id] }),
     index("credit_package").on(t.packageId),
     uniqueIndex("single_grant")
       .on(t.packageId)
@@ -97,11 +110,24 @@ export const creditEntries = sqliteTable(
     uniqueIndex("single_consume")
       .on(t.lessonId)
       .where(sql`${t.kind}='consume'`),
+    // 0002 added the column and these checks together.
+    check(
+      "entry_lesson",
+      sql`${t.kind} not in ('reserve','release','consume') or ${t.lessonId} is not null`,
+    ),
+    check(
+      "entry_lessons",
+      sql`(${t.kind}<>'reserve' or ${t.lessons}=-1) and (${t.kind}<>'release' or ${t.lessons}=1) and (${t.kind}<>'consume' or ${t.lessons}=0)`,
+    ),
     check("credit_kind", sql`${t.kind} in ('grant','reserve','release','consume','correct')`),
     check("grant_adds", sql`${t.kind}<>'grant' or ${t.lessons}>0`),
   ],
 );
-export const settings = sqliteTable("settings", {
-  key: text("key").primaryKey(),
-  value: text("value").notNull(),
-});
+export const settings = sqliteTable(
+  "settings",
+  {
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.key] })],
+);

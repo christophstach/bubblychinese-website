@@ -1,9 +1,16 @@
 import { followLinks } from "@bubblychinese/portal-ui/navigation";
 import { RouterProvider } from "@tanstack/solid-router";
-import { onSettled } from "solid-js";
+import { onSettled, runWithOwner, untrack } from "solid-js";
 import { createAppRouter, type AppRouter } from "./router";
 
-const clientRouter = typeof window !== "undefined" ? createAppRouter() : undefined;
+let shared: AppRouter | undefined;
+// Made with the first page and kept for the whole visit, so no component may own it.
+function browserRouter(): AppRouter {
+  // On the server, every visitor would share its history.
+  if (globalThis.window === undefined) throw new Error("The server has to pass a router");
+  shared ??= untrack(() => runWithOwner(null, () => createAppRouter()));
+  return shared;
+}
 
 // Runs in the browser only.
 function connect(router: AppRouter) {
@@ -13,7 +20,7 @@ function connect(router: AppRouter) {
       isNew = true;
       router.history.push(href);
     },
-    prepare: (path) => {
+    preload: (path) => {
       void router.preloadRoute({ to: path });
     },
   });
@@ -33,7 +40,8 @@ function connect(router: AppRouter) {
 }
 
 export default function App(props: { router?: AppRouter | undefined }) {
-  const router = props.router ?? clientRouter ?? createAppRouter();
+  // The server hands over a new one for each request.
+  const router = props.router ?? browserRouter();
   onSettled(() => connect(router));
   return <RouterProvider router={router} />;
 }

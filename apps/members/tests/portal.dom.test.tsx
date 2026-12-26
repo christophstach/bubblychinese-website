@@ -1,3 +1,4 @@
+import { MIN_FILL_MS } from "@bubblychinese/contracts/constants";
 import {
   Activation,
   ProfileView,
@@ -8,6 +9,7 @@ import {
   SignedInPage,
 } from "@bubblychinese/portal-ui";
 import { go } from "@bubblychinese/portal-ui/navigation";
+import { FORM_CHECK_FIELD } from "@bubblychinese/ui";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MyPackages } from "../src/components/MyPackages";
@@ -173,11 +175,52 @@ test("a Google address from anywhere else is not followed", async () => {
 });
 
 test("recovery gives one answer and never confirms an account", async () => {
-  routes.set("POST /api/auth/recovery/request", status(204));
-  render(() => <RecoverForm portal="members" />);
-  type("Email", "someone@example.test");
-  press("Email me a link");
-  expect(await screen.findByRole("status")).toHaveTextContent(/If .* has an account/u);
+  vi.useFakeTimers();
+  try {
+    routes.set("POST /api/auth/recovery/request", status(204));
+    const { container } = render(() => <RecoverForm portal="members" />);
+    const trap = container.querySelector<HTMLInputElement>(`input[name="${FORM_CHECK_FIELD}"]`);
+    expect(trap).not.toBeNull();
+    expect(trap).toHaveAttribute("tabindex", "-1");
+    expect(trap).toHaveAttribute("autocomplete", "off");
+    expect(trap?.closest(".bc-honeypot")).toHaveAttribute("aria-hidden", "true");
+    type("Email", "someone@example.test");
+    press("Email me a link");
+    await vi.advanceTimersByTimeAsync(MIN_FILL_MS - 1);
+    expect(bodiesOf("POST /api/auth/recovery/request")).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await screen.findByRole("status")).toHaveTextContent(/If .* has an account/u);
+    expect(bodiesOf("POST /api/auth/recovery/request")).toEqual([
+      { email: "someone@example.test", form: { website: "", filledMs: MIN_FILL_MS } },
+    ]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("recovery validation points students to Ines and cancels cleanly on unmount", async () => {
+  vi.useFakeTimers();
+  try {
+    routes.set("POST /api/auth/recovery/request", status(400));
+    const first = render(() => <RecoverForm portal="members" />);
+    type("Email", "someone@example.test");
+    press("Email me a link");
+    await vi.advanceTimersByTimeAsync(MIN_FILL_MS);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter your email address, or ask Ines for a link.",
+    );
+    first.unmount();
+
+    const second = render(() => <RecoverForm portal="admin" />);
+    type("Email", "ines@example.test");
+    press("Email me a link");
+    await vi.advanceTimersByTimeAsync(500);
+    second.unmount();
+    await vi.advanceTimersByTimeAsync(MIN_FILL_MS);
+    expect(bodiesOf("POST /api/auth/recovery/request")).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a used reset link offers a new one", async () => {

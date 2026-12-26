@@ -53,11 +53,17 @@ export const MOVE = "POST /api/v1/guest/booking/move";
 export const CANCEL = "POST /api/v1/guest/booking/cancel";
 
 export const calendar: { free: Range[] } = { free: [] };
+const isRange = (value: unknown): value is Range =>
+  typeof value === "object" &&
+  value !== null &&
+  "from" in value &&
+  "to" in value &&
+  typeof value.from === "number" &&
+  typeof value.to === "number";
 // Like the API: only what lies in the range that was asked for.
 const freeIn: Answer = ({ search, body }) => {
   const query = new URLSearchParams(search);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const sent = body as Range | undefined;
+  const sent = isRange(body) ? body : undefined;
   const from = sent?.from ?? Number(query.get("from"));
   const to = sent?.to ?? Number(query.get("to"));
   if (to - from > MAX_TIMES_MS) return new Response(null, { status: 400 });
@@ -85,11 +91,12 @@ export function useVisits() {
     routes.set(SHOW, json(booking()));
     vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
       const url = new URL(path, "https://bubblychinese.academy");
+      const body: unknown = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
       const request = {
         route: (init?.method ?? "GET") + " " + url.pathname,
         search: url.search,
         key: new Headers(init?.headers).get("idempotency-key"),
-        body: typeof init?.body === "string" ? (JSON.parse(init.body) as unknown) : undefined,
+        body,
       };
       requests.push(request);
       return Promise.resolve((routes.get(request.route) ?? status(500))(request));

@@ -1,15 +1,29 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import { ensureBootstrap } from "../src/acceptance";
+import * as calendarWatch from "../src/calendar/watch";
 import { runSchedule } from "../src/index";
-import { deliverDue, mailer, type SendMail } from "../src/mail";
+import { deliverDue, LEASE_MS, mailer, SEND_TIMEOUT_MS, type SendMail } from "../src/mail";
 import { fixture } from "./fixture";
 import { signInWithGoogle } from "./google";
 import { begin, mailbox, tokenIn } from "./mailbox";
+import { captureLogs } from "./logs";
+import { textWith } from "./matchers";
 
 const MINUTE = 60_000;
+const FIXED_NOW = Date.UTC(2026, 11, 25, 12, 0, 0);
 
-async function empty() {
-  const f = await fixture();
+// Four more attempts and then the end.
+const RETRIED = { level: "WARN", operation: "Mail.retry", failure: "TemporaryFailure" };
+const FAILED_MAIL = [
+  RETRIED,
+  RETRIED,
+  RETRIED,
+  RETRIED,
+  { level: "ERROR", operation: "Mail.fail", failure: "TemporaryFailure" },
+];
+
+async function empty(nowMs?: number) {
+  const f = await fixture(nowMs);
   onTestFinished(f.dispose);
   f.env.STAGE = "production";
   f.env.ADMIN_EMAIL = "Ines@example.test";
@@ -75,7 +89,8 @@ test("a run that dies leaves the message for a later run", async () => {
 });
 
 test("failures retry with growing delays and then stop", async () => {
-  const { f, outbox } = await empty();
+  const { f, outbox } = await empty(FIXED_NOW);
+  const { entries } = captureLogs();
   await ensureBootstrap(f.env);
   const ids: string[] = [];
   const failing: SendMail = (_message, deliveryId) => {
@@ -87,17 +102,88 @@ test("failures retry with growing delays and then stop", async () => {
   for (const minutes of [1, 5, 15, 60]) {
     // The clock moves between runs, so they must stay in order.
     f.advance(minutes * MINUTE - 1);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     await deliverDue(f.env, failing);
     expect(ids).toHaveLength(calls);
     f.advance(1);
-    // oxlint-disable-next-line no-await-in-loop
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
     await deliverDue(f.env, failing);
     calls += 1;
     expect(ids).toHaveLength(calls);
   }
   expect(new Set(ids).size).toBe(1);
   expect(await outbox()).toMatchObject({ state: "failed", ciphertext: null });
+  expect(entries()).toMatchObject(FAILED_MAIL);
+});
+
+test("a hanging provider times out below the lease, retries on schedule, and reports the last failure once", async () => {
+  expect(SEND_TIMEOUT_MS).toBeLessThan(LEASE_MS);
+  const { f, outbox } = await empty(FIXED_NOW);
+  const { entries, written } = captureLogs();
+  await ensureBootstrap(f.env);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const ids: string[] = [];
+  const lateRejects: ((error: Error) => void)[] = [];
+  let notifyStarted: (() => void) | undefined;
+  const hanging: SendMail = (_message, deliveryId) => {
+    ids.push(deliveryId);
+    notifyStarted?.();
+    return new Promise<void>((_resolve, reject) => {
+      lateRejects.push(reject);
+    });
+  };
+  const attemptTimedOut = async (expectedCalls: number) => {
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    const pending = deliverDue(f.env, hanging);
+    await started;
+    expect(ids).toHaveLength(expectedCalls);
+    let settled = false;
+    void pending.then(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(SEND_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toBe(0);
+    // Rejecting after the timeout must not become an unhandled rejection.
+    lateRejects.at(-1)?.(new Error("late failure"));
+  };
+  await attemptTimedOut(1);
+  expect(await outbox()).toMatchObject({ state: "queued", retries: 1 });
+  let calls = 1;
+  for (const minutes of [1, 5, 15, 60]) {
+    f.advance(minutes * MINUTE - 1);
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
+    expect(await deliverDue(f.env, hanging)).toBe(0);
+    expect(ids).toHaveLength(calls);
+    f.advance(1);
+    calls += 1;
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between runs
+    await attemptTimedOut(calls);
+  }
+  expect(new Set(ids).size).toBe(1);
+  expect(await outbox()).toMatchObject({ state: "failed", ciphertext: null });
+  expect(entries()).toMatchObject(FAILED_MAIL);
+  expect(written()).not.toMatch(/ines@|\/activate#/u);
+});
+
+test("malformed stored delivery input fails without calling send or leaking secrets", async () => {
+  const { f, messages, send, outbox } = await empty(FIXED_NOW);
+  const { entries, written } = captureLogs();
+  await ensureBootstrap(f.env);
+  await f.db.prepare("UPDATE outbox SET purpose='unexpected:members'").run();
+  expect(await deliverDue(f.env, send)).toBe(0);
+  expect(messages).toHaveLength(0);
+  expect(await outbox()).toMatchObject({ state: "failed", ciphertext: null });
+  expect(entries()).toMatchObject([
+    { level: "ERROR", operation: "Mail.fail", failure: "Validation" },
+  ]);
+  expect(written()).not.toMatch(/ines@|unexpected:members/u);
 });
 
 test("stages other than production write only to the test inbox", async () => {
@@ -133,7 +219,7 @@ test.each([
       from: sender,
       to: "ines@example.test",
       subject: "Your Bubbly Chinese Academy admin account",
-      text: expect.stringContaining("/activate#") as unknown,
+      text: textWith("/activate#"),
     },
   ]);
   expect(await outbox()).toMatchObject({ state: "sent" });
@@ -165,10 +251,7 @@ test.each(["roles", "invitations", "outbox", "rate_limits"])(
   "without the table %s the other steps of the schedule still run",
   async (table) => {
     const { f } = await empty();
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    onTestFinished(() => {
-      errors.mockRestore();
-    });
+    const { entries } = captureLogs();
     await f.db.batch([
       f.db.prepare("PRAGMA defer_foreign_keys=on"),
       f.db.prepare(`ALTER TABLE ${table} RENAME TO gone`),
@@ -178,8 +261,33 @@ test.each(["roles", "invitations", "outbox", "rate_limits"])(
       ),
     ]);
     await runSchedule(f.env, () => Promise.resolve());
-    expect(errors).toHaveBeenCalled();
+    expect(entries().length).toBeGreaterThan(0);
     // Without a connection it can only end up unclear, but it had its turn.
     expect(await f.db.prepare("SELECT state FROM calendar_jobs").first("state")).toBe("unclear");
   },
 );
+
+test("a failed mail step still lets cleanup, watch and jobs run", async () => {
+  const { f } = await empty(FIXED_NOW);
+  const { operations } = captureLogs();
+  const watch = vi.spyOn(calendarWatch, "watchCalendarIfDue").mockResolvedValue(0);
+  onTestFinished(() => {
+    watch.mockRestore();
+  });
+  await f.db.batch([
+    f.db.prepare("PRAGMA defer_foreign_keys=on"),
+    f.db
+      .prepare("INSERT INTO rate_limits (key,count,expires_at) VALUES ('expired',1,?)")
+      .bind(FIXED_NOW),
+    f.db.prepare(
+      `INSERT INTO calendar_jobs (id,kind,payload,next_attempt,deadline,created_at)
+       VALUES ('job','zoom','{"kind":"zoom","eventId":"e"}',0,0,0)`,
+    ),
+    f.db.prepare("ALTER TABLE invitations RENAME TO gone"),
+  ]);
+  await runSchedule(f.env, () => Promise.resolve());
+  expect(operations()).toEqual(["Schedule.bootstrap", "Schedule.mail", "CalendarJobs.attempt"]);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM rate_limits").first("n")).toBe(0);
+  expect(watch).toHaveBeenCalledTimes(1);
+  expect(await f.db.prepare("SELECT state FROM calendar_jobs").first("state")).toBe("unclear");
+});

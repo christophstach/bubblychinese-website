@@ -6,6 +6,11 @@ declare module "vitest" {
   }
 }
 
+declare global {
+  // The ID that idProbe.tsx made in the browser.
+  var clientProbeId: string | undefined;
+}
+
 // Solid's own record of what the server sent.
 interface HydrationState {
   r: { _assets?: Record<string, string> };
@@ -31,7 +36,7 @@ export async function showServerPage(path: string): Promise<void> {
   for (const script of scripts) {
     // The router's scroll script removes itself and needs layout, which jsdom lacks.
     if (script.classList.contains("$tsr")) script.remove();
-    // eslint-disable-next-line no-eval
+    // eslint-disable-next-line no-eval -- a browser would run the script here
     else if (!script.type) (0, eval)(script.text);
   }
 

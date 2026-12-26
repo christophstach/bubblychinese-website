@@ -1,11 +1,10 @@
 import type { FailureTag, Warning } from "@bubblychinese/contracts";
+import { TaggedError } from "effect/Data";
 
 // The only errors whose meaning reaches a browser. Anything else becomes a temporary failure.
-export class Failure extends Error {
-  readonly tag: FailureTag;
+export class Failure extends TaggedError("Failure")<{ tag: FailureTag; message: string }> {
   constructor(tag: FailureTag) {
-    super(tag);
-    this.tag = tag;
+    super({ tag, message: tag });
   }
 }
 

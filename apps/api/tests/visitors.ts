@@ -1,12 +1,15 @@
-import type { Site } from "@bubblychinese/contracts";
+import { BookedVisitSchema, type Site } from "@bubblychinese/contracts";
+import { Schema } from "effect";
 import { DAY, office } from "./classroom";
 
+export const FORM = { website: "", filledMs: 2000 };
 export const CALL = {
   kind: "call",
   name: "Lena Koch",
   email: "Lena@Example.test",
   goals: null,
   timezone: "Europe/Berlin",
+  form: FORM,
 };
 export const TRIAL = { ...CALL, kind: "trial", method: "wise" };
 
@@ -15,11 +18,8 @@ export interface Send {
   source?: string;
   site?: Site;
 }
-export interface Booked {
-  link: string;
-  startsAt: number;
-  state: string;
-}
+const decodeBooked = Schema.decodeUnknownSync(BookedVisitSchema);
+export const readBooked = async (answer: Response) => decodeBooked(await answer.json());
 
 // The classroom from the website, with the way in for visitors.
 export async function website() {
@@ -50,8 +50,7 @@ export async function website() {
   const booked = async (startsAt: number, change?: object) => {
     const answer = await book(startsAt, change);
     if (answer.status !== 200) throw new Error("Booking answered " + answer.status);
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const { link, state } = (await answer.json()) as Booked;
+    const { link, state } = await readBooked(answer);
     const token = link.slice(link.indexOf("#") + 1);
     return { link, token, state, id: token.slice(0, token.indexOf(".")), startsAt };
   };
