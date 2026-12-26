@@ -141,7 +141,8 @@ test("a time that is over, off the grid, or not on a day of the weekly rule can'
   await c.pack("p", 0, 30);
   expect(await verdict(await c.bookFor(c.at(-1, "10:00"), ALL))).toEqual([400]);
   expect(await verdict(await c.bookFor(c.at(3, "10:00") + MINUTE, ALL))).toEqual([400]);
-  const weekly = { weekdays: [2], time: "10:00", firstDay: c.day(3), end: { count: 1 } };
+  const otherWeekday = new Date(c.day(4)).getUTCDay() || 7;
+  const weekly = { weekdays: [otherWeekday], time: "10:00", firstDay: c.day(3), end: { count: 1 } };
   const body = { timezone: "Europe/Berlin", starts: [c.at(3, "10:00")], acceptedWarnings: [] };
   const book = (change: object) => c.post("/students/s-mei/lessons", { ...body, ...change });
   expect((await book({ weekly })).status).toBe(400);
