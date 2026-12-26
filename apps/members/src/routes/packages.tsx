@@ -8,7 +8,7 @@ export const Route = createFileRoute("/packages")({
       portal="members"
       title="Buy a package"
       path="/"
-      back={{ id: "packages-back", href: "/", label: "Your profile" }}
+      back={{ id: "packages-back", href: "/", label: "Home" }}
     >
       {() => <BuyPackage />}
     </SignedInPage>

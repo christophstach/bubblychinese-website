@@ -40,7 +40,7 @@ export function Unavailable(props: {
 
 const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
   members: [
-    { href: "/", label: "Profile" },
+    { href: "/", label: "Home" },
     { href: "/lessons", label: "Lessons" },
     { href: "/settings", label: "Settings" },
   ],

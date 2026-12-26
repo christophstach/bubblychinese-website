@@ -13,6 +13,7 @@ import {
   createTask,
   failureMessage,
   FocusNotice,
+  leaveIfEnded,
   Notice,
   readForm,
   SubmitButton,
@@ -51,7 +52,7 @@ export function BuyPackage() {
       const result = await portalClient.placeOrder(order, keyFor(order));
       if (left()) return;
       if (result.ok) setPlaced(result.value);
-      else
+      else if (!leaveIfEnded(result.failure))
         setProblem(
           failureMessage(result.failure, {
             TemporaryFailure:
@@ -131,7 +132,7 @@ export function BuyPackage() {
           <HowToPay order={order()} />
           <div class="bc-portal-actions">
             <a id="buy-done" href="/" class={buttonClasses({ variant: "secondary" })}>
-              Back to your profile
+              Back to home
             </a>
           </div>
         </div>
