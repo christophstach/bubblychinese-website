@@ -2,6 +2,7 @@ import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { Link, useLocation } from "@tanstack/solid-router";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import { SITE_META } from "../data/content";
+import { getMembersUrl } from "../lib/env";
 
 interface NavItem {
   readonly id: string;
@@ -18,6 +19,7 @@ const NAV_ITEMS: readonly NavItem[] = [
 export function SiteHeader() {
   const [mobileOpen, setMobileOpen] = createSignal(false);
   const location = useLocation();
+  const membersUrl = getMembersUrl();
 
   let headerRef: HTMLElement | undefined;
   let menuButtonRef: HTMLButtonElement | undefined;
@@ -95,6 +97,14 @@ export function SiteHeader() {
         </nav>
 
         <div class="bc-header__actions">
+          <a
+            id="header-link-signin"
+            href={membersUrl}
+            class="bc-header__nav-link bc-header__signin"
+          >
+            Sign in
+          </a>
+
           <span class="bc-header__desktop-cta">
             <Link
               id="header-cta-book"
@@ -172,6 +182,15 @@ export function SiteHeader() {
                 </Link>
               )}
             </For>
+
+            <a
+              id="mobile-nav-link-signin"
+              href={membersUrl}
+              onClick={closeMobile}
+              class="bc-header__drawer-link"
+            >
+              Sign in
+            </a>
 
             <div class="bc-header__drawer-cta">
               <Link

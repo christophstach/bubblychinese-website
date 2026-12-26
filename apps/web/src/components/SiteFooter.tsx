@@ -1,12 +1,13 @@
 import { BobaMascot } from "@bubblychinese/ui";
 import { Link } from "@tanstack/solid-router";
 import { SITE_META } from "../data/content";
-import { getAppUrl } from "../lib/env";
+import { getAppUrl, getMembersUrl } from "../lib/env";
 
 const COPYRIGHT_YEAR = 2026;
 
 export function SiteFooter() {
   const appUrl = getAppUrl();
+  const membersUrl = getMembersUrl();
 
   return (
     <footer class="bc-footer">
@@ -33,6 +34,9 @@ export function SiteFooter() {
               <Link id="footer-link-about" to="/about" class="bc-footer__link">
                 About
               </Link>
+              <a id="footer-link-signin" href={membersUrl} class="bc-footer__link">
+                Sign in
+              </a>
             </nav>
 
             <nav aria-label="Footer social and app links" class="bc-footer__links">
