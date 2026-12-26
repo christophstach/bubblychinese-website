@@ -4,7 +4,11 @@ import { portalClient, type GoogleStart } from "./client";
 import { go } from "./navigation";
 
 export function GoogleButton(
-  props: ParentProps<{ start: GoogleStart; onFailure: (failure: FailureTag) => void }>,
+  props: ParentProps<{
+    start: GoogleStart;
+    next?: string | null;
+    onFailure: (failure: FailureTag) => void;
+  }>,
 ) {
   const [busy, setBusy] = createSignal(false);
   let running = false;
@@ -12,7 +16,7 @@ export function GoogleButton(
     if (running) return;
     running = true;
     setBusy(true);
-    const result = await portalClient.startGoogle(props.start);
+    const result = await portalClient.startGoogle(props.start, props.next ?? undefined);
     if (result.ok) {
       go(result.value);
       return;

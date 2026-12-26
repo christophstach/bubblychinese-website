@@ -22,10 +22,12 @@ interface PortalProps {
 
 export function SignInForm(props: PortalProps) {
   const [problem, setProblem] = createSignal<string>();
+  const [next, setNext] = createSignal<string | null>(null);
   const { busy, run } = createTask();
   onSettled(() => {
-    const { error } = takeArrival();
-    if (error !== null) setProblem(arrivalMessage(error, props.portal));
+    const arrival = takeArrival();
+    setNext(arrival.next);
+    if (arrival.error !== null) setProblem(arrivalMessage(arrival.error, props.portal));
   });
   const submit = (event: Submit) => {
     const field = readForm(event);
@@ -33,7 +35,7 @@ export function SignInForm(props: PortalProps) {
       setProblem(undefined);
       const result = await portalClient.signIn(field("email"), field("password"));
       if (result.ok) {
-        go("/");
+        go(next() ?? "/");
         return;
       }
       const mismatch = "That email and password don’t match. Try again or reset your password.";
@@ -51,6 +53,7 @@ export function SignInForm(props: PortalProps) {
       <Show when={problem()}>{(message) => <Notice tone="problem">{message()}</Notice>}</Show>
       <GoogleButton
         start="sign-in"
+        next={next()}
         onFailure={(failure) => {
           setProblem(failureMessage(failure));
         }}
