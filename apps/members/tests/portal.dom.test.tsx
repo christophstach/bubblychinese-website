@@ -389,3 +389,96 @@ test("a student without a package is told so", async () => {
   render(() => <MyPackages />);
   expect(await screen.findByText("You have no lesson package yet.")).toBeVisible();
 });
+
+test("password sign-in returns to a valid ?next= path and ignores an unsafe one", async () => {
+  routes.set("POST /api/auth/sign-in/email", status(204));
+  history.replaceState(null, "", "/login?next=%2Fpackages");
+  const valid = render(() => <SignInForm portal="members" />);
+  type("Email", "mei@example.test");
+  type("Password", "correct horse battery");
+  press("Sign in");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/packages");
+  });
+  valid.unmount();
+
+  vi.mocked(go).mockClear();
+  history.replaceState(null, "", "/login?next=%2F%2Fevil.example");
+  render(() => <SignInForm portal="members" />);
+  type("Email", "mei@example.test");
+  type("Password", "correct horse battery");
+  press("Sign in");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/");
+  });
+});
+
+test("a failed Google sign-in strips ?error= while preserving ?next= for Google and password retry", async () => {
+  history.replaceState(null, "", "/login?next=%2Fpackages&error=access_denied");
+  routes.set("POST /api/auth/sign-in/google", json({ url: "https://accounts.google.com/next" }));
+  routes.set("POST /api/auth/sign-in/email", status(204));
+  render(() => <SignInForm portal="members" />);
+  expect(await screen.findByRole("alert")).toBeVisible();
+  expect(location.search).toBe("?next=%2Fpackages");
+
+  press("Continue with Google");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("https://accounts.google.com/next");
+  });
+  expect(bodiesOf("POST /api/auth/sign-in/google")).toEqual([{ next: "/packages" }]);
+
+  vi.mocked(go).mockClear();
+  type("Email", "mei@example.test");
+  type("Password", "correct horse battery");
+  press("Sign in");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/packages");
+  });
+});
+
+test("an expired session on /packages preserves ?next= while explicit sign-out goes to plain /login", async () => {
+  history.replaceState(null, "", "/packages");
+  routes.set("GET /api/v1/me", status(401));
+  const expired = render(() => (
+    <SignedInPage portal="members" title="Packages" path="/packages">
+      {() => <p>Secret</p>}
+    </SignedInPage>
+  ));
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login?next=%2Fpackages");
+  });
+  expired.unmount();
+
+  vi.mocked(go).mockClear();
+  history.replaceState(null, "", "/packages");
+  routes.set("GET /api/v1/me", json(me));
+  routes.set("POST /api/auth/sign-out", status(204));
+  render(() => (
+    <SignedInPage portal="members" title="Packages" path="/packages">
+      {() => <p>Ready</p>}
+    </SignedInPage>
+  ));
+  await screen.findByText("Ready");
+  press("Sign out");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login");
+  });
+});
+
+test("settings redirect with ?next= on 401 Unauthenticated while keeping STALE on 403 Forbidden", async () => {
+  history.replaceState(null, "", "/settings");
+  routes.set("GET /api/auth/methods", json({ google: true, password: false }));
+  routes.set("POST /api/auth/methods/password", status(403));
+  render(() => <Settings portal="members" />);
+  expect(await screen.findByLabelText("New password")).toBeVisible();
+  type("New password", "correct horse battery");
+  press("Add password");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/sign in again/iu);
+  expect(go).not.toHaveBeenCalled();
+
+  routes.set("POST /api/auth/methods/password", status(401));
+  press("Add password");
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login?next=%2Fsettings");
+  });
+});

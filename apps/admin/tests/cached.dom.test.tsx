@@ -11,6 +11,7 @@ vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
 }));
 beforeEach(() => {
   vi.mocked(go).mockClear();
+  history.replaceState(null, "", "/");
 });
 
 type Answer = Awaited<ReturnType<Parameters<typeof createCached<{ name: string }>>[1]>>;
@@ -157,4 +158,22 @@ test("the end of the session takes every answer away", async () => {
   first.unmount();
   show(load);
   expect(screen.getByText("loading")).toBeVisible();
+});
+
+test("the end of the session on a nested page preserves ?next=", async () => {
+  history.replaceState(null, "", "/students/s-1");
+  try {
+    const { load, answer } = source();
+    const first = show(load);
+    answer(named("Mei"));
+    await screen.findByText("Mei");
+    const looked = first.cached.reload();
+    answer({ ok: false, failure: "Unauthenticated" });
+    await looked;
+    expect(go).toHaveBeenCalledWith("/login?next=%2Fstudents%2Fs-1");
+    expect(await screen.findByText("signed-out")).toBeVisible();
+    first.unmount();
+  } finally {
+    history.replaceState(null, "", "/");
+  }
 });
