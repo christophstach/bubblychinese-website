@@ -1,6 +1,7 @@
 import {
   AuthGroup,
   EnrollPasswordSchema,
+  GoogleSignInSchema,
   GoogleUrlSchema,
   MethodSchema,
   NavigationGroup,
@@ -8,6 +9,7 @@ import {
   RecoveryFormSchema,
   RecoverySchema,
   SignInSchema,
+  safeReturnPath,
   type Methods,
   type Portal,
 } from "@bubblychinese/contracts";
@@ -44,6 +46,7 @@ export interface AuthCall {
 
 const isGoogleUrl = Schema.is(GoogleUrlSchema);
 const decodeSignIn = Schema.decodeUnknownSync(SignInSchema);
+const decodeGoogleSignIn = Schema.decodeUnknownSync(GoogleSignInSchema);
 const decodeEnrollment = Schema.decodeUnknownSync(EnrollPasswordSchema);
 const decodeNewPassword = Schema.decodeUnknownSync(NewPasswordSchema);
 const decodeMethod = Schema.decodeUnknownSync(MethodSchema);
@@ -77,6 +80,20 @@ async function readBody<A>(request: Request, decode: (input: unknown) => A): Pro
   }
 }
 
+async function readOptionalBody<A>(
+  request: Request,
+  decode: (input: unknown) => A,
+  empty: A,
+): Promise<A> {
+  const text = await request.text();
+  if (text.trim() === "") return empty;
+  try {
+    return decode(JSON.parse(text));
+  } catch {
+    throw new Failure("Validation");
+  }
+}
+
 async function toGoogle(
   { request, env, portal }: AuthCall,
   path: string,
@@ -100,7 +117,12 @@ async function toGoogle(
 export async function signInWithGoogle(call: AuthCall): Promise<{ url: string }> {
   const { request, env, portal } = call;
   await limitSource(request, env, "google");
-  const pages = { done: "/", failed: "/login" };
+  const { next } = await readOptionalBody(request, decodeGoogleSignIn, {});
+  const target = safeReturnPath(next);
+  const pages = {
+    done: target ?? "/",
+    failed: target === null ? "/login" : "/login?next=" + encodeURIComponent(target),
+  };
   const first = portal === "admin" && (await awaitsAdmin(env));
   const options = first ? { requestSignUp: true } : {};
   const { url, cookies } = await toGoogle(call, "/sign-in/social", pages, options);
