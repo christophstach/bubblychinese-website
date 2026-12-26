@@ -39,7 +39,15 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - PACK-01 and PACK-02 are already built in pull request #20 (branch `feat/packages-in-portal`), which is still open. This phase starts after it is merged and only verifies them.
 
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+
+- [ ] 01-01-PLAN.md — Website Sign-In Entry (`NAV-01`)
+- [ ] 01-02-PLAN.md — Safe Return Path & Google OAuth Return Contract/API (`NAV-02`, `NAV-03`)
+- [ ] 01-03-PLAN.md — Portal Navigation, Return-After-Sign-In & Expired-Session Handling (`NAV-02`, `NAV-03`, `NAV-04`)
+- [ ] 01-04-PLAN.md — Student Portal Start Page (`HOME-01`, `HOME-02`, `HOME-03`, `HOME-04`, `PACK-01`, `PACK-02`, `NAV-04`)
+- [ ] 01-05-PLAN.md — End-to-End Browser Journeys & Full Phase Verification (`PACK-01..02`, `NAV-01..04`, `HOME-01..04`)
 **UI hint**: yes
 
 ### Phase 1.1: Consolidate UI Packages (INSERTED)
@@ -136,7 +144,7 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 
 | Phase                                    | Plans Complete | Status      | Completed |
 | ---------------------------------------- | -------------- | ----------- | --------- |
-| 1. Clear Ways Between Website and Portal | 0/TBD          | Not started | -         |
+| 1. Clear Ways Between Website and Portal | 0/5            | Planned     | -         |
 | 1.1. Consolidate UI Packages             | 0/TBD          | Not started | -         |
 | 2. Email to Students                     | 0/TBD          | Not started | -         |
 | 3. Trial Run on Staging                  | 0/TBD          | Not started | -         |
