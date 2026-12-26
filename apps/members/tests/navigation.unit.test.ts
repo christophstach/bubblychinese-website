@@ -37,7 +37,18 @@ describe("safeReturnPath", () => {
     ["recover entry", "/recover"],
     ["reset entry", "/reset"],
     ["dot-segment traversal to login", "/packages/../login"],
+    ["dot-segment protocol-relative bypass", "/.//evil.example"],
+    ["parent-segment protocol-relative bypass", "/..//evil.example"],
+    ["subpath dot-segment protocol-relative bypass", "/packages/..//evil.example"],
+    ["percent-encoded dot protocol-relative bypass", "/%2e//evil.example"],
+    ["percent-encoded parent protocol-relative bypass", "/%2e%2e//evil.example"],
+    ["parent-segment double-slash api bypass", "/..//api/v1/me"],
+    ["parent-segment double-slash login bypass", "/..//login"],
+    ["uppercase login entry", "/Login"],
+    ["mixed-case activate entry", "/Activate"],
+    ["uppercase api path", "/API/v1/me"],
     ["exceeds max length", "/" + "a".repeat(RETURN_PATH_MAX_LENGTH)],
+    ["exceeds max length after percent-encoding", "/" + "中".repeat(100)],
   ])("rejects %s", (_label, input) => {
     expect(safeReturnPath(input)).toBeNull();
   });

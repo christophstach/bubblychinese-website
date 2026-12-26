@@ -1135,6 +1135,10 @@
     color: var(--color-ink);
   }
 
+  .bc-next-lesson__when .bc-lesson-list__time {
+    color: inherit;
+  }
+
   /* Asks once before something happens. */
   .bc-confirm {
     display: grid;

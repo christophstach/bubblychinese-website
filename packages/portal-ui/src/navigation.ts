@@ -81,7 +81,7 @@ export function takeArrival(): Arrival {
   const token = hash.length > 1 ? hash.slice(1) : null;
   const params = new URLSearchParams(search);
   const error = params.get("error");
-  const next = safeReturnPath(params.get("next"));
+  const next = pathname === "/login" ? safeReturnPath(params.get("next")) : null;
   if (token !== null || error !== null) {
     const clean = next === null ? pathname : pathname + "?next=" + encodeURIComponent(next);
     window.history.replaceState(window.history.state, "", clean);

@@ -3,26 +3,27 @@ import {
   createWatch,
   DayLeaf,
   isUpcoming,
+  LessonsPaused,
   LessonState,
   LessonTime,
   Unavailable,
 } from "@bubblychinese/portal-ui";
 import { portalClient, webAddress } from "@bubblychinese/portal-ui/client";
 import { buttonClasses, dayAt, dayText, detectTimezone, timezoneText } from "@bubblychinese/ui";
-import { createSignal, Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 
 export function NextLesson() {
   const timezone = detectTimezone();
   const lessons = createCached(["lessons"], portalClient.lessons);
-  createWatch(lessons, () => lessons.value() ?? []);
-  const [now] = createSignal(() => {
-    lessons.value();
-    return Date.now();
-  });
-  const upcoming = () =>
-    (lessons.value() ?? [])
-      .filter((lesson) => isUpcoming(lesson, now()))
+  const watch = createWatch(lessons, () => lessons.value() ?? []);
+  const upcoming = createMemo(() => {
+    const list = lessons.value();
+    if (!list) return [];
+    const now = Date.now();
+    return list
+      .filter((lesson) => isUpcoming(lesson, now))
       .toSorted((a, b) => a.startsAt - b.startsAt);
+  });
   const next = () => upcoming()[0];
   const moreCount = () => Math.max(0, upcoming().length - 1);
 
@@ -40,6 +41,7 @@ export function NextLesson() {
         when={lessons.value()}
         fallback={<Unavailable status={lessons.status()} retry={lessons.refresh} />}
       >
+        <LessonsPaused lessons={watch} />
         <Show
           when={next()}
           fallback={

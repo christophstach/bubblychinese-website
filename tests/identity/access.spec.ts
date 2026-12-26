@@ -181,17 +181,19 @@ test("a student returns to the portal page they opened after signing in", async 
   await mei.waitForURL("**/packages");
   await expect(mei.getByRole("heading", { name: "Buy a package" })).toBeVisible();
 
-  // When a session ends on /lessons, signing in again returns to /lessons.
-  await mei.goto(ORIGINS.members + "/lessons");
-  await expect(mei.getByRole("heading", { name: "Your lessons" })).toBeVisible();
+  // When a session ends on /settings, signing in again returns to /settings.
+  await mei.goto(ORIGINS.members + "/settings");
+  await expect(mei.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(mei.getByRole("heading", { name: "Google" })).toBeVisible();
   await academy.db.prepare("DELETE FROM session").run();
   await mei.reload();
-  await mei.waitForURL("**/login?next=%2Flessons");
+  await mei.waitForURL("**/login?next=%2Fsettings");
   await mei.getByLabel("Email").fill("mei@example.test");
   await mei.getByLabel("Password", { exact: true }).fill(password);
   await button(mei, "Sign in").click();
-  await mei.waitForURL("**/lessons");
-  await expect(mei.getByRole("heading", { name: "Your lessons" })).toBeVisible();
+  await mei.waitForURL("**/settings");
+  await expect(mei.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await expect(mei.getByRole("heading", { name: "Google" })).toBeVisible();
 });
 
 test("pages are private and carry no student data", async ({ open }) => {

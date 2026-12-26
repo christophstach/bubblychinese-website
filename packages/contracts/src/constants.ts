@@ -62,8 +62,12 @@ export function safeReturnPath(raw: string | null | undefined): string | null {
   const parsed = URL.parse(raw, RETURN_ORIGIN);
   if (parsed === null || parsed.origin !== RETURN_ORIGIN) return null;
   const { pathname } = parsed;
-  if (pathname === "/" || pathname === "/api" || pathname.startsWith("/api/")) return null;
-  if (PORTAL_ENTRY_PATHS.some((entry) => pathname === entry || pathname.startsWith(entry + "/")))
+  if (!pathname.startsWith("/") || pathname.startsWith("//")) return null;
+  const lower = pathname.toLowerCase();
+  if (lower === "/" || lower === "/api" || lower.startsWith("/api/")) return null;
+  if (PORTAL_ENTRY_PATHS.some((entry) => lower === entry || lower.startsWith(entry + "/")))
     return null;
-  return pathname + parsed.search;
+  const normalized = pathname + parsed.search;
+  if (normalized.length > RETURN_PATH_MAX_LENGTH) return null;
+  return normalized;
 }

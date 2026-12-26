@@ -343,6 +343,7 @@
     min-height: 2.75rem;
     align-items: center;
     gap: 0.25rem;
+    border-radius: var(--space-1);
     font-weight: 500;
     color: var(--color-ink-secondary);
     transition: color var(--duration-fast) var(--ease-out);
