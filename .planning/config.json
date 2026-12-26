@@ -75,5 +75,7 @@
   },
   "graphify": {
     "enabled": false
-  }
+  },
+  "mode": "yolo",
+  "granularity": "coarse"
 }

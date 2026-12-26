@@ -1,0 +1,121 @@
+# Roadmap: Bubbly Chinese Academy
+
+## Overview
+
+The platform already runs on staging, and nobody has used it for real yet. This milestone removes the confusing ways between website and portal, sends emails to students, tries everything out on staging and then puts it into production in place of Calendly. The phases run in the agreed order. Phase 2 needs nothing from Phase 1. The trial run needs both, because it walks through the finished journeys.
+
+## Phases
+
+**Phase Numbering:**
+
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+Decimal phases appear between their surrounding integers in numeric order.
+
+- [ ] **Phase 1: Clear Ways Between Website and Portal** - Students find the portal, arrive where they wanted to go and see what comes next
+- [ ] **Phase 2: Email to Students** - Invitations and password links arrive by email through Cloudflare, and costs are capped
+- [ ] **Phase 3: Trial Run on Staging** - Every journey is walked through, and confusing places are fixed
+- [ ] **Phase 4: Launch** - Ines teaches her real students through the platform, without Calendly
+
+## Phase Details
+
+### Phase 1: Clear Ways Between Website and Portal
+
+**Goal:** As a student, I want to get from the website to the right portal page, so that I see at once what comes next.
+**Mode:** mvp
+**Depends on**: Nothing
+**Requirements**: PACK-01, PACK-02, NAV-01, NAV-02, NAV-03, NAV-04, HOME-01, HOME-02, HOME-03, HOME-04
+**Success Criteria** (what must be TRUE):
+
+1. A student can open the portal's sign-in from every page of the website, on phone and desktop
+2. A student who opens a portal page while signed out, or whose session ends there, is on that same page after signing in, with a password or with Google
+3. The first page after signing in shows the next lesson with its time and Zoom link, the lessons left with their last valid day, and the open payments
+4. From that first page, a student goes directly to booking a lesson or buying a package
+5. A signed-in student orders the next package without typing a name or email, and sees every unpaid order with the amount and how to pay
+
+**Notes**:
+
+- PACK-01 and PACK-02 are already built in pull request #20 (branch `feat/packages-in-portal`), which is still open. This phase starts after it is merged and only verifies them.
+
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 2: Email to Students
+
+**Goal:** As a student, I want to receive invitations and password links by email, so that I can get into the portal myself.
+**Mode:** mvp
+**Depends on**: Phase 1
+**Requirements**: MAIL-01, MAIL-02, MAIL-03, MAIL-04, COST-01, COST-02, COST-03, COST-04
+**Success Criteria** (what must be TRUE):
+
+1. When Ines invites a student, the invitation arrives by email, and the student activates the account with its link
+2. A student who asks for a password link receives it by email and can choose a new password with it
+3. On staging, every email arrives in the test inbox, whatever address the student has, and nobody else receives one
+4. A visitor can read in the privacy policy that Cloudflare sends the emails and which data it receives
+5. Costs are protected: a spending limit stops the Workers, warnings arrive by email, and both a single request and the emails per day have a fixed limit
+
+**Notes**:
+
+- The user books Workers Paid and sets the spending limit and budget alert in the Cloudflare dashboard. After the switch, every Worker has to be deployed again, because versions uploaded before keep the free plan's CPU limit.
+- The spending limit counts for the whole account, so staging can also stop production.
+- On staging, criteria 1 and 2 are checked in the test inbox. Emails go to students' own addresses only in production.
+
+**Plans**: TBD
+
+### Phase 3: Trial Run on Staging
+
+**Goal:** As a teacher, I want to have every journey tried on staging first, so that my students don't get stuck.
+**Mode:** mvp
+**Depends on**: Phase 1, Phase 2
+**Requirements**: TRIAL-01, TRIAL-02, TRIAL-03, TRIAL-04, TRIAL-05, TRIAL-06
+**Success Criteria** (what must be TRUE):
+
+1. A visitor orders a package and books, moves and cancels a call or trial lesson, and a student gets from the invitation to a booked, moved and cancelled lesson, both without getting stuck
+2. Ines can do her daily work in the admin portal: invite students, confirm payments, manage lessons and hours
+3. Calendar invitations, changes and cancellations arrive in the test inbox and read well
+4. Cloudflare's metrics show no request aborted for using too much CPU time, including sign-in and planning 24 lessons
+5. Every confusing place found in these runs is fixed or deliberately accepted
+
+**Notes**:
+
+- The steps are in `docs/superpowers/identity-staging-checklist.md`.
+- Fixes for CPU time must work within the CPU limit set in Phase 2.
+
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 4: Launch
+
+**Goal:** As a teacher, I want to run my real lessons on the platform, so that I no longer need Calendly.
+**Mode:** mvp
+**Depends on**: Phase 3
+**Requirements**: LIVE-01, LIVE-02, LIVE-03, LIVE-04, LIVE-05, LIVE-06
+**Success Criteria** (what must be TRUE):
+
+1. Production runs with its own secrets and Google projects, and the password pepper is backed up outside GitHub
+2. Ines signs in to production with her own Google address, and her payment details, hours and Zoom link are entered
+3. A visitor can read the terms for refunds and withdrawal on the website
+4. An existing student finds their remaining lessons in the portal, and Calendly takes no new bookings
+5. A visitor books a free call on the production website and cancels it again, and an invitation from production arrives at a real address outside the spam folder
+
+**Notes**:
+
+- Every production deployment needs the user's explicit approval. An automatic run must stop and ask before it.
+- Ines still has to give her payment details, her terms for refunds and withdrawal, and her Google address for production.
+- The order for leaving Calendly is in `docs/superpowers/identity-staging-checklist.md`.
+
+**Plans**: TBD
+**UI hint**: yes
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4
+
+| Phase                                    | Plans Complete | Status      | Completed |
+| ---------------------------------------- | -------------- | ----------- | --------- |
+| 1. Clear Ways Between Website and Portal | 0/TBD          | Not started | -         |
+| 2. Email to Students                     | 0/TBD          | Not started | -         |
+| 3. Trial Run on Staging                  | 0/TBD          | Not started | -         |
+| 4. Launch                                | 0/TBD          | Not started | -         |
