@@ -40,3 +40,30 @@ export const VISITOR_NAME_LENGTH = 80;
 export const GOALS_LENGTH = 1000;
 // The shortest time a person is expected to take on a public form.
 export const MIN_FILL_MS = 2000;
+
+// Maximum length for a same-origin portal return path (?next=).
+export const RETURN_PATH_MAX_LENGTH = 500;
+
+const RETURN_ORIGIN = "https://return.invalid";
+const PORTAL_ENTRY_PATHS = ["/login", "/activate", "/recover", "/reset"] as const;
+const CONTROL_CHARS = /\p{Cc}/u;
+const ENCODED_SEPARATORS = /%2f|%5c/iu;
+
+// Accepts only same-origin relative portal paths that can safely follow sign-in.
+export function safeReturnPath(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > RETURN_PATH_MAX_LENGTH)
+    return null;
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.includes("#"))
+    return null;
+  if (CONTROL_CHARS.test(raw)) return null;
+  const queryStart = raw.indexOf("?");
+  const rawPath = queryStart === -1 ? raw : raw.slice(0, queryStart);
+  if (ENCODED_SEPARATORS.test(rawPath)) return null;
+  const parsed = URL.parse(raw, RETURN_ORIGIN);
+  if (parsed === null || parsed.origin !== RETURN_ORIGIN) return null;
+  const { pathname } = parsed;
+  if (pathname === "/" || pathname === "/api" || pathname.startsWith("/api/")) return null;
+  if (PORTAL_ENTRY_PATHS.some((entry) => pathname === entry || pathname.startsWith(entry + "/")))
+    return null;
+  return pathname + parsed.search;
+}

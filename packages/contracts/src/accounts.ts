@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import { PASSWORD_LENGTH } from "./constants";
+import { PASSWORD_LENGTH, RETURN_PATH_MAX_LENGTH } from "./constants";
 
 const PasswordSchema = Schema.String.check(
   Schema.isMinLength(PASSWORD_LENGTH.min),
@@ -35,3 +35,6 @@ export const GoogleUrlSchema = Schema.String.check(
   Schema.isPattern(/^https:\/\/accounts\.google\.com\//u),
 );
 export const GoogleStartSchema = Schema.Struct({ url: GoogleUrlSchema });
+export const GoogleSignInSchema = Schema.Struct({
+  next: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(RETURN_PATH_MAX_LENGTH))),
+});

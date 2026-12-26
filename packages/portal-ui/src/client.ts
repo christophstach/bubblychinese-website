@@ -145,10 +145,9 @@ export interface Timed {
 export type GoogleStart = "sign-in" | "enroll" | "methods";
 
 const GOOGLE_STARTS = {
-  "sign-in": "POST /api/auth/sign-in/google",
   enroll: "POST /api/auth/enroll/google",
   methods: "POST /api/auth/methods/google",
-} as const satisfies Record<GoogleStart, Route>;
+} as const satisfies Record<Exclude<GoogleStart, "sign-in">, Route>;
 const done = (asked: Promise<Result<void>>) => pick(asked, () => true as const);
 
 const request = createRequest(answers);
@@ -183,7 +182,15 @@ export const portalClient = {
   signIn: (email: string, password: string) =>
     done(request("POST /api/auth/sign-in/email", { body: { email, password } })),
   signOut: () => done(request("POST /api/auth/sign-out", {})),
-  startGoogle: (start: GoogleStart) => pick(request(GOOGLE_STARTS[start], {}), ({ url }) => url),
+  startGoogle: (start: GoogleStart, next?: string) =>
+    pick(
+      start === "sign-in"
+        ? request("POST /api/auth/sign-in/google", {
+            body: next === undefined ? {} : { next },
+          })
+        : request(GOOGLE_STARTS[start], {}),
+      ({ url }) => url,
+    ),
   enroll: (password: string, name?: string) =>
     done(
       request("POST /api/auth/enroll/password", {

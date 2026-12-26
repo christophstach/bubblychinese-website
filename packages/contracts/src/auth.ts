@@ -2,6 +2,7 @@ import { Context, Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api";
 import {
   EnrollPasswordSchema,
+  GoogleSignInSchema,
   GoogleStartSchema,
   MethodSchema,
   MethodsSchema,
@@ -37,7 +38,10 @@ export const AuthGroup = HttpApiGroup.make("auth").add(
     payload: SignInSchema,
     ...change,
   }).annotate(Changes, "session"),
-  HttpApiEndpoint.post("signInWithGoogle", "/api/auth/sign-in/google", start),
+  HttpApiEndpoint.post("signInWithGoogle", "/api/auth/sign-in/google", {
+    payload: GoogleSignInSchema,
+    ...start,
+  }),
   HttpApiEndpoint.post("signOut", "/api/auth/sign-out", change).annotate(Changes, "session"),
   HttpApiEndpoint.post("enrollWithGoogle", "/api/auth/enroll/google", start),
   // Creates the account. Signing in is another request.

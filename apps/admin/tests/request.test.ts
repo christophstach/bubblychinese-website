@@ -116,7 +116,7 @@ test("a foreign Google URL is refused", async () => {
   ]) {
     answer(200, { url });
     // oxlint-disable-next-line no-await-in-loop -- each takes the answer prepared for it
-    const result = await request("POST /api/auth/sign-in/google", {});
+    const result = await request("POST /api/auth/sign-in/google", { body: {} });
     expect(result).toEqual(failed("TemporaryFailure"));
   }
   answer(200, "https://accounts.google.com/");
@@ -125,6 +125,15 @@ test("a foreign Google URL is refused", async () => {
   answer(200, { url });
   expect(await portalClient.startGoogle("enroll")).toEqual({ ok: true, value: url });
   expect(sent.mock.lastCall?.[0]).toBe("/api/auth/enroll/google");
+  answer(200, { url });
+  expect(await portalClient.startGoogle("sign-in")).toEqual({ ok: true, value: url });
+  expect(sent.mock.lastCall).toMatchObject(["/api/auth/sign-in/google", { body: "{}" }]);
+  answer(200, { url });
+  expect(await portalClient.startGoogle("sign-in", "/packages")).toEqual({ ok: true, value: url });
+  expect(sent.mock.lastCall).toMatchObject([
+    "/api/auth/sign-in/google",
+    { body: '{"next":"/packages"}' },
+  ]);
 });
 
 test("a malformed answer to a sign-in question is a failure", async () => {

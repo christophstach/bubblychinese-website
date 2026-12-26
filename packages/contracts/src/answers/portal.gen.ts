@@ -32,7 +32,7 @@ export const answers = {
     changes: "session",
   },
   "POST /api/auth/sign-in/google": {
-    input: is({ fields: {} }),
+    input: is({ fields: { body: { fields: { next: { optional: { text: { max: 500 } } } } } } }),
     output: is(shape4),
     failure: is("nothing"),
   },
