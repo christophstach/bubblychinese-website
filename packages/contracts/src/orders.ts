@@ -31,6 +31,26 @@ export const NewOrderSchema = Schema.Struct({
 });
 export type NewOrder = typeof NewOrderSchema.Type;
 
+// A student's next package. The API already knows who they are.
+export const NextOrderSchema = Schema.Struct({
+  packageId: NewOrderSchema.fields.packageId,
+  method,
+});
+export type NextOrder = typeof NextOrderSchema.Type;
+
+// A student's own order that waits for its payment, with everything needed to pay it.
+export const OpenOrderSchema = Schema.Struct({
+  id: Schema.String,
+  reference: Schema.String,
+  lessons: Schema.Number,
+  weeks: Schema.Number,
+  amountCents: Schema.Number,
+  method,
+  // Empty until Ines enters them.
+  instructions: Schema.String,
+});
+export type OpenOrder = typeof OpenOrderSchema.Type;
+
 export const OrderFormSchema = Schema.Struct({
   ...NewOrderSchema.fields,
   form: FormCheckSchema,
@@ -56,6 +76,8 @@ export const OrderSchema = Schema.Struct({
   // What Ines entered for this payment method. Empty until she does.
   instructions: Schema.String,
   studentId: Schema.NullOr(Schema.String),
+  // The student who ordered in the portal. Only they can get the lessons.
+  orderedBy: Schema.NullOr(StudentSummarySchema),
   // Students who use the same address. Ines decides whether one of them is the buyer.
   matches: Schema.Array(StudentSummarySchema),
 });
@@ -147,6 +169,16 @@ export const OrderGroup = HttpApiGroup.make("orders").add(
     headers: IdempotencyHeaders,
     payload: Schema.Struct({ reason: Reason }),
     success: OrderSchema,
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.get("myOrders", "/api/v1/member/orders", {
+    success: Schema.Array(OpenOrderSchema),
+    error: ApiErrors,
+  }),
+  HttpApiEndpoint.post("placeMyOrder", "/api/v1/member/orders", {
+    headers: IdempotencyHeaders,
+    payload: NextOrderSchema,
+    success: OpenOrderSchema,
     error: ApiErrors,
   }),
   HttpApiEndpoint.get("myPackages", "/api/v1/member/packages", {

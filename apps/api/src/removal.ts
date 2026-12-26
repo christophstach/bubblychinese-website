@@ -35,7 +35,9 @@ function studentScope(db: Db, id: string, now: number) {
     .select({ id: packages.id })
     .from(packages)
     .where(eq(packages.studentId, id));
-  const studentOrders = db.select({ id: orders.id }).from(orders).where(eq(orders.studentId, id));
+  // Those that brought them lessons, and those they placed themselves.
+  const ordersOfStudent = or(eq(orders.studentId, id), eq(orders.orderedBy, id));
+  const studentOrders = db.select({ id: orders.id }).from(orders).where(ordersOfStudent);
   const studentInvitations = db
     .select({ id: invitations.id })
     .from(invitations)
@@ -72,6 +74,7 @@ function studentScope(db: Db, id: string, now: number) {
   return {
     studentLessons,
     studentPackages,
+    ordersOfStudent,
     studentOrders,
     studentInvitations,
     studentAttempts,
@@ -198,7 +201,7 @@ export async function deleteStudent(
         db.delete(lessons).where(eq(lessons.studentId, id)),
         db.delete(packages).where(eq(packages.studentId, id)),
         db.delete(payments).where(inArray(payments.orderId, scope.studentOrders)),
-        db.delete(orders).where(eq(orders.studentId, id)),
+        db.delete(orders).where(scope.ordersOfStudent),
         // Accounts from a trip to Google that never gained access.
         db
           .delete(user)

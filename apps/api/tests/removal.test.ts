@@ -99,6 +99,12 @@ async function history() {
      VALUES ('o-new','REF-NEW','Test','new@example.test','pack-10',10,12,40000,'wise','paid','s-new',?)`,
     f.env.now(),
   );
+  // One more, placed in the portal and not paid yet.
+  await run(
+    `INSERT INTO orders (id,reference,name,email,offer_id,lessons,weeks,amount_cents,method,ordered_by,created_at)
+     VALUES ('o-open','REF-OPEN','Test','new@example.test','pack-10',10,12,40000,'wise','s-new',?)`,
+    f.env.now(),
+  );
   await run(
     `INSERT INTO payments (id,order_id,amount_cents,currency,method,received_on,created_at)
      VALUES ('pay-new','o-new',40000,'USD','wise','2027-01-01',0)`,

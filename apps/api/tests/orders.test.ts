@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { expect, test } from "vitest";
 import { audit } from "../src/schema/academy";
 import { orders } from "../src/schema/orders";
-import { BUYER, buy, FORM, shop } from "./shop";
+import { BUYER, buy, FORM, RECEIPT, shop } from "./shop";
 
 test("an order copies its terms from the server and ignores a sent price", async () => {
   const { f, db, list, count, ines } = await shop();
@@ -28,6 +28,7 @@ test("an order copies its terms from the server and ignores a sent price", async
     method: "wise",
     instructions: "",
     studentId: null,
+    orderedBy: null,
     matches: [],
   });
   expect(await count("students")).toBe(2);
@@ -117,6 +118,60 @@ test("one source or address can't flood the list", async () => {
     await statuses((index) => buy(f, { ...BUYER, email: index + "@a.test" }, { source: "one" })),
   ).toEqual(expected);
   expect(await statuses(() => buy(f, { ...BUYER, email: "same@b.test" }))).toEqual(expected);
+});
+
+test("a student orders in the portal, and only they can get the lessons", async () => {
+  const { f, db, ines, mei, list, count } = await shop();
+  await ines("/admin/academy", "PATCH", {
+    timezone: "Asia/Taipei",
+    wise: "",
+    paypal: "",
+    bank: "Bank 123",
+  });
+  const input = { packageId: "pack-10", method: "bank", amountCents: 1 };
+  const twice = await Promise.all(
+    [1, 2].map(() => mei("/member/orders", "POST", input, "portal-key-1")),
+  );
+  expect(twice.map(({ status }) => status)).toEqual([200, 200]);
+  const bodies: unknown[] = await Promise.all(twice.map((response) => response.json()));
+  const [placed] = bodies;
+  expect(bodies).toEqual([placed, placed]);
+  expect(placed).toMatchObject({ lessons: 10, amountCents: 40_000, instructions: "Bank 123" });
+  expect(await count("orders")).toBe(1);
+  // Orders from the website stay with Ines, even under the same address.
+  await buy(f, { ...BUYER, email: "s-mei@example.test" });
+  expect(await (await mei("/member/orders")).json()).toEqual([placed]);
+
+  const mine = await db.select().from(orders).where(eq(orders.orderedBy, "s-mei")).get();
+  expect(mine).toMatchObject({ email: "s-mei@example.test", state: "pending", studentId: null });
+  const path = "/admin/orders/" + mine?.id;
+  expect(await (await ines(path)).json()).toMatchObject({
+    orderedBy: { id: "s-mei", status: "active" },
+  });
+  const wrong = await Promise.all(
+    [null, "s-tom"].map((studentId) => ines(path + "/confirm", "POST", { ...RECEIPT, studentId })),
+  );
+  expect(wrong.map(({ status }) => status)).toEqual([400, 400]);
+  expect(await count("packages")).toBe(0);
+  const right = await ines(path + "/confirm", "POST", { ...RECEIPT, studentId: "s-mei" });
+  expect(right.status).toBe(200);
+  expect(await (await mei("/member/orders")).json()).toEqual([]);
+  expect(await (await mei("/member/packages")).json()).toMatchObject([{ available: 10 }]);
+  expect((await list()).map(({ state }) => state)).toEqual(["pending", "paid"]);
+});
+
+test("only students order in the portal, and not without end", async () => {
+  const { f, ines, mei, count } = await shop();
+  const input = { packageId: "pack-6", method: "wise" };
+  expect((await ines("/member/orders")).status).toBe(403);
+  expect((await ines("/member/orders", "POST", input)).status).toBe(403);
+  expect((await f.request("/api/v1/member/orders")).status).toBe(401);
+  expect((await mei("/member/orders", "POST", { ...input, packageId: "pack-1" })).status).toBe(400);
+  expect(await count("orders")).toBe(0);
+  expect(await statuses(() => mei("/member/orders", "POST", input))).toEqual([
+    ...Array.from({ length: 10 }, () => 200),
+    429,
+  ]);
 });
 
 test("the website reaches nothing but ordering", async () => {

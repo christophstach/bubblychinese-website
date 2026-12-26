@@ -1,8 +1,9 @@
 import { ProfileView, SignedInPage } from "@bubblychinese/portal-ui";
 import { buttonClasses } from "@bubblychinese/ui";
+import { BuyLink } from "../components/BuyLink";
 import { ExpiryNotice } from "../components/ExpiryNotice";
 import { MyPackages } from "../components/MyPackages";
-import { PackagesLink } from "../components/PackagesLink";
+import { OpenOrders } from "../components/OpenOrders";
 import { createFileRoute } from "@tanstack/solid-router";
 
 export const Route = createFileRoute("/")({
@@ -19,9 +20,10 @@ export const Route = createFileRoute("/")({
                 <a id="profile-book-link" href="/book" class={buttonClasses()}>
                   Book a lesson
                 </a>
-                <PackagesLink id="profile-packages-link" />
+                <BuyLink id="profile-packages-link" />
               </div>
             </section>
+            <OpenOrders />
           </div>
           <div class="bc-column">
             <section class="bc-portal-section" aria-labelledby="profile-details">

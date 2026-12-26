@@ -6,6 +6,7 @@ import serverRenderSetup from "../src/server/render-setup";
 import { renderSsrDocument } from "./renderSsrDocument";
 
 const ORIGIN = "https://bubblychinese.academy";
+const STUDENTS = "https://members.bubblychinese.academy/packages";
 const read = async (path: string) =>
   new JSDOM(await renderSsrDocument(path, ORIGIN)).window.document;
 
@@ -15,6 +16,7 @@ test.each(OFFERS)("$id shows its own terms and stays out of search engines", asy
   const terms = page.querySelector(".bc-summary")?.textContent;
   expect(terms).toContain("$" + totalCents(offer) / 100 + " USD");
   expect(terms).toContain(offer.weeks + " weeks");
+  expect(page.querySelector("#buy-members")?.getAttribute("href")).toBe(STUDENTS);
   expect(page.querySelector('meta[name="robots"]')?.getAttribute("content")).toContain("noindex");
 });
 
@@ -35,6 +37,7 @@ test("the price list leads to each package, call and trial", async () => {
   );
   expect(links.slice(2)).toEqual(OFFERS.map((offer) => "/buy/" + offer.id));
   expect(links.slice(0, 2)).toEqual(["/book/call", "/book/trial"]);
+  expect(page.querySelector("#pricing-page-members")?.getAttribute("href")).toBe(STUDENTS);
   const sitemap = await buildSitemapXmlResponse(new URL(ORIGIN), {}).text();
   expect(sitemap).not.toContain("/buy");
 });

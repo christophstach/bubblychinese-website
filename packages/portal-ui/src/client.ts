@@ -6,6 +6,7 @@ import type {
   FormCheck,
   LessonKind,
   Methods,
+  NextOrder,
   Range,
   Route,
   RouteFailure,
@@ -156,6 +157,9 @@ export const portalClient = {
   profile: (signal: AbortSignal) => request("GET /api/v1/member/profile", { signal }),
   expiring: (signal: AbortSignal) => request("GET /api/v1/member/expiring", { signal }),
   packages: (signal: AbortSignal) => request("GET /api/v1/member/packages", { signal }),
+  orders: (signal: AbortSignal) => request("GET /api/v1/member/orders", { signal }),
+  placeOrder: (order: NextOrder, key: string) =>
+    request("POST /api/v1/member/orders", { body: order, key }),
   lessons: (signal: AbortSignal) => request("GET /api/v1/member/lessons", { signal }),
   terms: (signal: AbortSignal) => request("GET /api/v1/member/terms", { signal }),
   times: (timed: Timed, range: Range, signal: AbortSignal) =>

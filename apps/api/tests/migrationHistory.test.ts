@@ -14,6 +14,8 @@ const baseline = {
   "0002_lessons.sql": "93f84a45c4f3d365bf0820daa2a1b73a0b19f0b1bc36f4b75e16b57f3dfd010c",
   "0003_removal.sql": "13f17644b65c616a6f108861c6c1f5af22c702455b9bcd87d1db540f2b411656",
   "0004_unused.sql": "415a25e9aad8335cf70eca4416f41a4a01c9437b46da47b6704e85bdfc470231",
+  "20261226061459_order_buyer.sql":
+    "51710ebb258787af41239c38d433df97b89e08194bcc5b29404fbf548ec4961b",
 };
 
 test("existing migration history has no pending SQL", async ({ onTestFinished }) => {
@@ -35,5 +37,5 @@ test("existing migration history has no pending SQL", async ({ onTestFinished })
     text.split("--> statement-breakpoint").map((sql) => sql.trim()),
   );
   expect(await migrationStatements()).toEqual(statements);
-  expect(await migrationStatements(5)).toEqual([]);
+  expect(await migrationStatements(6)).toEqual([]);
 });

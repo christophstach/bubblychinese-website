@@ -24,7 +24,9 @@ export const orderMessage = (order: Order): string =>
     `thank you for ordering ${order.lessons} classes (${dollars(order.amountCents)}, valid for ${order.weeks} weeks).`,
     howToPay(order.method, order.instructions),
     "Add this reference to your payment: " + order.reference,
-    "As soon as it arrives, I’ll send you the link to your student account.",
+    order.orderedBy
+      ? "As soon as it arrives, I’ll add the lessons to your account."
+      : "As soon as it arrives, I’ll send you the link to your student account.",
   );
 
 export const trialMessage = (lesson: AdminLesson, method: PaymentMethod): string =>
