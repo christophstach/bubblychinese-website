@@ -29,12 +29,13 @@ Built and running on staging. None of it has been used by real students yet.
 - ✓ Lessons are kept in sync with Ines's Google Calendar — existing
 - ✓ Ines manages students, orders, payments, lessons, hours and settings — existing
 
+- ✓ Students buy their next package in the portal and see at once how to pay — Phase 1 (PR #20 verified)
+- ✓ A student finds the way into the portal from every page of the website — Phase 1
+- ✓ After signing in, a student arrives at the page they wanted (password, Google, or expired session) — Phase 1
+- ✓ The portal opens with what matters next: next lesson, lessons left and open payments — Phase 1
+
 ### Active
 
-- [ ] Students buy their next package in the portal and see at once how to pay (built, pull request #20)
-- [ ] A student finds the way into the portal from every page of the website
-- [ ] After signing in, a student arrives at the page they wanted
-- [ ] The portal opens with what matters next: next lesson, lessons left and open payments
 - [ ] Invitations and password links reach students by email through Cloudflare Email Service
 - [ ] Costs on Workers Paid are capped, and a warning comes before the cap is reached
 - [ ] The privacy policy says that Cloudflare sends the emails and what it receives
@@ -74,12 +75,12 @@ Built and running on staging. None of it has been used by real students yet.
 
 ## Key Decisions
 
-| Decision                                                               | Rationale                                                                                                         | Outcome   |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
-| The website sells the first package, the portal every further one      | One clear place for each group, and nobody types known details again                                              | — Pending |
-| The website points students to the portal but still takes their orders | An old link must not end in a dead end                                                                            | — Pending |
-| Improve confusing flows before the launch                              | Changes don't affect real students yet                                                                            | — Pending |
-| Workers Paid with cost protection instead of Resend                    | The user chose it on 2026-12-26. It reaches every address without another provider, and lifts the 10 ms CPU limit | — Pending |
+| Decision                                                               | Rationale                                                                                                         | Outcome          |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------- |
+| The website sells the first package, the portal every further one      | One clear place for each group, and nobody types known details again                                              | ✓ Good (Phase 1) |
+| The website points students to the portal but still takes their orders | An old link must not end in a dead end                                                                            | ✓ Good (Phase 1) |
+| Improve confusing flows before the launch                              | Changes don't affect real students yet                                                                            | — Pending        |
+| Workers Paid with cost protection instead of Resend                    | The user chose it on 2026-12-26. It reaches every address without another provider, and lifts the 10 ms CPU limit | — Pending        |
 
 ## Evolution
 

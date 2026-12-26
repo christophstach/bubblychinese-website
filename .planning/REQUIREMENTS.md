@@ -9,22 +9,22 @@
 
 Built in pull request #20.
 
-- [ ] **PACK-01**: A signed-in student orders the next package in the portal without typing their name or email
-- [ ] **PACK-02**: A student sees each unpaid order in the portal with the amount and how to pay
+- [x] **PACK-01**: A signed-in student orders the next package in the portal without typing their name or email
+- [x] **PACK-02**: A student sees each unpaid order in the portal with the amount and how to pay
 
 ### Navigation
 
-- [ ] **NAV-01**: A student can open the portal's sign-in from every page of the website, on phone and desktop
-- [ ] **NAV-02**: A student who opens a portal page while signed out arrives at that page after signing in with a password
-- [ ] **NAV-03**: The same works when they sign in with Google
-- [ ] **NAV-04**: A student whose session has ended returns to the page they were on after signing in again
+- [x] **NAV-01**: A student can open the portal's sign-in from every page of the website, on phone and desktop
+- [x] **NAV-02**: A student who opens a portal page while signed out arrives at that page after signing in with a password
+- [x] **NAV-03**: The same works when they sign in with Google
+- [x] **NAV-04**: A student whose session has ended returns to the page they were on after signing in again
 
 ### Start Page
 
-- [ ] **HOME-01**: A student sees their next lesson, with its time and Zoom link, on the first page after signing in
-- [ ] **HOME-02**: A student sees there how many lessons are left and until when they are valid
-- [ ] **HOME-03**: A student sees there which payments are open
-- [ ] **HOME-04**: A student can go from there directly to booking a lesson or buying a package
+- [x] **HOME-01**: A student sees their next lesson, with its time and Zoom link, on the first page after signing in
+- [x] **HOME-02**: A student sees there how many lessons are left and until when they are valid
+- [x] **HOME-03**: A student sees there which payments are open
+- [x] **HOME-04**: A student can go from there directly to booking a lesson or buying a package
 
 ### Email
 
@@ -79,38 +79,38 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 
 ## Traceability
 
-| Requirement | Phase   | Status  |
-| ----------- | ------- | ------- |
-| PACK-01     | Phase 1 | Pending |
-| PACK-02     | Phase 1 | Pending |
-| NAV-01      | Phase 1 | Pending |
-| NAV-02      | Phase 1 | Pending |
-| NAV-03      | Phase 1 | Pending |
-| NAV-04      | Phase 1 | Pending |
-| HOME-01     | Phase 1 | Pending |
-| HOME-02     | Phase 1 | Pending |
-| HOME-03     | Phase 1 | Pending |
-| HOME-04     | Phase 1 | Pending |
-| MAIL-01     | Phase 2 | Pending |
-| MAIL-02     | Phase 2 | Pending |
-| MAIL-03     | Phase 2 | Pending |
-| MAIL-04     | Phase 2 | Pending |
-| COST-01     | Phase 2 | Pending |
-| COST-02     | Phase 2 | Pending |
-| COST-03     | Phase 2 | Pending |
-| COST-04     | Phase 2 | Pending |
-| TRIAL-01    | Phase 3 | Pending |
-| TRIAL-02    | Phase 3 | Pending |
-| TRIAL-03    | Phase 3 | Pending |
-| TRIAL-04    | Phase 3 | Pending |
-| TRIAL-05    | Phase 3 | Pending |
-| TRIAL-06    | Phase 3 | Pending |
-| LIVE-01     | Phase 4 | Pending |
-| LIVE-02     | Phase 4 | Pending |
-| LIVE-03     | Phase 4 | Pending |
-| LIVE-04     | Phase 4 | Pending |
-| LIVE-05     | Phase 4 | Pending |
-| LIVE-06     | Phase 4 | Pending |
+| Requirement | Phase   | Status   |
+| ----------- | ------- | -------- |
+| PACK-01     | Phase 1 | Complete |
+| PACK-02     | Phase 1 | Complete |
+| NAV-01      | Phase 1 | Complete |
+| NAV-02      | Phase 1 | Complete |
+| NAV-03      | Phase 1 | Complete |
+| NAV-04      | Phase 1 | Complete |
+| HOME-01     | Phase 1 | Complete |
+| HOME-02     | Phase 1 | Complete |
+| HOME-03     | Phase 1 | Complete |
+| HOME-04     | Phase 1 | Complete |
+| MAIL-01     | Phase 2 | Pending  |
+| MAIL-02     | Phase 2 | Pending  |
+| MAIL-03     | Phase 2 | Pending  |
+| MAIL-04     | Phase 2 | Pending  |
+| COST-01     | Phase 2 | Pending  |
+| COST-02     | Phase 2 | Pending  |
+| COST-03     | Phase 2 | Pending  |
+| COST-04     | Phase 2 | Pending  |
+| TRIAL-01    | Phase 3 | Pending  |
+| TRIAL-02    | Phase 3 | Pending  |
+| TRIAL-03    | Phase 3 | Pending  |
+| TRIAL-04    | Phase 3 | Pending  |
+| TRIAL-05    | Phase 3 | Pending  |
+| TRIAL-06    | Phase 3 | Pending  |
+| LIVE-01     | Phase 4 | Pending  |
+| LIVE-02     | Phase 4 | Pending  |
+| LIVE-03     | Phase 4 | Pending  |
+| LIVE-04     | Phase 4 | Pending  |
+| LIVE-05     | Phase 4 | Pending  |
+| LIVE-06     | Phase 4 | Pending  |
 
 **Coverage:**
 

@@ -13,7 +13,7 @@ The platform already runs on staging, and nobody has used it for real yet. This 
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Clear Ways Between Website and Portal** - Students find the portal, arrive where they wanted to go and see what comes next
+- [x] **Phase 1: Clear Ways Between Website and Portal** - Students find the portal, arrive where they wanted to go and see what comes next (completed 2026-12-26)
 - [ ] **Phase 1.1: Consolidate UI Packages** (INSERTED) - Keep only reusable components in `packages/ui` and move app-specific components directly into their apps
 - [ ] **Phase 2: Email to Students** - Invitations and password links arrive by email through Cloudflare, and costs are capped
 - [ ] **Phase 3: Trial Run on Staging** - Every journey is walked through, and confusing places are fixed
@@ -43,11 +43,11 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Plans:
 
-- [ ] 01-01-PLAN.md — Website Sign-In Entry (`NAV-01`)
-- [ ] 01-02-PLAN.md — Safe Return Path & Google OAuth Return Contract/API (`NAV-02`, `NAV-03`)
-- [ ] 01-03-PLAN.md — Portal Navigation, Return-After-Sign-In & Expired-Session Handling (`NAV-02`, `NAV-03`, `NAV-04`)
-- [ ] 01-04-PLAN.md — Student Portal Start Page (`HOME-01`, `HOME-02`, `HOME-03`, `HOME-04`, `PACK-01`, `PACK-02`, `NAV-04`)
-- [ ] 01-05-PLAN.md — End-to-End Browser Journeys & Full Phase Verification (`PACK-01..02`, `NAV-01..04`, `HOME-01..04`)
+- [x] 01-01-PLAN.md — Website Sign-In Entry (`NAV-01`)
+- [x] 01-02-PLAN.md — Safe Return Path & Google OAuth Return Contract/API (`NAV-02`, `NAV-03`)
+- [x] 01-03-PLAN.md — Portal Navigation, Return-After-Sign-In & Expired-Session Handling (`NAV-02`, `NAV-03`, `NAV-04`)
+- [x] 01-04-PLAN.md — Student Portal Start Page (`HOME-01`, `HOME-02`, `HOME-03`, `HOME-04`, `PACK-01`, `PACK-02`, `NAV-04`)
+- [x] 01-05-PLAN.md — End-to-End Browser Journeys & Full Phase Verification (`PACK-01..02`, `NAV-01..04`, `HOME-01..04`)
       **UI hint**: yes
 
 ### Phase 1.1: Consolidate UI Packages (INSERTED)
@@ -142,10 +142,10 @@ Plans:
 **Execution Order:**
 Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 
-| Phase                                    | Plans Complete | Status      | Completed |
-| ---------------------------------------- | -------------- | ----------- | --------- |
-| 1. Clear Ways Between Website and Portal | 0/5            | Planned     | -         |
-| 1.1. Consolidate UI Packages             | 0/TBD          | Not started | -         |
-| 2. Email to Students                     | 0/TBD          | Not started | -         |
-| 3. Trial Run on Staging                  | 0/TBD          | Not started | -         |
-| 4. Launch                                | 0/TBD          | Not started | -         |
+| Phase                                    | Plans Complete | Status      | Completed  |
+| ---------------------------------------- | -------------- | ----------- | ---------- |
+| 1. Clear Ways Between Website and Portal | 5/5            | Complete    | 2026-12-26 |
+| 1.1. Consolidate UI Packages             | 0/TBD          | Not started | -          |
+| 2. Email to Students                     | 0/TBD          | Not started | -          |
+| 3. Trial Run on Staging                  | 0/TBD          | Not started | -          |
+| 4. Launch                                | 0/TBD          | Not started | -          |
