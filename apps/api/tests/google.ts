@@ -98,5 +98,30 @@ export async function finishGoogle(
   };
 }
 
+export async function startGoogleWithNext(f: Fixture, portal: Portal, next: string) {
+  const response = await f.request(
+    "/api/auth/sign-in/google",
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        // A separate source per start keeps the rate limit out of unrelated tests.
+        "x-academy-source": crypto.randomUUID(),
+      },
+      body: JSON.stringify({ next }),
+    },
+    portal,
+  );
+  if (response.status !== 200) throw new Error("Google start answered " + response.status);
+  return { cookies: cookiesOf(response), url: await googleUrl(response) };
+}
+
 export const signInWithGoogle = async (f: Fixture, portal: Portal, person: GooglePerson) =>
   finishGoogle(f, portal, person, await startGoogle(f, portal));
+
+export const signInWithGoogleNext = async (
+  f: Fixture,
+  portal: Portal,
+  person: GooglePerson,
+  next: string,
+) => finishGoogle(f, portal, person, await startGoogleWithNext(f, portal, next));

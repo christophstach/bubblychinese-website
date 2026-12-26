@@ -53,8 +53,12 @@ test("the typed client understands sign-in answers that have only a status", asy
   await ask(({ auth }) =>
     auth.requestRecovery({ payload: { email, form: { website: "", filledMs: 2000 } } }),
   );
-  const { url } = await ask(({ auth }) => auth.signInWithGoogle());
+  const { url } = await ask(({ auth }) => auth.signInWithGoogle({ payload: {} }));
   expect(new URL(url).origin).toBe("https://accounts.google.com");
+  const withNext = await ask(({ auth }) =>
+    auth.signInWithGoogle({ payload: { next: "/packages" } }),
+  );
+  expect(new URL(withNext.url).origin).toBe("https://accounts.google.com");
 });
 
 test("errors are safe to display", async () => {

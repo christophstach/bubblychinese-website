@@ -1,11 +1,11 @@
-import type { Portal, Role } from "@bubblychinese/contracts";
+import { RETURN_PATH_MAX_LENGTH, type Portal, type Role } from "@bubblychinese/contracts";
 import { Effect } from "effect";
 import { expect, onTestFinished, test } from "vitest";
 import { SESSION_SECONDS } from "../src/auth";
 import api from "../src/index";
 import { Identity } from "../src/session";
 import { fixture, type Fixture } from "./fixture";
-import { googleUrl, signInWithGoogle } from "./google";
+import { googleUrl, signInWithGoogle, signInWithGoogleNext } from "./google";
 import { captureLogs } from "./logs";
 
 async function academy() {
@@ -78,6 +78,87 @@ test("google sign-in requests identity only and returns to its own portal", asyn
     "email",
     "openid",
     "profile",
+  ]);
+});
+
+test("google sign-in preserves validated return paths and rejects unsafe or invalid ones", async () => {
+  const { f } = await academy();
+  const membersOrigin = f.env.ORIGINS.members;
+
+  const toPackages = await signInWithGoogleNext(f, "members", { id: "mei" }, "/packages");
+  expect(toPackages.location).toBe(membersOrigin + "/packages");
+  expect(toPackages.cookie).toMatch(/^__Host-members\.session_token=/u);
+
+  const withQuery = await signInWithGoogleNext(f, "members", { id: "mei" }, "/lessons?view=all");
+  expect(withQuery.location).toBe(membersOrigin + "/lessons?view=all");
+  expect(withQuery.cookie).toMatch(/^__Host-members\.session_token=/u);
+
+  // Denied or unrecognized Google accounts return to /login with next preserved alongside error.
+  const refused = await signInWithGoogleNext(f, "members", { id: "ines" }, "/packages");
+  expect(refused.cookie).toBe("");
+  expect(refused.location).toContain(membersOrigin + "/login?next=%2Fpackages&error=no_access");
+  const refusedUrl = new URL(refused.location ?? "");
+  expect(refusedUrl.origin).toBe(membersOrigin);
+  expect(refusedUrl.pathname).toBe("/login");
+  expect(refusedUrl.searchParams.get("next")).toBe("/packages");
+  expect(refusedUrl.searchParams.get("error")).toBe("no_access");
+
+  const stranger = await signInWithGoogleNext(f, "members", { id: "stranger" }, "/packages");
+  expect(stranger.cookie).toBe("");
+  expect(stranger.location).toContain(
+    membersOrigin + "/login?next=%2Fpackages&error=signup_disabled",
+  );
+
+  // Open-redirect attempts, entry pages, /api/, traversal, and bare / fall back safely.
+  for (const unsafe of [
+    "https://evil.example",
+    "//evil.example",
+    "/\\evil.example",
+    "/login",
+    "/activate",
+    "/recover",
+    "/reset",
+    "/api",
+    "/api/v1/me",
+    "/packages/../login",
+    "/packages/%2f..%2flogin",
+    "/packages#frag",
+    "/",
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- each path tests an independent Google sign-in round-trip
+    const ok = await signInWithGoogleNext(f, "members", { id: "mei" }, unsafe);
+    expect(ok.location).toBe(membersOrigin + "/");
+  }
+
+  for (const unsafe of ["https://evil.example", "//evil.example", "/login", "/"]) {
+    // oxlint-disable-next-line no-await-in-loop -- each path tests an independent refused sign-in round-trip
+    const denied = await signInWithGoogleNext(f, "members", { id: "ines" }, unsafe);
+    expect(denied.cookie).toBe("");
+    const deniedUrl = new URL(denied.location ?? "");
+    expect(deniedUrl.origin).toBe(membersOrigin);
+    expect(deniedUrl.pathname).toBe("/login");
+    expect(deniedUrl.searchParams.get("next")).toBeNull();
+    expect(deniedUrl.searchParams.get("error")).toBe("no_access");
+  }
+
+  // Non-string or over-length next values are refused with 400 Validation.
+  const rejected = await Promise.all(
+    [{ next: 123 }, { next: "/" + "a".repeat(RETURN_PATH_MAX_LENGTH) }].map(async (invalidBody) => {
+      const response = await f.request(
+        "/api/auth/sign-in/google",
+        post(invalidBody, "", crypto.randomUUID()),
+        "members",
+      );
+      return {
+        status: response.status,
+        body: await response.text(),
+        cookies: response.headers.getSetCookie(),
+      };
+    }),
+  );
+  expect(rejected).toEqual([
+    { status: 400, body: "", cookies: [] },
+    { status: 400, body: "", cookies: [] },
   ]);
 });
 
@@ -162,7 +243,7 @@ test("sign-in starts are throttled per source and reset", async () => {
 test.each([
   ["GET", "/methods", 401],
   ["POST", "/sign-in/email", 400],
-  ["POST", "/sign-in/google", 200],
+  ["POST", "/sign-in/google", 400],
   ["POST", "/sign-out", 401],
   ["POST", "/enroll/google", 404],
   // The body is read before the invitation, but the session before the body.
