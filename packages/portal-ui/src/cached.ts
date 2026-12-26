@@ -2,7 +2,7 @@ import type { FailureTag } from "@bubblychinese/contracts";
 import { notifyManager, QueryClient, QueryObserver, type QueryKey } from "@tanstack/query-core";
 import { createSignal, onSettled } from "solid-js";
 import { whenChanged, type Result } from "./client";
-import { go } from "./navigation";
+import { goToLogin } from "./session";
 import type { PrivateState } from "./private";
 
 const MINUTE_MS = 60_000;
@@ -78,7 +78,7 @@ export function createCached<T extends object>(
   const end = () => {
     forgetAnswers();
     setState({ status: "signed-out" });
-    go("/login");
+    goToLogin();
   };
   // Whether an answer arrived.
   const read = async (keeps: boolean): Promise<boolean> => {

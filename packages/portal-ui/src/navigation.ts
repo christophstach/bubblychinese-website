@@ -1,7 +1,17 @@
+import { safeReturnPath } from "@bubblychinese/contracts/constants";
+
 // Always loads a new page, so nothing private stays in memory. For everything that begins or ends a
 // session.
 export function go(url: string): void {
   window.location.assign(url);
+}
+
+// Builds the sign-in address that returns to the current page afterwards, without any # fragment.
+export function loginPath(
+  location: Pick<Location, "pathname" | "search"> = window.location,
+): string {
+  const next = safeReturnPath(location.pathname + location.search);
+  return next === null ? "/login" : "/login?next=" + encodeURIComponent(next);
 }
 
 // What the links need from the site's router.
@@ -61,16 +71,22 @@ export function followLinks(site: Pages): () => void {
 interface Arrival {
   token: string | null;
   error: string | null;
+  next: string | null;
 }
 
-// Reads what an email link or a trip to Google left in the address, then removes it.
+// Reads what an email link or a trip to Google left in the address, then removes it while keeping a
+// valid return path.
 export function takeArrival(): Arrival {
   const { hash, search, pathname } = window.location;
   const token = hash.length > 1 ? hash.slice(1) : null;
-  const error = new URLSearchParams(search).get("error");
-  if (token !== null || error !== null)
-    window.history.replaceState(window.history.state, "", pathname);
-  return { token, error };
+  const params = new URLSearchParams(search);
+  const error = params.get("error");
+  const next = safeReturnPath(params.get("next"));
+  if (token !== null || error !== null) {
+    const clean = next === null ? pathname : pathname + "?next=" + encodeURIComponent(next);
+    window.history.replaceState(window.history.state, "", clean);
+  }
+  return { token, error, next };
 }
 
 function reload(): void {

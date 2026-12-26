@@ -6,7 +6,8 @@ import { PasswordField, passwordProblem } from "./fields";
 import { GoogleButton } from "./GoogleButton";
 import { arrivalMessage, failureMessage } from "./messages";
 import { takeArrival } from "./navigation";
-import { createCached } from "./cached";
+import { createCached, forgetAnswers } from "./cached";
+import { goToLogin } from "./session";
 import { Unavailable } from "./SignedInPage";
 
 const STALE = "For your security, sign out and sign in again, then come straight back here.";
@@ -21,11 +22,15 @@ export function Settings(props: { portal: Portal }) {
     if (error !== null) setNotice({ tone: "problem", text: arrivalMessage(error, props.portal) });
   });
   const fail = (failure: FailureTag) => {
+    if (failure === "Unauthenticated") {
+      forgetAnswers();
+      goToLogin();
+      return;
+    }
     setNotice({
       tone: "problem",
       text: failureMessage(failure, {
         Forbidden: STALE,
-        Unauthenticated: "You’ve been signed out. Sign in again to continue.",
         Conflict: "That didn’t change anything. You always need at least one way to sign in.",
       }),
     });

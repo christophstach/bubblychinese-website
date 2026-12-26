@@ -1,6 +1,6 @@
 import { createSignal, onSettled } from "solid-js";
 import type { Result } from "./client";
-import { go } from "./navigation";
+import { goToLogin } from "./session";
 
 export type PrivateState<T> =
   | { status: "loading" | "signed-out" | "failed" }
@@ -27,7 +27,7 @@ export function createPrivate<T>(load: (signal: AbortSignal) => Promise<Result<T
     // Reads what is shown now, so a first answer that is still missing counts as failed.
     if (keeps && !ended && state().status === "ready") return false;
     setState({ status: ended ? "signed-out" : "failed" });
-    if (ended) go("/login");
+    if (ended) goToLogin();
     return false;
   };
   // Whether an answer arrived.

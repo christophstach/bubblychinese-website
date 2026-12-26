@@ -1,12 +1,17 @@
 import type { FailureTag, Range } from "@bubblychinese/contracts";
 import { onSettled } from "solid-js";
 import type { Result } from "./client";
-import { go } from "./navigation";
+import { go, loginPath } from "./navigation";
+
+// Leads to the sign-in page, keeping where the person was so they return after signing in.
+export function goToLogin(): void {
+  go(loginPath());
+}
 
 // Leads to the sign-in page if the session is over, as every page does when it loads.
 export function leaveIfEnded(failure: FailureTag): boolean {
   const ended = failure === "Unauthenticated" || failure === "Forbidden";
-  if (ended) go("/login");
+  if (ended) goToLogin();
   return ended;
 }
 
