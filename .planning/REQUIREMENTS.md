@@ -51,6 +51,7 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 - [ ] **LIVE-03**: A visitor can read the terms for refunds and withdrawal on the website
 - [ ] **LIVE-04**: Existing students find their remaining lessons in the portal, and Calendly takes no new bookings
 - [ ] **LIVE-05**: A visitor can book a free call on the production website and cancel it again
+- [ ] **LIVE-06**: A student receives an invitation from production at their own email address, outside the spam folder
 
 ## v2 Requirements
 
@@ -71,16 +72,42 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 
 ## Traceability
 
-| Requirement | Phase | Status |
-| ----------- | ----- | ------ |
+| Requirement | Phase   | Status  |
+| ----------- | ------- | ------- |
+| PACK-01     | Phase 1 | Pending |
+| PACK-02     | Phase 1 | Pending |
+| NAV-01      | Phase 1 | Pending |
+| NAV-02      | Phase 1 | Pending |
+| NAV-03      | Phase 1 | Pending |
+| NAV-04      | Phase 1 | Pending |
+| HOME-01     | Phase 1 | Pending |
+| HOME-02     | Phase 1 | Pending |
+| HOME-03     | Phase 1 | Pending |
+| HOME-04     | Phase 1 | Pending |
+| MAIL-01     | Phase 2 | Pending |
+| MAIL-02     | Phase 2 | Pending |
+| MAIL-03     | Phase 2 | Pending |
+| MAIL-04     | Phase 2 | Pending |
+| TRIAL-01    | Phase 3 | Pending |
+| TRIAL-02    | Phase 3 | Pending |
+| TRIAL-03    | Phase 3 | Pending |
+| TRIAL-04    | Phase 3 | Pending |
+| TRIAL-05    | Phase 3 | Pending |
+| TRIAL-06    | Phase 3 | Pending |
+| LIVE-01     | Phase 4 | Pending |
+| LIVE-02     | Phase 4 | Pending |
+| LIVE-03     | Phase 4 | Pending |
+| LIVE-04     | Phase 4 | Pending |
+| LIVE-05     | Phase 4 | Pending |
+| LIVE-06     | Phase 4 | Pending |
 
 **Coverage:**
 
-- v1 requirements: 25 total
-- Mapped to phases: 0
-- Unmapped: 25 ⚠️
+- v1 requirements: 26 total
+- Mapped to phases: 26
+- Unmapped: 0 ✓
 
 ---
 
 _Requirements defined: 2026-12-26_
-_Last updated: 2026-12-26 after initial definition_
+_Last updated: 2026-12-26 after roadmap creation_
