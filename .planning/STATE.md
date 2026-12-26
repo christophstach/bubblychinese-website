@@ -62,7 +62,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+- [ui] Consolidate UI packages and move app-specific components into their apps (`.planning/todos/pending/2026-12-26-consolidate-ui-packages-and-relocate-app-specific-components.md`)
 
 ### Blockers/Concerns
 
