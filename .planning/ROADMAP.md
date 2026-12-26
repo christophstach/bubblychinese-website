@@ -14,7 +14,7 @@ The platform already runs on staging, and nobody has used it for real yet. This 
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Clear Ways Between Website and Portal** - Students find the portal, arrive where they wanted to go and see what comes next
-- [ ] **Phase 2: Email to Students** - Invitations and password links arrive by email through Resend
+- [ ] **Phase 2: Email to Students** - Invitations and password links arrive by email through Cloudflare, and costs are capped
 - [ ] **Phase 3: Trial Run on Staging** - Every journey is walked through, and confusing places are fixed
 - [ ] **Phase 4: Launch** - Ines teaches her real students through the platform, without Calendly
 
@@ -46,16 +46,19 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Goal:** As a student, I want to receive invitations and password links by email, so that I can get into the portal myself.
 **Mode:** mvp
 **Depends on**: Phase 1
-**Requirements**: MAIL-01, MAIL-02, MAIL-03, MAIL-04
+**Requirements**: MAIL-01, MAIL-02, MAIL-03, MAIL-04, COST-01, COST-02, COST-03, COST-04
 **Success Criteria** (what must be TRUE):
 
 1. When Ines invites a student, the invitation arrives by email, and the student activates the account with its link
 2. A student who asks for a password link receives it by email and can choose a new password with it
 3. On staging, every email arrives in the test inbox, whatever address the student has, and nobody else receives one
-4. A visitor can read in the privacy policy that Resend sends the emails and which data it receives
+4. A visitor can read in the privacy policy that Cloudflare sends the emails and which data it receives
+5. Costs are protected: a spending limit stops the Workers, warnings arrive by email, and both a single request and the emails per day have a fixed limit
 
 **Notes**:
 
+- The user books Workers Paid and sets the spending limit and budget alert in the Cloudflare dashboard. After the switch, every Worker has to be deployed again, because versions uploaded before keep the free plan's CPU limit.
+- The spending limit counts for the whole account, so staging can also stop production.
 - On staging, criteria 1 and 2 are checked in the test inbox. Emails go to students' own addresses only in production.
 
 **Plans**: TBD
@@ -77,7 +80,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Notes**:
 
 - The steps are in `docs/superpowers/identity-staging-checklist.md`.
-- Fixes for CPU time must work on the free Cloudflare plan with 10 ms per request.
+- Fixes for CPU time must work within the CPU limit set in Phase 2.
 
 **Plans**: TBD
 **UI hint**: yes

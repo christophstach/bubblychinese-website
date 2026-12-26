@@ -35,8 +35,9 @@ Built and running on staging. None of it has been used by real students yet.
 - [ ] A student finds the way into the portal from every page of the website
 - [ ] After signing in, a student arrives at the page they wanted
 - [ ] The portal opens with what matters next: next lesson, lessons left and open payments
-- [ ] Invitations and password links reach students by email through Resend
-- [ ] The privacy policy names Resend and what it receives
+- [ ] Invitations and password links reach students by email through Cloudflare Email Service
+- [ ] Costs on Workers Paid are capped, and a warning comes before the cap is reached
+- [ ] The privacy policy says that Cloudflare sends the emails and what it receives
 - [ ] Every journey of a visitor, a student and Ines has been walked through on staging, and confusing places are fixed
 - [ ] CPU time on Cloudflare has been measured on staging, and no request is aborted
 - [ ] The platform runs in production with Ines's real details, and Calendly is replaced
@@ -46,7 +47,7 @@ Built and running on staging. None of it has been used by real students yet.
 - Online payment — Ines confirms each payment by hand, and nothing is charged automatically
 - Other teachers, staff or further roles — Ines works alone
 - Feature flags or toggles — unfinished work stays on its branch
-- The paid Cloudflare Workers plan — the cost was refused
+- Resend or another separate mail provider — Cloudflare already sends the mail in the code, and one provider fewer sees student data
 - Recognising signed-in students on the public website — its pages are finished files that look the same for everyone, so it leads students into the portal instead
 - Linking website bookings to students automatically — anyone can type any address, so Ines only gets a hint
 
@@ -55,14 +56,15 @@ Built and running on staging. None of it has been used by real students yet.
 - **State:** The platform runs on staging. Production still shows the old website with Calendly (since 2026-12-19).
 - **What started this milestone:** While trying it out, buying a package felt confusing. A signed-in student was sent back and forth between portal and website, and had to type their email again.
 - **Known gaps from the code:** The website has no sign-in link in its header or footer. Signing in always leads to the profile (`packages/portal-ui/src/AuthForms.tsx`). Packages are under "Profile" and lessons under "Lessons", and no page shows what comes next.
-- **Email:** Messages go through one small `send` interface (`apps/api/src/mail.ts`), so the provider can be replaced there. Cloudflare's free plan reaches only verified addresses. Resend's free plan allows 100 emails a day.
+- **Email:** The code already sends through Cloudflare Email Service (`apps/api/src/mail.ts`). On Workers Free it reaches only verified addresses, so writing to students needs Workers Paid. That plan costs at least $5 a month and includes 3,000 emails, 10 million requests and 30 million ms of CPU time (Cloudflare documentation, 2026-12-26).
+- **Cost protection:** Cloudflare can block all Workers of the account at a spending limit. The limit covers requests and CPU time, not email, D1 or the plan's fee, and it takes effect with a delay. Budget alerts cover the whole account but only send an email.
 - **Still needed from Ines:** payment details, terms for refunds and withdrawal, and her Google address for production.
 - **Launch:** `docs/superpowers/identity-staging-checklist.md` lists the manual checks and the order for leaving Calendly. The GitHub environment `production` has only the two Cloudflare secrets so far.
 - **Codebase map:** `.planning/codebase/`. Rules for agents: `AGENTS.md`.
 
 ## Constraints
 
-- **Budget**: Cloudflare Workers Free, with 10 ms CPU per request — no paid plan
+- **Budget**: Cloudflare Workers Paid, $5 a month plus tax. Usage should stay within what is included, and safeguards keep surprise bills away
 - **Tech stack**: The default stack (Solid 2, TanStack Router 2, Effect 4, Drizzle 1, D1, Better Auth, Alchemy 2) — audited on 2026-12-26, and it stays
 - **Types**: Complete TypeScript coverage from the database to the browser — the most important criterion for technical choices
 - **Privacy**: No student data in server-rendered HTML, logs, addresses or browser storage
@@ -72,12 +74,12 @@ Built and running on staging. None of it has been used by real students yet.
 
 ## Key Decisions
 
-| Decision                                                               | Rationale                                                            | Outcome   |
-| ---------------------------------------------------------------------- | -------------------------------------------------------------------- | --------- |
-| The website sells the first package, the portal every further one      | One clear place for each group, and nobody types known details again | — Pending |
-| The website points students to the portal but still takes their orders | An old link must not end in a dead end                               | — Pending |
-| Improve confusing flows before the launch                              | Changes don't affect real students yet                               | — Pending |
-| Resend on its free plan for mail to students                           | Cloudflare's free plan reaches only verified addresses               | — Pending |
+| Decision                                                               | Rationale                                                                                                         | Outcome   |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | --------- |
+| The website sells the first package, the portal every further one      | One clear place for each group, and nobody types known details again                                              | — Pending |
+| The website points students to the portal but still takes their orders | An old link must not end in a dead end                                                                            | — Pending |
+| Improve confusing flows before the launch                              | Changes don't affect real students yet                                                                            | — Pending |
+| Workers Paid with cost protection instead of Resend                    | The user chose it on 2026-12-26. It reaches every address without another provider, and lifts the 10 ms CPU limit | — Pending |
 
 ## Evolution
 

@@ -57,7 +57,7 @@ Recent decisions affecting current work:
 
 - [Phase 1]: The website sells the first package, the portal every further one
 - [Phase 1]: The website points students to the portal but still takes their orders
-- [Phase 2]: Resend on its free plan sends the mail to students
+- [Phase 2]: Workers Paid with cost protection sends the mail to students, not Resend
 - [Phase 3]: Confusing flows are improved before the launch
 
 ### Pending Todos
@@ -67,7 +67,8 @@ None yet.
 ### Blockers/Concerns
 
 - [Phase 1]: Starts after pull request #20 (branch `feat/packages-in-portal`) is merged. It contains PACK-01 and PACK-02, which this phase only verifies.
-- [Phase 3]: CPU time on staging has not been measured yet. The limit is 10 ms per request, and there will be no paid plan.
+- [Phase 2]: The user has to book Workers Paid and set the spending limit and budget alert.
+- [Phase 3]: CPU time on staging has to be measured again after the switch to Workers Paid.
 - [Phase 4]: Needs payment details, terms for refunds and withdrawal, and the production Google address from Ines.
 - [Phase 4]: Every production deployment needs the user's explicit approval.
 

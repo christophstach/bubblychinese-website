@@ -31,7 +31,14 @@ Built in pull request #20.
 - [ ] **MAIL-01**: A student receives their invitation by email and can activate their account with it
 - [ ] **MAIL-02**: A student receives a password link by email after asking for one
 - [ ] **MAIL-03**: Staging sends mail only to the test inbox, never to real people
-- [ ] **MAIL-04**: A visitor can read in the privacy policy that Resend sends the emails and which data it receives
+- [ ] **MAIL-04**: A visitor can read in the privacy policy that Cloudflare sends the emails and which data it receives
+
+### Cost Protection
+
+- [ ] **COST-01**: Cloudflare stops the account's Workers when their usage charges reach the agreed limit, and sends a warning email before
+- [ ] **COST-02**: The account owner gets an email when usage charges of all products together pass a small amount
+- [ ] **COST-03**: A single request that runs away is stopped at a small CPU limit set in the code
+- [ ] **COST-04**: The platform sends no more than a fixed number of emails a day, and Ines sees when that number is reached
 
 ### Trial Run
 
@@ -66,7 +73,7 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 | Online payment                                       | Ines confirms each payment by hand                           |
 | Other teachers, staff or further roles               | Ines works alone                                             |
 | Feature flags or toggles                             | Unfinished work stays on its branch                          |
-| Paid Cloudflare Workers plan                         | The cost was refused                                         |
+| Resend or another separate mail provider             | Cloudflare already sends the mail                            |
 | Recognising signed-in students on the public website | Its pages are finished files that look the same for everyone |
 | Linking website bookings to students automatically   | Anyone can type any address, so Ines only gets a hint        |
 
@@ -88,6 +95,10 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 | MAIL-02     | Phase 2 | Pending |
 | MAIL-03     | Phase 2 | Pending |
 | MAIL-04     | Phase 2 | Pending |
+| COST-01     | Phase 2 | Pending |
+| COST-02     | Phase 2 | Pending |
+| COST-03     | Phase 2 | Pending |
+| COST-04     | Phase 2 | Pending |
 | TRIAL-01    | Phase 3 | Pending |
 | TRIAL-02    | Phase 3 | Pending |
 | TRIAL-03    | Phase 3 | Pending |
@@ -103,11 +114,11 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 
 **Coverage:**
 
-- v1 requirements: 26 total
-- Mapped to phases: 26
+- v1 requirements: 30 total
+- Mapped to phases: 30
 - Unmapped: 0 ✓
 
 ---
 
 _Requirements defined: 2026-12-26_
-_Last updated: 2026-12-26 after roadmap creation_
+_Last updated: 2026-12-26 after choosing Workers Paid instead of Resend_
