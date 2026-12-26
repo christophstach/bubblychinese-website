@@ -55,6 +55,11 @@
       "matchPackageNames": ["drizzle-orm", "drizzle-kit"]
     },
     {
+      "description": "Skip named test builds such as 1.0.0-rc.5-ab785fc, which sort above newer numbered pre-releases",
+      "matchPackageNames": ["drizzle-orm", "drizzle-kit", "alchemy", "/^@alchemy\\.run\\//"],
+      "allowedVersions": "/^\\d+\\.\\d+\\.\\d+(?:-(?:beta|rc)\\.\\d+)?$/"
+    },
+    {
       "groupName": "Fontsource",
       "matchPackageNames": ["/^@fontsource(?:-variable)?\\//"]
     },
