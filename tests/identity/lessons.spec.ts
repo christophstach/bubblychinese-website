@@ -284,6 +284,20 @@ test("Ines sets hours and calendar, a member books a series of four with one ski
   await expect(tom.locator('button[id^="lesson-move-"]')).toHaveCount(3);
   await checkPage(tom, "members /lessons (desktop)");
 
+  // Home shows the next upcoming lesson, its Zoom link, and the remaining count.
+  await tom.locator("#nav-link-home").click();
+  await expect(tom).toHaveURL(ORIGINS.members + "/");
+  await expect(tom.locator("#nav-link-home")).toHaveAttribute("aria-current", "page");
+  await expect(tom.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(tom.getByRole("heading", { name: "Next lesson" })).toBeVisible();
+  await expect(tom.locator("#home-next-zoom")).toHaveAttribute("href", ZOOM_URL);
+  await expect(tom.locator("#home-all-lessons")).toHaveAttribute("href", "/lessons");
+  await expect(tom.getByText("And 2 more upcoming.")).toBeVisible();
+  await checkPage(tom, "members home / with next lesson (desktop)");
+  await tom.locator("#home-all-lessons").click();
+  await expect(tom).toHaveURL(ORIGINS.members + "/lessons");
+  await expect(tom.locator('button[id^="lesson-move-"]')).toHaveCount(3);
+
   // Move the first lesson.
   const firstMoveBtn = tom.locator('button[id^="lesson-move-"]').first();
   const movedLessonId = (await firstMoveBtn.getAttribute("id"))?.slice("lesson-move-".length) ?? "";
@@ -391,4 +405,15 @@ test("a booking shows Being confirmed when Google fails and updates by itself af
   await ana.waitForURL("**/lessons");
   await expect(ana.locator('button[id^="lesson-move-"]')).toHaveCount(1);
   await checkPage(ana, "members /lessons (phone)");
+
+  // Home on a phone shows the single upcoming lesson and Zoom link without overflow or axe issues.
+  await ana.locator("#nav-link-home").click();
+  await expect(ana).toHaveURL(ORIGINS.members + "/");
+  await expect(ana.locator("#nav-link-home")).toHaveAttribute("aria-current", "page");
+  await expect(ana.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(ana.getByRole("heading", { name: "Next lesson" })).toBeVisible();
+  await expect(ana.locator("#home-next-zoom")).toHaveAttribute("href", ZOOM_URL);
+  await expect(ana.locator("#home-all-lessons")).toHaveAttribute("href", "/lessons");
+  await expect(ana.getByText(/And \d+ more upcoming\./u)).toHaveCount(0);
+  await checkPage(ana, "members home / with next lesson (phone)");
 });

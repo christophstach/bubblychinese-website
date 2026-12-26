@@ -130,8 +130,68 @@ test("the portal changes pages without loading anew and shows what it knows at o
   await ines.waitForURL("**/login");
   expect(loads).toBeGreaterThan(0);
   await ines.goBack();
-  await ines.waitForURL("**/login");
+  await ines.waitForURL("**/login?next=%2Fstudents");
   await expect(ines.getByText("Tom Weber")).toHaveCount(0);
+});
+
+test("a student returns to the portal page they opened after signing in", async ({
+  academy,
+  open,
+}) => {
+  const password = "return path password";
+  const ines = await open({ id: "ines" });
+  await signInAsInes(ines);
+  await addStudent(ines, "Mei Chen", "mei@example.test");
+  const invitation = await copyLink(ines, "Create invitation link");
+
+  // Activate with Google and add a password so Mei can sign in both ways.
+  const mei = await open({ id: "mei" });
+  await mei.goto(invitation);
+  await button(mei, "Open my invitation").click();
+  await button(mei, "Continue with Google").click();
+  await expect(mei.getByText("Mei Chen")).toBeVisible();
+  await mei.getByRole("link", { name: "Settings" }).click();
+  await mei.getByLabel("New password").fill(password);
+  await button(mei, "Add password").click();
+  await expect(mei.getByRole("status")).toContainText("Password saved");
+
+  // Explicit sign-out lands on plain /login without ?next=.
+  await button(mei, "Sign out").click();
+  await mei.waitForURL("**/login");
+  expect(new URL(mei.url()).search).toBe("");
+
+  // Opening /packages while signed out returns there after password sign-in.
+  await mei.goto(ORIGINS.members + "/packages");
+  await mei.waitForURL("**/login?next=%2Fpackages");
+  await mei.getByLabel("Email").fill("mei@example.test");
+  await mei.getByLabel("Password", { exact: true }).fill(password);
+  await button(mei, "Sign in").click();
+  await mei.waitForURL("**/packages");
+  await expect(mei.getByRole("heading", { name: "Buy a package" })).toBeVisible();
+
+  // Explicit sign-out again lands on plain /login.
+  await button(mei, "Sign out").click();
+  await mei.waitForURL("**/login");
+  expect(new URL(mei.url()).search).toBe("");
+
+  // Opening /packages while signed out returns there after Google sign-in.
+  await mei.goto(ORIGINS.members + "/packages");
+  await mei.waitForURL("**/login?next=%2Fpackages");
+  await button(mei, "Continue with Google").click();
+  await mei.waitForURL("**/packages");
+  await expect(mei.getByRole("heading", { name: "Buy a package" })).toBeVisible();
+
+  // When a session ends on /lessons, signing in again returns to /lessons.
+  await mei.goto(ORIGINS.members + "/lessons");
+  await expect(mei.getByRole("heading", { name: "Your lessons" })).toBeVisible();
+  await academy.db.prepare("DELETE FROM session").run();
+  await mei.reload();
+  await mei.waitForURL("**/login?next=%2Flessons");
+  await mei.getByLabel("Email").fill("mei@example.test");
+  await mei.getByLabel("Password", { exact: true }).fill(password);
+  await button(mei, "Sign in").click();
+  await mei.waitForURL("**/lessons");
+  await expect(mei.getByRole("heading", { name: "Your lessons" })).toBeVisible();
 });
 
 test("pages are private and carry no student data", async ({ open }) => {

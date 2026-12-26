@@ -57,8 +57,15 @@ test("a visitor orders on a phone, pays and finds the lessons in the portal", as
   await expect(ines.getByText("10 lessons left")).toBeVisible();
   await expectFits(ines);
   await activateWithPassword(phone, await copyLink(ines, "Create invitation link"));
+  await expect(phone.locator("#nav-link-home")).toHaveAttribute("aria-current", "page");
+  await expect(phone.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  await expect(phone.getByText("No upcoming lesson booked.")).toBeVisible();
+  await expect(phone.locator("#home-next-book")).toBeVisible();
   await expect(phone.getByText("10 lessons left")).toBeVisible();
+  await expect(phone.getByText(/Valid from /u)).toBeVisible();
   await expect(phone.getByText("order " + reference)).toBeVisible();
+  await expect(phone.locator("#profile-book-link")).toHaveAttribute("href", "/book");
+  await expect(phone.locator("#profile-packages-link")).toHaveAttribute("href", "/packages");
   await expectFits(phone);
 
   // The next package is bought in the portal, without typing any details again.
@@ -70,8 +77,12 @@ test("a visitor orders on a phone, pays and finds the lessons in the portal", as
   await expect(phone.getByRole("status")).toContainText("Your order has arrived");
   await expect(phone.getByText(PAY)).toBeVisible();
   await expectFits(phone);
-  await phone.getByRole("link", { name: "Back to your profile" }).click();
+  await phone.getByRole("link", { name: "Back to home" }).click();
+  await expect(phone.locator("#nav-link-home")).toHaveAttribute("aria-current", "page");
+  await expect(phone.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await expect(phone.getByRole("heading", { name: "Waiting for your payment" })).toBeVisible();
+  await expect(phone.getByText("$270 USD", { exact: true })).toBeVisible();
+  await expect(phone.getByText(PAY)).toBeVisible();
   await expectFits(phone);
   await ines.goto(ORIGINS.admin + "/orders");
   await ines.getByRole("link", { name: /Lena Vogt 6 classes/u }).click();
