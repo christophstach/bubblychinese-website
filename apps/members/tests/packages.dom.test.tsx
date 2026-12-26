@@ -1,8 +1,15 @@
 import type { OpenOrder } from "@bubblychinese/contracts";
-import { fireEvent, render, screen } from "@solidjs/testing-library";
+import { forgetAnswers } from "@bubblychinese/portal-ui";
+import { go } from "@bubblychinese/portal-ui/navigation";
+import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BuyPackage } from "../src/components/BuyPackage";
 import { OpenOrders } from "../src/components/OpenOrders";
+
+vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+  ...(await original<object>()),
+  go: vi.fn(),
+}));
 
 const ORDERS = "/api/v1/member/orders";
 const order: OpenOrder = {
@@ -19,6 +26,9 @@ let place: () => Response;
 const sent: { body: unknown; key: string | null }[] = [];
 
 beforeEach(() => {
+  forgetAnswers();
+  vi.mocked(go).mockClear();
+  history.replaceState(null, "", "/");
   sent.length = 0;
   open = () => Response.json([]);
   place = () => Response.json(order);
@@ -46,7 +56,18 @@ test("a student chooses a package and sees at once how to pay", async () => {
   expect(await screen.findByRole("status")).toHaveTextContent("Your order has arrived");
   expect(screen.getByText("BCA-7K4M9Q")).toBeVisible();
   expect(screen.getByText("PayPal: ines@example.test")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("id", "buy-done");
   expect(sent.map(({ body }) => body)).toEqual([{ packageId: "pack-24", method: "paypal" }]);
+});
+
+test("an expired session while ordering redirects to login with next=/packages", async () => {
+  history.replaceState(null, "", "/packages");
+  place = () => new Response(null, { status: 401 });
+  render(() => <BuyPackage />);
+  press();
+  await waitFor(() => {
+    expect(go).toHaveBeenCalledWith("/login?next=%2Fpackages");
+  });
 });
 
 test("a second try after a lost answer can't order twice", async () => {
