@@ -48,7 +48,7 @@ Plans:
 - [ ] 01-03-PLAN.md — Portal Navigation, Return-After-Sign-In & Expired-Session Handling (`NAV-02`, `NAV-03`, `NAV-04`)
 - [ ] 01-04-PLAN.md — Student Portal Start Page (`HOME-01`, `HOME-02`, `HOME-03`, `HOME-04`, `PACK-01`, `PACK-02`, `NAV-04`)
 - [ ] 01-05-PLAN.md — End-to-End Browser Journeys & Full Phase Verification (`PACK-01..02`, `NAV-01..04`, `HOME-01..04`)
-**UI hint**: yes
+      **UI hint**: yes
 
 ### Phase 1.1: Consolidate UI Packages (INSERTED)
 

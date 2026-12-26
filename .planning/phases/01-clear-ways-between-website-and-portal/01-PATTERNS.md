@@ -6,36 +6,36 @@
 
 ## File Classification
 
-| New/Modified File | Status | Role | Data Flow | Closest Analog | Match Quality |
-|-------------------|--------|------|-----------|----------------|---------------|
-| `apps/web/src/components/SiteHeader.tsx` | modify | component | event-driven | `apps/web/src/components/SiteHeader.tsx` + `apps/web/src/components/BookingCta.tsx` | exact |
-| `apps/web/src/components/SiteFooter.tsx` | modify | component | static-render | `apps/web/src/components/SiteFooter.tsx` + `apps/web/src/components/BookingCta.tsx` | exact |
-| `apps/web/src/styles/sections.css` | modify | stylesheet | static-css | `apps/web/src/styles/sections.css` | exact |
-| `packages/contracts/src/constants.ts` | modify | utility | transform | `packages/contracts/src/constants.ts` | exact |
-| `packages/contracts/src/accounts.ts` | modify | schema | transform | `packages/contracts/src/accounts.ts` | exact |
-| `packages/contracts/src/auth.ts` | modify | route-contract | request-response | `packages/contracts/src/auth.ts` | exact |
-| `packages/contracts/src/answers/portal.gen.ts` | regenerate | generated-check | transform | `apps/api/tests/answers.test.ts` (snapshot generator) | exact |
-| `apps/api/src/authRoutes.ts` | modify | controller | request-response | `apps/api/src/authRoutes.ts` | exact |
-| `packages/portal-ui/src/navigation.ts` | modify | utility | event-driven | `packages/portal-ui/src/navigation.ts` | exact |
-| `packages/portal-ui/src/cached.ts` | modify | hook | request-response | `packages/portal-ui/src/cached.ts` | exact |
-| `packages/portal-ui/src/private.ts` | modify | hook | request-response | `packages/portal-ui/src/private.ts` | exact |
-| `packages/portal-ui/src/session.ts` | modify | utility | request-response | `packages/portal-ui/src/session.ts` | exact |
-| `packages/portal-ui/src/client.ts` | modify | service | request-response | `packages/portal-ui/src/client.ts` | exact |
-| `packages/portal-ui/src/GoogleButton.tsx` | modify | component | request-response | `packages/portal-ui/src/GoogleButton.tsx` | exact |
-| `packages/portal-ui/src/AuthForms.tsx` | modify | component | request-response | `packages/portal-ui/src/AuthForms.tsx` | exact |
-| `packages/portal-ui/src/SignedInPage.tsx` | modify | component | request-response | `packages/portal-ui/src/SignedInPage.tsx` | exact |
-| `packages/portal-ui/src/portal.css` | modify | stylesheet | static-css | `packages/portal-ui/src/portal.css` | exact |
-| `apps/members/src/components/NextLesson.tsx` | create | component | request-response | `apps/admin/src/components/Today.tsx` + `apps/members/src/components/MyLessons.tsx` + `apps/members/src/components/MyPackages.tsx` | exact |
-| `apps/members/src/routes/index.tsx` | modify | route | request-response | `apps/admin/src/routes/index.tsx` + `apps/members/src/routes/index.tsx` | exact |
-| `apps/members/src/routes/packages.tsx` | modify | route | static-render | `apps/members/src/routes/packages.tsx` | exact |
-| `apps/members/src/routes/__root.tsx` | modify | route | static-render | `apps/members/src/routes/__root.tsx` | exact |
-| `apps/members/src/components/BuyPackage.tsx` | modify | component | request-response | `apps/members/src/components/BuyPackage.tsx` + `apps/members/src/components/CancelForm.tsx` | exact |
-| `apps/members/tests/navigation.unit.test.ts` | create | test | pure-unit | `apps/members/tests/time.unit.test.ts` | exact |
-| `apps/web/tests/components.dom.test.tsx` | modify | test | dom-render | `apps/web/tests/components.dom.test.tsx` + `apps/web/tests/renderSsrDocument.tsx` | exact |
-| `apps/members/tests/portal.dom.test.tsx` | modify | test | dom-render | `apps/members/tests/portal.dom.test.tsx` + `apps/members/tests/packages.dom.test.tsx` + `apps/admin/tests/today.dom.test.tsx` | exact |
-| `apps/admin/tests/cached.dom.test.tsx` | modify | test | dom-render | `apps/admin/tests/cached.dom.test.tsx` | exact |
-| `apps/api/tests/auth.test.ts` & `contract.test.ts` | modify | test | request-response | `apps/api/tests/auth.test.ts` + `apps/api/tests/contract.test.ts` + `apps/api/tests/google.ts` | exact |
-| `tests/identity/{orders,access,website}.spec.ts` | modify | test | browser-e2e | `tests/identity/orders.spec.ts` + `tests/identity/access.spec.ts` + `tests/identity/website.spec.ts` | exact |
+| New/Modified File                                  | Status     | Role            | Data Flow        | Closest Analog                                                                                                                     | Match Quality |
+| -------------------------------------------------- | ---------- | --------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `apps/web/src/components/SiteHeader.tsx`           | modify     | component       | event-driven     | `apps/web/src/components/SiteHeader.tsx` + `apps/web/src/components/BookingCta.tsx`                                                | exact         |
+| `apps/web/src/components/SiteFooter.tsx`           | modify     | component       | static-render    | `apps/web/src/components/SiteFooter.tsx` + `apps/web/src/components/BookingCta.tsx`                                                | exact         |
+| `apps/web/src/styles/sections.css`                 | modify     | stylesheet      | static-css       | `apps/web/src/styles/sections.css`                                                                                                 | exact         |
+| `packages/contracts/src/constants.ts`              | modify     | utility         | transform        | `packages/contracts/src/constants.ts`                                                                                              | exact         |
+| `packages/contracts/src/accounts.ts`               | modify     | schema          | transform        | `packages/contracts/src/accounts.ts`                                                                                               | exact         |
+| `packages/contracts/src/auth.ts`                   | modify     | route-contract  | request-response | `packages/contracts/src/auth.ts`                                                                                                   | exact         |
+| `packages/contracts/src/answers/portal.gen.ts`     | regenerate | generated-check | transform        | `apps/api/tests/answers.test.ts` (snapshot generator)                                                                              | exact         |
+| `apps/api/src/authRoutes.ts`                       | modify     | controller      | request-response | `apps/api/src/authRoutes.ts`                                                                                                       | exact         |
+| `packages/portal-ui/src/navigation.ts`             | modify     | utility         | event-driven     | `packages/portal-ui/src/navigation.ts`                                                                                             | exact         |
+| `packages/portal-ui/src/cached.ts`                 | modify     | hook            | request-response | `packages/portal-ui/src/cached.ts`                                                                                                 | exact         |
+| `packages/portal-ui/src/private.ts`                | modify     | hook            | request-response | `packages/portal-ui/src/private.ts`                                                                                                | exact         |
+| `packages/portal-ui/src/session.ts`                | modify     | utility         | request-response | `packages/portal-ui/src/session.ts`                                                                                                | exact         |
+| `packages/portal-ui/src/client.ts`                 | modify     | service         | request-response | `packages/portal-ui/src/client.ts`                                                                                                 | exact         |
+| `packages/portal-ui/src/GoogleButton.tsx`          | modify     | component       | request-response | `packages/portal-ui/src/GoogleButton.tsx`                                                                                          | exact         |
+| `packages/portal-ui/src/AuthForms.tsx`             | modify     | component       | request-response | `packages/portal-ui/src/AuthForms.tsx`                                                                                             | exact         |
+| `packages/portal-ui/src/SignedInPage.tsx`          | modify     | component       | request-response | `packages/portal-ui/src/SignedInPage.tsx`                                                                                          | exact         |
+| `packages/portal-ui/src/portal.css`                | modify     | stylesheet      | static-css       | `packages/portal-ui/src/portal.css`                                                                                                | exact         |
+| `apps/members/src/components/NextLesson.tsx`       | create     | component       | request-response | `apps/admin/src/components/Today.tsx` + `apps/members/src/components/MyLessons.tsx` + `apps/members/src/components/MyPackages.tsx` | exact         |
+| `apps/members/src/routes/index.tsx`                | modify     | route           | request-response | `apps/admin/src/routes/index.tsx` + `apps/members/src/routes/index.tsx`                                                            | exact         |
+| `apps/members/src/routes/packages.tsx`             | modify     | route           | static-render    | `apps/members/src/routes/packages.tsx`                                                                                             | exact         |
+| `apps/members/src/routes/__root.tsx`               | modify     | route           | static-render    | `apps/members/src/routes/__root.tsx`                                                                                               | exact         |
+| `apps/members/src/components/BuyPackage.tsx`       | modify     | component       | request-response | `apps/members/src/components/BuyPackage.tsx` + `apps/members/src/components/CancelForm.tsx`                                        | exact         |
+| `apps/members/tests/navigation.unit.test.ts`       | create     | test            | pure-unit        | `apps/members/tests/time.unit.test.ts`                                                                                             | exact         |
+| `apps/web/tests/components.dom.test.tsx`           | modify     | test            | dom-render       | `apps/web/tests/components.dom.test.tsx` + `apps/web/tests/renderSsrDocument.tsx`                                                  | exact         |
+| `apps/members/tests/portal.dom.test.tsx`           | modify     | test            | dom-render       | `apps/members/tests/portal.dom.test.tsx` + `apps/members/tests/packages.dom.test.tsx` + `apps/admin/tests/today.dom.test.tsx`      | exact         |
+| `apps/admin/tests/cached.dom.test.tsx`             | modify     | test            | dom-render       | `apps/admin/tests/cached.dom.test.tsx`                                                                                             | exact         |
+| `apps/api/tests/auth.test.ts` & `contract.test.ts` | modify     | test            | request-response | `apps/api/tests/auth.test.ts` + `apps/api/tests/contract.test.ts` + `apps/api/tests/google.ts`                                     | exact         |
+| `tests/identity/{orders,access,website}.spec.ts`   | modify     | test            | browser-e2e      | `tests/identity/orders.spec.ts` + `tests/identity/access.spec.ts` + `tests/identity/website.spec.ts`                               | exact         |
 
 ---
 
@@ -48,6 +48,7 @@
 **Analogs:** `apps/web/src/components/SiteHeader.tsx` (in-place) + `apps/web/src/components/BookingCta.tsx`
 
 **Imports & `getMembersUrl()` pattern** (`apps/web/src/components/BookingCta.tsx` lines 1-13):
+
 ```tsx
 import { BobaMascot, buttonClasses } from "@bubblychinese/ui";
 import { Link } from "@tanstack/solid-router";
@@ -58,7 +59,9 @@ export function BookingCta(props: BookingCtaProps) {
 ```
 
 **External portal link pattern** (`apps/web/src/components/BookingCta.tsx` line 44):
+
 - Use an ordinary `<a>` (not TanStack Router `<Link>`, because `members.` is a separate origin), without `target="_blank"` (same-tab handoff to the portal).
+
 ```tsx
 <a id={`${props.idPrefix}-class`} href={membersUrl} class="bc-final-cta__secondary">
   Already a student? Sign in to book your lessons
@@ -66,6 +69,7 @@ export function BookingCta(props: BookingCtaProps) {
 ```
 
 **Header actions & mobile drawer pattern** (`apps/web/src/components/SiteHeader.tsx` lines 97-195):
+
 - Desktop actions sit inside `<div class="bc-header__actions">` before `<span class="bc-header__desktop-cta">` (keep `#header-cta-book` as the sole coral CTA). Give the desktop sign-in link `id="header-link-signin"` and reuse/extend `.bc-header__nav-link` styling (hidden below `768px` so the 390px bar stays uncluttered).
 - Mobile drawer links live inside `<div id="mobile-nav-drawer" class="bc-header__drawer">` inside `<nav aria-label="Mobile navigation" class="bc-container bc-header__drawer-nav">`, right after `<For each={NAV_ITEMS}>` and before `<div class="bc-header__drawer-cta">`. Give it `id="mobile-nav-link-signin"`, `href={membersUrl}`, `onClick={closeMobile}`, `class="bc-header__drawer-link"`.
 - Keep SolidJS 2.0 two-arg `createEffect(() => location().pathname, () => { setMobileOpen(false); })` (lines 43-48) and cleanup-returning `createEffect(() => mobileOpen(), (isOpen) => { ... return () => { ... }; })` (lines 50-64).
@@ -77,6 +81,7 @@ export function BookingCta(props: BookingCtaProps) {
 **Analogs:** `apps/web/src/components/SiteFooter.tsx` (in-place) + `apps/web/src/components/BookingCta.tsx`
 
 **Imports & env getters pattern** (`apps/web/src/components/SiteFooter.tsx` lines 1-10):
+
 ```tsx
 import { BobaMascot } from "@bubblychinese/ui";
 import { Link } from "@tanstack/solid-router";
@@ -91,6 +96,7 @@ export function SiteFooter() {
 ```
 
 **Footer link group pattern** (`apps/web/src/components/SiteFooter.tsx` lines 25-37):
+
 ```tsx
 <nav aria-label="Footer pages" class="bc-footer__links">
   <Link id="footer-link-classes" to="/classes" class="bc-footer__link">
@@ -107,6 +113,7 @@ export function SiteFooter() {
   </a>
 </nav>
 ```
+
 - Note: Prerendered static HTML (`apps/web/prerender.ts`) renders `SiteHeader` and `SiteFooter` at build time. `getMembersUrl()` reads build-time `import.meta.env.VITE_MEMBERS_URL` (`apps/web/src/lib/env.ts` lines 18-20) and never touches request/cookies/time — safe for prerendering.
 
 ---
@@ -116,6 +123,7 @@ export function SiteFooter() {
 **Analog:** `apps/web/src/styles/sections.css` lines 1-205 (`@layer components`)
 
 **Cascade layer & BEM convention** (`apps/web/src/styles/sections.css` lines 1, 69-125):
+
 ```css
 @layer components {
   .bc-header__nav {
@@ -162,6 +170,7 @@ export function SiteFooter() {
   }
 }
 ```
+
 - Add `.bc-header__signin` (hidden `< 768px`, `display: inline-flex` at `min-width: 768px`, `white-space: nowrap`, `min-height: 2.75rem`, reusing `.bc-header__nav-link` tokens) inside `@layer components` right beside `.bc-header__desktop-cta`. No Tailwind, only tokens from `@bubblychinese/ui/tokens.css`.
 
 ---
@@ -173,6 +182,7 @@ export function SiteFooter() {
 **Analog:** `packages/contracts/src/constants.ts` lines 1-42
 
 **Effect-free shared helper pattern** (`packages/contracts/src/constants.ts` lines 1-4, 33-42):
+
 ```ts
 // Free of Effect, so browser code can import these without loading it.
 export const PASSWORD_LENGTH = { min: 12, max: 128 } as const;
@@ -181,6 +191,7 @@ export const VISITOR_NAME_LENGTH = 80;
 export const GOALS_LENGTH = 1000;
 export const MIN_FILL_MS = 2000;
 ```
+
 - **Why here:** `packages/contracts/package.json` exports `"./constants": "./src/constants.ts"`, and `packages/contracts/src/index.ts` re-exports `export * from "./constants"`. Placing `safeReturnPath(value: string | null | undefined): string | null` (and `RETURN_PATH_MAX`, `PORTAL_ENTRY_PATHS`) in `packages/contracts/src/constants.ts` lets BOTH `packages/portal-ui/src/navigation.ts` (importing `@bubblychinese/contracts/constants` with zero Effect bundle cost) and `apps/api/src/authRoutes.ts` (importing `@bubblychinese/contracts`) share one identical validator.
 - **Critical `answers.test.ts` constraint (`apps/api/tests/answers.test.ts` lines 290-303):** Every string literal containing `/api/` in `apps/` or `packages/` is audited by `"no page asks the API past the contracts"` and ONLY exact `"/api/"` or declared routes are permitted. Checking `!pathname.startsWith("/api/")` (exact string `"/api/"`) passes this test cleanly.
 - **Validation rules from `01-CONTEXT.md`:**
@@ -195,6 +206,7 @@ export const MIN_FILL_MS = 2000;
 **Analog:** `packages/contracts/src/accounts.ts` lines 1-37
 
 **Effect v4 Schema & `Schema.optionalKey` pattern** (`packages/contracts/src/accounts.ts` lines 20-37):
+
 ```ts
 export const EnrollPasswordSchema = Schema.Struct({
   password: PasswordSchema,
@@ -207,6 +219,7 @@ export const GoogleUrlSchema = Schema.String.check(
 );
 export const GoogleStartSchema = Schema.Struct({ url: GoogleUrlSchema });
 ```
+
 - **Add `GoogleSignInSchema`:**
   ```ts
   export const GoogleSignInSchema = Schema.Struct({
@@ -224,6 +237,7 @@ export const GoogleStartSchema = Schema.Struct({ url: GoogleUrlSchema });
 **Analog:** `packages/contracts/src/auth.ts` lines 27-46
 
 **Endpoint declaration pattern** (`packages/contracts/src/auth.ts` lines 27-46):
+
 ```ts
 const start = { success: GoogleStartSchema, error: StatusErrors };
 const change = { success: HttpApiSchema.NoContent, error: StatusErrors };
@@ -235,6 +249,7 @@ export const AuthGroup = HttpApiGroup.make("auth").add(
     ...start,
   }),
 ```
+
 - Keep `Changes` unannotated (`null`) on `signInWithGoogle` so `apps/api/tests/answers.test.ts` line 213 (`"POST /api/auth/sign-in/google": null`) stays unchanged.
 - Note: `enrollWithGoogle` and `linkGoogle` keep `start` without `payload`.
 
@@ -257,6 +272,7 @@ export const AuthGroup = HttpApiGroup.make("auth").add(
 **Analog:** `apps/api/src/authRoutes.ts` lines 44-110, 193-219
 
 **Decoder & body reading pattern** (`apps/api/src/authRoutes.ts` lines 44-50, 68-74):
+
 ```ts
 const isGoogleUrl = Schema.is(GoogleUrlSchema);
 const decodeSignIn = Schema.decodeUnknownSync(SignInSchema);
@@ -270,8 +286,10 @@ async function readBody<A>(request: Request, decode: (input: unknown) => A): Pro
   }
 }
 ```
+
 - **Important backward-compatibility note for empty body:** Existing API test helper `apps/api/tests/google.ts` lines 63-73 sends `POST /api/auth/sign-in/google` with NO request body, and `apps/api/tests/auth.test.ts` line 67 sends `post({ scopes: ["x"] })`. Because `apps/api/src/http.ts` line 189 registers `signInWithGoogle` with `.handleRaw(...)`, `authRoutes.ts` reads the body itself. Reading `const text = await request.text();` and treating `text === ""` as `{}` (while invalid JSON throws `new Failure("Validation")`) keeps empty-body callers working, while `decodeGoogleSignIn` ignores excess keys (`scopes: ["x"]`) by default.
 - **`toGoogle` callback URL pattern** (`apps/api/src/authRoutes.ts` lines 76-109):
+
 ```ts
 async function toGoogle(
   { request, env, portal }: AuthCall,
@@ -305,6 +323,7 @@ export async function signInWithGoogle(call: AuthCall): Promise<{ url: string }>
   return { url };
 }
 ```
+
 - Note: If `next` is supplied and `safeReturnPath(next)` is `null`, decide clearly whether to fall back to `"/"` (matches `01-CONTEXT.md`: "When the current path is `/` or invalid, redirect to plain `/login` without `?next=`") or reject with `Validation` — falling back to `null` (so `done: "/"`, `failed: "/login"`) guarantees open-redirect safety even for tampered payloads without breaking edge cases. Check `finishGoogle` (lines 194-219) as well: Better Auth appends `&error=...` cleanly when `errorCallbackURL` already has `?next=...`, and on Better Auth `< 400` redirects `finishGoogle` passes the redirect `response` straight through.
 
 ---
@@ -314,6 +333,7 @@ export async function signInWithGoogle(call: AuthCall): Promise<{ url: string }>
 **Analog:** `packages/portal-ui/src/navigation.ts` lines 1-86
 
 **Existing navigation & arrival pattern** (`packages/portal-ui/src/navigation.ts` lines 1-25, 62-75):
+
 ```ts
 // Always loads a new page, so nothing private stays in memory. For everything that begins or ends a
 // session.
@@ -345,6 +365,7 @@ export function takeArrival(): Arrival {
   return { token, error, next };
 }
 ```
+
 - **Add `loginPathFor(path: string)` and `goToLogin()`:**
   ```ts
   export function loginPathFor(path: string): string {
@@ -363,7 +384,7 @@ export function takeArrival(): Arrival {
     go: vi.fn(),
   }));
   ```
-  **CRITICAL ESM GOTCHA:** In ESM, if `goToLogin()` inside `navigation.ts` calls the local `go(...)` binding directly, `vi.mock("@bubblychinese/portal-ui/navigation", ...)` replacing the *exported* `go` will NOT intercept internal calls to `go` inside `navigation.ts`!
+  **CRITICAL ESM GOTCHA:** In ESM, if `goToLogin()` inside `navigation.ts` calls the local `go(...)` binding directly, `vi.mock("@bubblychinese/portal-ui/navigation", ...)` replacing the _exported_ `go` will NOT intercept internal calls to `go` inside `navigation.ts`!
   - Either call `go(loginPathFor(window.location.pathname + window.location.search))` in `cached.ts` / `private.ts` / `session.ts` (importing both `go` and `loginPathFor` from `./navigation`, so mocked `go` IS called directly and every existing `expect(go).toHaveBeenCalledWith(...)` test works with zero test-harness breakage!), OR mock `goToLogin` in every test file.
   - Calling `go(loginPathFor(currentLocation()))` in `cached.ts`, `private.ts`, and `session.ts` (or exposing `currentLoginPath()` from `navigation.ts` and calling `go(currentLoginPath())`) preserves 100% compatibility with all 3 existing `vi.mock("@bubblychinese/portal-ui/navigation", ... { go: vi.fn() })` suites!
 
@@ -372,11 +393,13 @@ export function takeArrival(): Arrival {
 #### `packages/portal-ui/src/cached.ts`, `private.ts`, `session.ts` (hooks/utilities, request-response)
 
 **Analogs:**
+
 - `packages/portal-ui/src/cached.ts` lines 77-82
 - `packages/portal-ui/src/private.ts` lines 26-31
 - `packages/portal-ui/src/session.ts` lines 6-11
 
 **Exact lines to update:**
+
 - `cached.ts` lines 78-82:
   ```ts
   const end = () => {
@@ -413,6 +436,7 @@ export function takeArrival(): Arrival {
 **Analog:** `packages/portal-ui/src/client.ts` lines 142-186
 
 **Existing `startGoogle` pattern** (`packages/portal-ui/src/client.ts` lines 142-186):
+
 ```ts
 export type GoogleStart = "sign-in" | "enroll" | "methods";
 
@@ -432,6 +456,7 @@ const GOOGLE_STARTS = {
       ({ url }) => url,
     ),
 ```
+
 - Notice how narrowing `start === "sign-in"` keeps TypeScript's `RouteInput<R>` strictly satisfied (no type assertions!) because `"POST /api/auth/sign-in/google"` has `body: { next?: string }` while `"enroll"` and `"methods"` have no `body`.
 
 ---
@@ -441,6 +466,7 @@ const GOOGLE_STARTS = {
 **Analog:** `packages/portal-ui/src/GoogleButton.tsx` lines 1-25
 
 **Props & click handler pattern** (`packages/portal-ui/src/GoogleButton.tsx` lines 6-24):
+
 ```tsx
 export function GoogleButton(
   props: ParentProps<{
@@ -465,6 +491,7 @@ export function GoogleButton(
     props.onFailure(result.failure);
   };
 ```
+
 - Existing callers in `packages/portal-ui/src/Settings.tsx` (`start="methods"`) and `packages/portal-ui/src/Activation.tsx` (`start="enroll"`) remain unchanged because `next` is optional.
 
 ---
@@ -474,6 +501,7 @@ export function GoogleButton(
 **Analog:** `packages/portal-ui/src/AuthForms.tsx` lines 21-77
 
 **`SignInForm` arrival + redirect pattern** (`packages/portal-ui/src/AuthForms.tsx` lines 23-58):
+
 ```tsx
 export function SignInForm(props: PortalProps) {
   const [problem, setProblem] = createSignal<string>();
@@ -509,6 +537,7 @@ export function SignInForm(props: PortalProps) {
         Continue with Google
       </GoogleButton>
 ```
+
 - **Hydration & SSR safety:** Reading `window.location` inside `onSettled()` (NOT during SSR render!) preserves neutral SSR HTML (`apps/members/tests/ssr.test.tsx`, `portal.hydrate.test.tsx`). Passing `next={next()}` reactively into `<GoogleButton>` ensures `props.next` is read inside `open()` on click after `onSettled()` has run.
 
 ---
@@ -518,6 +547,7 @@ export function SignInForm(props: PortalProps) {
 **Analogs:** `apps/members/src/components/BuyPackage.tsx` lines 40-65, 130-137 + `apps/members/src/components/CancelForm.tsx` line 44
 
 **Mutation failure & `leaveIfEnded` pattern** (`apps/members/src/components/BuyPackage.tsx` lines 50-61):
+
 ```tsx
 const result = await portalClient.placeOrder(order, keyFor(order));
 if (left()) return;
@@ -530,6 +560,7 @@ else if (!leaveIfEnded(result.failure))
     }),
   );
 ```
+
 - Also update line 134 back-link label from `"Back to your profile"` to `"Back to Home"` (matching `HOME-01` framing). Keep `id="buy-done"`.
 
 ---
@@ -541,6 +572,7 @@ else if (!leaveIfEnded(result.failure))
 **Analog:** `packages/portal-ui/src/SignedInPage.tsx` lines 41-55, 121-130
 
 **Navigation definition pattern** (`packages/portal-ui/src/SignedInPage.tsx` lines 41-55):
+
 ```tsx
 const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
   members: [
@@ -554,6 +586,7 @@ const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
   ],
 };
 ```
+
 - Line 124 computes `id={"nav-link-" + item.label.toLowerCase()}`, so changing `"Profile"` to `"Home"` automatically produces `id="nav-link-home"`.
 
 ---
@@ -561,11 +594,13 @@ const NAVIGATION: Record<Portal, { href: string; label: string }[]> = {
 #### `apps/members/src/components/NextLesson.tsx` (NEW — component, request-response)
 
 **Analogs:**
+
 - `apps/admin/src/components/Today.tsx` lines 109-165 (`LessonGroup` rendering `DayLeaf`, `LessonTime`, `LessonState`, and `webAddress(lesson.zoomUrl)` Zoom link)
 - `apps/members/src/components/MyLessons.tsx` lines 1-51 (`createCached(["lessons"], portalClient.lessons)`, `detectTimezone()`, `isUpcoming`, reactive `[now] = createSignal(() => { lessons.value(); return Date.now(); })`)
 - `apps/members/src/components/MyPackages.tsx` lines 1-28 (compact `createCached` + `<Show when={...} fallback={<Unavailable ... />}>` component)
 
 **Imports pattern:**
+
 ```tsx
 import {
   createCached,
@@ -581,6 +616,7 @@ import { createSignal, Show } from "solid-js";
 ```
 
 **Core pattern (copied from `MyLessons.tsx` lines 38-51 & `Today.tsx` lines 131-161, 369-388):**
+
 ```tsx
 export function NextLesson() {
   const timezone = detectTimezone();
@@ -597,6 +633,7 @@ export function NextLesson() {
   const next = () => upcoming()[0];
   // ...
 ```
+
 - **Rendering a single lesson row inside `<ul class="bc-lesson-list">` (from `LessonList.tsx` lines 78-115 & `Today.tsx` lines 129-161):**
   ```tsx
   <section class="bc-lessons" aria-labelledby="home-next-lesson">
@@ -681,6 +718,7 @@ export function NextLesson() {
 **Analogs:** `apps/admin/src/routes/index.tsx` lines 1-11 + `apps/members/src/routes/index.tsx` lines 1-38
 
 **Start page structure pattern** (`apps/members/src/routes/index.tsx` lines 9-37):
+
 ```tsx
 export const Route = createFileRoute("/")({
   component: () => (
@@ -714,6 +752,7 @@ export const Route = createFileRoute("/")({
   ),
 });
 ```
+
 - Notice how `apps/admin/src/routes/index.tsx` uses `<SignedInPage portal="admin" title="Today" path="/">` — `title="Home"` mirrors it directly.
 - Keeps existing `<ExpiryNotice />`, `<MyPackages />`, `<OpenOrders />`, `<ProfileView />`, and stable CTA links (`href="/book"`, `href="/packages"`).
 
@@ -722,6 +761,7 @@ export const Route = createFileRoute("/")({
 #### `apps/members/src/routes/packages.tsx` & `apps/members/src/routes/__root.tsx` (routes, static-render)
 
 **Analogs:** `apps/members/src/routes/packages.tsx` line 11 & `apps/members/src/routes/__root.tsx` lines 16-18, 29-31
+
 - `packages.tsx`: `back={{ id: "packages-back", href: "/", label: "Home" }}` (was `"Your profile"`).
 - `__root.tsx`: `"Go to Home"` inside `#notfound-home-link` and `#error-home-link` (was `"Go to your profile"`).
 
@@ -732,6 +772,7 @@ export const Route = createFileRoute("/")({
 **Analog:** `packages/portal-ui/src/portal.css` lines 1-1519 (`@layer layout`)
 
 **Key existing selectors already usable by `NextLesson` and `Home` with minimal/no new CSS:**
+
 - `.bc-columns`, `.bc-column`, `.bc-column--wide` (lines 441-471)
 - `.bc-portal-section`, `.bc-lessons`, `.bc-portal-card` (lines 510-544) — shared white surface card with `padding: var(--space-5)` / `var(--space-7)`, `border: 1px solid var(--color-border)`, `border-radius: var(--radius-2xl)`, `box-shadow: var(--shadow-sm)`
 - `.bc-portal-section p a:not([class])` (line 190) — NOTE: `.bc-lessons p a:not([class])` is NOT currently paired with `.bc-portal-section p a:not([class])` on line 190! If `NextLesson` renders `<section class="bc-lessons">` with `<p><a href="/lessons">All lessons</a></p>`, add `.bc-lessons p a:not([class])` to lines 190 and 210 (or use `class="bc-text-button"`).
@@ -747,6 +788,7 @@ export const Route = createFileRoute("/")({
 **Analog:** `apps/members/tests/time.unit.test.ts` lines 1-224
 
 **Conventions (`AGENTS.md` + `apps/members/tests/time.unit.test.ts`):**
+
 - Filename MUST end in `.unit.test.ts` so `pnpm test:unit` (`vitest run .unit.test.ts`) picks it up AND normal `pnpm test` runs it in the `ssr` (Node) Vitest project.
 - Pure Node only: zero DOM (`window`, `document`), zero network, zero filesystem.
 - Import pure functions directly (`safeReturnPath` from `@bubblychinese/contracts/constants` and `loginPathFor` from `@bubblychinese/portal-ui/navigation`).
@@ -759,6 +801,7 @@ export const Route = createFileRoute("/")({
 **Analogs:** `apps/web/tests/components.dom.test.tsx` lines 1-61 + `apps/web/tests/renderSsrDocument.tsx` lines 1-18
 
 **DOM & SSR test pattern:**
+
 - For rendering `SiteHeader` / `SiteFooter` in `jsdom` (which use `<Link>` and `useLocation()` from `@tanstack/solid-router`), create a memory router via `createAppRouter({ url: "/" })`, call `await router.load()`, and render `<RouterProvider router={router} />` (or test SSR HTML across all public routes in `apps/web/tests/a11y.test.tsx` / `seo-ssr.test.tsx` via `renderSsrDocument(route, origin)`).
 - Assert desktop `#header-link-signin`, mobile drawer `#mobile-nav-link-signin` (after clicking `#mobile-menu-toggle` + `flush()`), and `#footer-link-signin` all carry `href={getMembersUrl()}`.
 - `apps/web/tests/a11y.test.tsx` automatically validates zero duplicate IDs, zero missing `aria-labelledby`, and zero `axe-core` violations across every website route once `SiteHeader`/`SiteFooter` are updated.
@@ -768,12 +811,14 @@ export const Route = createFileRoute("/")({
 #### `apps/members/tests/portal.dom.test.tsx` (modify — DOM test) & `apps/members/tests/home.dom.test.tsx` (optional new DOM test)
 
 **Analogs:**
+
 - `apps/members/tests/portal.dom.test.tsx` lines 1-125 (auth forms, `vi.mock("@bubblychinese/portal-ui/navigation", ...)`, `history.replaceState`, `routes` Map stubbing `globalThis.fetch`, `expect(go).toHaveBeenCalledWith(...)`)
 - `apps/members/tests/packages.dom.test.tsx` lines 1-70 (isolated component DOM tests)
 - `apps/members/tests/lessons.dom.test.tsx` lines 16-43 (`lesson()` factory + `axe` check)
 - `apps/admin/tests/today.dom.test.tsx` lines 1-90 (`Today` start page DOM tests + `expectAccessible(container)`)
 
 **Exact mock setup pattern (`apps/members/tests/portal.dom.test.tsx` lines 17-66):**
+
 ```tsx
 vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
   ...(await original<object>()),
@@ -783,6 +828,7 @@ vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
 history.replaceState(null, "", "/");
 vi.stubGlobal("fetch", (path: string, init?: RequestInit) => { ... });
 ```
+
 - Test cases to add:
   - `SignInForm` on `/login?next=%2Fpackages`: password sign-in calls `go("/packages")`; invalid `?next=//evil.example` falls back to `go("/")`.
   - `SignInForm` on `/login?next=%2Fpackages&error=no_access`: shows alert, removes `error` from `location.search`, **keeps** `?next=%2Fpackages` in `location.search`, and clicking "Continue with Google" sends `{ next: "/packages" }` to `POST /api/auth/sign-in/google`.
@@ -803,6 +849,7 @@ vi.stubGlobal("fetch", (path: string, init?: RequestInit) => { ... });
 #### `apps/api/tests/auth.test.ts`, `contract.test.ts`, `google.ts` (modify — API tests)
 
 **Analogs:**
+
 - `apps/api/tests/auth.test.ts` lines 65-80 (`POST /api/auth/sign-in/google`)
 - `apps/api/tests/contract.test.ts` lines 55-58 (`auth.signInWithGoogle({ payload: {} })`)
 - `apps/api/tests/google.ts` lines 63-102 (`startGoogle` & `signInWithGoogle`)
@@ -818,6 +865,7 @@ vi.stubGlobal("fetch", (path: string, init?: RequestInit) => { ... });
 #### `tests/identity/orders.spec.ts`, `access.spec.ts`, `website.spec.ts` (modify — Playwright E2E)
 
 **Analogs:**
+
 - `tests/identity/orders.spec.ts` lines 55-85 (`PHONE` viewport, `expectFits(page)`, line 73 `"Back to your profile"` -> update to `"Back to Home"`!)
 - `tests/identity/access.spec.ts` lines 50-95 (`signInWithPassword`, `signInWithGoogle`, `button()`, `ORIGINS`)
 - `tests/identity/website.spec.ts` lines 6-36 (checking every prerendered page in `FINISHED`, mobile drawer, headers)
@@ -833,14 +881,18 @@ vi.stubGlobal("fetch", (path: string, init?: RequestInit) => { ... });
 ## Shared Patterns
 
 ### SolidJS 2.0 (NEVER fall back to 1.x)
+
 **Sources:** `apps/web/src/components/SiteHeader.tsx` lines 43-64, `packages/portal-ui/src/AuthForms.tsx` lines 25-29, `apps/members/src/components/MyLessons.tsx` lines 46-51
+
 - Two-argument `createEffect(sourceFn, effectFn)` with cleanup returned from `effectFn` (never 1-arg `createEffect` + `onCleanup`).
 - Reactive writable signal default: `const [now, setNow] = createSignal(() => { lessons.value(); return Date.now(); });`.
 - Client-only mount/DOM effects use `onSettled(() => { ... return cleanup; })` (keeps SSR pure).
 - Narrowed `<Show when={val()}>{(current) => ...}</Show>` uses `current()` accessor; `<For each={...}>` renders lists (with `keyed={(item) => item.id}` when items carry stable IDs and internal state).
 
 ### Effect v4 Schema & Generated Browser Checks
+
 **Sources:** `packages/contracts/src/accounts.ts`, `packages/contracts/src/auth.ts`, `apps/api/tests/answers.test.ts`
+
 - Optional struct keys MUST use `Schema.optionalKey(...)`, never `Schema.optional(...)`.
 - String constraints use `.check(Schema.isMinLength(...), Schema.isMaxLength(...), Schema.isPattern(...))` (at most one `isPattern` per string).
 - API request decoding uses `Schema.decodeUnknownSync(SomeSchema)`.
@@ -848,7 +900,9 @@ vi.stubGlobal("fetch", (path: string, init?: RequestInit) => { ... });
 - After ANY contract edit, regenerate `packages/contracts/src/answers/*.gen.ts` with `pnpm --filter @bubblychinese/api exec vitest run tests/answers.test.ts -u`.
 
 ### Strict oxlint & TypeScript Rules
+
 **Sources:** `AGENTS.md`, `.oxlintrc.json`, `tsconfig.base.json`
+
 - `verbatimModuleSyntax: true` — ALWAYS use `import type` for type-only imports (or inline `type` specifier).
 - `exactOptionalPropertyTypes: true` — NEVER pass `prop={undefined}` unless the prop type explicitly includes `| undefined`; spread conditionally (`...(x === undefined ? {} : { x })`) or type `next?: string | null` / `next?: string | undefined`.
 - `noUncheckedIndexedAccess: true` — handle `arr[0]` as `T | undefined`.
@@ -856,18 +910,24 @@ vi.stubGlobal("fetch", (path: string, init?: RequestInit) => { ... });
 - `jsx-a11y`: `aria-labelledby` must reference an existing heading `id`, every page has one `<h1>`, every icon-only SVG has `aria-hidden="true"`, interactive elements have stable `id` attributes, links/buttons meet `min-height: 2.75rem` touch targets.
 
 ### CSS Cascade Layers & `.bc-*` BEM Naming
+
 **Sources:** `apps/web/src/styles/sections.css` (`@layer components`), `packages/portal-ui/src/portal.css` (`@layer layout`)
+
 - No Tailwind. Plain modular CSS inside declared cascade layers (`@layer reset, tokens, base, components, layout`).
 - All classes use `.bc-*` BEM naming and tokens from `@bubblychinese/ui/tokens.css` (`--space-*`, `--color-*`, `--radius-*`, `--text-*`, `--shadow-*`, `--duration-*`, `--ease-*`).
 
 ### Portal Navigation & Zero Browser Storage
+
 **Sources:** `AGENTS.md`, `packages/portal-ui/src/navigation.ts`, `packages/portal-ui/src/cached.ts`
+
 - Never use `localStorage` or `sessionStorage` (checked by `apps/members/tests/ssr.test.tsx` line 40).
 - Use `go(url)` for session transitions (login, logout, session expiry, OAuth start) so page reload clears in-memory TanStack Query cache; use plain `<a href="...">` for in-portal navigation (`followLinks()` handles SPA transitions).
 - In `portal-ui` modules (`cached.ts`, `private.ts`, `session.ts`), call `go(loginPathFor(...))` directly rather than wrapping `go` inside another function in `navigation.ts`, so existing ESM `vi.mock("@bubblychinese/portal-ui/navigation", ... { go: vi.fn() })` tests continue intercepting redirects cleanly.
 
 ### Test Layering
+
 **Sources:** `AGENTS.md`, `apps/members/vitest.config.ts`, `apps/members/tests/*`, `tests/identity/*`
+
 - `*.unit.test.ts`: Pure Node logic, zero DOM/network/FS (`pnpm test:unit`).
 - `*.dom.test.tsx`: `jsdom` + `@solidjs/testing-library` + `fetch` stub + mocked `go` (`pnpm test`).
 - `apps/api/tests/*.test.ts`: SQLite fixture + simulated Google (`apps/api/tests/google.ts`) + contract/snapshot checks (`answers.test.ts`).
