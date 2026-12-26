@@ -61,8 +61,32 @@ test("a visitor orders on a phone, pays and finds the lessons in the portal", as
   await expect(phone.getByText("order " + reference)).toBeVisible();
   await expectFits(phone);
 
+  // The next package is bought in the portal, without typing any details again.
+  await phone.getByRole("link", { name: "Buy a package" }).click();
+  await phone.getByRole("radio", { name: /^6 classes/u }).check();
+  await expect(phone.getByText("$270 USD", { exact: true })).toBeVisible();
+  await expectFits(phone);
+  await button(phone, "Order this package").dblclick();
+  await expect(phone.getByRole("status")).toContainText("Your order has arrived");
+  await expect(phone.getByText(PAY)).toBeVisible();
+  await expectFits(phone);
+  await phone.getByRole("link", { name: "Back to your profile" }).click();
+  await expect(phone.getByRole("heading", { name: "Waiting for your payment" })).toBeVisible();
+  await expectFits(phone);
   await ines.goto(ORIGINS.admin + "/orders");
-  await expect(ines.getByText("Paid", { exact: true })).toBeVisible();
+  await ines.getByRole("link", { name: /Lena Vogt 6 classes/u }).click();
+  await expect(ines.getByText("who ordered in the student portal")).toBeVisible();
+  await button(ines, "Confirm payment and add 6 lessons").click();
+  await expect(ines.getByText("6 lessons left", { exact: true })).toBeVisible();
+  await phone.reload();
+  await expect(phone.getByText("6 lessons left", { exact: true })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Waiting for your payment" })).toBeHidden();
+
+  await ines.goto(ORIGINS.admin + "/orders");
+  await expect(ines.getByText("Paid", { exact: true })).toHaveCount(2);
   const credits = await academy.db.prepare("SELECT kind,lessons FROM credit_entries").all();
-  expect(credits.results).toEqual([{ kind: "grant", lessons: 10 }]);
+  expect(credits.results).toEqual([
+    { kind: "grant", lessons: 10 },
+    { kind: "grant", lessons: 6 },
+  ]);
 });

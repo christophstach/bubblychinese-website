@@ -37,7 +37,8 @@ export function PaymentForm(props: { order: Order }) {
     const field = readForm(event);
     void run(async () => {
       setProblem(undefined);
-      const [buyer, amountCents] = [field("student"), readAmount(field("amount"))];
+      const buyer = props.order.orderedBy?.id ?? field("student");
+      const amountCents = readAmount(field("amount"));
       if (buyer === "") {
         setProblem("Choose who gets the lessons.");
         return;
@@ -61,23 +62,39 @@ export function PaymentForm(props: { order: Order }) {
         setProblem(
           failureMessage(result.failure, {
             Validation: "Check the currency, such as USD, and both dates.",
-            Conflict: "This order changed meanwhile. Reload the page to see it.",
+            Conflict:
+              props.order.orderedBy?.status === "suspended"
+                ? "This student is suspended. Restore them first, then confirm the payment."
+                : "This order changed meanwhile. Reload the page to see it.",
           }),
         );
     });
   };
   return (
     <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields">
-      <ChoiceField
-        name="student"
-        legend="Who gets the lessons?"
-        options={options()}
-        {...(people().length === 0 ? { value: NEW } : {})}
-      />
-      <p class="bc-field__hint">
-        Is this someone you already teach under another address? Change the email in their details
-        first, then open this order again.
-      </p>
+      <Show
+        when={props.order.orderedBy}
+        fallback={
+          <>
+            <ChoiceField
+              name="student"
+              legend="Who gets the lessons?"
+              options={options()}
+              {...(people().length === 0 ? { value: NEW } : {})}
+            />
+            <p class="bc-field__hint">
+              Is this someone you already teach under another address? Change the email in their
+              details first, then open this order again.
+            </p>
+          </>
+        }
+      >
+        {(student) => (
+          <p>
+            The lessons go to <strong>{student().name}</strong>, who ordered in the student portal.
+          </p>
+        )}
+      </Show>
       <ReceiptFields
         amountCents={props.order.amountCents}
         method={props.order.method}

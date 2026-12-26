@@ -31,7 +31,10 @@ export const orders = sqliteTable(
     state: text("state", { enum: ["pending", "paid", "cancelled"] })
       .notNull()
       .default("pending"),
+    // Who got the lessons, once the order is paid.
     studentId: text("student_id").references(() => students.id),
+    // Who ordered in the student portal. Empty for orders from the website.
+    orderedBy: text("ordered_by").references(() => students.id),
     createdAt: createdAt(),
     closedAt: integer("closed_at"),
   },
@@ -39,6 +42,7 @@ export const orders = sqliteTable(
     primaryKey({ columns: [t.id] }),
     uniqueIndex("orders_reference_unique").on(t.reference),
     index("order_state").on(t.state, t.createdAt),
+    index("order_buyer").on(t.orderedBy),
     check("order_states", sql`${t.state} in ('pending','paid','cancelled')`),
     check("order_method", sql`${t.method} in ('wise','paypal','bank')`),
     check("order_terms", sql`${t.lessons}>0 and ${t.weeks}>0 and ${t.amountCents}>0`),

@@ -1028,39 +1028,6 @@
     margin-top: var(--space-4);
   }
 
-  .bc-summary {
-    display: grid;
-    gap: var(--space-3);
-  }
-
-  .bc-summary > div {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-1) var(--space-4);
-  }
-
-  .bc-summary dt {
-    color: var(--color-ink-secondary);
-  }
-
-  .bc-summary dd {
-    font-weight: 600;
-  }
-
-  .bc-summary .bc-summary__total {
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--color-border);
-  }
-
-  .bc-summary__total dd {
-    font-family: var(--font-serif);
-    font-size: 1.625rem;
-    font-weight: 700;
-    letter-spacing: var(--tracking-tight);
-  }
-
   .bc-buy > .bc-notice {
     max-width: 44rem;
     padding: var(--space-6);

@@ -2,6 +2,7 @@ import { findOffer, type Offer } from "@bubblychinese/contracts/offers";
 import { createFileRoute, Link, notFound } from "@tanstack/solid-router";
 import { Show } from "solid-js";
 import { OrderForm } from "../components/OrderForm";
+import { getMembersUrl } from "../lib/env";
 import { usePageSeo } from "../lib/seo";
 
 export const Route = createFileRoute("/buy/$id")({
@@ -42,6 +43,12 @@ function Buy(props: { offer: Offer }) {
             <Link id="buy-back" to="/pricing" class="bc-inline-link">
               Choose another package
             </Link>
+          </p>
+          <p class="bc-buy__back">
+            Already a student?{" "}
+            <a id="buy-members" href={getMembersUrl() + "/packages"} class="bc-inline-link">
+              Buy your next package in the student portal
+            </a>
           </p>
         </header>
       </div>

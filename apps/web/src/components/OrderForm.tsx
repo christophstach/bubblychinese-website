@@ -120,7 +120,10 @@ export function OrderForm(props: { offer: Offer }) {
               {METHOD_NAMES[done().order.method]}. Please add the reference {done().reference} to
               your payment.
             </p>
-            <p>Once your payment arrives, you get an invitation to your student account.</p>
+            <p>
+              Once your payment arrives, you get an invitation to your student account. If you
+              already have one, Ines adds the lessons to it.
+            </p>
           </div>
         </Notice>
       )}

@@ -558,10 +558,7 @@ test("without lessons, a student gets the way to one and no picker", async () =>
   routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
   render(() => <BookLesson />);
   expect(await screen.findByText(/You have no lessons left/u)).toBeVisible();
-  expect(screen.getByRole("link", { name: /See lesson packages/u })).toHaveAttribute(
-    "href",
-    "https://bubblychinese.academy/pricing",
-  );
+  expect(screen.getByRole("link", { name: "Buy a package" })).toHaveAttribute("href", "/packages");
   expect(screen.queryByRole("button", { name: "Change timezone" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Book lesson" })).toBeNull();
   await later(50);
@@ -1200,7 +1197,7 @@ test("a returning tab doesn't spoil the search for a lost booking", async () => 
 test("a lesson that was freed in another tab opens the booking page again", async () => {
   routes.set(PACKAGES, json([{ ...pack, available: 0 }]));
   render(() => <BookLesson />);
-  const link = await screen.findByRole("link", { name: /See lesson packages/u });
+  const link = await screen.findByRole("link", { name: "Buy a package" });
   link.focus();
   // Without an answer nothing changes.
   routes.set(PACKAGES, status(503));

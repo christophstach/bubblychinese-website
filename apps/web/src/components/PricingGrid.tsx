@@ -2,6 +2,7 @@ import { Badge, type BadgeTone, buttonClasses, Card } from "@bubblychinese/ui";
 import { Link } from "@tanstack/solid-router";
 import { For, Show } from "solid-js";
 import { PRICING_TIERS, type PricingTier } from "../data/content";
+import { getMembersUrl } from "../lib/env";
 
 interface PricingGridProps {
   idPrefix?: string;
@@ -136,6 +137,12 @@ export function PricingGrid(props: PricingGridProps) {
 
       <div>
         <h2 class="bc-eyebrow bc-pricing__eyebrow">1-on-1 Lesson Packages</h2>
+        <p class="bc-pricing__students">
+          Already a student?{" "}
+          <a id={prefix() + "-members"} href={getMembersUrl() + "/packages"} class="bc-inline-link">
+            Buy your next package in the student portal
+          </a>
+        </p>
         <div class="bc-pricing__packages-grid">
           <For each={PACKAGE_TIERS}>{(tier) => renderPackageCard(tier)}</For>
         </div>

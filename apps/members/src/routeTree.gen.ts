@@ -14,6 +14,7 @@ import { Route as ActivateRouteImport } from './routes/activate'
 import { Route as BookRouteImport } from './routes/book'
 import { Route as LessonsRouteImport } from './routes/lessons'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PackagesRouteImport } from './routes/packages'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as ResetRouteImport } from './routes/reset'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -43,6 +44,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PackagesRoute = PackagesRouteImport.update({
+  id: '/packages',
+  path: '/packages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecoverRoute = RecoverRouteImport.update({
   id: '/recover',
   path: '/recover',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/book': typeof BookRoute
   '/lessons': typeof LessonsRoute
   '/login': typeof LoginRoute
+  '/packages': typeof PackagesRoute
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
   '/settings': typeof SettingsRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByTo {
   '/book': typeof BookRoute
   '/lessons': typeof LessonsRoute
   '/login': typeof LoginRoute
+  '/packages': typeof PackagesRoute
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
   '/settings': typeof SettingsRoute
@@ -86,6 +94,7 @@ export interface FileRoutesById {
   '/book': typeof BookRoute
   '/lessons': typeof LessonsRoute
   '/login': typeof LoginRoute
+  '/packages': typeof PackagesRoute
   '/recover': typeof RecoverRoute
   '/reset': typeof ResetRoute
   '/settings': typeof SettingsRoute
@@ -98,6 +107,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/lessons'
     | '/login'
+    | '/packages'
     | '/recover'
     | '/reset'
     | '/settings'
@@ -108,6 +118,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/lessons'
     | '/login'
+    | '/packages'
     | '/recover'
     | '/reset'
     | '/settings'
@@ -118,6 +129,7 @@ export interface FileRouteTypes {
     | '/book'
     | '/lessons'
     | '/login'
+    | '/packages'
     | '/recover'
     | '/reset'
     | '/settings'
@@ -129,6 +141,7 @@ export interface RootRouteChildren {
   BookRoute: typeof BookRoute
   LessonsRoute: typeof LessonsRoute
   LoginRoute: typeof LoginRoute
+  PackagesRoute: typeof PackagesRoute
   RecoverRoute: typeof RecoverRoute
   ResetRoute: typeof ResetRoute
   SettingsRoute: typeof SettingsRoute
@@ -171,6 +184,13 @@ declare module '@tanstack/solid-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/packages': {
+      id: '/packages'
+      path: '/packages'
+      fullPath: '/packages'
+      preLoaderRoute: typeof PackagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recover': {
       id: '/recover'
       path: '/recover'
@@ -201,6 +221,7 @@ const rootRouteChildren: RootRouteChildren = {
   BookRoute: BookRoute,
   LessonsRoute: LessonsRoute,
   LoginRoute: LoginRoute,
+  PackagesRoute: PackagesRoute,
   RecoverRoute: RecoverRoute,
   ResetRoute: ResetRoute,
   SettingsRoute: SettingsRoute,

@@ -35,7 +35,7 @@ import {
 } from "@bubblychinese/ui";
 import { createSignal, flush, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { changeText } from "./changeText";
-import { PackagesLink } from "./PackagesLink";
+import { BuyLink } from "./BuyLink";
 import { loadTimes } from "./session";
 import { WeeklyForm } from "./WeeklyForm";
 
@@ -479,7 +479,7 @@ function Booking(props: {
           <div class="bc-booking">
             <Notice tone="waiting">
               <p>You have no lessons left, so you need a new package to book.</p>
-              <PackagesLink id="book-packages-link" />
+              <BuyLink id="book-packages-link" />
             </Notice>
           </div>
         </Match>

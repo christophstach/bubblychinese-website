@@ -653,6 +653,10 @@
     margin-top: auto;
   }
 
+  .bc-pricing__students {
+    margin-bottom: var(--space-5);
+  }
+
   .bc-pricing__footer-note {
     text-align: center;
     font-family: var(--font-sans);

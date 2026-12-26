@@ -372,6 +372,16 @@ const orders = HttpApiBuilder.group(AcademyApi, "orders", (handlers) =>
         ),
       ),
     )
+    .handle("myOrders", () =>
+      asSignedIn("Orders.mine", (me) => Effect.flatMap(Orders, (service) => service.mine(me))),
+    )
+    .handle("placeMyOrder", ({ payload, headers }) =>
+      asSignedIn("Orders.placeMine", (me) =>
+        Effect.flatMap(Orders, (service) =>
+          service.placeMine(me, payload, headers["idempotency-key"]),
+        ),
+      ),
+    )
     .handle("myPackages", () =>
       asSignedIn("Packages.mine", (me) => Effect.flatMap(Packages, (service) => service.mine(me))),
     )

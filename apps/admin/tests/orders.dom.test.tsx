@@ -38,6 +38,7 @@ const order: Order = {
   instructions: "Wise tag: @ines-test",
   createdAt: Date.UTC(2027, 0, 5),
   studentId: null,
+  orderedBy: null,
   matches: [],
 };
 const academy = { timezone: "Asia/Taipei", wise: "", paypal: "", bank: "" };
@@ -153,6 +154,22 @@ test("Ines must choose when the buyer may already be a student", async () => {
   expect(await screen.findByText("Choose who gets the lessons.")).toBeVisible();
   expect(sent("POST " + ORDER + "/confirm")).toEqual([]);
   fireEvent.click(screen.getByRole("radio", { name: /Lena V\./u }));
+  await press(CONFIRM);
+  await waitFor(() => {
+    expect(sent("POST " + ORDER + "/confirm")[0]?.body).toMatchObject({ studentId: "s-lena" });
+  });
+});
+
+test("an order from the portal goes to the student who placed it", async () => {
+  const orderedBy = { id: "s-lena", name: "Lena V.", status: "active" };
+  const other = { id: "s-other", name: "Lena’s sister", status: "active" };
+  routes.set("GET " + ORDER, json({ ...order, orderedBy, matches: [orderedBy, other] }));
+  routes.set("POST " + ORDER + "/confirm", json({ studentId: "s-lena" }));
+  render(() => <OrderDetail id="o-1" />);
+  await screen.findByText("Lena V.");
+  expect(screen.queryByRole("radio", { name: /new student|sister/u })).toBeNull();
+  const message = screen.getByLabelText("Message for lena@example.test");
+  expect(message).toHaveDisplayValue(/add the lessons to your account/u);
   await press(CONFIRM);
   await waitFor(() => {
     expect(sent("POST " + ORDER + "/confirm")[0]?.body).toMatchObject({ studentId: "s-lena" });
