@@ -137,20 +137,35 @@ test("a repeated try adds a student once", async () => {
   expect(second?.key).toBe(first?.key);
 });
 
-test("Ines creates an invitation link, copies it, and keeps it after switching apps", async () => {
+// Answers a sent invitation with its link, and the history with what became of the email.
+function inviting(delivery: string) {
+  routes.set("POST " + STUDENT + "/invitations", () => {
+    routes.set("GET " + STUDENT + "/invitations", json([{ ...invitation, delivery }]));
+    return Response.json({ ...invitation, link: LINK });
+  });
+}
+const linkField = () => screen.findByLabelText("Invitation link for tom@example.test");
+const HINT = "If the email doesn’t arrive, copy this link and send it to the student.";
+
+test("Ines sends an invitation, sees that the email is on its way, and can still copy the link", async () => {
   const copied: string[] = [];
   clipboard((text) => {
     copied.push(text);
     return Promise.resolve();
   });
-  routes.set("POST " + STUDENT + "/invitations", () => {
-    routes.set("GET " + STUDENT + "/invitations", json([invitation]));
-    return Response.json({ ...invitation, link: LINK });
-  });
+  inviting("queued");
   render(() => <Detail />);
   expect(await screen.findByLabelText("Email for signing in")).toHaveValue("tom@example.test");
-  await press("Create invitation link");
-  expect(await screen.findByLabelText("Invitation link for tom@example.test")).toHaveValue(LINK);
+  expect(screen.getByText("We email the student a link to set up their account.")).toBeVisible();
+  await press("Send invitation");
+  const field = await linkField();
+  expect(field).toHaveValue(LINK);
+  const state = screen.getByText("The email is on its way.");
+  expect(state).toBeVisible();
+  expect(state).toHaveAttribute("aria-live", "polite");
+  expect(state.compareDocumentPosition(field)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.getByText(HINT)).toBeVisible();
+  expect(document.body).not.toHaveTextContent(/WhatsApp|send it yourself/u);
   await press("Copy link");
   expect(await screen.findByText(/^Copied/u)).toBeVisible();
   expect(copied).toEqual([LINK]);
@@ -165,6 +180,26 @@ test("Ines creates an invitation link, copies it, and keeps it after switching a
   await waitFor(() => {
     expect(screen.queryByLabelText("Invitation link for tom@example.test")).toBeNull();
   });
+});
+
+test("a sent email is reported, and the link stays as a fallback", async () => {
+  inviting("sent");
+  render(() => <Detail />);
+  await press("Send invitation");
+  expect(await screen.findByText("The email was sent.")).toBeVisible();
+  expect(await linkField()).toHaveValue(LINK);
+  expect(screen.getByText(HINT)).toBeVisible();
+});
+
+test("a failed email points to the link below", async () => {
+  inviting("failed");
+  render(() => <Detail />);
+  await press("Send invitation");
+  const state = await screen.findByText(
+    "The email couldn’t be sent. Copy this link and send it to the student.",
+  );
+  expect(state.compareDocumentPosition(await linkField())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.queryByText(HINT)).toBeNull();
 });
 
 test("a blocked clipboard still lets Ines copy by hand", async () => {
@@ -193,10 +228,18 @@ test("an earlier link is not shown again but can be replaced or cancelled", asyn
   });
   render(() => <Detail />);
   expect(await screen.findByText(/can’t be shown again/u)).toBeVisible();
-  expect(screen.getByText(/couldn’t be delivered/u)).toBeVisible();
+  expect(
+    screen.getByText(
+      "The email couldn’t be sent. Send a new invitation to get a link you can copy.",
+    ),
+  ).toBeVisible();
+  expect(
+    screen.getByText(/If it got lost, send a new invitation, and the old link stops working\./u),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "Send a new invitation" })).toBeVisible();
   expect(screen.queryByLabelText(/Invitation link/u)).toBeNull();
   await press("Cancel invitation");
-  expect(await screen.findByRole("button", { name: "Create invitation link" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Send invitation" })).toBeVisible();
 });
 
 test("a student who only uses Google has no password to reset", async () => {
@@ -205,7 +248,7 @@ test("a student who only uses Google has no password to reset", async () => {
   render(() => <Detail />);
   await press("Create reset link");
   expect(await screen.findByRole("alert")).toHaveTextContent(/signs in with Google/u);
-  expect(screen.queryByRole("button", { name: "Create invitation link" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
 });
 
 test("suspending needs a reason and can be undone", async () => {
@@ -222,7 +265,7 @@ test("suspending needs a reason and can be undone", async () => {
   await press("Suspend access");
   expect(await screen.findByRole("button", { name: "Restore access" })).toBeVisible();
   expect(sent("PATCH " + STUDENT)[0]?.body).toEqual({ suspended: true, reason: "Paused lessons" });
-  expect(screen.queryByRole("button", { name: "Create invitation link" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
 });
 
 test("corrected details are saved", async () => {

@@ -2,7 +2,16 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { ensureBootstrap } from "../src/acceptance";
 import * as calendarWatch from "../src/calendar/watch";
 import { runSchedule } from "../src/index";
-import { deliverDue, LEASE_MS, mailer, SEND_TIMEOUT_MS, type SendMail } from "../src/mail";
+import {
+  deliverDue,
+  LEASE_MS,
+  mailer,
+  SEND_TIMEOUT_MS,
+  type MailBinding,
+  type SendMail,
+} from "../src/mail";
+import { academy } from "./academy";
+import { PASSWORD, postAuth, signIn } from "./accounts";
 import { fixture } from "./fixture";
 import { signInWithGoogle } from "./google";
 import { begin, mailbox, tokenIn } from "./mailbox";
@@ -198,6 +207,63 @@ test("stages other than production write only to the test inbox", async () => {
   expect(mailer(f.env)).not.toBeNull();
   await deliverDue(f.env, send);
   expect(messages.map((message) => message.to)).toEqual(["inbox@example.test"]);
+});
+
+// Nothing between the queue and Cloudflare's binding is replaced here.
+test("on staging, an invitation, a password link and Google help reach only the test inbox", async () => {
+  const { f, ines } = await academy();
+  f.env.STAGE = "staging";
+  f.env.MAIL_FROM = "academy@example.test";
+  f.env.MAIL_REDIRECT = "inbox@example.test";
+  const messages: Parameters<MailBinding["send"]>[0][] = [];
+  f.env.EMAIL = {
+    send: (message) => {
+      messages.push(message);
+      return Promise.resolve({ messageId: "message-" + messages.length });
+    },
+  };
+  const run = () => runSchedule(f.env, mailer(f.env));
+  const about = (subject: string) => messages.find((message) => message.subject === subject);
+  const askForPassword = async () => {
+    const form = { website: "", filledMs: 2000 };
+    const response = await postAuth(f, "/recovery/request", { email: "mei@example.test", form });
+    expect(response.ok).toBe(true);
+  };
+
+  const invited = await ines("/admin/students/s-tom/invitations", "POST", {
+    email: "tom@example.test",
+    reason: "New student",
+  });
+  expect(invited.status).toBe(200);
+  await askForPassword();
+  await run();
+  const { cookie } = await signInWithGoogle(f, "members", { id: "mei" });
+  const added = await postAuth(f, "/methods/password", { password: PASSWORD }, { cookie });
+  expect(added.status).toBe(204);
+  await askForPassword();
+  await run();
+
+  expect(messages.map((message) => message.to)).toEqual([
+    "inbox@example.test",
+    "inbox@example.test",
+    "inbox@example.test",
+  ]);
+  const history = await ines("/admin/students/s-tom/invitations");
+  expect(await history.json()).toMatchObject([{ email: "tom@example.test", delivery: "sent" }]);
+
+  const invitation = about("Your invitation to Bubbly Chinese Academy");
+  const trip = await begin(f, "members", tokenIn(invitation));
+  const activated = await trip.finish({ id: "tom" });
+  const me = await f.request("/api/v1/me", { headers: { cookie: activated.cookie } });
+  expect(await me.json()).toMatchObject({ roles: ["member"], studentId: "s-tom" });
+
+  expect(about("Signing in with Google")?.text).toContain(f.env.ORIGINS.members + "/login");
+  const reset = about("Reset your Bubbly Chinese Academy password")?.text ?? "";
+  const token = /\/reset#(\S+)/u.exec(reset)?.[1] ?? "";
+  const next = "a completely new password";
+  const completed = await postAuth(f, "/recovery/complete", { token, password: next });
+  expect(completed.status).toBe(204);
+  expect((await signIn(f, "mei@example.test", next)).status).toBe(204);
 });
 
 test.each([

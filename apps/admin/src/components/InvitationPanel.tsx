@@ -14,9 +14,9 @@ import { adminClient } from "../client";
 import { OneTimeLink } from "./OneTimeLink";
 
 const DELIVERY: Record<InvitationStatus["delivery"], string> = {
-  queued: "We’re also trying to email it.",
-  sent: "It was also emailed.",
-  failed: "The email couldn’t be delivered, so send the link yourself.",
+  queued: "The email is on its way.",
+  sent: "The email was sent.",
+  failed: "The email couldn’t be sent.",
   cancelled: "",
 };
 const date = (time: number) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(time);
@@ -63,6 +63,16 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
       ? { link: current.link, expiresAt: current.expiresAt }
       : undefined;
   };
+  // What became of the email. A failed one also names the way out.
+  const emailStatus = (delivery: InvitationStatus["delivery"]) => {
+    if (delivery !== "failed") return DELIVERY[delivery];
+    return (
+      DELIVERY.failed +
+      (visibleLink()
+        ? " Copy this link and send it to the student."
+        : " Send a new invitation to get a link you can copy.")
+    );
+  };
   return (
     <section class="bc-portal-section" aria-labelledby="student-invitation">
       <h2 id="student-invitation">Invitation</h2>
@@ -75,10 +85,7 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
           when={latest()}
           fallback={
             <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields">
-              <p>
-                Create a link and send it yourself, for example by WhatsApp. The student opens it to
-                set up an account.
-              </p>
+              <p>We email the student a link to set up their account.</p>
               <TextField
                 name="email"
                 label="Email for signing in"
@@ -87,12 +94,15 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
                 value={props.email}
                 hint="To use Google, the student needs a Google account with this address."
               />
-              <SubmitButton busy={busy() && "Creating…"}>Create invitation link</SubmitButton>
+              <SubmitButton busy={busy() && "Sending…"}>Send invitation</SubmitButton>
             </form>
           }
         >
           {(invitation) => (
             <>
+              <Show when={invitation().state === "open"}>
+                <p aria-live="polite">{emailStatus(invitation().delivery)}</p>
+              </Show>
               <Show
                 when={visibleLink()}
                 fallback={
@@ -102,21 +112,23 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
                         invitation().email +
                         " is open until " +
                         date(invitation().expiresAt) +
-                        ". Its link can’t be shown again. If it got lost, create a new one, and the old one stops working."
+                        ". Its link can’t be shown again. If it got lost, send a new invitation, and the old link stops working."
                       : "The invitation for " + invitation().email + " has expired."}
                   </p>
                 }
               >
                 {(current) => (
-                  <OneTimeLink
-                    label={"Invitation link for " + invitation().email}
-                    link={current().link}
-                    expiresAt={current().expiresAt}
-                  />
+                  <>
+                    <Show when={invitation().delivery !== "failed"}>
+                      <p>If the email doesn’t arrive, copy this link and send it to the student.</p>
+                    </Show>
+                    <OneTimeLink
+                      label={"Invitation link for " + invitation().email}
+                      link={current().link}
+                      expiresAt={current().expiresAt}
+                    />
+                  </>
                 )}
-              </Show>
-              <Show when={invitation().state === "open" && DELIVERY[invitation().delivery]}>
-                {(delivery) => <p>{delivery()}</p>}
               </Show>
               <div class="bc-portal-actions">
                 <button
@@ -126,7 +138,7 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
                   class={buttonClasses({ variant: "secondary", size: "sm" })}
                   onClick={() => void create(invitation().email)}
                 >
-                  Create a new link
+                  Send a new invitation
                 </button>
                 <button
                   id="invitation-cancel"
