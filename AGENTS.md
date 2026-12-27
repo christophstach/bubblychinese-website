@@ -120,7 +120,7 @@ This repo uses pre-release / next-gen versions. **Do not fall back to older v1/v
    - `Cloudflare.Website.Vite` builds `apps/web` automatically during `dev`, `plan`, and `deploy` (with `memo` tracking `../../packages/*/src/**` and the lockfile).
    - Never run `deploy` or `destroy` without explicit user confirmation.
    - Uses `Cloudflare.state()` for remote stages and `Alchemy.localState()` automatically during `alchemy dev`.
-   - Non-production stages use single-level subdomains (`${stage}.${CUSTOM_DOMAIN}`, `${stage}-app.${CUSTOM_DOMAIN}`) to stay compatible with Cloudflare Free Tier Universal SSL.
+   - Non-production stages use single-level subdomains (`${stage}.${CUSTOM_DOMAIN}`) to stay compatible with Cloudflare Free Tier Universal SSL.
 
 ## Environment Variables
 

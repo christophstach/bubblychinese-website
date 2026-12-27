@@ -133,7 +133,7 @@ export function RecoverForm(props: PortalProps) {
             minutes.
           </Notice>
           <p>
-            The link works for 30 minutes. If nothing arrives, check your spam folder
+            The link works for up to 30 minutes. If nothing arrives, check your spam folder
             {props.portal === "members" && " or ask Ines for a link"}.
           </p>
           <p class="bc-portal-form__links">

@@ -27,7 +27,7 @@ last_mapped_at: 2026-12-26
 
 **Variables:**
 
-- camelCase for locals. `UPPER_SNAKE_CASE` for module constants: `MIN_FILL_MS` (`packages/contracts/src/constants.ts`), `REQUEST_LIMIT`, `SITEMAP_PATHS` (`apps/web/src/server/http.ts`), `CALENDAR_CLIENT` (`apps/api/tests/calendarGoogle.ts`).
+- camelCase for locals. `UPPER_SNAKE_CASE` for module constants: `MIN_FILL_MS` (`packages/contracts/src/constants.ts`), `REQUEST_LIMIT`, `SITEMAP_LASTMOD` (`apps/web/src/server/http.ts`), `CALENDAR_CLIENT` (`apps/api/tests/calendarGoogle.ts`).
 - Private class fields use TypeScript `private readonly` parameter properties: `constructor(private readonly db: DatabaseSync, ...)` in `apps/api/tests/localD1.ts`.
 
 **Types and interfaces:**

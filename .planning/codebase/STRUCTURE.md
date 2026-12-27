@@ -192,7 +192,7 @@ Generated or ignored at build time (listed in `.gitignore`): `node_modules/`, `d
 **Core Logic (Website):**
 
 - `apps/web/src/data/content.ts`: shared copy and data (`SITE_META`, `INES_PROFILE`, `HOME_PATHWAYS`, `CLASS_TOPICS`, `PRICING_TIERS`, `TESTIMONIALS`, `FAQS`).
-- `apps/web/src/server/http.ts`: headers, CSP, redirects, `SITEMAP_PATHS`, robots and sitemap builders.
+- `apps/web/src/server/http.ts`: headers, CSP, redirects, robots and sitemap builders.
 
 **Contracts:**
 
@@ -243,7 +243,7 @@ Generated or ignored at build time (listed in `.gitignore`): `node_modules/`, `d
 - Route: `apps/web/src/routes/<name>.tsx` (run dev or build to regenerate `apps/web/src/routeTree.gen.ts`; never hand-edit it).
 - Components: `apps/web/src/components/<Name>.tsx`.
 - Shared copy: `apps/web/src/data/content.ts`.
-- Must call `usePageSeo()` from `apps/web/src/lib/seo.ts`. If the page is static (no request or time dependency), add it to `PAGES` in `apps/web/prerender.ts`. If it is an indexed public route, add it to `SITEMAP_PATHS` in `apps/web/src/server/http.ts`.
+- Must call `usePageSeo()` from `apps/web/src/lib/seo.ts`. If the page is static (no request or time dependency), add it to `PUBLIC_PAGES` in `apps/web/src/lib/public-pages.ts` and set `indexed` if the sitemap should list it.
 - Tests: `apps/web/tests/<name>.test.tsx` and `apps/web/tests/a11y.test.tsx` covers all routes.
 
 **New portal page (members or admin):**

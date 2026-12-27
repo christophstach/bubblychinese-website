@@ -116,7 +116,7 @@ last_mapped_at: 2026-12-26
 **Hosting:**
 
 - Cloudflare Workers with Static Assets, custom domains per stage (`infra/src/stage.ts`, `infra/src/alchemy.run.ts`)
-- Production site: `bubblychinese.academy`; app/portal hosts: `app.bubblychinese.academy`, `members.` and `admin.` hosts from `infra/src/stage.ts`; staging uses `staging.` and `staging-app.` single-level subdomains
+- Production site: `bubblychinese.academy`; portal hosts: `members.` and `admin.` from `infra/src/stage.ts`; staging uses `staging.`, `staging-members.` and `staging-admin.` single-level subdomains
 
 **CI Pipeline:**
 
@@ -127,7 +127,7 @@ last_mapped_at: 2026-12-26
 
 **Required env vars (names only; values are never stored in the repository):**
 
-- Infra/deploy: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CUSTOM_DOMAIN` (optional), `SITE_URL` (optional), `VITE_APP_URL` (defaults to `https://app.bubblychinese.academy`), `MEMBERS_URL` / `ADMIN_URL` (optional), `MAIL_FROM`, `ADMIN_EMAIL`, `MAIL_REDIRECT` (non-production), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CALENDAR_CLIENT_ID`, `CALENDAR_CLIENT_SECRET`, `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `PASSWORD_PEPPER`, `CALENDAR_SECRET`, plus optional `PASSWORD_PEPPER_PREVIOUS`
+- Infra/deploy: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CUSTOM_DOMAIN` (optional), `SITE_URL` (optional), `VITE_APP_URL` (defaults to `https://bubblychinese.academy`), `MEMBERS_URL` / `ADMIN_URL` (optional), `MAIL_FROM`, `ADMIN_EMAIL`, `MAIL_REDIRECT` (non-production), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `CALENDAR_CLIENT_ID`, `CALENDAR_CLIENT_SECRET`, `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `PASSWORD_PEPPER`, `CALENDAR_SECRET`, plus optional `PASSWORD_PEPPER_PREVIOUS`
 - Build/client: `VITE_SITE_URL`, `VITE_APP_URL`, `VITE_MEMBERS_URL`, `VITE_STAGE`
 - Runtime (set by infra, not by hand): `STAGE`, `SITE_URL`, `ORIGINS`, `API`
 

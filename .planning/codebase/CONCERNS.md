@@ -13,12 +13,10 @@ No confirmed functional bug was found by reading the code. The items below are r
 
 ## Tech Debt
 
-**Hand-written migrations and a manual name map:**
+**Hand-written migrations and a manual name map (solved 2026-12-27):**
 
-- Issue: `apps/api/migrations/20261225053529_removal/migration.sql` and `apps/api/migrations/20261225133100_unused/migration.sql` are hand-written SQL. The `unused` migration says so in its own header ("Written by hand. Other tables refer to contacts and students, so both are created anew under their own names."). The removal migration adds `credit_entries_stay`, a `BEFORE DELETE` trigger, which exists only in SQL. A grep of `apps/api/src/schema/` finds no trigger definition. The trigger appears only in tests (`apps/api/tests/lessons.schema.test.ts:341`, `apps/api/tests/payments.test.ts:214`).
-- Files: `apps/api/migrations/20261225053529_removal/migration.sql`, `apps/api/migrations/20261225133100_unused/migration.sql`, `apps/api/drizzle.config.ts`, `infra/src/migrations.ts:9-15`
-- Impact: A schema-driven `drizzle-kit generate` run does not know these triggers or the rebuilt tables. The next generated migration may silently drop or contradict them. The deployed file names are also hard-coded in a `Map` (`infra/src/migrations.ts:9-15`). Renaming a migration directory breaks the mapping to names already recorded on deployed databases.
-- Fix approach: Keep triggers and rebuilt table definitions in a schema-visible place, or add a test that diffs the generated schema against the migration history. Keep the `deployed` map and add a test that every migration directory is listed there.
+- Solved: `apps/api/tests/schema.test.ts` applies every migration to an empty SQLite database, requires that drizzle-kit finds nothing to change towards the schema, compares `NOT NULL` per column and pins the trigger names. No real difference was found.
+- Remaining: The triggers still exist only in SQL. The `deployed` map in `infra/src/migrations.ts` lists only the migrations that were deployed under other names, so newer directories don't belong there. `apps/api/tests/migrationHistory.test.ts` pins the names and bytes of the history.
 
 **Lint suppressions and disabled size rule:**
 
@@ -57,6 +55,7 @@ No confirmed functional bug was found by reading the code. The items below are r
 - Files: `apps/members/src/components/changeText.ts`, `apps/admin/src/components/changeText.ts:6-20`
 - Impact: Wording and outcome rules can diverge between the two portals without a failing test.
 - Fix approach: Move the shared outcome-to-text mapping into `packages/ui/src/portal` and keep only the role-specific extras in each portal.
+- Reviewed 2026-12-27, left as it is: The two files share only the new time with its timezone and the sentence about the page updating itself, about six lines. Every other sentence differs between the roles, so one shared mapping would take each of them as a parameter and be longer and harder to read.
 
 **Clock injection bypassed in one write path:**
 
@@ -99,12 +98,11 @@ No confirmed bug was found by reading. The following are behaviours to keep in m
 - Current mitigation: The failure is reported. The exact per-person limits in D1 still apply to sign-in and guest routes (`apps/api/src/limits.ts:129-132`).
 - Recommendations: Decide explicitly that fail-open is intended for the flood guard only, and say so in a comment at the call site. Add a test that asserts the reported failure.
 
-**Hard-coded sitemap and lastmod:**
+**Hard-coded sitemap and lastmod (page list solved 2026-12-27):**
 
-- Risk: The sitemap is maintained by hand. A new indexed page is missing from search results until someone edits the list.
-- Files: `apps/web/src/server/http.ts:5-6` (`SITEMAP_PATHS`, `SITEMAP_LASTMOD = "2026-12-09"`), `apps/web/prerender.ts:8` (a second list, `PAGES`)
-- Current mitigation: `AGENTS.md` documents the manual update requirement.
-- Recommendations: Derive the sitemap from one shared list that also feeds the prerender step, and compute `lastmod` from the build.
+- Solved: The sitemap and the finished pages come from one list, `apps/web/src/lib/public-pages.ts`.
+- Risk: `SITEMAP_LASTMOD` (`apps/web/src/server/http.ts`) is still maintained by hand.
+- Recommendations: Compute `lastmod` from the build.
 
 ## Performance Bottlenecks
 
@@ -154,7 +152,7 @@ No confirmed bug was found by reading. The following are behaviours to keep in m
 
 - Files: see Tech Debt above.
 - Why fragile: Deployed databases depend on exact file names and bytes. Triggers exist only in SQL.
-- Safe modification: Never edit a migration that has run on staging or production. Add a new file. Run `apps/api/tests/migrationHistory.test.ts` and `apps/api/tests/database.test.ts`.
+- Safe modification: Never edit a migration that has run on staging or production. Add a new file. Run `apps/api/tests/migrationHistory.test.ts`, `apps/api/tests/schema.test.ts` and `apps/api/tests/database.test.ts`.
 
 ## Scaling Limits
 

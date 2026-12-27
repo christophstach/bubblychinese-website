@@ -180,7 +180,7 @@ last_mapped_at: 2026-12-26
 - Cloudflare Workers cron trigger (`* * * * *`) on the API Worker
 - Cloudflare Email Service binding (`Cloudflare.Email.SendEmail`) for outgoing mail
 - Cloudflare rate-limit binding (`Cloudflare.RateLimit`)
-- Default production origins: `https://bubblychinese.academy` (site), `https://app.bubblychinese.academy` (app, from `DEFAULT_APP_URL` in `infra/src/alchemy.run.ts`); members and admin hosts are derived in `infra/src/stage.ts`
+- Default production origins: `https://bubblychinese.academy` (site), `https://bubblychinese.academy` (learning app, from `DEFAULT_APP_URL` in `infra/src/alchemy.run.ts`); members and admin hosts are derived in `infra/src/stage.ts`
 - Cloudflare Free Tier is the design target (commented in `infra/src/alchemy.run.ts`)
 
 ---
