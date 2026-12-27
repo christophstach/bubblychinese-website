@@ -214,6 +214,17 @@ test("an email that still waits is cancelled once its link is replaced", async (
   expect(await s.complete(handed.token)).toBe(204);
 });
 
+test("requests for unknown addresses don't hold up the others", async () => {
+  const { f, request, run, messages } = await recovery();
+  for (let index = 0; index < 8; index += 1)
+    // oxlint-disable-next-line no-await-in-loop -- all of them stand before Mei in the queue
+    expect(await request("nobody-" + index + "@example.test")).toEqual([204, ""]);
+  expect(await request(EMAIL)).toEqual([204, ""]);
+  await run();
+  expect(messages.map((message) => message.to)).toEqual([EMAIL]);
+  expect(await f.db.prepare("SELECT count(*) AS n FROM verification").first("n")).toBe(0);
+});
+
 test("changing or removing the password invalidates pending reset links", async () => {
   const { google, setPassword, unlink, request, run, resetToken, complete } = await recovery();
   const cookie = await google();

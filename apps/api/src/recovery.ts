@@ -1,5 +1,5 @@
 import type { Me, Portal, ResetLink } from "@bubblychinese/contracts";
-import { and, asc, eq, exists, gt, like, ne, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, exists, gt, like, ne, notExists, sql, type SQL } from "drizzle-orm";
 import { commitChange, type Write } from "./batch";
 import { normalizeEmail, openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
@@ -63,14 +63,14 @@ export async function requestRecovery(env: ApiEnv, portal: Portal, email: string
 interface RequestRow {
   id: string;
   identifier: string;
-  userId: string | null;
+  userId: string;
   hasPassword: number;
 }
 
 async function prepare(db: Db, env: ApiEnv, row: RequestRow): Promise<void> {
   const portal: Portal = row.identifier.startsWith("recover:admin:") ? "admin" : "members";
   const done = db.delete(verification).where(eq(verification.id, row.id));
-  if (row.userId === null || (await rolesFor(env.DB, row.userId, portal)).roles.length === 0) {
+  if ((await rolesFor(env.DB, row.userId, portal)).roles.length === 0) {
     await done.run();
     return;
   }
@@ -104,6 +104,17 @@ async function prepare(db: Db, env: ApiEnv, row: RequestRow): Promise<void> {
 
 export async function prepareRecoveries(env: ApiEnv): Promise<void> {
   const db = openDb(env.DB);
+  const isRequest = like(verification.identifier, "recover:%");
+  // First, so that addresses without an account take no places from people who have one.
+  await db
+    .delete(verification)
+    .where(
+      and(
+        isRequest,
+        notExists(db.select({ id: user.id }).from(user).where(eq(user.email, verification.value))),
+      ),
+    )
+    .run();
   const rows = await db
     .select({
       id: verification.id,
@@ -115,13 +126,8 @@ export async function prepareRecoveries(env: ApiEnv): Promise<void> {
       )`.mapWith(Number),
     })
     .from(verification)
-    .leftJoin(user, eq(user.email, verification.value))
-    .where(
-      and(
-        like(verification.identifier, "recover:%"),
-        gt(verification.expiresAt, new Date(env.now())),
-      ),
-    )
+    .innerJoin(user, eq(user.email, verification.value))
+    .where(and(isRequest, gt(verification.expiresAt, new Date(env.now()))))
     .orderBy(asc(verification.createdAt))
     .limit(BATCH)
     .all();
