@@ -159,12 +159,12 @@ Plans:
 - The order for leaving Calendly is in `docs/superpowers/identity-staging-checklist.md`.
 - The CPU limit for each request from Phase 2 reaches production with this phase's first deployment.
 
-**Plans**: 6 plans
+**Plans**: 1/6 plans executed
 
 Plans:
 **Wave 1** _(all three can start at any time. Plan 02-04 with Workers Paid follows 04-01 and 04-03)_
 
-- [ ] 04-01-PLAN.md — Checks by Command & One Address for the Website (`LIVE-05`)
+- [x] 04-01-PLAN.md — Checks by Command & One Address for the Website (`LIVE-05`)
 - [ ] 04-02-PLAN.md — Page with the Terms, starts with a message to Ines (`LIVE-03`)
 - [ ] 04-03-PLAN.md — The Domain Moves to Cloudflare, starts with steps for the user (`LIVE-01`, `LIVE-06`)
 
@@ -193,4 +193,4 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | 1.1. Consolidate UI Packages             | 1/1            | Complete    | 2026-12-27 |
 | 2. Email to Students                     | 3/4            | In Progress | -          |
 | 3. Trial Run on Staging                  | 0/0            | Complete    | 2026-12-27 |
-| 4. Launch                                | 0/6            | Not started | -          |
+| 4. Launch                                | 1/6            | In Progress | -          |

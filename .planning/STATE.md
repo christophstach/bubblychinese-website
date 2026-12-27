@@ -3,16 +3,16 @@ gsd_state_version: "1.0"
 current_phase: 2
 current_phase_name: Email to Students
 status: executing
-stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-12-27T10:38:20.916Z"
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-12-27T18:02:00.000Z"
 last_activity: 2026-12-27
 last_activity_desc: Phase 2 execution started
 state_head: a763b59b75a44a5f53cc0f25d26f95f79f4042ad
 progress:
   total_phases: 5
   completed_phases: 2
-  total_plans: 10
-  completed_plans: 9
+  total_plans: 16
+  completed_plans: 10
   percent: 40
 ---
 
@@ -61,6 +61,7 @@ _Updated after each plan completion_
 | Phase 02 P01 | 14 min   | 2 tasks | 10 files |
 | Phase 02 P02 | 7 min    | 2 tasks | 10 files |
 | Phase 02 P03 | 78 min   | 3 tasks | 7 files  |
+| Phase 04 P01 | 24 min   | 3 tasks | 15 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,8 @@ Recent decisions affecting current work:
 - [Phase 02]: The invitation panel reads the status again itself while the email waits, and createWatch stays about lessons
 - [Phase 02]: At most 50 email attempts a day and stage; a waiting email stays queued without counting a retry
 - [Phase 02]: One address gets five password links a day, counted after the form check and without looking the address up
+- [Phase 04]: Step limits of the deployed checks close the page, because the limit of test.step leaves the call running and it then prints the private link
+- [Phase 04]: A website with a custom domain gets workersDev false, which also turns off preview addresses
 
 ### Pending Todos
 
@@ -104,6 +107,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-12-27T10:38:20.770Z
-Stopped at: Completed 02-03-PLAN.md
+Last session: 2026-12-27T18:02:00.000Z
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None
