@@ -90,6 +90,7 @@ export const entry = (change: Partial<Attention> = {}): Attention => ({
 const none = { items: [], more: false };
 export const today = (change: Partial<Today> = {}): Today => ({
   timezone: "Asia/Taipei",
+  emailsUsedUp: false,
   lessons: none,
   toMark: none,
   unpaidTrials: none,

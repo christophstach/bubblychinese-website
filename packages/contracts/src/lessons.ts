@@ -358,6 +358,8 @@ export type Expiring = typeof ExpiringSchema.Type;
 export const TodaySchema = Schema.Struct({
   // The one that today's lessons are about.
   timezone: Schema.String,
+  // No more emails go out today. Waiting invitations are sent the next day.
+  emailsUsedUp: Schema.Boolean,
   // These start today and aren't cancelled.
   lessons: lessonsShown,
   // Begun or over, the oldest first.

@@ -279,6 +279,7 @@ export function Today() {
     return [...all.values()].toSorted((a, b) => a.startsAt - b.startsAt);
   };
   const isEmpty = (current: TodayData) =>
+    !current.emailsUsedUp &&
     GROUPS.every((group) => current[group].items.length === 0) &&
     current.attention.items.length === 0 &&
     current.expiring.items.length === 0 &&
@@ -354,6 +355,18 @@ export function Today() {
           <LessonsPaused lessons={watch} />
           <Show keyed when={notice()}>
             {({ text }) => <LostRow text={text} />}
+          </Show>
+          <Show when={current().emailsUsedUp}>
+            <Notice tone="waiting">
+              <p>
+                No more emails go out today. Waiting invitations are sent tomorrow. Password links
+                that run out before then aren’t sent. To let someone in now, open them under{" "}
+                <a id="today-emails-students" href="/students">
+                  Students
+                </a>
+                , make a new link and copy it.
+              </p>
+            </Notice>
           </Show>
           <Show when={isEmpty(current()) && orders.status() === "ready" && orders.waiting() === 0}>
             <div class="bc-portal-card bc-today__empty">

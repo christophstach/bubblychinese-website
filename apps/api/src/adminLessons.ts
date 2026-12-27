@@ -49,6 +49,7 @@ import {
   timesFor,
   type TimesQuery,
 } from "./lessons";
+import { mailUsedUp } from "./limits";
 import { replaySafe } from "./operations";
 import { choosePackage, expiringSoon, openLedger, packagesOn } from "./packages";
 import { readRules } from "./rules";
@@ -208,11 +209,11 @@ export async function adminTimes(
 
 export async function today(env: ApiEnv, actor: Me): Promise<Today> {
   requireAdmin(actor);
-  const shared = await readShared(env);
-  const { timezone } = shared;
   const now = env.now();
-  const day = spanOf(dayAt(now, timezone), "00:00", "24:00", timezone);
   const db = openDb(env.DB);
+  const [shared, emailsUsedUp] = await Promise.all([readShared(env), mailUsedUp(db, now)]);
+  const { timezone } = shared;
+  const day = spanOf(dayAt(now, timezone), "00:00", "24:00", timezone);
   const list = (condition: ReturnType<typeof and>) =>
     selectAdminLessons(db)
       .where(condition)
@@ -312,6 +313,7 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
   };
   return {
     timezone,
+    emailsUsedUp,
     lessons: group(dayLessons),
     toMark: group(toMark),
     unpaidTrials: group(unpaidTrials),
