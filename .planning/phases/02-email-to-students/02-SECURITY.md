@@ -46,12 +46,12 @@ verified_at: 2026-12-27
 
 ### Accepted risks log
 
-| Threat ID | Risk                                                       | Reason                                                                                                                    |
-| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| T-02-08   | One-time links wait longer in the queue at the daily limit | Sealed, forgotten once sent or expired, never kept longer than the link is valid                                          |
-| T-02-11   | Many known addresses can use up the day's 50 emails        | Needs ten addresses of students, or three if their emails keep failing (U-2). Ines sees the notice and can hand out links |
-| T-02-12   | A stranger can use up somebody's five requests             | That person can use Google or ask Ines, and the count ends after a day. See U-1                                           |
-| T-02-SC   | npm installs                                               | Plans 02-01 to 02-03 installed nothing                                                                                    |
+| Threat ID | Risk                                                       | Reason                                                                                                                                                                                                              |
+| --------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T-02-08   | One-time links wait longer in the queue at the daily limit | Sealed, forgotten once sent or expired, never kept longer than the link is valid                                                                                                                                    |
+| T-02-11   | Many known addresses can use up the day's 50 emails        | Needs six addresses of students, or two if their emails keep failing: one address can ask nine times in an email day (IN-03), and each email is tried up to four times. Ines sees the notice and can hand out links |
+| T-02-12   | A stranger can use up somebody's five requests             | That person can use Google or ask Ines, and the count ends after a day. See U-1                                                                                                                                     |
+| T-02-SC   | npm installs                                               | Plans 02-01 to 02-03 installed nothing                                                                                                                                                                              |
 
 ### Not yet applicable (plan 02-04 pending)
 
