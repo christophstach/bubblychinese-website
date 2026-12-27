@@ -18,6 +18,6 @@ test("a visitor reads that Cloudflare sends the emails and what it receives", ()
 });
 
 test("the sections are numbered from 1 to 7 without a gap", () => {
-  const numbers = headings.map((heading) => Number.parseInt(heading.textContent ?? "", 10));
-  expect(numbers).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  const numbers = headings.map((heading) => heading.textContent?.split(".")[0]);
+  expect(numbers).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
 });

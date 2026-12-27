@@ -94,7 +94,16 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">5. Lessons &amp; Third-Party Services</h2>
+          <h2 class="bc-legal__heading">5. Emails From Us</h2>
+          <p class="bc-legal__text">
+            We email you an invitation to your student account and, when you ask for it, a link to
+            set a new password or help with signing in. Cloudflare sends these emails for us. It
+            receives your email address and the content of the email, including the one-time link.
+          </p>
+        </section>
+
+        <section>
+          <h2 class="bc-legal__heading">6. Lessons &amp; Third-Party Services</h2>
           <p class="bc-legal__text">
             Embedded introduction videos use YouTube’s privacy-enhanced mode (
             <code>youtube-nocookie.com</code>) behind a static preview card—no YouTube scripts or
@@ -117,7 +126,7 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 class="bc-legal__heading">6. Data Retention &amp; Your Rights</h2>
+          <h2 class="bc-legal__heading">7. Data Retention &amp; Your Rights</h2>
           <p class="bc-legal__text">
             Information shared when scheduling or attending lessons is kept only as long as
             necessary to coordinate your coaching or meet legal obligations. You may request access
