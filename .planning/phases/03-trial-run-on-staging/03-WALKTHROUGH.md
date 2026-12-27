@@ -43,7 +43,15 @@ Use invented people and addresses such as `anna@example.com`. All mail goes to t
 - [ ] Change the Zoom link. Upcoming lessons get the new one.
 - [ ] Suspend a student. The student's open page returns to sign-in. Restore the access.
 
+## Walked through on 2026-12-27
+
+Claude, on staging, phone size, invented details: booked a free call, moved it, cancelled it and ordered 6 classes. All of it worked. Google confirmed the booking within a second or two. Whether the emails arrived was not checked. Two test entries remain: one free call on 29 December 2026 at 05:00 Berlin time and one order. The student and admin parts were only covered by the browser tests on a local copy.
+
 ## Findings
 
-| #   | Where | What happened | Decision |
-| --- | ----- | ------------- | -------- |
+| #   | Where                | What happened                                                                                                                                                      | Decision             |
+| --- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| 1   | Order on a phone     | The header hid the first line of the confirmation                                                                                                                  | Fixed                |
+| 2   | Choosing a time      | 01:00 stood under "Morning"                                                                                                                                        | Fixed, now "Night"   |
+| 3   | Sending email        | `MAIL_FROM` uses `bubblychinese.academy`, whose DNS is at Namecheap and has no records for Cloudflare Email Service. Emails very likely can't be sent on any stage | Open, needs the user |
+| 4   | Production addresses | `bubblychinese.academy` and `admin.bubblychinese.academy` show another app on Firebase                                                                             | Open, needs the user |

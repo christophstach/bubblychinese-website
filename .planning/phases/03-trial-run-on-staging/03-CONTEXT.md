@@ -1,7 +1,7 @@
 # Phase 3: Trial Run on Staging - Context
 
 **Gathered:** 2026-12-27
-**Status:** Waiting for the user's walkthrough. Fixes are planned from its findings
+**Status:** Visitor part walked through by Claude. The rest is left out by the user's decision (D-07)
 
 <domain>
 
@@ -14,6 +14,10 @@ Every journey of a visitor, a student and Ines is walked through on staging. Con
 <decisions>
 
 ## Implementation Decisions
+
+### Changed on 2026-12-27
+
+- **D-07 (replaces D-01):** The user doesn't want to walk through the journeys now and fixes errors when they show up in use. Claude continues with what needs no sign-in on staging. What nobody has walked through stays marked as open.
 
 ### Who walks through
 
