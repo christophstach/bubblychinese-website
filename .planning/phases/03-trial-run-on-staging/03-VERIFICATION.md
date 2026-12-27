@@ -1,6 +1,7 @@
 ---
 phase: 03-trial-run-on-staging
-status: accepted_with_gaps
+status: gaps_found
+accepted_by_user: 2026-12-27
 verified_at: 2026-12-27
 ---
 
