@@ -88,6 +88,12 @@ export const cancelInvitationMail = (db: Db, invitationId: string): Write =>
     })
     .where(eq(outbox.invitationId, invitationId));
 
+export const cancelRecoveryMail = (db: Db, userId: string): Write =>
+  db
+    .update(outbox)
+    .set({ state: "cancelled", ciphertext: null, leaseId: null, leaseUntil: null })
+    .where(and(eq(outbox.state, "queued"), eq(outbox.userId, userId)));
+
 export const cancelExpiredMail = (db: Db, now: number): Write =>
   db
     .update(outbox)

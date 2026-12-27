@@ -1,14 +1,14 @@
 import type { Me, Portal, ResetLink } from "@bubblychinese/contracts";
-import { and, asc, eq, gt, like, ne, sql } from "drizzle-orm";
+import { and, asc, eq, exists, gt, like, ne, sql, type SQL } from "drizzle-orm";
 import { commitChange, type Write } from "./batch";
 import { normalizeEmail, openDb, type Db } from "./db";
 import { requireAdmin } from "./directory";
 import { Failure } from "./failure";
 import type { ApiEnv } from "./index";
 import { digest } from "./limits";
-import { queueRecovery, type RecoveryPurpose } from "./outbox";
+import { cancelRecoveryMail, queueRecovery, type RecoveryPurpose } from "./outbox";
 import { hashPassword } from "./passwords";
-import { students } from "./schema/academy";
+import { outbox, students } from "./schema/academy";
 import { account, session, user, verification } from "./schema/auth";
 import { randomToken, seal } from "./secrets";
 import { rolesFor } from "./session";
@@ -23,25 +23,31 @@ const resetId = async (portal: Portal, token: string) =>
   "reset:" + portal + ":" + (await digest(token));
 
 // Synchronous so the builder joins a batch instead of executing on await.
-const remember = (db: Db, identifier: string, value: string, expiresAt: number) =>
+const remember = (
+  db: Db,
+  identifier: string,
+  value: string,
+  expiresAt: number,
+  id: string = crypto.randomUUID(),
+) =>
   db.insert(verification).values({
-    id: crypto.randomUUID(),
+    id,
     identifier,
     value,
     expiresAt: new Date(expiresAt),
   });
 
-export const dropResets = (db: Db, userId: string, keep?: string): Write[] => [
+// Ends the person's reset links, or only some of them, and stops emails that still wait.
+export const dropResets = (db: Db, userId: string, only?: SQL): Write[] => [
   db
     .delete(verification)
-    .where(
-      and(
-        eq(verification.value, userId),
-        like(verification.identifier, "reset:%"),
-        keep === undefined ? undefined : ne(verification.identifier, keep),
-      ),
-    ),
+    .where(and(eq(verification.value, userId), like(verification.identifier, "reset:%"), only)),
+  cancelRecoveryMail(db, userId),
 ];
+
+// An emailed link has the ID of its email. One that Ines passes on has no email.
+const isEmailed = (db: Db) =>
+  exists(db.select({ id: outbox.id }).from(outbox).where(eq(outbox.id, verification.id)));
 
 // Only notes the address. The schedule looks it up later, so neither the answer nor
 // its timing shows whether an account exists.
@@ -80,8 +86,9 @@ async function prepare(db: Db, env: ApiEnv, row: RequestRow): Promise<void> {
   ]);
   await db.batch([
     done,
-    ...dropResets(db, row.userId),
-    ...(identifier === null ? [] : [remember(db, identifier, row.userId, expiresAt)]),
+    // Anyone can ask for an email, so this must not end a link that Ines has passed on.
+    ...dropResets(db, row.userId, isEmailed(db)),
+    ...(identifier === null ? [] : [remember(db, identifier, row.userId, expiresAt, id)]),
     // The unique delivery key undoes all of this if another run got here first.
     queueRecovery(db, {
       id,
@@ -157,7 +164,7 @@ export async function createResetLink(
     reason: "Reset link made by the administrator",
     now,
     writes: [remember(db, identifier, student.userId, expiresAt)],
-    cleanup: dropResets(db, student.userId, identifier),
+    cleanup: dropResets(db, student.userId, ne(verification.identifier, identifier)),
   });
   return {
     link: env.ORIGINS.members + "/reset#" + token,

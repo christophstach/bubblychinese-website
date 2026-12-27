@@ -5,6 +5,7 @@ import { runSchedule } from "../src/index";
 import { academy } from "./academy";
 import { meStatus, PASSWORD, postAuth, signIn } from "./accounts";
 import { finishGoogle, googleUrl, cookiesOf, signInWithGoogle } from "./google";
+import { captureLogs } from "./logs";
 import { mailbox } from "./mailbox";
 
 const EMAIL = "mei@example.test";
@@ -41,6 +42,11 @@ async function recovery() {
     return statuses;
   };
   const run = () => runSchedule(f.env, send);
+  // Every attempt to send fails, so the email stays in the queue.
+  const runWithoutLuck = async () => {
+    captureLogs();
+    await runSchedule(f.env, () => Promise.reject(new Error("down")));
+  };
   const resetToken = () => /\/reset#(\S+)/u.exec(messages.at(-1)?.text ?? "")?.[1] ?? "";
   const complete = async (token: string, password = NEXT) =>
     (await postAuth(f, "/recovery/complete", { token, password })).status;
@@ -54,6 +60,7 @@ async function recovery() {
     request,
     requestTimes,
     run,
+    runWithoutLuck,
     resetToken,
     complete,
   };
@@ -147,6 +154,64 @@ test("a newer reset link replaces the older one", async () => {
   await run();
   expect(await complete(older)).toBe(404);
   expect(await complete(resetToken())).toBe(204);
+});
+
+test("a request replaces only emailed links, not the one from Ines", async () => {
+  const { ines, google, setPassword, request, run, resetToken, complete } = await recovery();
+  await setPassword(PASSWORD, await google());
+  const handed = await readLink(await ines("/admin/students/s-mei/reset-link", "POST"));
+  await request(EMAIL);
+  await run();
+  const older = resetToken();
+  await request(EMAIL);
+  await run();
+  const newer = resetToken();
+  expect(await complete(older)).toBe(404);
+  expect(await complete(handed.token)).toBe(204);
+  // A new password ends every link.
+  expect(await complete(newer)).toBe(404);
+});
+
+test("a new link from Ines replaces every earlier one", async () => {
+  const { ines, google, setPassword, request, run, resetToken, complete } = await recovery();
+  await setPassword(PASSWORD, await google());
+  const make = async () => readLink(await ines("/admin/students/s-mei/reset-link", "POST"));
+  const older = await make();
+  await request(EMAIL);
+  await run();
+  const newer = await make();
+  expect(await complete(older.token)).toBe(404);
+  expect(await complete(resetToken())).toBe(404);
+  expect(await complete(newer.token)).toBe(204);
+});
+
+test("an email that still waits is cancelled once its link is replaced", async () => {
+  const s = await recovery();
+  const { f, ines, google, setPassword, request, run, runWithoutLuck, messages } = s;
+  await setPassword(PASSWORD, await google());
+  await request(EMAIL);
+  await runWithoutLuck();
+  await request(EMAIL);
+  await runWithoutLuck();
+  const states = async () =>
+    (await f.db.prepare("SELECT state,ciphertext IS NULL AS forgotten FROM outbox").all()).results;
+  expect(await states()).toEqual(
+    expect.arrayContaining([
+      { state: "cancelled", forgotten: 1 },
+      { state: "queued", forgotten: 0 },
+    ]),
+  );
+  f.advance(60_000);
+  await run();
+  expect(messages).toHaveLength(1);
+  // The same when Ines hands out a link instead.
+  await request(EMAIL);
+  await runWithoutLuck();
+  const handed = await readLink(await ines("/admin/students/s-mei/reset-link", "POST"));
+  f.advance(60_000);
+  await run();
+  expect(messages).toHaveLength(1);
+  expect(await s.complete(handed.token)).toBe(204);
 });
 
 test("changing or removing the password invalidates pending reset links", async () => {
