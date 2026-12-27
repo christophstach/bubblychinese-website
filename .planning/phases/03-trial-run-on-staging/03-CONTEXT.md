@@ -17,6 +17,8 @@ Every journey of a visitor, a student and Ines is walked through on staging. Con
 
 ### Changed on 2026-12-27
 
+- **D-08:** The user wants no manual tests at all. The phase ends with what was checked automatically, and the gaps below are accepted.
+
 - **D-07 (replaces D-01):** The user doesn't want to walk through the journeys now and fixes errors when they show up in use. Claude continues with what needs no sign-in on staging. What nobody has walked through stays marked as open.
 
 ### Who walks through

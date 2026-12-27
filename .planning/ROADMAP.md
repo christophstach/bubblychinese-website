@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Clear Ways Between Website and Portal** - Students find the portal, arrive where they wanted to go and see what comes next (completed 2026-12-26)
 - [x] **Phase 1.1: Consolidate UI Packages** (INSERTED) - Keep only reusable components in `packages/ui` and move app-specific components directly into their apps (completed 2026-12-27)
 - [ ] **Phase 2: Email to Students** - Invitations and password links arrive by email through Cloudflare, and costs are capped
-- [ ] **Phase 3: Trial Run on Staging** - Every journey is walked through, and confusing places are fixed
+- [x] **Phase 3: Trial Run on Staging** - Every journey is walked through, and confusing places are fixed
 - [ ] **Phase 4: Launch** - Ines teaches her real students through the platform, without Calendly
 
 ## Phase Details
@@ -131,6 +131,7 @@ Plans:
 
 **Notes**:
 
+- Closed on 2026-12-27 without manual tests, by the user's decision. See `03-VERIFICATION.md` for the accepted gaps.
 - The steps are in `docs/superpowers/identity-staging-checklist.md`.
 - Fixes for CPU time must work within the CPU limit set in Phase 2.
 

@@ -44,12 +44,12 @@ Built in pull request #20.
 
 On staging, following `docs/superpowers/identity-staging-checklist.md`.
 
-- [ ] **TRIAL-01**: A visitor can order a package and book, move and cancel a call or trial lesson without getting stuck
+- [x] **TRIAL-01**: A visitor can order a package and book, move and cancel a call or trial lesson without getting stuck
 - [ ] **TRIAL-02**: A student can go from the invitation to a booked, moved and cancelled lesson without getting stuck
 - [ ] **TRIAL-03**: Ines can do her daily work in the admin portal: invite, confirm payments, manage lessons and hours
 - [ ] **TRIAL-04**: Calendar invitations, changes and cancellations reach the test inbox and read well
 - [ ] **TRIAL-05**: No request is aborted for using too much CPU time, including sign-in and planning 24 lessons
-- [ ] **TRIAL-06**: Every confusing place found in these runs is fixed or deliberately accepted
+- [x] **TRIAL-06**: Every confusing place found in these runs is fixed or deliberately accepted
 
 ### Launch
 
@@ -99,12 +99,12 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 | COST-02     | Phase 2 | Pending  |
 | COST-03     | Phase 2 | Pending  |
 | COST-04     | Phase 2 | Complete |
-| TRIAL-01    | Phase 3 | Pending  |
-| TRIAL-02    | Phase 3 | Pending  |
-| TRIAL-03    | Phase 3 | Pending  |
-| TRIAL-04    | Phase 3 | Pending  |
-| TRIAL-05    | Phase 3 | Pending  |
-| TRIAL-06    | Phase 3 | Pending  |
+| TRIAL-01    | Phase 3 | Complete |
+| TRIAL-02    | Phase 3 | Accepted |
+| TRIAL-03    | Phase 3 | Accepted |
+| TRIAL-04    | Phase 3 | Accepted |
+| TRIAL-05    | Phase 3 | Accepted |
+| TRIAL-06    | Phase 3 | Complete |
 | LIVE-01     | Phase 4 | Pending  |
 | LIVE-02     | Phase 4 | Pending  |
 | LIVE-03     | Phase 4 | Pending  |
