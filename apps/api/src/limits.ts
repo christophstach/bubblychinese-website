@@ -108,12 +108,16 @@ export async function takeMail(db: Db, now: number, until: number): Promise<bool
   return taken !== undefined;
 }
 
-// Leaves no room until `until`.
+// Leaves no room until `until`. A late answer about yesterday must not end or fill the new day.
 export const fillMailDay = (db: Db, until: number) =>
   db
     .insert(rateLimits)
     .values({ key: MAIL_DAY, count: MAILS_A_DAY, expiresAt: until })
-    .onConflictDoUpdate({ target: rateLimits.key, set: { count: MAILS_A_DAY, expiresAt: until } });
+    .onConflictDoUpdate({
+      target: rateLimits.key,
+      set: { count: MAILS_A_DAY, expiresAt: until },
+      setWhere: lte(rateLimits.expiresAt, until),
+    });
 
 export async function mailUsedUp(db: Db, now: number): Promise<boolean> {
   const counted = await db

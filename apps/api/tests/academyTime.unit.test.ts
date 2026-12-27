@@ -13,6 +13,10 @@ test.each([
   ["Pacific/Auckland", "2026-12-31", "2026-12-31T11:00:00Z"],
   // Beirut has no midnight on 28 March 2027. The day starts at one o'clock.
   ["Asia/Beirut", "2027-03-27", "2027-03-27T22:00:00Z"],
+  // So do these, west of UTC.
+  ["Atlantic/Azores", "2027-03-27", "2027-03-28T01:00:00Z"],
+  ["America/Havana", "2027-03-13", "2027-03-14T05:00:00Z"],
+  ["America/Santiago", "2027-09-04", "2027-09-05T04:00:00Z"],
 ])("in %s, %s ends at %s", (timezone, day, instant) => {
   expect(new Date(startOfNextDay(day, timezone)).toISOString()).toBe(instant.replace("Z", ".000Z"));
 });

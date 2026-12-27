@@ -107,12 +107,9 @@ export function spanOf(day: string, from: string, to: string, timezone: string):
 export const dayAt = (time: number, timezone: string): string =>
   toDay(time + offsetAt(time, timezone));
 
-// The first moment after a day is over. The second look corrects for a clock change nearby.
-export function startOfNextDay(day: string, timezone: string): number {
-  const midnight = utc(day) + DAY_MS;
-  const near = midnight - offsetAt(midnight, timezone);
-  return midnight - offsetAt(near, timezone);
-}
+// The first moment after a day is over. Some timezones skip midnight when their clocks change.
+export const startOfNextDay = (day: string, timezone: string): number =>
+  spanOf(toDay(utc(day) + DAY_MS), "00:00", "24:00", timezone).from;
 
 export const lastDayOf = (startsOn: string, weeks: number): string =>
   toDay(utc(startsOn) + (weeks * 7 - 1) * DAY_MS);

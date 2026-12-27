@@ -1,6 +1,8 @@
 import { Schema } from "effect";
 import { expect, onTestFinished, test, vi } from "vitest";
+import { openDb } from "../src/db";
 import { runSchedule } from "../src/index";
+import { fillMailDay, mailUsedUp } from "../src/limits";
 import { cleanUp, deliverDue, mailer, SEND_TIMEOUT_MS, type SendMail } from "../src/mail";
 import { academy } from "./academy";
 import { PASSWORD, postAuth } from "./accounts";
@@ -269,6 +271,17 @@ test("at Cloudflare's own daily quota the platform waits until the next day", as
     { level: "WARN", operation: "Mail.retry", failure: "TemporaryFailure" },
   ]);
   expect(written()).not.toMatch(/s-tom|@|activate#|Cloudflare|E_DAILY/u);
+});
+
+test("a late answer about yesterday's quota leaves the new day as it is", async () => {
+  const s = await school();
+  await s.count(5);
+  const db = openDb(s.f.env.DB);
+  await fillMailDay(db, MIDNIGHT - 1);
+  expect(await s.counted()).toBe(5);
+  expect(await mailUsedUp(db, NOW)).toBe(false);
+  await fillMailDay(db, MIDNIGHT);
+  expect(await mailUsedUp(db, MIDNIGHT - 1)).toBe(true);
 });
 
 test("another error of Cloudflare is repeated as before", async () => {
