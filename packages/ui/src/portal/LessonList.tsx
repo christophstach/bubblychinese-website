@@ -1,10 +1,11 @@
 import type { Lesson } from "@bubblychinese/contracts";
-import { Badge, dayAt, dayText, timezoneText, type BadgeTone } from "@bubblychinese/ui";
+import { Badge, type BadgeTone } from "../components/Badge";
+import { dayAt, dayText, timezoneText } from "../time";
+import { webAddress } from "@bubblychinese/portal/client";
+import { DayLeaf, LessonTime } from "./DayLeaf";
+import { isUpcoming } from "@bubblychinese/portal";
 import type { JSX } from "@solidjs/web";
 import { For, Show, type Accessor } from "solid-js";
-import { webAddress } from "./client";
-import { DayLeaf, LessonTime } from "./DayLeaf";
-import { isUpcoming } from "./lessons";
 
 const NAMES: Record<Lesson["kind"], string> = {
   call: "Free call",

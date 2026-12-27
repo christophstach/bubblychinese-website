@@ -2,16 +2,15 @@ import type { Order, Receipt } from "@bubblychinese/contracts";
 import { PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
 import {
   ChoiceField,
-  createLeft,
   createRetryKey,
   createTask,
-  failureMessage,
   Notice,
   readForm,
   SubmitButton,
   TextField,
-} from "@bubblychinese/portal-ui";
-import { visit } from "@bubblychinese/portal-ui/navigation";
+} from "@bubblychinese/ui";
+import { createLeft, failureMessage } from "@bubblychinese/portal";
+import { visit } from "@bubblychinese/portal/navigation";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 import { readAmount, today } from "./money";

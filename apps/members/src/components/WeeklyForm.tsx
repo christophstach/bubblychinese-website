@@ -1,22 +1,25 @@
 import type { Lesson, PlannedDate, Weekly } from "@bubblychinese/contracts";
 import { LESSON_MINUTES, MAX_SERIES } from "@bubblychinese/contracts/booking";
+import { createLeft, failureMessage, leaveIfEnded, type Lessons } from "@bubblychinese/portal";
 import {
-  createLeft,
+  buttonClasses,
+  clockAt,
   createRetryKey,
-  createSeriesPlanner,
   createTask,
-  everyText,
-  failureMessage,
-  leaveIfEnded,
+  dayText,
   Notice,
-  PlanProblem,
   SubmitButton,
+  TimePicker,
+  type TimeChoice,
+} from "@bubblychinese/ui";
+import {
+  createSeriesPlanner,
+  everyText,
+  PlanProblem,
   WeekdayChoice,
-  type Lessons,
   type SeriesPlannerState,
-} from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
-import { buttonClasses, clockAt, dayText, TimePicker, type TimeChoice } from "@bubblychinese/ui";
+} from "@bubblychinese/ui/portal";
+import { portalClient } from "@bubblychinese/portal/client";
 import { createMemo, createSignal, flush, For, Show, untrack } from "solid-js";
 
 const ID = "book-series";

@@ -1,11 +1,11 @@
 import { answers } from "@bubblychinese/contracts/answers/admin";
-import { createCached } from "@bubblychinese/portal-ui";
-import { createRequest, portalClient } from "@bubblychinese/portal-ui/client";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { createCached } from "@bubblychinese/portal";
+import { createRequest, portalClient } from "@bubblychinese/portal/client";
+import { go } from "@bubblychinese/portal/navigation";
 import { render, screen, waitFor } from "@solidjs/testing-library";
 import { beforeEach, expect, test, vi } from "vitest";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
 }));

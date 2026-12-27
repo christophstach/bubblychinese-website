@@ -1,13 +1,12 @@
 import type { Me, Portal } from "@bubblychinese/contracts";
-import { buttonClasses, createTask, Notice } from "@bubblychinese/ui";
+import { buttonClasses } from "../components/buttonClasses";
+import { createTask, Notice } from "../components/fields";
+import { portalClient } from "@bubblychinese/portal/client";
+import { go } from "@bubblychinese/portal/navigation";
+import { createCached, usePageSeo, type PrivateState } from "@bubblychinese/portal";
+import { Brand, SkipLink } from "./SignedOutPage";
 import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, onSettled, Show, type Accessor } from "solid-js";
-import { portalClient } from "./client";
-import { go } from "./navigation";
-import { createCached } from "./cached";
-import type { PrivateState } from "./private";
-import { usePageSeo } from "./seo";
-import { Brand, SkipLink } from "./SignedOutPage";
 
 export function Unavailable(props: {
   status: PrivateState<unknown>["status"];

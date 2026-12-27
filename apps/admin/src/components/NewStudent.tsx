@@ -1,14 +1,13 @@
+import { createLeft, failureMessage } from "@bubblychinese/portal";
 import {
-  createLeft,
   createRetryKey,
   createTask,
-  failureMessage,
   Notice,
   readForm,
   SubmitButton,
   TextField,
-} from "@bubblychinese/portal-ui";
-import { visit } from "@bubblychinese/portal-ui/navigation";
+} from "@bubblychinese/ui";
+import { visit } from "@bubblychinese/portal/navigation";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 

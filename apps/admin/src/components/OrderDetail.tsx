@@ -1,15 +1,8 @@
 import type { Order } from "@bubblychinese/contracts";
 import { METHOD_NAMES } from "@bubblychinese/contracts/offers";
-import {
-  createCached,
-  createTask,
-  failureMessage,
-  readForm,
-  SubmitButton,
-  TextField,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+import { createCached, failureMessage } from "@bubblychinese/portal";
+import { buttonClasses, createTask, readForm, SubmitButton, TextField } from "@bubblychinese/ui";
+import { Unavailable } from "@bubblychinese/ui/portal";
 import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
 import { PaymentMessage } from "./CopyMessage";

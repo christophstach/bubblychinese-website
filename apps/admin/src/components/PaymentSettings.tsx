@@ -1,15 +1,8 @@
 import type { AcademySettings } from "@bubblychinese/contracts";
 import { METHOD_NAMES, PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
-import {
-  createCached,
-  createTask,
-  failureMessage,
-  Notice,
-  readForm,
-  SubmitButton,
-  TextField,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
+import { createCached, failureMessage } from "@bubblychinese/portal";
+import { createTask, Notice, readForm, SubmitButton, TextField } from "@bubblychinese/ui";
+import { Unavailable } from "@bubblychinese/ui/portal";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
 import { adminClient } from "../client";
 

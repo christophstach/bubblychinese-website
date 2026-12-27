@@ -1,16 +1,16 @@
 import type { AdminLesson } from "@bubblychinese/contracts";
 import {
   ChoiceField,
-  createLeft,
-  failureMessage,
-  leaveIfEnded,
+  momentText,
   Notice,
   readForm,
   SubmitButton,
+  timezoneText,
+  whenText,
   type createRetryKey,
   type createTask,
-} from "@bubblychinese/portal-ui";
-import { momentText, timezoneText, whenText } from "@bubblychinese/ui";
+} from "@bubblychinese/ui";
+import { createLeft, failureMessage, leaveIfEnded } from "@bubblychinese/portal";
 import { createSignal, onSettled, Show, untrack, type ParentProps } from "solid-js";
 import { adminClient } from "../client";
 import { ConfirmedSubmit, createReply, ReasonField, reasonProblem } from "./confirmation";

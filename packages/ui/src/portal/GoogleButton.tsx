@@ -1,7 +1,7 @@
 import type { FailureTag } from "@bubblychinese/contracts";
 import { createSignal, type ParentProps } from "solid-js";
-import { portalClient, type GoogleStart } from "./client";
-import { go } from "./navigation";
+import { portalClient, type GoogleStart } from "@bubblychinese/portal/client";
+import { go } from "@bubblychinese/portal/navigation";
 
 export function GoogleButton(
   props: ParentProps<{

@@ -1,4 +1,4 @@
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { go } from "@bubblychinese/portal/navigation";
 import { render, screen, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Today } from "../src/components/Today";
@@ -31,7 +31,7 @@ import {
   TUESDAY,
 } from "./office";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
 }));

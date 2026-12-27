@@ -1,4 +1,4 @@
-import { PHRASES, SignedOutPage } from "@bubblychinese/portal-ui";
+import { PHRASES, SignedOutPage } from "@bubblychinese/ui/portal";
 import { createRootRoute, Outlet } from "@tanstack/solid-router";
 
 import "../app.css";

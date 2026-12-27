@@ -81,7 +81,7 @@ last_mapped_at: 2026-12-26
 
 **Caching:**
 
-- Browser-side answer cache in the portals: `@tanstack/query-core` via `createCached(key, load)` in `packages/portal-ui` (in memory only; no browser storage)
+- Browser-side answer cache in the portals: `@tanstack/query-core` via `createCached(key, load)` in `packages/portal` (in memory only; no browser storage)
 - HTTP caching: `apps/web/public/_headers` (`/assets/*` `max-age=31536000, immutable`); SSR cache headers in `applySecurityAndCacheHeaders` (`apps/web/src/server/http.ts`)
 - Prerendered HTML for `/`, `/classes`, `/pricing`, `/about`, `/imprint`, `/privacy` (written by `apps/web/prerender.ts`) and served without running the Worker
 - No Redis, Memcached or KV cache

@@ -1,14 +1,18 @@
-import { createTask, Notice, readForm, SubmitButton } from "@bubblychinese/ui";
+import { createTask, Notice, readForm, SubmitButton } from "../components/fields";
+import { portalClient } from "@bubblychinese/portal/client";
+import { PasswordField, passwordProblem } from "./PasswordField";
+import { GoogleButton } from "./GoogleButton";
+import {
+  arrivalMessage,
+  createCached,
+  failureMessage,
+  forgetAnswers,
+  goToLogin,
+} from "@bubblychinese/portal";
+import { takeArrival } from "@bubblychinese/portal/navigation";
+import { Unavailable } from "./SignedInPage";
 import type { FailureTag, Methods, Portal } from "@bubblychinese/contracts";
 import { createSignal, onSettled, Show } from "solid-js";
-import { portalClient } from "./client";
-import { PasswordField, passwordProblem } from "./fields";
-import { GoogleButton } from "./GoogleButton";
-import { arrivalMessage, failureMessage } from "./messages";
-import { takeArrival } from "./navigation";
-import { createCached, forgetAnswers } from "./cached";
-import { goToLogin } from "./session";
-import { Unavailable } from "./SignedInPage";
 
 const STALE = "For your security, sign out and sign in again, then come straight back here.";
 

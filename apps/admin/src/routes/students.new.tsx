@@ -1,4 +1,4 @@
-import { SignedInPage } from "@bubblychinese/portal-ui";
+import { SignedInPage } from "@bubblychinese/ui/portal";
 import { createFileRoute } from "@tanstack/solid-router";
 import { NewStudent } from "../components/NewStudent";
 

@@ -1,15 +1,13 @@
+import { createCached, createWatch, isUpcoming } from "@bubblychinese/portal";
 import {
-  createCached,
-  createWatch,
   DayLeaf,
-  isUpcoming,
   LessonsPaused,
   LessonState,
   LessonTime,
   Unavailable,
-} from "@bubblychinese/portal-ui";
-import { portalClient, webAddress } from "@bubblychinese/portal-ui/client";
+} from "@bubblychinese/ui/portal";
 import { buttonClasses, dayAt, dayText, detectTimezone, timezoneText } from "@bubblychinese/ui";
+import { portalClient, webAddress } from "@bubblychinese/portal/client";
 import { createMemo, Show } from "solid-js";
 
 export function NextLesson() {

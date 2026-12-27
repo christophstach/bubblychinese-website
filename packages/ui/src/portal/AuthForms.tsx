@@ -1,19 +1,12 @@
 import type { FailureTag, Portal } from "@bubblychinese/contracts";
 import { createSignal, onSettled, Show } from "solid-js";
-import { portalClient } from "./client";
-import {
-  createFormCheck,
-  createTask,
-  FormCheckField,
-  Notice,
-  readForm,
-  SubmitButton,
-  TextField,
-} from "@bubblychinese/ui";
-import { PasswordField, passwordProblem } from "./fields";
+import { portalClient } from "@bubblychinese/portal/client";
+import { createFormCheck, FormCheckField } from "../components/formCheck";
+import { createTask, Notice, readForm, SubmitButton, TextField } from "../components/fields";
+import { PasswordField, passwordProblem } from "./PasswordField";
 import { GoogleButton } from "./GoogleButton";
-import { arrivalMessage, failureMessage } from "./messages";
-import { go, loadNewLinks, takeArrival } from "./navigation";
+import { arrivalMessage, failureMessage } from "@bubblychinese/portal";
+import { go, loadNewLinks, takeArrival } from "@bubblychinese/portal/navigation";
 
 type Submit = SubmitEvent & { currentTarget: HTMLFormElement };
 interface PortalProps {

@@ -1,4 +1,4 @@
-import { ResetForm, PHRASES, SignedOutPage } from "@bubblychinese/portal-ui";
+import { PHRASES, ResetForm, SignedOutPage } from "@bubblychinese/ui/portal";
 import { createFileRoute } from "@tanstack/solid-router";
 
 export const Route = createFileRoute("/reset")({

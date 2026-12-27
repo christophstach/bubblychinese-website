@@ -1,5 +1,5 @@
 import { METHOD_NAMES, PAYMENT_METHODS, type PaymentMethod } from "@bubblychinese/contracts/offers";
-import { ChoiceField, TextField } from "@bubblychinese/portal-ui";
+import { ChoiceField, TextField } from "@bubblychinese/ui";
 
 const METHODS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_NAMES[value] }));
 

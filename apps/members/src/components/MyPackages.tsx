@@ -1,5 +1,6 @@
-import { createCached, PackageList, Unavailable, usable } from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
+import { createCached } from "@bubblychinese/portal";
+import { PackageList, Unavailable, usable } from "@bubblychinese/ui/portal";
+import { portalClient } from "@bubblychinese/portal/client";
 import { Show } from "solid-js";
 
 export function MyPackages() {

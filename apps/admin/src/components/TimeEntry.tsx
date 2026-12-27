@@ -1,7 +1,6 @@
 import { LESSON_MINUTES, STEP_MS } from "@bubblychinese/contracts/booking";
-import { ChoiceField, timesFrom } from "@bubblychinese/portal-ui";
-import type { Timed } from "@bubblychinese/portal-ui/client";
 import {
+  ChoiceField,
   clockAt,
   createTimeChoice,
   goneText,
@@ -9,6 +8,8 @@ import {
   TimePicker,
   timezoneText,
 } from "@bubblychinese/ui";
+import { timesFrom } from "@bubblychinese/portal";
+import type { Timed } from "@bubblychinese/portal/client";
 import { createMemo, createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 import { TimeInput } from "./TimeInput";

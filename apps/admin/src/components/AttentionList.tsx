@@ -1,14 +1,6 @@
 import type { Attention, Doubt, Resolution } from "@bubblychinese/contracts";
-import {
-  createLeft,
-  createRetryKey,
-  createTask,
-  failureMessage,
-  isUpcoming,
-  leaveIfEnded,
-  Notice,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses, whenText } from "@bubblychinese/ui";
+import { createLeft, failureMessage, isUpcoming, leaveIfEnded } from "@bubblychinese/portal";
+import { buttonClasses, createRetryKey, createTask, Notice, whenText } from "@bubblychinese/ui";
 import { createSignal, For, Show, untrack, type Accessor } from "solid-js";
 import { adminClient } from "../client";
 import { closingOf, questionOf, STILL, storyOf, TITLES } from "./attentionText";

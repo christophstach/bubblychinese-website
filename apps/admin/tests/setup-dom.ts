@@ -5,6 +5,6 @@ import { afterEach } from "vitest";
 afterEach(async () => {
   cleanup();
   // Loaded here, so that a test can replace modules first.
-  const { forgetAnswers } = await import("@bubblychinese/portal-ui");
+  const { forgetAnswers } = await import("@bubblychinese/portal");
   forgetAnswers();
 });

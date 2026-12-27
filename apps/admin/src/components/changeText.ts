@@ -1,6 +1,6 @@
 import { LESSON_MINUTES } from "@bubblychinese/contracts/booking";
 import type { AdminLesson } from "@bubblychinese/contracts";
-import type { Outcome, Told } from "@bubblychinese/portal-ui";
+import type { Outcome, Told } from "@bubblychinese/ui/portal";
 import { momentText, timezoneText, whenText } from "@bubblychinese/ui";
 
 function moneyText({ covered, outcome, outstanding }: AdminLesson): string {

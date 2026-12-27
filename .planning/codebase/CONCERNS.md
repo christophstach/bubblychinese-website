@@ -37,7 +37,7 @@ No confirmed functional bug was found by reading the code. The items below are r
 **Oversized modules:**
 
 - Issue: Several modules exceed 500 lines and combine multiple responsibilities. Line counts from `wc -l`:
-  - `packages/portal-ui/src/SeriesPlanner.tsx` (1223)
+  - `packages/ui/src/portal/series.ts` (671), state of the weekly planner
   - `apps/admin/src/components/BookForStudent.tsx` (741)
   - `apps/web/src/components/ManageBooking.tsx` (671)
   - `apps/api/src/http.ts` (659)
@@ -56,7 +56,7 @@ No confirmed functional bug was found by reading the code. The items below are r
 - Issue: `apps/members/src/components/changeText.ts` (55 lines) and `apps/admin/src/components/changeText.ts` (63 lines) build the same kind of after-change text from parallel structures. The admin version adds a `moneyText` function that the member version has no equivalent for.
 - Files: `apps/members/src/components/changeText.ts`, `apps/admin/src/components/changeText.ts:6-20`
 - Impact: Wording and outcome rules can diverge between the two portals without a failing test.
-- Fix approach: Move the shared outcome-to-text mapping into `packages/portal-ui` and keep only the role-specific extras in each portal.
+- Fix approach: Move the shared outcome-to-text mapping into `packages/ui/src/portal` and keep only the role-specific extras in each portal.
 
 **Clock injection bypassed in one write path:**
 
@@ -140,9 +140,9 @@ No confirmed bug was found by reading. The following are behaviours to keep in m
 
 **Shared portal planner:**
 
-- Files: `packages/portal-ui/src/SeriesPlanner.tsx` (1223 lines), `apps/members/src/components/WeeklyForm.tsx`, `apps/admin/src/components/RestChangeForm.tsx`, `apps/admin/src/components/BookForStudent.tsx`
+- Files: `packages/ui/src/portal/series.ts` (state), `packages/ui/src/portal/SeriesParts.tsx` (shared parts), `apps/admin/src/components/SeriesPlanner.tsx` (full planner), `apps/members/src/components/WeeklyForm.tsx`, `apps/admin/src/components/RestChangeForm.tsx`, `apps/admin/src/components/BookForStudent.tsx`
 - Why fragile: One planner is reused by two portals with different permissions. The size rule is disabled (`.oxlintrc.json:25`).
-- Safe modification: Make changes in `packages/portal-ui` and run the DOM tests in both `apps/members/tests/series.dom.test.tsx` and `apps/admin/tests/series.dom.test.tsx`.
+- Safe modification: Make changes in `packages/ui/src/portal` and run the DOM tests in both `apps/members/tests/series.dom.test.tsx` and `apps/admin/tests/series.dom.test.tsx`.
 
 **Token-bearing hash route:**
 

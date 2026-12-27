@@ -1,4 +1,5 @@
-import { ProfileView, SignedInPage } from "@bubblychinese/portal-ui";
+import { ProfileView } from "../components/ProfileView";
+import { SignedInPage } from "@bubblychinese/ui/portal";
 import { buttonClasses } from "@bubblychinese/ui";
 import { BuyLink } from "../components/BuyLink";
 import { ExpiryNotice } from "../components/ExpiryNotice";

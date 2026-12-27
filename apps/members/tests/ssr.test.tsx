@@ -2,7 +2,7 @@ import axe from "axe-core";
 import { JSDOM } from "jsdom";
 import { runInContext } from "node:vm";
 import { describe, expect, it, vi } from "vitest";
-import { portalMiddleware } from "@bubblychinese/portal-ui/server";
+import { portalMiddleware } from "@bubblychinese/portal/server";
 import { renderPage } from "./render";
 
 const PAGES = [

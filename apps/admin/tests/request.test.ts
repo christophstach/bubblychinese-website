@@ -1,6 +1,6 @@
 import { answers as admin } from "@bubblychinese/contracts/answers/admin";
 import { answers as portal } from "@bubblychinese/contracts/answers/portal";
-import { createRequest, pick, portalClient, webAddress } from "@bubblychinese/portal-ui/client";
+import { createRequest, pick, portalClient, webAddress } from "@bubblychinese/portal/client";
 import { afterEach, expect, test, vi } from "vitest";
 
 const request = createRequest({ ...portal, ...admin });

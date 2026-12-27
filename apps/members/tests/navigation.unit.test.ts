@@ -1,5 +1,5 @@
 import { RETURN_PATH_MAX_LENGTH, safeReturnPath } from "@bubblychinese/contracts/constants";
-import { loginPath } from "@bubblychinese/portal-ui/navigation";
+import { loginPath } from "@bubblychinese/portal/navigation";
 import { describe, expect, it } from "vitest";
 
 describe("safeReturnPath", () => {

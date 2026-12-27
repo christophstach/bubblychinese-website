@@ -1,6 +1,5 @@
 import type { Warning } from "@bubblychinese/contracts";
-import { SubmitButton, TextField } from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+import { buttonClasses, SubmitButton, TextField } from "@bubblychinese/ui";
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 
 const WORDS: Record<Warning, string> = {

@@ -1,18 +1,14 @@
 import type { AdminLesson, Expiring, Today as TodayData } from "@bubblychinese/contracts";
+import { createCached, createWatch, expiryText, isUpcoming } from "@bubblychinese/portal";
 import {
-  createCached,
-  createWatch,
   DayLeaf,
-  expiryText,
-  isUpcoming,
   LessonsPaused,
   LessonState,
   LessonTime,
-  Notice,
   Unavailable,
-} from "@bubblychinese/portal-ui";
-import { webAddress } from "@bubblychinese/portal-ui/client";
-import { BobaMascot, buttonClasses, dayAt, dayText, timezoneText } from "@bubblychinese/ui";
+} from "@bubblychinese/ui/portal";
+import { BobaMascot, buttonClasses, dayAt, dayText, Notice, timezoneText } from "@bubblychinese/ui";
+import { webAddress } from "@bubblychinese/portal/client";
 import type { JSX } from "@solidjs/web";
 import {
   createEffect,

@@ -22,7 +22,7 @@ last_mapped_at: 2026-12-26
                    ▼                      ▼                      ▼
    ┌──────────────────────────────────────────────────────────────────────┐
    │ Site Workers: middleware + packages/site-api `forward()`             │
-   │ (portal-ui `portalMiddleware` for members/admin; web `middleware.ts`)│
+   │ (portal `portalMiddleware` for members/admin; web `middleware.ts`)│
    │ adds x-academy-site, checks origin/host, sends to the API binding   │
    └──────────────────────────────┬───────────────────────────────────────┘
                                   │ Cloudflare service binding (`API`)
@@ -65,7 +65,7 @@ Shared contract layer (types and runtime checks used by both sides):
 - Location: `packages/contracts/src/`
 - Contains: `api.ts` (`AcademyApi` = `HttpApi.make("academy")` composed of groups), per-domain groups (`identity.ts`, `auth.ts`, `directory.ts`, `invitations.ts`, `orders.ts`, `lessons.ts`, `guests.ts`), `errors.ts`, `offers.ts` (the single price list), `routes.ts` (browser-safe `Route`, `RouteInput`, `RouteOutput`, `Check` types), `answers/{admin,guest,portal}.gen.ts` (generated runtime checks, never hand-edit), `constants.ts` (import this in browser code to avoid bundling Effect).
 - Depends on: `effect`.
-- Used by: `apps/api`, `packages/portal-ui`, `apps/web/src/lib/request.ts`, `apps/admin/src/client.ts`.
+- Used by: `apps/api`, `packages/portal`, `apps/web/src/lib/request.ts`, `apps/admin/src/client.ts`.
 
 **HTTP boundary (API):**
 
@@ -100,15 +100,15 @@ Shared contract layer (types and runtime checks used by both sides):
 **Site Workers (web and portals):**
 
 - Purpose: Serve HTML, forward `/api/*`, set security headers, add CSP nonces.
-- Location: `apps/web/src/server/middleware.ts` (website), `packages/portal-ui/src/server.ts` (`portalMiddleware(site)` used by `apps/members/src/server/middleware.ts` and `apps/admin/src/server/middleware.ts`), `packages/site-api/src/`.
+- Location: `apps/web/src/server/middleware.ts` (website), `packages/portal/src/server.ts` (`portalMiddleware(site)` used by `apps/members/src/server/middleware.ts` and `apps/admin/src/server/middleware.ts`), `packages/site-api/src/`.
 - Depends on: `site-api`, the `API` binding, `cloudflare:workers` `env`.
 - Used by: browsers via the Worker.
 
 **Presentation (sites):**
 
 - Purpose: Solid components and TanStack Router routes.
-- Location: `apps/web/src/routes/`, `apps/members/src/routes/`, `apps/admin/src/routes/` (file-based routes; `routeTree.gen.ts` generated, never hand-edit), components in `apps/*/src/components/`, shared portal screens in `packages/portal-ui/src/`, shared primitives in `packages/ui/src/`.
-- Depends on: `@bubblychinese/ui`, `@bubblychinese/portal-ui`, `@bubblychinese/contracts` (browser entry), `@solidjs/web`, `@tanstack/solid-router`.
+- Location: `apps/web/src/routes/`, `apps/members/src/routes/`, `apps/admin/src/routes/` (file-based routes; `routeTree.gen.ts` generated, never hand-edit), components in `apps/*/src/components/`, shared portal screens in `packages/ui/src/portal/`, shared primitives in `packages/ui/src/`.
+- Depends on: `@bubblychinese/ui`, `@bubblychinese/portal`, `@bubblychinese/contracts` (browser entry), `@solidjs/web`, `@tanstack/solid-router`.
 
 **Infrastructure:**
 
@@ -119,7 +119,7 @@ Shared contract layer (types and runtime checks used by both sides):
 
 ### Primary Request Path (website order or booking, a public API call)
 
-1. Browser submits a form from a component such as `apps/web/src/components/OrderForm.tsx` or `BookingForm.tsx`, which calls the typed client `request` defined in `apps/web/src/lib/request.ts` (`createRequest(answers)` from `packages/portal-ui/src/client.ts`).
+1. Browser submits a form from a component such as `apps/web/src/components/OrderForm.tsx` or `BookingForm.tsx`, which calls the typed client `request` defined in `apps/web/src/lib/request.ts` (`createRequest(answers)` from `packages/portal/src/client.ts`).
 2. Request goes to the same origin as `/api/v1/guest/...`; the Worker `apps/web/src/server/middleware.ts` matches `/api/` and calls `forward(event.request, "public", env.SITE_URL, env.API)` (`packages/site-api/src/forward.ts`). It returns 503 if the binding is missing.
 3. `forward()` checks `permitted()` (origin and host equal the site origin; non-GET requires same origin; public site only allows `/api/v1/guest/`), copies a fixed header allow-list and sets `x-academy-site`, then calls the API Worker's `fetch`.
 4. `apps/api/src/index.ts` `handle()`: `caller()` (`boundary.ts`) validates the header; `isFlood()` (`limits.ts`) applies the `REQUEST_LIMIT` binding; `readBody()` caps size; `answer()` sends `/api/auth/*` to the auth routes and everything else to `handler()` from `apps/api/src/http.ts`.
@@ -135,8 +135,8 @@ Shared contract layer (types and runtime checks used by both sides):
 ### Portal Read Path (members or admin)
 
 1. Portal page loads via `apps/members/src/app.tsx` / `apps/admin/src/app.tsx`, which creates the router once with `createAppRouter()` in `router.tsx` and keeps it for the visit.
-2. Data is requested through `createCached(key, load)` or `createPrivate(load)` from `packages/portal-ui/src/cached.ts` and `private.ts`; both use the typed client, so the API answers are checked against contracts.
-3. Links are handled by `followLinks()` (`packages/portal-ui/src/navigation.ts`) and `go()` / `visit()` for session start and end.
+2. Data is requested through `createCached(key, load)` or `createPrivate(load)` from `packages/portal/src/cached.ts` and `private.ts`; both use the typed client, so the API answers are checked against contracts.
+3. Links are handled by `followLinks()` (`packages/portal/src/navigation.ts`) and `go()` / `visit()` for session start and end.
 
 ### Calendar OAuth Return
 
@@ -145,7 +145,7 @@ Shared contract layer (types and runtime checks used by both sides):
 **State Management:**
 
 - Server: no per-request state outside Effect context; D1 holds durable state; rate limits in `rateLimits` table and the `REQUEST_LIMIT` binding.
-- Browser: Solid signals and memos inside components; in-memory answer cache in `packages/portal-ui/src/cached.ts` (TanStack Query core); no browser storage for private data; no global store.
+- Browser: Solid signals and memos inside components; in-memory answer cache in `packages/portal/src/cached.ts` (TanStack Query core); no browser storage for private data; no global store.
 
 ## Key Abstractions
 
@@ -181,7 +181,7 @@ Shared contract layer (types and runtime checks used by both sides):
 **`createCached` / `createPrivate` (portal data):**
 
 - Purpose: Read API answers in the portal with memory-only caching or without caching for private data.
-- Examples: `packages/portal-ui/src/cached.ts`, `packages/portal-ui/src/private.ts`.
+- Examples: `packages/portal/src/cached.ts`, `packages/portal/src/private.ts`.
 
 **Form checks (anti-bot):**
 
@@ -228,8 +228,8 @@ Shared contract layer (types and runtime checks used by both sides):
 - **Circular imports:** Not checked by a tool in this repo. `apps/api/src/http.ts` imports the type `ApiEnv` from `apps/api/src/index.ts`, while `index.ts` imports `handler` from `http.ts`. The back-reference is type-only (`import type`), so it does not create a runtime cycle.
 - **Finished pages:** Pages in `apps/web/prerender.ts` must not read request, cookies or current time (`AGENTS.md`).
 - **Platform limits:** Free plan CPU limit noted in `apps/api/src/worker.ts`; D1 is the only database.
-- **Source-only UI package:** `packages/ui` and `packages/portal-ui` have no build step and are consumed as TypeScript sources through `noExternal` in `apps/web/vite.config.ts` (ssr environment).
-- **Security headers in two places:** `apps/web/public/_headers` and `apps/web/src/server/http.ts` (`applySecurityAndCacheHeaders`); portal headers in `apps/*/public/_headers` and `packages/portal-ui/src/server.ts`.
+- **Source-only UI package:** `packages/ui` and `packages/portal` have no build step and are consumed as TypeScript sources through `noExternal` in `apps/web/vite.config.ts` (ssr environment).
+- **Security headers in two places:** `apps/web/public/_headers` and `apps/web/src/server/http.ts` (`applySecurityAndCacheHeaders`); portal headers in `apps/*/public/_headers` and `packages/portal/src/server.ts`.
 
 ## Anti-Patterns
 
@@ -241,7 +241,7 @@ Shared contract layer (types and runtime checks used by both sides):
 
 ### Putting business logic into a site Worker
 
-**What happens:** Logic that needs the database or provider secrets is added to `apps/web/src/server/` or to `packages/portal-ui/src/server.ts`.
+**What happens:** Logic that needs the database or provider secrets is added to `apps/web/src/server/` or to `packages/portal/src/server.ts`.
 **Why it's wrong:** Only `apps/api` receives database and provider secrets (`infra/src/identity.ts`, `apps/api/src/runtime.ts`). Site Workers have no `DB`.
 **Do this instead:** Add an endpoint in `packages/contracts/src/` and a handler group in `apps/api/src/http.ts`, with the logic in a domain module under `apps/api/src/`.
 
@@ -267,7 +267,7 @@ Shared contract layer (types and runtime checks used by both sides):
 - Unexpected defects: `answered()` in `apps/api/src/http.ts` reports with `report()` and returns `TemporaryFailure` plus a `crypto.randomUUID()` request ID.
 - Unconfirmed writes: `Unconfirmed` maps to `Conflict` with warnings (`apps/api/src/failure.ts`).
 - Scheduled steps: `Effect.catchDefect` per step in `runSchedule()`.
-- Website and portal client: `Result<T>` values and `failureMessage()` (`packages/portal-ui/src/messages.ts`).
+- Website and portal client: `Result<T>` values and `failureMessage()` (`packages/portal/src/messages.ts`).
 
 ## Cross-Cutting Concerns
 
@@ -279,7 +279,7 @@ Shared contract layer (types and runtime checks used by both sides):
 
 **Rate limiting and floods:** `REQUEST_LIMIT` Cloudflare rate-limit binding (`infra/src/identity.ts`) checked in `apps/api/src/limits.ts`; per-person limits stored in the `rateLimits` table (`apps/api/src/schema/academy.ts`).
 
-**Content security:** Per-request CSP nonce for SSR pages (`apps/web/src/server/middleware.ts`, `packages/portal-ui/src/server.ts`); hash-based CSP for prerendered pages (`apps/web/prerender.ts`).
+**Content security:** Per-request CSP nonce for SSR pages (`apps/web/src/server/middleware.ts`, `packages/portal/src/server.ts`); hash-based CSP for prerendered pages (`apps/web/prerender.ts`).
 
 ---
 

@@ -2,30 +2,32 @@ import type { AdminLesson, StudentSummary } from "@bubblychinese/contracts";
 import { LESSON_MINUTES } from "@bubblychinese/contracts/booking";
 import {
   ChangeNotice,
-  ChoiceField,
-  createLeft,
-  createLessons,
-  createCached,
-  createPrivate,
-  createRetryKey,
   createSeriesPlanner,
-  createTask,
-  failureMessage,
   FocusNotice,
-  leaveIfEnded,
   LessonsPaused,
   LessonState,
-  Notice,
-  SeriesPlanner,
   Unavailable,
-} from "@bubblychinese/portal-ui";
+} from "@bubblychinese/ui/portal";
 import {
   buttonClasses,
+  ChoiceField,
+  createRetryKey,
+  createTask,
   momentText,
+  Notice,
   TimezoneField,
   timezoneText,
   whenText,
 } from "@bubblychinese/ui";
+import {
+  createCached,
+  createLeft,
+  createLessons,
+  createPrivate,
+  failureMessage,
+  leaveIfEnded,
+} from "@bubblychinese/portal";
+import { SeriesPlanner } from "./SeriesPlanner";
 import { createSignal, flush, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { adminClient } from "../client";
 import { changeText } from "./changeText";

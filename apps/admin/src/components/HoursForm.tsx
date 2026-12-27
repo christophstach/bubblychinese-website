@@ -1,14 +1,7 @@
 import type { BookingRules, Hours } from "@bubblychinese/contracts";
-import {
-  createCached,
-  createTask,
-  failureMessage,
-  Notice,
-  readForm,
-  SubmitButton,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+import { createCached, failureMessage } from "@bubblychinese/portal";
+import { buttonClasses, createTask, Notice, readForm, SubmitButton } from "@bubblychinese/ui";
+import { Unavailable } from "@bubblychinese/ui/portal";
 import { createSignal, createStore, flush, For, Show } from "solid-js";
 import { adminClient } from "../client";
 import { TimeInput } from "./TimeInput";

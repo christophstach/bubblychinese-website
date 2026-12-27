@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@bubblychinese/contracts": "workspace:*",
-    "@bubblychinese/portal-ui": "workspace:*",
+    "@bubblychinese/portal": "workspace:*",
     "@bubblychinese/ui": "workspace:*",
     "@solidjs/web": "^2.0.5",
     "@tanstack/solid-router": "2.0.0-rc.12",

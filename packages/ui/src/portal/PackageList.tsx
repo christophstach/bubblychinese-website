@@ -1,7 +1,7 @@
 import type { LessonPackage } from "@bubblychinese/contracts";
 import type { JSX } from "@solidjs/web";
 import { For, Repeat, Show } from "solid-js";
-import { lessons, longDate } from "./expiry";
+import { lessons, longDate } from "@bubblychinese/portal";
 
 // Lessons in packages that are over can no longer be booked.
 export const usable = (packages: readonly LessonPackage[]): number =>

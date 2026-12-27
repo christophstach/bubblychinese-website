@@ -1,4 +1,4 @@
-import { clockAt, dayAt, dayText } from "@bubblychinese/ui";
+import { clockAt, dayAt, dayText } from "../time";
 import { Show } from "solid-js";
 
 const part = (day: string, options: Intl.DateTimeFormatOptions) =>

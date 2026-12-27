@@ -1,12 +1,6 @@
 import type { AdminLesson } from "@bubblychinese/contracts";
-import {
-  createLeft,
-  failureMessage,
-  leaveIfEnded,
-  Notice,
-  readForm,
-  SubmitButton,
-} from "@bubblychinese/portal-ui";
+import { createLeft, failureMessage, leaveIfEnded } from "@bubblychinese/portal";
+import { Notice, readForm, SubmitButton } from "@bubblychinese/ui";
 import { createSignal, Show, untrack } from "solid-js";
 import { adminClient } from "../client";
 import { CloseButton, FormTitle, lostText, type ChangeFormProps } from "./ChangeForms";

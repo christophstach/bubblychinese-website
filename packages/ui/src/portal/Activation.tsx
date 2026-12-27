@@ -1,18 +1,12 @@
 import type { Portal } from "@bubblychinese/contracts";
-import {
-  buttonClasses,
-  createTask,
-  Notice,
-  readForm,
-  SubmitButton,
-  TextField,
-} from "@bubblychinese/ui";
-import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
-import { portalClient } from "./client";
-import { PasswordField, passwordProblem } from "./fields";
+import { buttonClasses } from "../components/buttonClasses";
+import { createTask, Notice, readForm, SubmitButton, TextField } from "../components/fields";
+import { portalClient } from "@bubblychinese/portal/client";
+import { PasswordField, passwordProblem } from "./PasswordField";
 import { GoogleButton } from "./GoogleButton";
-import { arrivalMessage, failureMessage, portalName } from "./messages";
-import { go, loadNewLinks, takeArrival } from "./navigation";
+import { arrivalMessage, failureMessage, portalName } from "@bubblychinese/portal";
+import { go, loadNewLinks, takeArrival } from "@bubblychinese/portal/navigation";
+import { createSignal, Match, onSettled, Show, Switch } from "solid-js";
 
 type Step = "reading" | "no-link" | "invited" | "choose";
 const UNUSABLE =

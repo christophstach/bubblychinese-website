@@ -11,7 +11,7 @@ last_mapped_at: 2026-12-26
 
 **Files:**
 
-- React-style components are PascalCase `.tsx` files: `apps/web/src/components/BookingCta.tsx`, `apps/admin/src/components/StudentList.tsx`, `packages/portal-ui/src/PackageList.tsx`.
+- React-style components are PascalCase `.tsx` files: `apps/web/src/components/BookingCta.tsx`, `apps/admin/src/components/StudentList.tsx`, `packages/ui/src/portal/PackageList.tsx`.
 - Non-component modules are camelCase `.ts`: `apps/api/src/academyTime.ts`, `apps/api/src/formCheck.ts`, `apps/api/src/calendar/payload.ts`, `packages/contracts/src/offers.ts`.
 - Some modules in the web app use kebab-case: `apps/web/src/lib/seo-meta.ts`, `apps/web/src/lib/site-url.ts`, `apps/web/src/lib/visit-text.ts`, `apps/web/src/server/render-setup.tsx`. Treat kebab-case as the existing exception for `apps/web/src`, not the rule for new files. New non-component modules should use camelCase to match `apps/api/src`.
 - Route files follow TanStack file routing: `apps/web/src/routes/book.$kind.tsx`, `apps/admin/src/routes/students.$id.tsx`. Do not rename them. `routeTree.gen.ts` is generated and must never be hand-edited (see AGENTS.md).
@@ -83,12 +83,12 @@ last_mapped_at: 2026-12-26
 **Order (observed):**
 
 1. Package imports from external npm packages (`effect`, `vitest`, `@solidjs/web`, `@tanstack/solid-router`).
-2. Workspace imports (`@bubblychinese/contracts`, `@bubblychinese/ui`, `@bubblychinese/portal-ui`).
+2. Workspace imports (`@bubblychinese/contracts`, `@bubblychinese/ui`, `@bubblychinese/portal`).
 3. Relative imports (`../src/...`, `./...`).
 
 Example from `apps/api/tests/fixture.ts`: type import from `@bubblychinese/contracts`, then local test helpers, then `../src/...` modules.
 
-**Path aliases:** No path aliases are configured in `tsconfig.base.json`. Use workspace package names and relative paths. Subpath exports are used for workspace packages: `@bubblychinese/contracts/constants`, `@bubblychinese/contracts/offers`, `@bubblychinese/portal-ui/navigation`, `@bubblychinese/portal-ui/client`, `@bubblychinese/ui/tokens.css`.
+**Path aliases:** No path aliases are configured in `tsconfig.base.json`. Use workspace package names and relative paths. Subpath exports are used for workspace packages: `@bubblychinese/contracts/constants`, `@bubblychinese/contracts/offers`, `@bubblychinese/portal/navigation`, `@bubblychinese/portal/client`, `@bubblychinese/ui/tokens.css`.
 
 **Browser-safe imports:** Browser code imports `@bubblychinese/contracts/constants` instead of the package root to avoid bundling Effect (see `apps/web/tests/book.hydrate.test.tsx`).
 
@@ -179,7 +179,7 @@ Example from `apps/api/tests/fixture.ts`: type import from `@bubblychinese/contr
 
 **Barrel files:**
 
-- Used in packages only, to define the public surface: `packages/ui/src/index.ts`, `packages/portal-ui/src/index.ts`, `packages/contracts/src/index.ts`.
+- Used in packages only, to define the public surface: `packages/ui/src/index.ts`, `packages/ui/src/portal/index.ts`, `packages/portal/src/index.ts`, `packages/contracts/src/index.ts`.
 - Inside apps, import from the concrete module, not from a barrel.
 
 ## Styling (web and portals)
@@ -206,7 +206,7 @@ Example from `apps/api/tests/fixture.ts`: type import from `@bubblychinese/contr
 - Do not read or commit secrets. `.env*` files are forbidden. Use `VITE_*` for client values (`apps/web/src/lib/env.ts`).
 - Never put a booking token in a request URL, a log, or stored state. It lives after `#` in `/booking#<token>` (AGENTS.md).
 - No feature flags or on/off variables. Unfinished work stays on its branch (AGENTS.md).
-- Browser code never uses raw storage for private data. Use `createPrivate` or `createCached` from `@bubblychinese/portal-ui`.
+- Browser code never uses raw storage for private data. Use `createPrivate` or `createCached` from `@bubblychinese/portal`.
 
 ---
 

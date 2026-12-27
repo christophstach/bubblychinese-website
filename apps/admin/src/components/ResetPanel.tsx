@@ -1,6 +1,6 @@
 import type { ResetLink } from "@bubblychinese/contracts";
-import { createTask, failureMessage, Notice } from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+import { buttonClasses, createTask, Notice } from "@bubblychinese/ui";
+import { failureMessage } from "@bubblychinese/portal";
 import { createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 import { OneTimeLink } from "./OneTimeLink";

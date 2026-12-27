@@ -1,1 +1,1 @@
-export { default } from "@bubblychinese/portal-ui/document";
+export { default } from "@bubblychinese/ui/document";

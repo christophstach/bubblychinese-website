@@ -1,4 +1,4 @@
-import { TextField } from "@bubblychinese/portal-ui";
+import { TextField } from "@bubblychinese/ui";
 import { fireEvent, render, screen } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { expect, test } from "vitest";

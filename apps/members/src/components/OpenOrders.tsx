@@ -1,7 +1,8 @@
 import type { OpenOrder } from "@bubblychinese/contracts";
 import { METHOD_NAMES } from "@bubblychinese/contracts/offers";
-import { createCached, Unavailable } from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
+import { createCached } from "@bubblychinese/portal";
+import { Unavailable } from "@bubblychinese/ui/portal";
+import { portalClient } from "@bubblychinese/portal/client";
 import { For, Show } from "solid-js";
 
 // Everything needed to pay an order.

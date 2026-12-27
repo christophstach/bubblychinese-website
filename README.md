@@ -7,8 +7,8 @@ Monorepo for the Bubbly Chinese Academy website, shared UI components, and Cloud
 - `apps/web` (`@bubblychinese/web`) — SolidJS 2.0 + TanStack Router + Vite 8 SSR marketing site deployed to Cloudflare Workers.
 - `apps/members`, `apps/admin` — Private portals for students and for Ines.
 - `apps/api` (`@bubblychinese/api`) — Private API Worker with the database, sign-in, bookings, payments and mail.
-- `packages/contracts`, `packages/portal-ui`, `packages/site-api` — API contracts, shared portal screens and the forwarding from the sites to the API.
-- `packages/ui` (`@bubblychinese/ui`) — Shared design tokens, CSS primitives, and SolidJS UI components (including the `BobaMascot` sprite asset).
+- `packages/contracts`, `packages/portal`, `packages/site-api` — API contracts, shared portal logic without UI and the forwarding from the sites to the API.
+- `packages/ui` (`@bubblychinese/ui`) — Shared design tokens, CSS primitives, and SolidJS UI components, including the screens both portals share and the `BobaMascot` sprite asset.
 - `infra` (`@bubblychinese/infra`) — Alchemy v2 (Effect v4) infrastructure stack using `Cloudflare.Website.Vite` and `Cloudflare.state()`. See [infra/README.md](./infra/README.md) for deployment setup.
 
 ## Getting Started

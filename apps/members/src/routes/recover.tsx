@@ -1,4 +1,4 @@
-import { RecoverForm, PHRASES, SignedOutPage } from "@bubblychinese/portal-ui";
+import { PHRASES, RecoverForm, SignedOutPage } from "@bubblychinese/ui/portal";
 import { createFileRoute } from "@tanstack/solid-router";
 
 export const Route = createFileRoute("/recover")({

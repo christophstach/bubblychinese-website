@@ -366,7 +366,7 @@ test("no page asks the API past the contracts", async () => {
   const wrong: string[] = [];
   const asked = new Set<string>();
   for await (const file of glob(
-    ["apps/{web,admin,members}/src/**/*.{ts,tsx}", "packages/{portal-ui,ui}/src/**/*.{ts,tsx}"],
+    ["apps/{web,admin,members}/src/**/*.{ts,tsx}", "packages/{portal,ui}/src/**/*.{ts,tsx}"],
     { cwd: root, exclude: ["**/server/**", "**/server.ts"] },
   )) {
     const source = await readFile(root + file, "utf8");
@@ -375,7 +375,7 @@ test("no page asks the API past the contracts", async () => {
       if (!declared.has(literal) && literal !== "/api/") wrong.push(file + ": " + literal);
   }
   expect(wrong).toEqual([]);
-  expect([...asked]).toEqual(["packages/portal-ui/src/client.ts"]);
+  expect([...asked]).toEqual(["packages/portal/src/client.ts"]);
 });
 
 test("the ways back from Google are no routes for code", () => {

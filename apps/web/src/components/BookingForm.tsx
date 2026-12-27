@@ -5,7 +5,7 @@ import {
   VISITOR_NAME_LENGTH,
 } from "@bubblychinese/contracts/constants";
 import { METHOD_NAMES, PAYMENT_METHODS } from "@bubblychinese/contracts/offers";
-import { createLeft, createPrivate } from "@bubblychinese/portal-ui";
+import { createLeft, createPrivate } from "@bubblychinese/portal";
 import {
   buttonClasses,
   ChoiceField,

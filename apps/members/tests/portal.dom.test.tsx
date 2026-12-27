@@ -1,20 +1,20 @@
 import { MIN_FILL_MS } from "@bubblychinese/contracts/constants";
 import {
   Activation,
-  ProfileView,
   RecoverForm,
   ResetForm,
   Settings,
-  SignInForm,
   SignedInPage,
-} from "@bubblychinese/portal-ui";
-import { go } from "@bubblychinese/portal-ui/navigation";
+  SignInForm,
+} from "@bubblychinese/ui/portal";
+import { ProfileView } from "../src/components/ProfileView";
 import { FORM_CHECK_FIELD } from "@bubblychinese/ui";
+import { go } from "@bubblychinese/portal/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { MyPackages } from "../src/components/MyPackages";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
 }));

@@ -103,7 +103,7 @@ apps/<workspace>/tests/
 Partial module mock that keeps the original exports (`apps/admin/tests/lessons.dom.test.tsx` and most portal DOM tests):
 
 ```typescript
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original()),
   // override only what the test must control
 }));
@@ -136,7 +136,7 @@ Time is controlled with an injectable clock, not `vi.useFakeTimers`. The API fix
 
 **What to Mock:**
 
-- The navigation module of `@bubblychinese/portal-ui` in portal DOM tests, because `visit()` and `go()` need the router.
+- The navigation module of `@bubblychinese/portal` in portal DOM tests, because `visit()` and `go()` need the router.
 - External providers: Google, calendar, mail. Use the in-repo fakes listed above.
 - `console`, through `captureLogs()`, to check what the API logs.
 - Time, through the injected `now` clock.

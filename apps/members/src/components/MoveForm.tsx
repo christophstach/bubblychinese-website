@@ -1,21 +1,18 @@
 import type { Lesson } from "@bubblychinese/contracts";
-import {
-  failureMessage,
-  leaveIfEnded,
-  Notice,
-  SubmitButton,
-  type createRetryKey,
-  type createTask,
-} from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
+import { failureMessage, leaveIfEnded } from "@bubblychinese/portal";
 import {
   createProblem,
   createTimeChoice,
   goneText,
+  Notice,
+  SubmitButton,
   TimePicker,
   timezoneText,
   whenText,
+  type createRetryKey,
+  type createTask,
 } from "@bubblychinese/ui";
+import { portalClient } from "@bubblychinese/portal/client";
 import { onSettled, Show, untrack } from "solid-js";
 import { loadTimes } from "./session";
 

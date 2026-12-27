@@ -1,19 +1,15 @@
 import type { Introduction, IntroductionUse } from "@bubblychinese/contracts";
 import { EMAIL_PATTERN } from "@bubblychinese/contracts/constants";
+import { createLeft, createPrivate, failureMessage, leaveIfEnded } from "@bubblychinese/portal";
 import {
-  createLeft,
-  createPrivate,
+  buttonClasses,
   createRetryKey,
   createTask,
-  failureMessage,
-  FocusNotice,
-  leaveIfEnded,
   Notice,
   readForm,
   TextField,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+} from "@bubblychinese/ui";
+import { FocusNotice, Unavailable } from "@bubblychinese/ui/portal";
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { adminClient } from "../client";
 

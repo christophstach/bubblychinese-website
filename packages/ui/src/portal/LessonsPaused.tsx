@@ -1,6 +1,6 @@
-import { buttonClasses } from "@bubblychinese/ui";
+import { buttonClasses } from "../components/buttonClasses";
+import type { Watch } from "@bubblychinese/portal";
 import { Show } from "solid-js";
-import type { Watch } from "./lessons";
 
 // Shown once a page no longer looks for Google's answer by itself.
 export function LessonsPaused(props: { lessons: Watch }) {

@@ -18,7 +18,7 @@ bubblychinese-website/
 │   └── api/              # Private API Worker, D1, Drizzle, Effect HttpApi, @bubblychinese/api
 ├── packages/
 │   ├── contracts/        # Browser-safe API schemas, routes, errors, price list, generated answer checks
-│   ├── portal-ui/        # Shared portal screens, fetch client, document and middleware
+│   ├── portal/           # Shared portal logic without UI: fetch client, session, cache, middleware
 │   ├── site-api/         # Same-origin /api forwarder to the API binding
 │   └── ui/               # Source-only UI primitives, tokens and fonts CSS
 ├── infra/                # Alchemy v2 Cloudflare stack, stage config, migrations copy
@@ -112,15 +112,16 @@ Generated or ignored at build time (listed in `.gitignore`): `node_modules/`, `d
 - Contains: `src/api.ts` (`AcademyApi`), `src/routes.ts` (browser route types), `src/constants.ts` (browser-safe), `src/offers.ts` (the only price list), `src/errors.ts`, `src/client.ts`, `src/shape.ts`, per-domain groups (`accounts.ts`, `auth.ts`, `booking.ts`, `directory.ts`, `guests.ts`, `identity.ts`, `invitations.ts`, `lessons.ts`, `orders.ts`), and generated `src/answers/admin.gen.ts`, `guest.gen.ts`, `portal.gen.ts`.
 - Import rule: browser code imports `@bubblychinese/contracts/constants` or type-only paths to avoid bundling Effect.
 
-**`packages/portal-ui/`:**
+**`packages/portal/`:**
 
-- Purpose: Screens, fetch client, document and middleware shared by the members and admin portals; website booking pages use its time picker.
-- Key files: `src/client.ts` (`createRequest`, `portalClient`), `src/cached.ts` (`createCached`), `src/private.ts` (`createPrivate`), `src/navigation.ts` (`followLinks`, `go`, `visit`), `src/server.ts` (`portalMiddleware`), `src/PortalDocument.tsx`, `src/SignedInPage.tsx`, `src/SignedOutPage.tsx`, `src/LessonList.tsx`, `src/SeriesPlanner.tsx`, `src/AuthForms.tsx`, `src/Settings.tsx`, `src/index.ts` (barrel), `src/portal.css`.
-- Subpath exports used by apps: `@bubblychinese/portal-ui/client`, `/navigation`, `/server`.
+- Purpose: Portal logic without UI, also used by the website. Never imports `@bubblychinese/ui`.
+- Key files: `src/client.ts` (`createRequest`, `portalClient`), `src/session.ts`, `src/cached.ts` (`createCached`), `src/private.ts` (`createPrivate`), `src/navigation.ts` (`followLinks`, `go`, `visit`), `src/lessons.ts`, `src/messages.ts`, `src/server.ts` (`portalMiddleware`), `src/index.ts` (barrel).
+- Subpath exports used by apps: `@bubblychinese/portal/client`, `/navigation`, `/server`.
 
 **`packages/ui/`:**
 
-- Purpose: Source-only primitives and styles. No build step.
+- Purpose: The only UI package. Source-only primitives, the screens both portals share, and styles. No build step.
+- Shared portal screens: `src/portal/` (`SignedInPage.tsx`, `SignedOutPage.tsx`, `AuthForms.tsx`, `Settings.tsx`, `LessonList.tsx`, `series.ts`, `SeriesParts.tsx`, `PortalDocument.tsx`, `portal.css`), exported as `@bubblychinese/ui/portal`, `/portal.css` and `/document`.
 - Contains: `src/components/` (`Accordion.tsx`, `Badge.tsx`, `BobaMascot.tsx`, `Card.tsx`, `LinkBox.tsx`, `SectionHeader.tsx`, `TimePicker.tsx`, `Timeline.tsx`, `buttonClasses.ts`, `fields.tsx`, `formCheck.tsx`, `createProblem.ts`, `copy.ts`), `src/time.ts`, `src/tokens.css`, `src/components.css`, `src/fonts.css`, `src/assets/boba-mascot-sprite.svg`, `src/assets.d.ts`, `src/index.ts`.
 
 **`packages/site-api/`:**
@@ -223,13 +224,13 @@ Generated or ignored at build time (listed in `.gitignore`): `node_modules/`, `d
 
 **Directories:**
 
-- Workspaces: `apps/<site>`, `packages/<name>` lowercase, hyphenated for multi-word (`portal-ui`, `site-api`, `contracts`).
+- Workspaces: `apps/<site>`, `packages/<name>` lowercase, hyphenated for multi-word (`portal`, `site-api`, `contracts`).
 - Source: `src/` in every workspace; tests in `tests/`.
 - API domain: flat in `apps/api/src/`, with subfolders only for `schema/` and `calendar/`.
 
 **Packages:**
 
-- Scope `@bubblychinese/<name>` (e.g., `@bubblychinese/contracts`, `@bubblychinese/portal-ui`, `@bubblychinese/ui`, `@bubblychinese/site-api`, `@bubblychinese/web`, `@bubblychinese/members`, `@bubblychinese/admin`, `@bubblychinese/api`, `@bubblychinese/infra`, `@bubblychinese/identity-tests`).
+- Scope `@bubblychinese/<name>` (e.g., `@bubblychinese/contracts`, `@bubblychinese/portal`, `@bubblychinese/ui`, `@bubblychinese/site-api`, `@bubblychinese/web`, `@bubblychinese/members`, `@bubblychinese/admin`, `@bubblychinese/api`, `@bubblychinese/infra`, `@bubblychinese/identity-tests`).
 
 **CSS classes:**
 
@@ -248,7 +249,7 @@ Generated or ignored at build time (listed in `.gitignore`): `node_modules/`, `d
 **New portal page (members or admin):**
 
 - Route: `apps/members/src/routes/<name>.tsx` or `apps/admin/src/routes/<name>.tsx`.
-- Shared screen: `packages/portal-ui/src/<Name>.tsx` when both portals need it; export it from `packages/portal-ui/src/index.ts`.
+- Shared screen: `packages/ui/src/portal/<Name>.tsx` when both portals need it; export it from `packages/ui/src/portal/index.ts`.
 - Site-specific components: `apps/members/src/components/` or `apps/admin/src/components/`.
 - Tests: `apps/<site>/tests/<name>.dom.test.tsx`.
 
@@ -274,7 +275,7 @@ Generated or ignored at build time (listed in `.gitignore`): `node_modules/`, `d
 
 **New shared browser component (portal):**
 
-- `packages/portal-ui/src/` (portal-specific) or `packages/ui/src/components/` (general primitive, no portal logic).
+- `packages/ui/src/portal/` (needs portal logic, used by both portals), `apps/<app>/src/components/` (used by one app) or `packages/ui/src/components/` (general primitive, no portal logic).
 
 **New shared API-to-browser type:**
 
@@ -288,7 +289,7 @@ Generated or ignored at build time (listed in `.gitignore`): `node_modules/`, `d
 
 - Website helpers: `apps/web/src/lib/`.
 - API helpers: `apps/api/src/` (domain-specific) or `apps/api/src/batch.ts`/`db.ts` (persistence helpers).
-- Portal helpers: `packages/portal-ui/src/`.
+- Portal helpers: `packages/portal/src/`.
 - UI helpers: `packages/ui/src/`.
 
 ## Special Directories

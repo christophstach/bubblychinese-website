@@ -1,18 +1,16 @@
 import type { Student } from "@bubblychinese/contracts";
+import { createCached, createLeft, failureMessage } from "@bubblychinese/portal";
 import {
-  createCached,
-  createLeft,
+  buttonClasses,
   createRetryKey,
   createTask,
-  failureMessage,
   Notice,
   readForm,
   SubmitButton,
   TextField,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { visit } from "@bubblychinese/portal-ui/navigation";
-import { buttonClasses } from "@bubblychinese/ui";
+} from "@bubblychinese/ui";
+import { Unavailable } from "@bubblychinese/ui/portal";
+import { visit } from "@bubblychinese/portal/navigation";
 import { createSignal, Show } from "solid-js";
 import { adminClient, type StudentUpdate } from "../client";
 import { IntroductionPanel } from "./Introductions";

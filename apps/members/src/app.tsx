@@ -1,4 +1,4 @@
-import { followLinks } from "@bubblychinese/portal-ui/navigation";
+import { followLinks } from "@bubblychinese/portal/navigation";
 import { RouterProvider } from "@tanstack/solid-router";
 import { onSettled, runWithOwner, untrack } from "solid-js";
 import { createAppRouter, type AppRouter } from "./router";

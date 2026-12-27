@@ -1,6 +1,6 @@
-import { BobaMascot, type BobaMood } from "@bubblychinese/ui";
+import { BobaMascot, type BobaMood } from "../components/BobaMascot";
+import { usePageSeo } from "@bubblychinese/portal";
 import type { ParentProps } from "solid-js";
-import { usePageSeo } from "./seo";
 
 export const SkipLink = () => (
   <a id="skip-to-content" href="#main-content" class="bc-skip-link">

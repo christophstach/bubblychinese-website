@@ -1,12 +1,7 @@
 import type { StudentPage } from "@bubblychinese/contracts";
-import {
-  createCached,
-  createTask,
-  failureMessage,
-  Notice,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+import { createCached, failureMessage } from "@bubblychinese/portal";
+import { buttonClasses, createTask, Notice } from "@bubblychinese/ui";
+import { Unavailable } from "@bubblychinese/ui/portal";
 import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
 import { IntroductionLookUp } from "./Introductions";

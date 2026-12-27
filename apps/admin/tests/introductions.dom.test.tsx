@@ -1,4 +1,4 @@
-import { forgetAnswers } from "@bubblychinese/portal-ui";
+import { forgetAnswers } from "@bubblychinese/portal";
 import type { Introductions } from "@bubblychinese/contracts";
 import { render, screen, waitFor, within } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -24,7 +24,7 @@ import {
   type,
 } from "./office";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
 }));

@@ -1,5 +1,5 @@
 import type { MyExpiring } from "@bubblychinese/contracts";
-import { forgetAnswers } from "@bubblychinese/portal-ui";
+import { forgetAnswers } from "@bubblychinese/portal";
 import { render, screen, waitFor } from "@solidjs/testing-library";
 import axe from "axe-core";
 import { afterEach, expect, test, vi } from "vitest";

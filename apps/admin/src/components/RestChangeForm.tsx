@@ -1,15 +1,16 @@
 import type { AdminLesson, RestChange, RestPlan } from "@bubblychinese/contracts";
+import { createLeft, failureMessage, leaveIfEnded } from "@bubblychinese/portal";
+import { createSeriesPlanner, isoWeekday } from "@bubblychinese/ui/portal";
 import {
-  createLeft,
-  failureMessage,
-  isoWeekday,
-  leaveIfEnded,
+  clockAt,
+  dayAt,
+  momentText,
   Notice,
   readForm,
-  SeriesPlanner,
-  createSeriesPlanner,
-} from "@bubblychinese/portal-ui";
-import { clockAt, dayAt, momentText, TimezoneField, timezoneText } from "@bubblychinese/ui";
+  TimezoneField,
+  timezoneText,
+} from "@bubblychinese/ui";
+import { SeriesPlanner } from "./SeriesPlanner";
 import { createMemo, createSignal, For, Show, untrack } from "solid-js";
 import { adminClient } from "../client";
 import { CloseButton, FormTitle, lostText, type ChangeFormProps } from "./ChangeForms";

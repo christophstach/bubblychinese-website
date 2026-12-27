@@ -1,17 +1,17 @@
 import type { FailureTag, LessonPackage } from "@bubblychinese/contracts";
+import { createCached, failureMessage } from "@bubblychinese/portal";
 import {
-  createCached,
+  buttonClasses,
   createRetryKey,
   createTask,
-  failureMessage,
+  momentText,
   Notice,
-  PackageList,
   readForm,
   SubmitButton,
   TextField,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses, momentText, timezoneText } from "@bubblychinese/ui";
+  timezoneText,
+} from "@bubblychinese/ui";
+import { PackageList, Unavailable } from "@bubblychinese/ui/portal";
 import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
 import { today } from "./money";

@@ -6,7 +6,7 @@ import type {
   Range,
   Visit,
 } from "@bubblychinese/contracts";
-import { pick, type Result } from "@bubblychinese/portal-ui/client";
+import { pick, type Result } from "@bubblychinese/portal/client";
 import { request } from "./request";
 
 // What a private link has after #, which browsers never send anywhere.

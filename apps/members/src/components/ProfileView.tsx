@@ -1,7 +1,7 @@
 import { Show } from "solid-js";
-import { portalClient } from "./client";
-import { createCached } from "./cached";
-import { Unavailable } from "./SignedInPage";
+import { createCached } from "@bubblychinese/portal";
+import { portalClient } from "@bubblychinese/portal/client";
+import { Unavailable } from "@bubblychinese/ui/portal";
 
 export function ProfileView() {
   const profile = createCached(["profile"], portalClient.profile);

@@ -1,17 +1,16 @@
 import type { AdminLesson, LessonPackage, Settlement } from "@bubblychinese/contracts";
 import { PAYMENT_METHODS, TRIAL_CENTS } from "@bubblychinese/contracts/offers";
 import {
+  buttonClasses,
   ChoiceField,
-  createLeft,
-  createPrivate,
-  failureMessage,
-  leaveIfEnded,
+  dayAt,
+  dayText,
   Notice,
   readForm,
   SubmitButton,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses, dayAt, dayText } from "@bubblychinese/ui";
+} from "@bubblychinese/ui";
+import { createLeft, createPrivate, failureMessage, leaveIfEnded } from "@bubblychinese/portal";
+import { Unavailable } from "@bubblychinese/ui/portal";
 import { createSignal, flush, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { adminClient } from "../client";
 import { CloseButton, FormTitle, lostText, type ChangeFormProps } from "./ChangeForms";

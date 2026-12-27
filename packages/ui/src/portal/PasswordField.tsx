@@ -1,5 +1,5 @@
 import { PASSWORD_LENGTH } from "@bubblychinese/contracts/constants";
-import { FieldError } from "@bubblychinese/ui";
+import { FieldError } from "../components/fields";
 import { createSignal, createUniqueId, Show } from "solid-js";
 
 interface PasswordFieldProps {

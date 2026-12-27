@@ -1,12 +1,12 @@
-import { SignedInPage } from "@bubblychinese/portal-ui";
-import { go, visit } from "@bubblychinese/portal-ui/navigation";
+import { SignedInPage } from "@bubblychinese/ui/portal";
+import { go, visit } from "@bubblychinese/portal/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { NewStudent } from "../src/components/NewStudent";
 import { StudentDetail } from "../src/components/StudentDetail";
 import { StudentList } from "../src/components/StudentList";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
   visit: vi.fn(),

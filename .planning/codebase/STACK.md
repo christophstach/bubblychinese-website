@@ -12,11 +12,11 @@ last_mapped_at: 2026-12-26
 **Primary:**
 
 - TypeScript 7 (`typescript@^7.0.2`, root `package.json`) - all workspaces: `apps/web/`, `apps/members/`, `apps/admin/`, `apps/api/`, `packages/*`, `infra/`, `tests/identity/`, `scripts/`
-- TSX (Solid JSX, `jsxImportSource: "@solidjs/web"`) - UI components and routes in `apps/*/src/` and `packages/ui/src/`, `packages/portal-ui/src/`
+- TSX (Solid JSX, `jsxImportSource: "@solidjs/web"`) - UI components and routes in `apps/*/src/` and `packages/ui/src/`
 
 **Secondary:**
 
-- CSS (plain modular CSS with Cascade Layers `@layer reset, tokens, base, components, layout`) - `packages/ui/src/tokens.css`, `packages/ui/src/components.css`, `apps/web/src/styles/`, `packages/portal-ui/src/portal.css`
+- CSS (plain modular CSS with Cascade Layers `@layer reset, tokens, base, components, layout`) - `packages/ui/src/tokens.css`, `packages/ui/src/components.css`, `apps/web/src/styles/`, `packages/ui/src/portal/portal.css`
 - SQL (SQLite dialect for Cloudflare D1) - migrations in `apps/api/migrations/` (5 migrations: `identity`, `orders`, `lessons`, `removal`, `unused`)
 - Markdown - `DESIGN.md` (design system spec, validated by `@google/design.md`)
 - Shell / YAML - CI in `.github/workflows/ci.yml`, deploy in `.github/workflows/deploy.yml`
@@ -50,7 +50,7 @@ last_mapped_at: 2026-12-26
 **Core (portals, `apps/members/`, `apps/admin/`):**
 
 - Same Solid 2 / TanStack Solid Router 2 RC / Vite 8 stack as the website
-- Shared screens, fetch client and document in `packages/portal-ui` (`@bubblychinese/portal-ui`)
+- Shared screens and document in `packages/ui/src/portal` (`@bubblychinese/ui/portal`), shared logic without UI in `packages/portal` (`@bubblychinese/portal`)
 
 **Core (API, `apps/api/`):**
 
@@ -90,9 +90,9 @@ last_mapped_at: 2026-12-26
 
 **Critical (runtime, deployed):**
 
-- `solid-js` `^2.0.5` and `@solidjs/web` `^2.0.5` - rendering for every site (peer dependencies in `packages/ui` and `packages/portal-ui`)
+- `solid-js` `^2.0.5` and `@solidjs/web` `^2.0.5` - rendering for every site (peer dependencies in `packages/ui` and `packages/portal`)
 - `@tanstack/solid-router` `2.0.0-rc.12` - routing with `defaultPreload: "intent"` and `scrollRestoration: true`
-- `@tanstack/query-core` `^5.108.9` - in-memory answer cache for the portals, used through `createCached` in `packages/portal-ui`; the website uses no query library
+- `@tanstack/query-core` `^5.108.9` - in-memory answer cache for the portals, used through `createCached` in `packages/portal`; the website uses no query library
 - `effect` `^4.2.1` - API and contracts (`packages/contracts`), infra
 - `better-auth` `1.7.30` - authentication for both portals
 - `drizzle-orm` `1.0.0-rc.6` - query builder over D1
@@ -102,7 +102,7 @@ last_mapped_at: 2026-12-26
 
 - `@bubblychinese/contracts` - browser-safe Effect schemas, failures and the shared price list (`./offers`); generated checks in `packages/contracts/src/answers/*.gen.ts`
 - `@bubblychinese/ui` - source-only UI primitives and CSS exports (`./tokens.css`, `./components.css`, `./fonts.css`); no build step
-- `@bubblychinese/portal-ui` - screens, fetch client (`./client`), navigation (`./navigation`), server helpers (`./server`), document (`./document`); peer on Solid 2
+- `@bubblychinese/portal` - logic without UI: fetch client (`./client`), navigation (`./navigation`), server helpers (`./server`); peer on Solid 2
 - `@bubblychinese/site-api` - forwards same-origin `/api/*` from the site Workers to the API over a private binding (`packages/site-api/src/index.ts`)
 
 **Critical (tooling):**
@@ -136,7 +136,7 @@ last_mapped_at: 2026-12-26
 - `apps/web/vite.config.ts` - `tanstackRouter`, `solidPlugin` (SSR start mode), `prerender()` from `apps/web/prerender.ts`; SSR environment resolves `@bubblychinese/*` as `noExternal`; `cloudflare:*` externalized; `build.assetsInlineLimit: 0`
 - `apps/api/vite.config.ts` - API Worker bundle (`pnpm --filter @bubblychinese/api build`)
 - `apps/members/`, `apps/admin/` - Vite static builds with `@solidjs/vite-plugin` and TanStack router plugin
-- Source-only packages (`packages/ui`, `packages/portal-ui`, `packages/contracts`, `packages/site-api`) export `./src/*.ts` directly
+- Source-only packages (`packages/ui`, `packages/portal`, `packages/contracts`, `packages/site-api`) export `./src/*.ts` directly
 
 **Environment (values never recorded here):**
 

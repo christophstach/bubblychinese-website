@@ -1,12 +1,12 @@
 import type { OpenOrder } from "@bubblychinese/contracts";
-import { forgetAnswers } from "@bubblychinese/portal-ui";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { forgetAnswers } from "@bubblychinese/portal";
+import { go } from "@bubblychinese/portal/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BuyPackage } from "../src/components/BuyPackage";
 import { OpenOrders } from "../src/components/OpenOrders";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
 }));

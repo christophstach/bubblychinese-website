@@ -1,7 +1,7 @@
 import type { Lesson } from "@bubblychinese/contracts";
-import { failureMessage, leaveIfEnded, Notice } from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
-import { buttonClasses, momentText, timezoneText } from "@bubblychinese/ui";
+import { failureMessage, leaveIfEnded } from "@bubblychinese/portal";
+import { buttonClasses, momentText, Notice, timezoneText } from "@bubblychinese/ui";
+import { portalClient } from "@bubblychinese/portal/client";
 import { createSignal, onSettled, Show, untrack } from "solid-js";
 import type { CancelFormProps } from "./MoveForm";
 

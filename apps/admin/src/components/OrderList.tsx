@@ -1,5 +1,6 @@
 import type { OrderSummary } from "@bubblychinese/contracts";
-import { createCached, Unavailable } from "@bubblychinese/portal-ui";
+import { createCached } from "@bubblychinese/portal";
+import { Unavailable } from "@bubblychinese/ui/portal";
 import { Badge, type BadgeTone } from "@bubblychinese/ui";
 import { For, Show } from "solid-js";
 import { adminClient } from "../client";

@@ -19,7 +19,7 @@ import type {
   StudentSummary,
 } from "@bubblychinese/contracts";
 import { answers } from "@bubblychinese/contracts/answers/admin";
-import { createRequest, pick, type Result, type Timed } from "@bubblychinese/portal-ui/client";
+import { createRequest, pick, type Result, type Timed } from "@bubblychinese/portal/client";
 
 const request = createRequest(answers);
 

@@ -1,5 +1,5 @@
 import { LESSON_MINUTES } from "@bubblychinese/contracts/booking";
-import type { Outcome, Told } from "@bubblychinese/portal-ui";
+import type { Outcome, Told } from "@bubblychinese/ui/portal";
 import { momentText, timezoneText, whenText } from "@bubblychinese/ui";
 
 // What a student reads after a change.

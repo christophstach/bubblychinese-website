@@ -1,4 +1,4 @@
-import { Activation, PHRASES, SignedOutPage } from "@bubblychinese/portal-ui";
+import { Activation, PHRASES, SignedOutPage } from "@bubblychinese/ui/portal";
 import { createFileRoute } from "@tanstack/solid-router";
 
 export const Route = createFileRoute("/activate")({

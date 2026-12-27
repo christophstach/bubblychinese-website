@@ -1,16 +1,13 @@
 import type { GuestBooking } from "@bubblychinese/contracts";
 import {
   ChangeNotice,
-  createLeft,
-  createPrivate,
-  createWatch,
-  failureMessage,
   FocusNotice,
   LessonsPaused,
   type Change,
   type Outcome,
   type Told,
-} from "@bubblychinese/portal-ui";
+} from "@bubblychinese/ui/portal";
+import { createLeft, createPrivate, createWatch, failureMessage } from "@bubblychinese/portal";
 import {
   buttonClasses,
   createProblem,

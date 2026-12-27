@@ -7,19 +7,17 @@ import {
   totalCents,
 } from "@bubblychinese/contracts/offers";
 import {
+  buttonClasses,
   ChoiceField,
-  createLeft,
   createRetryKey,
   createTask,
-  failureMessage,
-  FocusNotice,
-  leaveIfEnded,
   Notice,
   readForm,
   SubmitButton,
-} from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
-import { buttonClasses } from "@bubblychinese/ui";
+} from "@bubblychinese/ui";
+import { createLeft, failureMessage, leaveIfEnded } from "@bubblychinese/portal";
+import { FocusNotice } from "@bubblychinese/ui/portal";
+import { portalClient } from "@bubblychinese/portal/client";
 import { createSignal, Show } from "solid-js";
 import { HowToPay, OpenOrders } from "./OpenOrders";
 

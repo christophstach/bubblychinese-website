@@ -1,14 +1,7 @@
 import type { AdminLesson } from "@bubblychinese/contracts";
-import {
-  createLessons,
-  createCached,
-  createTask,
-  LessonList,
-  LessonsPaused,
-  Notice,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses, dayAt, dayText } from "@bubblychinese/ui";
+import { createCached, createLessons } from "@bubblychinese/portal";
+import { buttonClasses, createTask, dayAt, dayText, Notice } from "@bubblychinese/ui";
+import { LessonList, LessonsPaused, Unavailable } from "@bubblychinese/ui/portal";
 import { createSignal, onSettled, Show } from "solid-js";
 import { adminClient } from "../client";
 

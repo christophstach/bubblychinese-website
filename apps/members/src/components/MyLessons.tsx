@@ -1,19 +1,22 @@
 import type { Lesson } from "@bubblychinese/contracts";
 import {
   ChangeNotice,
-  createLessons,
-  createCached,
-  createRetryKey,
-  createTask,
   FocusNotice,
-  isUpcoming,
   LessonList,
   LessonsPaused,
   Unavailable,
   type Change,
-} from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
-import { dayAt, dayText, detectTimezone, momentText } from "@bubblychinese/ui";
+} from "@bubblychinese/ui/portal";
+import { createCached, createLessons, isUpcoming } from "@bubblychinese/portal";
+import {
+  createRetryKey,
+  createTask,
+  dayAt,
+  dayText,
+  detectTimezone,
+  momentText,
+} from "@bubblychinese/ui";
+import { portalClient } from "@bubblychinese/portal/client";
 import { createEffect, createSignal, flush, Match, Show, Switch } from "solid-js";
 import { CancelForm } from "./CancelForm";
 import { changeText } from "./changeText";

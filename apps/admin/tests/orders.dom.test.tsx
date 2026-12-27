@@ -1,5 +1,5 @@
 import type { LessonPackage, Order } from "@bubblychinese/contracts";
-import { visit } from "@bubblychinese/portal-ui/navigation";
+import { visit } from "@bubblychinese/portal/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { readAmount } from "../src/components/money";
@@ -8,7 +8,7 @@ import { OrderList } from "../src/components/OrderList";
 import { PackagePanel } from "../src/components/PackagePanel";
 import { PaymentSettings } from "../src/components/PaymentSettings";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   visit: vi.fn(),
 }));

@@ -1,7 +1,9 @@
 import type { Lesson, LessonPackage, Me, MyExpiring, OpenOrder } from "@bubblychinese/contracts";
-import { forgetAnswers, ProfileView, SignedInPage } from "@bubblychinese/portal-ui";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { forgetAnswers } from "@bubblychinese/portal";
+import { ProfileView } from "../src/components/ProfileView";
+import { SignedInPage } from "@bubblychinese/ui/portal";
 import { buttonClasses } from "@bubblychinese/ui";
+import { go } from "@bubblychinese/portal/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import axe from "axe-core";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -11,7 +13,7 @@ import { MyPackages } from "../src/components/MyPackages";
 import { NextLesson } from "../src/components/NextLesson";
 import { OpenOrders } from "../src/components/OpenOrders";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
 }));

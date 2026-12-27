@@ -2,37 +2,39 @@ import type { BookingTerms, Lesson, LessonPackage } from "@bubblychinese/contrac
 import { LESSON_MINUTES } from "@bubblychinese/contracts/booking";
 import {
   ChangeNotice,
-  ChoiceField,
-  createLeft,
-  createLessons,
-  createCached,
-  createRetryKey,
-  createTask,
-  failureMessage,
   FocusNotice,
-  leaveIfEnded,
   LessonsPaused,
   LessonState,
-  Notice,
-  SubmitButton,
   Unavailable,
   usable,
-  type Lessons,
-} from "@bubblychinese/portal-ui";
-import { portalClient } from "@bubblychinese/portal-ui/client";
+} from "@bubblychinese/ui/portal";
 import {
   buttonClasses,
+  ChoiceField,
   createProblem,
+  createRetryKey,
+  createTask,
   createTimeChoice,
   dayAt,
   detectTimezone,
   goneText,
   momentText,
+  Notice,
+  SubmitButton,
   TimePicker,
   timezoneText,
   whenText,
   type TimeChoice,
 } from "@bubblychinese/ui";
+import {
+  createCached,
+  createLeft,
+  createLessons,
+  failureMessage,
+  leaveIfEnded,
+  type Lessons,
+} from "@bubblychinese/portal";
+import { portalClient } from "@bubblychinese/portal/client";
 import { createSignal, flush, For, Match, onSettled, Show, Switch, untrack } from "solid-js";
 import { changeText } from "./changeText";
 import { BuyLink } from "./BuyLink";

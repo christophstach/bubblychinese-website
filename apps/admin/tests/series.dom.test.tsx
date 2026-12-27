@@ -1,5 +1,5 @@
 import type { AdminLesson, PlannedDate, RestPlan, SeriesDraft } from "@bubblychinese/contracts";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { go } from "@bubblychinese/portal/navigation";
 import { fireEvent, render, screen, waitFor, within } from "@solidjs/testing-library";
 import { flush } from "solid-js";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -29,7 +29,7 @@ import {
   warn,
 } from "./office";
 
-vi.mock("@bubblychinese/portal-ui/navigation", async (original) => ({
+vi.mock("@bubblychinese/portal/navigation", async (original) => ({
   ...(await original<object>()),
   go: vi.fn(),
 }));

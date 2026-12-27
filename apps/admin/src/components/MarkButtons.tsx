@@ -1,12 +1,6 @@
 import type { AdminLesson, Attendance } from "@bubblychinese/contracts";
-import {
-  createLeft,
-  createRetryKey,
-  createTask,
-  leaveIfEnded,
-  Notice,
-} from "@bubblychinese/portal-ui";
-import { buttonClasses } from "@bubblychinese/ui";
+import { createLeft, leaveIfEnded } from "@bubblychinese/portal";
+import { buttonClasses, createRetryKey, createTask, Notice } from "@bubblychinese/ui";
 import { createSignal, For, Show } from "solid-js";
 import { adminClient } from "../client";
 

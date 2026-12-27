@@ -1,4 +1,4 @@
-import { Notice } from "@bubblychinese/ui";
+import { Notice } from "../components/fields";
 import { onSettled, type ParentProps } from "solid-js";
 
 // Takes the focus once, for a message that replaces the form it came from.

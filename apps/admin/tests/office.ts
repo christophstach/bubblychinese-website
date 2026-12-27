@@ -6,7 +6,7 @@ import type {
   Range,
   Today,
 } from "@bubblychinese/contracts";
-import { go } from "@bubblychinese/portal-ui/navigation";
+import { go } from "@bubblychinese/portal/navigation";
 import { fireEvent, screen } from "@solidjs/testing-library";
 import axe from "axe-core";
 import { flush } from "solid-js";

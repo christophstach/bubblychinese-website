@@ -1,3 +1,3 @@
-import { portalMiddleware } from "@bubblychinese/portal-ui/server";
+import { portalMiddleware } from "@bubblychinese/portal/server";
 
 export default portalMiddleware("members");

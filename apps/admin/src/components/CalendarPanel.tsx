@@ -1,16 +1,15 @@
 import type { CalendarStatus } from "@bubblychinese/contracts";
 import {
+  buttonClasses,
   ChoiceField,
-  createCached,
   createTask,
-  failureMessage,
   Notice,
   readForm,
   SubmitButton,
-  Unavailable,
-} from "@bubblychinese/portal-ui";
-import { go, takeArrival } from "@bubblychinese/portal-ui/navigation";
-import { buttonClasses } from "@bubblychinese/ui";
+} from "@bubblychinese/ui";
+import { createCached, failureMessage } from "@bubblychinese/portal";
+import { Unavailable } from "@bubblychinese/ui/portal";
+import { go, takeArrival } from "@bubblychinese/portal/navigation";
 import { createSignal, onSettled, Show } from "solid-js";
 import { adminClient } from "../client";
 
