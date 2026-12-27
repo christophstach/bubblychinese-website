@@ -1,8 +1,8 @@
 import { getSiteOrigin } from "../lib/env";
+import { PUBLIC_PAGES } from "../lib/public-pages";
 
 type RuntimeEnv = Record<string, unknown>;
 
-const SITEMAP_PATHS = ["/", "/classes", "/pricing", "/about"] as const;
 const SITEMAP_LASTMOD = "2026-12-09";
 
 const LEGACY_ROUTE_REDIRECTS: Readonly<Record<string, string>> = {
@@ -136,15 +136,17 @@ export function buildSitemapXmlResponse(url: URL, env: RuntimeEnv): Response {
   const nonProduction = isNonProductionRequest(url, env);
   const siteOrigin = resolveConfiguredSiteOrigin(env);
 
-  const entries = SITEMAP_PATHS.map((routePath) => {
-    const loc = `${siteOrigin}${routePath}`;
-    return [
-      "  <url>",
-      `    <loc>${escapeXml(loc)}</loc>`,
-      `    <lastmod>${SITEMAP_LASTMOD}</lastmod>`,
-      "  </url>",
-    ].join("\n");
-  }).join("\n");
+  const entries = PUBLIC_PAGES.filter(({ indexed }) => indexed)
+    .map(({ path }) => {
+      const loc = `${siteOrigin}${path}`;
+      return [
+        "  <url>",
+        `    <loc>${escapeXml(loc)}</loc>`,
+        `    <lastmod>${SITEMAP_LASTMOD}</lastmod>`,
+        "  </url>",
+      ].join("\n");
+    })
+    .join("\n");
 
   const body = [
     '<?xml version="1.0" encoding="UTF-8"?>',

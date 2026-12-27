@@ -3,10 +3,8 @@ import { appendFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { Plugin, ResolvedConfig } from "vite";
+import { PUBLIC_PAGES } from "./src/lib/public-pages.ts";
 import { DEFAULT_SITE_URL } from "./src/lib/site-url.ts";
-
-// These pages are the same for every visitor. Cloudflare serves them as files, without the Worker.
-const PAGES = ["/", "/classes", "/pricing", "/about", "/imprint", "/privacy"];
 
 interface BuiltSite {
   default: { fetch: (request: Request) => Promise<Response> };
@@ -52,6 +50,7 @@ export function withHashes(html: string, policy: string): { html: string; policy
 }
 
 // Writes the finished pages next to the static files, with the headers the Worker would send.
+// Cloudflare serves them without the Worker.
 export function prerender(): Plugin {
   return {
     name: "bubblychinese:prerender",
@@ -75,7 +74,7 @@ export function prerender(): Plugin {
         if (!isBuiltSite(site)) throw new Error("The built server answers no requests");
         const origin = siteOrigin(config);
         const rules = await Promise.all(
-          PAGES.map(async (page) => {
+          PUBLIC_PAGES.map(async ({ path: page }) => {
             const response = await site.default.fetch(new Request(origin + page));
             if (response.status !== 200)
               throw new Error(`${page} answered ${response.status} while building`);
