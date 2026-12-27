@@ -16,7 +16,7 @@
     {
       "number": "2",
       "name": "Email to Students",
-      "status": "pending"
+      "status": "in_progress"
     },
     {
       "number": "3",
@@ -34,5 +34,5 @@
     "label": "Advance to the next step",
     "reason": "Phase 3 of 5 · 40% · executing"
   },
-  "updated_at": "2026-12-27T08:53:47.595Z"
+  "updated_at": "2026-12-27T09:10:08.878Z"
 }
