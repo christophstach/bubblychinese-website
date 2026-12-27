@@ -36,6 +36,9 @@ Invitations and password links reach students by email through Cloudflare Email 
 - **CPU limit (COST-03):** Choose a small value from the measured CPU time, with room for sign-in and planning 24 lessons. It applies to every Worker.
 - **Privacy text (MAIL-04):** Say that Cloudflare sends the emails and receives the address and the content, including the one-time link.
 - The existing panel for reset links made by Ines stays as it is.
+- **Protecting the daily limit:** One address can ask for a password link at most 5 times a day, counted for every address whether or not it has an account. Otherwise a stranger could use up the day's emails.
+- **Order (from research):** Workers Free refuses a deployment with a CPU limit, and a push to `main` deploys staging. The CPU limit is therefore the last change, committed only after the user confirms Workers Paid.
+- **Email preview:** The checkpoint recommends turning it off at Cloudflare, because it keeps whole emails with their one-time links for about seven days.
 
 </decisions>
 
