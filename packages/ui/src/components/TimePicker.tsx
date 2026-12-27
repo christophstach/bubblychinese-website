@@ -37,7 +37,8 @@ import { Timeline } from "./Timeline";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const PARTS = [
-  { name: "Morning", from: 0, to: 12 },
+  { name: "Night", from: 0, to: 5 },
+  { name: "Morning", from: 5, to: 12 },
   { name: "Afternoon", from: 12, to: 18 },
   { name: "Evening", from: 18, to: 24 },
 ];

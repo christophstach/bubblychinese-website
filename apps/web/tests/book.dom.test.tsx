@@ -82,6 +82,24 @@ const problem = async (text: string | RegExp) => {
   });
 };
 
+test("times before five in the morning stand under Night", async () => {
+  // 01:00 to 02:00 and 05:00 to 06:00 in Berlin.
+  calendar.free = [
+    { from: at("2027-01-12T00:00Z"), to: at("2027-01-12T01:00Z") },
+    { from: at("2027-01-12T04:00Z"), to: at("2027-01-12T05:00Z") },
+  ];
+  const { container } = show();
+  await screen.findByRole("radio", { name: "01:00" });
+  const parts = [...container.querySelectorAll(".bc-picker__part")].map((part) => [
+    part.querySelector("p")?.textContent,
+    part.querySelector("label, .bc-picker__option")?.textContent,
+  ]);
+  expect(parts).toEqual([
+    ["Night", "01:00"],
+    ["Morning", "05:00"],
+  ]);
+});
+
 test("everything is said before a call is booked", async () => {
   const { container } = show();
   await screen.findByRole("button", { name: "Change timezone" });

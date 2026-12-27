@@ -14,7 +14,7 @@ Approved by Christoph on 2026-12-25 from clickable mockups. Replaces the look an
 
 - Free days are soft mango circles. The chosen day and the chosen time are solid coral. Today is underlined.
 - The first free day at or after the relevant date opens by itself. If the first month has no free times, the picker looks up to four months ahead, never past the last bookable moment. If it finds none, it stays on the first month.
-- Common times are the full and half hours on the visitor's clock and the first start of each free stretch, such as 10:05. They stand under Morning, Afternoon and Evening.
+- Common times are the full and half hours on the visitor's clock and the first start of each free stretch, such as 10:05. They stand under Night (before 5:00), Morning, Afternoon and Evening.
 - The timeline shows free and unavailable parts. Pressing or dragging places the lesson at the nearest free start. Two buttons move it by five minutes within a free part. Arrow keys go through every start.
 - The timezone is one line with "Change", which opens the same list as before. Ines's forms show no timezone choice.
 - On a phone the times follow below the month.
