@@ -95,7 +95,24 @@ Plans:
 - The spending limit counts for the whole account, so staging can also stop production.
 - On staging, criteria 1 and 2 are checked in the test inbox. Emails go to students' own addresses only in production.
 
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 02-01-PLAN.md — Invitations by Email with Their Status (`MAIL-01`, `MAIL-02`, `MAIL-03`)
+
+**Wave 2** _(blocked on Wave 1 completion)_
+
+- [ ] 02-02-PLAN.md — At Most 50 Emails a Day (`COST-04`)
+
+**Wave 3** _(blocked on Wave 2 completion)_
+
+- [ ] 02-03-PLAN.md — Limit for Password Links, Privacy Policy & Full Check (`MAIL-02`, `MAIL-04`, `COST-04`)
+
+**Wave 4** _(blocked on Wave 3 completion)_
+
+- [ ] 02-04-PLAN.md — Workers Paid, Cost Limits & CPU Limit, starts with steps for the user (`COST-01..03`, `MAIL-01..03`)
 
 ### Phase 3: Trial Run on Staging
 
@@ -138,6 +155,7 @@ Plans:
 - Every production deployment needs the user's explicit approval. An automatic run must stop and ask before it.
 - Ines still has to give her payment details, her terms for refunds and withdrawal, and her Google address for production.
 - The order for leaving Calendly is in `docs/superpowers/identity-staging-checklist.md`.
+- The CPU limit for each request from Phase 2 reaches production with this phase's first deployment.
 
 **Plans**: TBD
 **UI hint**: yes
@@ -151,6 +169,6 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | ---------------------------------------- | -------------- | ----------- | ---------- |
 | 1. Clear Ways Between Website and Portal | 5/5            | Complete    | 2026-12-26 |
 | 1.1. Consolidate UI Packages             | 1/1            | Complete    | 2026-12-27 |
-| 2. Email to Students                     | 0/TBD          | Not started | -          |
+| 2. Email to Students                     | 0/4            | Not started | -          |
 | 3. Trial Run on Staging                  | 0/TBD          | Not started | -          |
 | 4. Launch                                | 0/TBD          | Not started | -          |

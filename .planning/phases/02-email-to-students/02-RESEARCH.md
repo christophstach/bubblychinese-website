@@ -322,7 +322,9 @@ if (isDailyQuota(error)) {
 | A4  | The spending limit can only be created once Workers Paid is booked                       | Checkpoint | None; the order given works either way                           |
 | A5  | Waiting until the next academy day suits Cloudflare's quota, whose reset time is unknown | Pattern 1  | One more refused attempt the next day, which pauses that day too |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Resolved on 2026-12-27: question 1 by plan 02-03, task 1. Questions 2 and 3 by the checkpoint in plan 02-04, step 4. The CPU limit is 500 ms instead of 200 ms, because website pages reach 98 ms (P99) on staging.
 
 1. **A stranger can use up the day's emails.** Recovery requests are limited to 10 per 10 minutes per source and per address (`limit(env.DB, "recovery:target", …)` in `authRoutes.ts:197-198`), with no daily limit. Someone who knows one student's address could trigger 50 reset mails in about an hour, and invitations would wait until tomorrow. Recommendation: also allow one address at most a few (for example 5) recovery requests a day, counted for every address so nothing is revealed. This goes beyond the requirements, so the planner should either include it as a small hardening task or record it as accepted.
 2. **Email preview off?** Recommended, because otherwise anyone with dashboard access can read one-time links for about seven days. It also removes the easiest way to debug a message. It is optional in checkpoint step 4.

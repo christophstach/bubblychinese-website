@@ -1,0 +1,38 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": null,
+  "phases": [
+    {
+      "number": "1",
+      "name": "Clear Ways Between Website and Portal",
+      "status": "complete"
+    },
+    {
+      "number": "1.1",
+      "name": "Consolidate UI Packages",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Email to Students",
+      "status": "pending"
+    },
+    {
+      "number": "3",
+      "name": "Trial Run on Staging",
+      "status": "pending"
+    },
+    {
+      "number": "4",
+      "name": "Launch",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step",
+    "reason": "Phase 3 of 5 · 40% · executing"
+  },
+  "updated_at": "2026-12-27T08:53:05.873Z"
+}
