@@ -1,7 +1,8 @@
 import { SignedInPage } from "@bubblychinese/ui/portal";
 import { go, visit } from "@bubblychinese/portal/navigation";
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { flush } from "solid-js";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { NewStudent } from "../src/components/NewStudent";
 import { StudentDetail } from "../src/components/StudentDetail";
 import { StudentList } from "../src/components/StudentList";
@@ -200,6 +201,83 @@ test("a failed email points to the link below", async () => {
   );
   expect(state.compareDocumentPosition(await linkField())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(screen.queryByText(HINT)).toBeNull();
+});
+
+const HISTORY = "GET " + STUDENT + "/invitations";
+const reads = () => sent(HISTORY).length;
+const nowSent = () => {
+  routes.set(HISTORY, json([{ ...invitation, delivery: "sent" }]));
+};
+// Ten seconds at a time, so that each answer arrives before the next look is due.
+const passes = async (seconds: number) => {
+  for (let passed = 0; passed < seconds; passed += 10) {
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves between looks
+    await vi.advanceTimersByTimeAsync(10_000);
+    flush();
+  }
+};
+// Sends an invitation whose email then waits, with a clock that the test can move on.
+async function waitingForEmail() {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  inviting("queued");
+  const page = render(() => <Detail />);
+  await press("Send invitation");
+  await linkField();
+  return page;
+}
+
+test("the status changes to sent by itself, and then the page stops asking", async () => {
+  await waitingForEmail();
+  const before = reads();
+  nowSent();
+  await passes(10);
+  expect(await screen.findByText("The email was sent.")).toBeVisible();
+  expect(screen.queryByText("The email is on its way.")).toBeNull();
+  expect(await linkField()).toHaveValue(LINK);
+  expect(reads()).toBe(before + 1);
+  await passes(60);
+  expect(reads()).toBe(before + 1);
+});
+
+test("an email that stays on its way is asked about for three minutes", async () => {
+  await waitingForEmail();
+  const before = reads();
+  await passes(170);
+  expect(reads() - before).toBeGreaterThanOrEqual(15);
+  await passes(30);
+  const last = reads();
+  expect(last - before).toBeLessThanOrEqual(18);
+  await passes(60);
+  expect(reads()).toBe(last);
+  expect(screen.getByText("The email is on its way.")).toBeVisible();
+});
+
+test("a look that fails changes nothing, and the next one still comes", async () => {
+  await waitingForEmail();
+  const before = reads();
+  routes.set(HISTORY, status(503));
+  await passes(10);
+  expect(reads()).toBe(before + 1);
+  expect(screen.getByText("The email is on its way.")).toBeVisible();
+  expect(await linkField()).toHaveValue(LINK);
+  expect(screen.queryByRole("alert")).toBeNull();
+  nowSent();
+  await passes(10);
+  expect(await screen.findByText("The email was sent.")).toBeVisible();
+});
+
+test("leaving the page ends the looks at the email", async () => {
+  const { unmount } = await waitingForEmail();
+  const before = reads();
+  await passes(20);
+  expect(reads()).toBeGreaterThan(before);
+  unmount();
+  const last = reads();
+  await passes(60);
+  expect(reads()).toBe(last);
 });
 
 test("a blocked clipboard still lets Ines copy by hand", async () => {
