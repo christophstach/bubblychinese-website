@@ -31,14 +31,14 @@ Built in pull request #20.
 - [ ] **MAIL-01**: A student receives their invitation by email and can activate their account with it
 - [ ] **MAIL-02**: A student receives a password link by email after asking for one
 - [ ] **MAIL-03**: Staging sends mail only to the test inbox, never to real people
-- [ ] **MAIL-04**: A visitor can read in the privacy policy that Cloudflare sends the emails and which data it receives
+- [x] **MAIL-04**: A visitor can read in the privacy policy that Cloudflare sends the emails and which data it receives
 
 ### Cost Protection
 
 - [ ] **COST-01**: Cloudflare stops the account's Workers when their usage charges reach the agreed limit, and sends a warning email before
 - [ ] **COST-02**: The account owner gets an email when usage charges of all products together pass a small amount
 - [ ] **COST-03**: A single request that runs away is stopped at a small CPU limit set in the code
-- [ ] **COST-04**: The platform sends no more than a fixed number of emails a day, and Ines sees when that number is reached
+- [x] **COST-04**: The platform sends no more than a fixed number of emails a day, and Ines sees when that number is reached
 
 ### Trial Run
 
@@ -94,11 +94,11 @@ On staging, following `docs/superpowers/identity-staging-checklist.md`.
 | MAIL-01     | Phase 2 | Pending  |
 | MAIL-02     | Phase 2 | Pending  |
 | MAIL-03     | Phase 2 | Pending  |
-| MAIL-04     | Phase 2 | Pending  |
+| MAIL-04     | Phase 2 | Complete |
 | COST-01     | Phase 2 | Pending  |
 | COST-02     | Phase 2 | Pending  |
 | COST-03     | Phase 2 | Pending  |
-| COST-04     | Phase 2 | Pending  |
+| COST-04     | Phase 2 | Complete |
 | TRIAL-01    | Phase 3 | Pending  |
 | TRIAL-02    | Phase 3 | Pending  |
 | TRIAL-03    | Phase 3 | Pending  |
