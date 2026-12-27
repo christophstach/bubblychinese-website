@@ -159,7 +159,27 @@ Plans:
 - The order for leaving Calendly is in `docs/superpowers/identity-staging-checklist.md`.
 - The CPU limit for each request from Phase 2 reaches production with this phase's first deployment.
 
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+**Wave 1** _(04-01 can start at once, 04-03 as soon as the user wants to move the domain)_
+
+- [ ] 04-01-PLAN.md — Checks by Command, Random Secrets & One Address for the Website (`LIVE-01`, `LIVE-05`)
+- [ ] 04-03-PLAN.md — The Domain Moves to Cloudflare, starts with steps for the user (`LIVE-01`, `LIVE-06`)
+
+**Wave 2** _(blocked on Wave 1 completion. Plan 02-04 with Workers Paid belongs here, after 04-03 and before the second task of 04-04)_
+
+- [ ] 04-02-PLAN.md — Page with the Terms, starts with Ines's text (`LIVE-03`)
+- [ ] 04-04-PLAN.md — Google Projects & Settings for Production, starts with steps for the user (`LIVE-01`)
+
+**Wave 3** _(blocked on Wave 2 completion and on plan 02-04)_
+
+- [ ] 04-05-PLAN.md — Production Deployment, starts with the user's approval (`LIVE-01`, `LIVE-03`)
+
+**Wave 4** _(blocked on Wave 3 completion)_
+
+- [ ] 04-06-PLAN.md — Ines Moves In & Calendly Closes, starts with steps for Ines (`LIVE-02`, `LIVE-04..06`)
+
 **UI hint**: yes
 
 ## Progress
@@ -173,4 +193,4 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | 1.1. Consolidate UI Packages             | 1/1            | Complete    | 2026-12-27 |
 | 2. Email to Students                     | 3/4            | In Progress | -          |
 | 3. Trial Run on Staging                  | 0/TBD          | Not started | -          |
-| 4. Launch                                | 0/TBD          | Not started | -          |
+| 4. Launch                                | 0/6            | Not started | -          |
