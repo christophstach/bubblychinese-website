@@ -138,7 +138,7 @@ function recoveryMessage(
         ? [
             "Choose a new password for Bubbly Chinese Academy:",
             portal + "/reset#" + token,
-            "The link works once and expires after 30 minutes. Using it signs you out everywhere.",
+            "The link works once and expires within 30 minutes. Using it signs you out everywhere.",
           ]
         : [
             "Your Bubbly Chinese Academy account has no password. Sign in with Google instead:",

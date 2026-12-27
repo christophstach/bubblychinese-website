@@ -203,16 +203,33 @@ test("neither the cleanup nor deleting the student lowers the day's count", asyn
   expect(await s.counted()).toBe(50);
 });
 
-test("a password link that runs out while it waits is never sent", async () => {
+// Mei asks for a password link after the day's emails are used up.
+async function askedTooLate(now = NOW) {
   const s = await school();
   const { cookie } = await signInWithGoogle(s.f, "members", { id: "mei" });
   const added = await postAuth(s.f, "/methods/password", { password: PASSWORD }, { cookie });
   expect(added.status).toBe(204);
   await s.count(50);
+  s.f.advance(now - NOW);
   const form = { website: "", filledMs: 2000 };
   const asked = await postAuth(s.f, "/recovery/request", { email: "mei@example.test", form });
   expect(asked.ok).toBe(true);
-  const run = () => runSchedule(s.f.env, s.send);
+  return { ...s, run: () => runSchedule(s.f.env, s.send) };
+}
+
+test("a password email that waited until midnight promises no more time than is left", async () => {
+  const s = await askedTooLate(MIDNIGHT - 28 * MINUTE);
+  await s.run();
+  expect(s.messages).toEqual([]);
+  s.f.advance(28 * MINUTE);
+  await s.run();
+  expect(s.messages).toHaveLength(1);
+  expect(s.messages[0]?.text).toContain("The link works once and expires within 30 minutes.");
+});
+
+test("a password link that runs out while it waits is never sent", async () => {
+  const s = await askedTooLate();
+  const { run } = s;
   await run();
   expect(states(await s.queue())).toEqual(["queued"]);
   s.f.advance(31 * MINUTE);
