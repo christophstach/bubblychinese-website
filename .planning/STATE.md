@@ -83,6 +83,8 @@ None yet.
 
 ### Blockers/Concerns
 
+- [Phase 4]: The existing app, with `admin.bubblychinese.academy`, keeps its addresses until the user moves it (confirmed 2026-12-27). Suggested for the launch until then, not yet confirmed: website `www.`, student portal `members.`, admin portal `manage.`. Only variables of the GitHub environment `production` are needed: `CUSTOM_DOMAIN=www.bubblychinese.academy`, `MEMBERS_URL`, `ADMIN_URL` and `VITE_APP_URL`. The Google clients need the same addresses.
+- [Phase 4]: The website's "Learning App" links lead to `app.bubblychinese.academy`, which doesn't exist. They need the app's present address.
 - [Phase 2]: On 2026-12-27 the user chose to stay on Workers Free for now and to book Workers Paid shortly before the launch. Plan 02-04 waits until then, so no commit may contain a CPU limit. Phase 3 can begin before it.
 - [Phase 3]: The user leaves out the walkthrough and fixes errors when they show up in use. Findings are in `03-WALKTHROUGH.md`. No email has been tested on staging yet.
 - [Phase 4]: `bubblychinese.academy` has its DNS at Namecheap. Email through Cloudflare and the production addresses need it at Cloudflare. The domain and `admin.` show another app on Firebase, and the user will bring it into this monorepo later but doesn't have its source code yet (2026-12-27). It must keep running until then, so nothing may take over its addresses before the user agrees.
