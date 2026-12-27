@@ -9,7 +9,7 @@ import {
   TextField,
 } from "@bubblychinese/ui";
 import { Unavailable } from "@bubblychinese/ui/portal";
-import { createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import { adminClient } from "../client";
 import { OneTimeLink } from "./OneTimeLink";
 
@@ -19,6 +19,9 @@ const DELIVERY: Record<InvitationStatus["delivery"], string> = {
   failed: "The email couldn’t be sent.",
   cancelled: "",
 };
+// How often the page asks about an email that waits, and for how long.
+const LOOK_AGAIN_MS = 10_000;
+const WATCH_MS = 3 * 60_000;
 const date = (time: number) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(time);
 
 export function InvitationPanel(props: { studentId: string; email: string }) {
@@ -30,6 +33,36 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
   const { busy, run } = createTask();
   const latest = () =>
     history.value()?.find((entry) => entry.state === "open" || entry.state === "expired");
+  // Only the ID, so that an equal answer starts nothing anew.
+  const waiting = createMemo(() => {
+    const invitation = latest();
+    return invitation?.state === "open" && invitation.delivery === "queued"
+      ? invitation.id
+      : undefined;
+  });
+  createEffect(
+    () => waiting(),
+    (id) => {
+      if (id === undefined) return;
+      const since = Date.now();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let left = false;
+      // Waits for each answer, so slow ones don't cancel each other.
+      const next = () => {
+        if (Date.now() - since >= WATCH_MS) return;
+        timer = setTimeout(() => {
+          void history.reload().then(() => {
+            if (!left) next();
+          });
+        }, LOOK_AGAIN_MS);
+      };
+      next();
+      return () => {
+        left = true;
+        clearTimeout(timer);
+      };
+    },
+  );
   const fail = (failure: FailureTag) => {
     setProblem(
       failureMessage(failure, {

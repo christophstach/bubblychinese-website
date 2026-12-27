@@ -248,7 +248,7 @@ test("Ines sets hours and calendar, a member books a series of four with one ski
 
   await addStudent(ines, "Tom Weber", "tom@example.test");
   await addPackage(ines, 10);
-  const invitation = await copyLink(ines, "Create invitation link");
+  const invitation = await copyLink(ines, "Send invitation");
 
   const tom = await open({ id: "tom" }, DESKTOP);
   await activateWithPassword(tom, invitation);
@@ -366,7 +366,7 @@ test("a booking shows Being confirmed when Google fails and updates by itself af
 
   await addStudent(ines, "Ana Silva", "ana@example.test");
   await addPackage(ines, 5);
-  const invitation = await copyLink(ines, "Create invitation link");
+  const invitation = await copyLink(ines, "Send invitation");
 
   const ana = await open({ id: "ana" }, PHONE);
   await activateWithPassword(ana, invitation);

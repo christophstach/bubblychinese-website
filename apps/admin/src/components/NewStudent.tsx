@@ -40,7 +40,7 @@ export function NewStudent() {
         <TextField name="email" label="Email" type="email" autocomplete="off" />
       </div>
       <SubmitButton busy={busy() && "Adding…"}>Add student</SubmitButton>
-      <p class="bc-field__hint">This sends nothing. You create the invitation link next.</p>
+      <p class="bc-field__hint">This sends nothing. You send the invitation next.</p>
     </form>
   );
 }

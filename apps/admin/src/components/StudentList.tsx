@@ -30,11 +30,7 @@ export function StudentList() {
             {(page) => (
               <Show
                 when={page().total > 0}
-                fallback={
-                  <p>
-                    No students yet. Add your first one, then create an invitation link to send.
-                  </p>
-                }
+                fallback={<p>No students yet. Add your first one, then send them an invitation.</p>}
               >
                 <ul class="bc-student-list" aria-label="Students">
                   <For each={[page(), ...later()].flatMap((entry) => entry.items)}>

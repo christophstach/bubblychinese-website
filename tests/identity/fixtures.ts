@@ -98,7 +98,7 @@ export async function addStudent(ines: Page, name: string, email: string) {
   await ines.getByLabel("Name").fill(name);
   await ines.getByLabel("Email").fill(email);
   await button(ines, "Add student").click();
-  await button(ines, "Create invitation link").waitFor();
+  await button(ines, "Send invitation").waitFor();
 }
 
 // Presses the button that makes a link, then copies it as Ines would.

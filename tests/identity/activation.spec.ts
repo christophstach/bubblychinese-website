@@ -19,8 +19,10 @@ test("a student activates on a phone and returns on a computer", async ({ academ
   const ines = await open(INES, PHONE);
   await signInAsInes(ines);
   await addStudent(ines, "Tom Weber", EMAIL);
-  const link = await copyLink(ines, "Create invitation link");
+  const link = await copyLink(ines, "Send invitation");
   expect(link.startsWith(ORIGINS.members + "/activate#")).toBe(true);
+  // These journeys have no email binding, so the email waits.
+  await expect(ines.getByText("The email is on its way.")).toBeVisible();
 
   const phone = await open(TOM, PHONE);
   await activateWithPassword(phone, link);
@@ -50,7 +52,7 @@ test("the wrong Google account is refused and the right one still works", async 
   const ines = await open(INES);
   await signInAsInes(ines);
   await addStudent(ines, "Tom Weber", EMAIL);
-  const link = await copyLink(ines, "Create invitation link");
+  const link = await copyLink(ines, "Send invitation");
 
   const eve = await open({ id: "eve" });
   await eve.goto(link);
@@ -79,7 +81,7 @@ test("a reset link from Ines works once and ends the old session", async ({ open
   await signInAsInes(ines);
   await addStudent(ines, "Tom Weber", EMAIL);
   const tom = await open(TOM);
-  await activateWithPassword(tom, await copyLink(ines, "Create invitation link"));
+  await activateWithPassword(tom, await copyLink(ines, "Send invitation"));
   await expect(tom.getByText("Tom Weber")).toBeVisible();
 
   await ines.reload();

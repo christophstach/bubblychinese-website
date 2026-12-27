@@ -39,7 +39,7 @@ test("Ines and her students stay apart", async ({ open }) => {
     /* oxlint-disable no-await-in-loop -- one person clicks one thing after the other */
     await addStudent(ines, name, email);
     const page = await open({ id });
-    await activateWithPassword(page, await copyLink(ines, "Create invitation link"));
+    await activateWithPassword(page, await copyLink(ines, "Send invitation"));
     await expect(page.getByText(name)).toBeVisible();
     pages.push(page);
     /* oxlint-enable no-await-in-loop */
@@ -142,7 +142,7 @@ test("a student returns to the portal page they opened after signing in", async 
   const ines = await open({ id: "ines" });
   await signInAsInes(ines);
   await addStudent(ines, "Mei Chen", "mei@example.test");
-  const invitation = await copyLink(ines, "Create invitation link");
+  const invitation = await copyLink(ines, "Send invitation");
 
   // Activate with Google and add a password so Mei can sign in both ways.
   const mei = await open({ id: "mei" });

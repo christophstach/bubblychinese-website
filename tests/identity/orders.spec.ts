@@ -56,7 +56,7 @@ test("a visitor orders on a phone, pays and finds the lessons in the portal", as
   await button(ines, "Confirm payment and add 10 lessons").dblclick();
   await expect(ines.getByText("10 lessons left")).toBeVisible();
   await expectFits(ines);
-  await activateWithPassword(phone, await copyLink(ines, "Create invitation link"));
+  await activateWithPassword(phone, await copyLink(ines, "Send invitation"));
   await expect(phone.locator("#nav-link-home")).toHaveAttribute("aria-current", "page");
   await expect(phone.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
   await expect(phone.getByText("No upcoming lesson booked.")).toBeVisible();
