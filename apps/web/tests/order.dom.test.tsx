@@ -62,6 +62,7 @@ test("an order names the package and method, and the page shows its reference", 
   fireEvent.click(screen.getByLabelText("Taiwanese bank transfer"));
   await order();
   const done = await screen.findByRole("status");
+  expect(document.activeElement).toContainElement(done);
   expect(done).toHaveTextContent("BCA-7K4M9Q");
   expect(done).toHaveTextContent("lena@example.test");
   expect(done).toHaveTextContent("Taiwanese bank transfer");

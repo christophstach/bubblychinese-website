@@ -16,7 +16,7 @@ import {
   SubmitButton,
   TextField,
 } from "@bubblychinese/ui";
-import { createSignal, Show } from "solid-js";
+import { createSignal, flush, Show } from "solid-js";
 import { placeOrder } from "../lib/order";
 import { AskInes } from "./AskInes";
 
@@ -41,8 +41,12 @@ export function OrderForm(props: { offer: Offer }) {
       const form = await waitFormCheck(field);
       if (!form) return;
       const result = await placeOrder(order, form, keyFor(order));
-      if ("reference" in result) setPlaced({ reference: result.reference, order });
-      else setProblem(result.problem);
+      if ("reference" in result) {
+        setPlaced({ reference: result.reference, order });
+        flush();
+        // The page gets much shorter, so the message could end up behind the header.
+        document.getElementById("buy-done")?.focus();
+      } else setProblem(result.problem);
     });
   };
   return (
@@ -110,22 +114,24 @@ export function OrderForm(props: { offer: Offer }) {
       }
     >
       {(done) => (
-        <Notice tone="success">
-          <div class="bc-buy__done">
-            <p>
-              <strong>Thank you! Your order {done().reference} has arrived.</strong>
-            </p>
-            <p>
-              Ines will write to <strong>{done().order.email}</strong> with the details for{" "}
-              {METHOD_NAMES[done().order.method]}. Please add the reference {done().reference} to
-              your payment.
-            </p>
-            <p>
-              Once your payment arrives, you get an invitation to your student account. If you
-              already have one, Ines adds the lessons to it.
-            </p>
-          </div>
-        </Notice>
+        <div id="buy-done" class="bc-buy__arrived" tabindex={-1}>
+          <Notice tone="success">
+            <div class="bc-buy__done">
+              <p>
+                <strong>Thank you! Your order {done().reference} has arrived.</strong>
+              </p>
+              <p>
+                Ines will write to <strong>{done().order.email}</strong> with the details for{" "}
+                {METHOD_NAMES[done().order.method]}. Please add the reference {done().reference} to
+                your payment.
+              </p>
+              <p>
+                Once your payment arrives, you get an invitation to your student account. If you
+                already have one, Ines adds the lessons to it.
+              </p>
+            </div>
+          </Notice>
+        </div>
       )}
     </Show>
   );

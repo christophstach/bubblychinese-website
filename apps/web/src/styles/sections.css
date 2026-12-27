@@ -2,6 +2,11 @@
   /* ==========================================================================
      SiteHeader (.bc-header)
      ========================================================================== */
+  /* Nothing that gets the focus hides behind the header. */
+  :root:has(.bc-header) {
+    scroll-padding-top: 6rem;
+  }
+
   .bc-header {
     position: sticky;
     top: 0;

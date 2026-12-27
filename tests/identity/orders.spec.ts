@@ -33,6 +33,12 @@ test("a visitor orders on a phone, pays and finds the lessons in the portal", as
   await button(phone, "Order 10 classes").click();
   const thanks = phone.getByRole("status");
   await expect(thanks).toContainText(EMAIL);
+  // The page gets shorter now, and the header stays at the top of the screen.
+  const top = (selector: string, edge: "top" | "bottom") =>
+    phone
+      .locator(selector)
+      .evaluate((element, side) => element.getBoundingClientRect()[side], edge);
+  expect(await top("#buy-done", "top")).toBeGreaterThanOrEqual(await top(".bc-header", "bottom"));
   const reference = /BCA-\w+/u.exec(await thanks.innerText())?.[0] ?? "missing";
 
   const ines = await open({ id: "ines" }, PHONE);

@@ -1034,6 +1034,10 @@
     border-radius: var(--radius-xl);
   }
 
+  .bc-buy__arrived:focus {
+    outline: none;
+  }
+
   .bc-buy__done {
     display: grid;
     gap: var(--space-3);
