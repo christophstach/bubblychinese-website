@@ -95,7 +95,7 @@ Plans:
 - The spending limit counts for the whole account, so staging can also stop production.
 - On staging, criteria 1 and 2 are checked in the test inbox. Emails go to students' own addresses only in production.
 
-**Plans**: 1/4 plans executed
+**Plans**: 2/4 plans executed
 
 Plans:
 **Wave 1**
@@ -104,7 +104,7 @@ Plans:
 
 **Wave 2** _(blocked on Wave 1 completion)_
 
-- [ ] 02-02-PLAN.md — At Most 50 Emails a Day (`COST-04`)
+- [x] 02-02-PLAN.md — At Most 50 Emails a Day (`COST-04`)
 
 **Wave 3** _(blocked on Wave 2 completion)_
 
@@ -169,6 +169,6 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | ---------------------------------------- | -------------- | ----------- | ---------- |
 | 1. Clear Ways Between Website and Portal | 5/5            | Complete    | 2026-12-26 |
 | 1.1. Consolidate UI Packages             | 1/1            | Complete    | 2026-12-27 |
-| 2. Email to Students                     | 1/4            | In Progress | -          |
+| 2. Email to Students                     | 2/4            | In Progress | -          |
 | 3. Trial Run on Staging                  | 0/TBD          | Not started | -          |
 | 4. Launch                                | 0/TBD          | Not started | -          |
