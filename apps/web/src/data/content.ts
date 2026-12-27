@@ -108,7 +108,8 @@ export const SITE_META: SiteMeta = {
   tagline: "Learn real-life Chinese, fun and fast with Ines",
   description:
     "Upbeat 1-on-1 Mandarin Chinese coaching on Zoom with Ines from Taiwan. Learn natural phrases, Traditional or Simplified Chinese, in fun, friendly lessons.",
-  defaultAppUrl: "https://app.bubblychinese.academy",
+  // Where the app runs until it moves. The website takes this address over later.
+  defaultAppUrl: "https://bubblychinese.academy",
   instagramHandle: "@bubbly.chinese",
   instagramUrl: "https://instagram.com/bubbly.chinese",
   youtubeUrl: "https://www.youtube.com/@bubblychinese",

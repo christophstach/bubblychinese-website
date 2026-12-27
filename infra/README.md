@@ -39,7 +39,7 @@ In the GitHub repository, open **Settings → Environments** and allow all repos
 
 Avoid repository-level copies of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` so GitHub Actions never falls back across environments.
 
-Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL` and `VITE_APP_URL` (defaults to `https://bubblychinese.academy` and `https://app.bubblychinese.academy`).
+Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL` and `VITE_APP_URL` (all but the staging address default to `https://bubblychinese.academy`, where the learning app still runs).
 
 ### 4. Continuous & Manual Deployments
 

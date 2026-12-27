@@ -176,7 +176,7 @@ jobs:
             elif [ -n "$CUSTOM_DOMAIN" ]; then
               EFFECTIVE_APP_URL="https://app.${CUSTOM_DOMAIN}"
             else
-              EFFECTIVE_APP_URL="https://app.bubblychinese.academy"
+              EFFECTIVE_APP_URL="https://bubblychinese.academy"
             fi
           else
             if [ -n "$RAW_STAGING_SITE_URL" ]; then
@@ -192,7 +192,7 @@ jobs:
             elif [ -n "$RAW_APP_URL" ]; then
               EFFECTIVE_APP_URL="$RAW_APP_URL"
             else
-              EFFECTIVE_APP_URL="https://app.bubblychinese.academy"
+              EFFECTIVE_APP_URL="https://bubblychinese.academy"
             fi
           fi
 
