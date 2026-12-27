@@ -39,7 +39,10 @@ In the GitHub repository, open **Settings → Environments** and allow all repos
 
 Avoid repository-level copies of `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` so GitHub Actions never falls back across environments.
 
-Optionally, under **Repository variables**, you can override `SITE_URL`, `STAGING_SITE_URL` and `VITE_APP_URL` (all but the staging address default to `https://bubblychinese.academy`, where the learning app still runs).
+Optionally, under **Repository variables**, you can override these addresses:
+
+- `SITE_URL` and `STAGING_SITE_URL`: the website. Without them it uses `CUSTOM_DOMAIN`, or else `https://bubblychinese.academy` in production and the `workers.dev` address on staging.
+- `VITE_APP_URL`: the learning app that the website links to, on every stage. Without it the links lead to `https://bubblychinese.academy`, where the app still runs, also with a `CUSTOM_DOMAIN`. Set it before the website takes over that address.
 
 ### 4. Continuous & Manual Deployments
 

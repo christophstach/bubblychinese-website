@@ -11,6 +11,7 @@ import { WORKER_FIRST } from "./worker-first";
 const INFRA_APP_NAME = "bubblychinese-website";
 
 const DEFAULT_SITE_URL = "https://bubblychinese.academy";
+// The learning app isn't part of this repository and still runs at this address.
 const DEFAULT_APP_URL = "https://bubblychinese.academy";
 
 const customDomainConfig = Config.NonEmptyString("CUSTOM_DOMAIN").pipe(Config.option);
@@ -44,7 +45,7 @@ const stack = Alchemy.Stack(
     const stage = yield* Alchemy.Stage;
     const baseDomain = Option.getOrUndefined(yield* customDomainConfig);
     const configuredSiteUrl = Option.getOrUndefined(yield* siteUrlConfig);
-    const configuredAppUrl = yield* appUrlConfig;
+    const appUrl = yield* appUrlConfig;
 
     // Keep all domains single-level (*.bubblychinese.academy) so Cloudflare's
     // Free Tier Universal SSL covers both production and staging automatically.
@@ -54,20 +55,8 @@ const stack = Alchemy.Stack(
         : `${stage}.${baseDomain}`
       : undefined;
 
-    const stageAppDomain = baseDomain
-      ? stage === "production"
-        ? `app.${baseDomain}`
-        : `${stage}-app.${baseDomain}`
-      : undefined;
-
     const siteUrl =
       configuredSiteUrl ?? (stageDomain ? `https://${stageDomain}` : DEFAULT_SITE_URL);
-    const appUrl =
-      stage === "production"
-        ? configuredAppUrl
-        : stageAppDomain
-          ? `https://${stageAppDomain}`
-          : configuredAppUrl;
 
     const workerName = stage === "production" ? INFRA_APP_NAME : `${INFRA_APP_NAME}-${stage}`;
 

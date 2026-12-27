@@ -155,12 +155,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Compute stage URLs
+      - name: Compute the site's address
         env:
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           RAW_SITE_URL: ${{ vars.VITE_SITE_URL || vars.SITE_URL }}
           RAW_STAGING_SITE_URL: ${{ vars.STAGING_SITE_URL }}
-          RAW_APP_URL: ${{ vars.VITE_APP_URL }}
         run: |
           if [ "$STAGE" = "production" ]; then
             if [ -n "$RAW_SITE_URL" ]; then
@@ -170,14 +169,6 @@ jobs:
             else
               EFFECTIVE_SITE_URL="https://bubblychinese.academy"
             fi
-
-            if [ -n "$RAW_APP_URL" ]; then
-              EFFECTIVE_APP_URL="$RAW_APP_URL"
-            elif [ -n "$CUSTOM_DOMAIN" ]; then
-              EFFECTIVE_APP_URL="https://app.${CUSTOM_DOMAIN}"
-            else
-              EFFECTIVE_APP_URL="https://bubblychinese.academy"
-            fi
           else
             if [ -n "$RAW_STAGING_SITE_URL" ]; then
               EFFECTIVE_SITE_URL="$RAW_STAGING_SITE_URL"
@@ -186,20 +177,9 @@ jobs:
             else
               EFFECTIVE_SITE_URL="https://bubblychinese-website-staging.bubblychinese.workers.dev"
             fi
-
-            if [ -n "$CUSTOM_DOMAIN" ]; then
-              EFFECTIVE_APP_URL="https://${STAGE}-app.${CUSTOM_DOMAIN}"
-            elif [ -n "$RAW_APP_URL" ]; then
-              EFFECTIVE_APP_URL="$RAW_APP_URL"
-            else
-              EFFECTIVE_APP_URL="https://bubblychinese.academy"
-            fi
           fi
 
-          {
-            echo "EFFECTIVE_SITE_URL=${EFFECTIVE_SITE_URL}"
-            echo "EFFECTIVE_APP_URL=${EFFECTIVE_APP_URL}"
-          } >> "$GITHUB_ENV"
+          echo "EFFECTIVE_SITE_URL=${EFFECTIVE_SITE_URL}" >> "$GITHUB_ENV"
 
       - name: Deploy with Alchemy
         env:
@@ -207,7 +187,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CUSTOM_DOMAIN: ${{ vars.CUSTOM_DOMAIN || secrets.CUSTOM_DOMAIN }}
           SITE_URL: ${{ env.EFFECTIVE_SITE_URL }}
-          VITE_APP_URL: ${{ env.EFFECTIVE_APP_URL }}
+          VITE_APP_URL: ${{ vars.VITE_APP_URL || 'https://bubblychinese.academy' }}
           MEMBERS_URL: ${{ vars.MEMBERS_URL }}
           ADMIN_URL: ${{ vars.ADMIN_URL }}
           GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
