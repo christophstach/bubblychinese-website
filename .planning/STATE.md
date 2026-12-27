@@ -83,8 +83,9 @@ None yet.
 
 ### Blockers/Concerns
 
-- [Phase 2]: The user has to book Workers Paid and set the spending limit and budget alert.
-- [Phase 3]: CPU time on staging has to be measured again after the switch to Workers Paid.
+- [Phase 2]: On 2026-12-27 the user chose to stay on Workers Free for now and to book Workers Paid shortly before the launch. Plan 02-04 waits until then, so no commit may contain a CPU limit. Phase 3 can begin before it.
+- [Phase 3]: Runs on Workers Free. Requests over 10 ms of CPU time can be aborted there. CPU time has to be measured again after the switch to Workers Paid.
+- [Phase 4]: Must not begin real operation before plan 02-04 is done, because Workers Free only sends email to confirmed addresses.
 - [Phase 4]: Needs payment details, terms for refunds and withdrawal, and the production Google address from Ines.
 - [Phase 4]: Every production deployment needs the user's explicit approval.
 

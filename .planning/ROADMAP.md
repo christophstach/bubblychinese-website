@@ -91,6 +91,7 @@ Plans:
 
 **Notes**:
 
+- On 2026-12-27 the user decided to stay on Workers Free for now and to book Workers Paid shortly before the launch. Plan 02-04 waits until then. Phase 3 can begin before it, Phase 4 can't end without it.
 - The user books Workers Paid and sets the spending limit and budget alert in the Cloudflare dashboard. After the switch, every Worker has to be deployed again, because versions uploaded before keep the free plan's CPU limit.
 - The spending limit counts for the whole account, so staging can also stop production.
 - On staging, criteria 1 and 2 are checked in the test inbox. Emails go to students' own addresses only in production.
