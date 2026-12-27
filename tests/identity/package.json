@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "browser": "playwright test",
+    "deployed": "PLAYWRIGHT_NO_COPY_PROMPT=1 PLAYWRIGHT_LAST_RUN_OUTPUT_FILE=/dev/null playwright test -c deployed.config.ts --project pages",
+    "deployed:booking": "PLAYWRIGHT_NO_COPY_PROMPT=1 PLAYWRIGHT_LAST_RUN_OUTPUT_FILE=/dev/null playwright test -c deployed.config.ts --project booking",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

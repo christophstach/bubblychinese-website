@@ -15,6 +15,8 @@
     "test": "pnpm -r --if-present test",
     "test:unit": "pnpm -r --if-present test:unit",
     "test:identity": "pnpm --filter @bubblychinese/identity-tests browser",
+    "test:deployed": "pnpm --filter @bubblychinese/identity-tests deployed",
+    "test:deployed:booking": "pnpm --filter @bubblychinese/identity-tests deployed:booking",
     "check": "pnpm format:check && pnpm lint && pnpm lint:design && pnpm typecheck && pnpm test && pnpm build",
     "generate:social": "node scripts/generate-social-assets.ts"
   },
