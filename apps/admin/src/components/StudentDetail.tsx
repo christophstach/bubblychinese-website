@@ -243,7 +243,11 @@ export function StudentDetail(props: { id: string }) {
                   {(email) => <IntroductionPanel email={email} studentId={props.id} />}
                 </Show>
                 <Show when={current().status === "pending"}>
-                  <InvitationPanel studentId={props.id} email={current().email} />
+                  <InvitationPanel
+                    studentId={props.id}
+                    email={current().email}
+                    onAccepted={() => void student.reload()}
+                  />
                 </Show>
                 <Show when={current().status === "active"}>
                   <ResetPanel studentId={props.id} />

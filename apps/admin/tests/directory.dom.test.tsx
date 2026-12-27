@@ -269,6 +269,38 @@ test("a look that fails changes nothing, and the next one still comes", async ()
   expect(await screen.findByText("The email was sent.")).toBeVisible();
 });
 
+test("a returning tab asks again about an email that still waits", async () => {
+  await waitingForEmail();
+  await passes(200);
+  routes.set(HISTORY, json([{ ...invitation, delivery: "failed" }]));
+  fireEvent(window, new Event("focus"));
+  expect(await screen.findByText(/^The email couldn’t be sent\./u)).toBeVisible();
+  expect(screen.queryByText("The email is on its way.")).toBeNull();
+  const last = reads();
+  fireEvent(window, new Event("focus"));
+  await passes(20);
+  expect(reads()).toBe(last);
+});
+
+test("once the student has activated, the page offers no new invitation", async () => {
+  await waitingForEmail();
+  routes.set(HISTORY, json([{ ...invitation, state: "accepted" }]));
+  // The first look at the student fails, so the page still shows the old status.
+  routes.set("GET " + STUDENT, status(503));
+  await passes(10);
+  expect(await screen.findByText("The student has set up their account.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Send invitation" })).toBeNull();
+});
+
+test("once the student has activated, the page shows them as active", async () => {
+  await waitingForEmail();
+  routes.set(HISTORY, json([{ ...invitation, state: "accepted" }]));
+  routes.set("GET " + STUDENT, json({ ...tom, status: "active" }));
+  await passes(10);
+  expect(await screen.findByRole("button", { name: "Create reset link" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Invitation" })).toBeNull();
+});
+
 test("leaving the page ends the looks at the email", async () => {
   const { unmount } = await waitingForEmail();
   const before = reads();

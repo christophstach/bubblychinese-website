@@ -9,7 +9,7 @@ import {
   TextField,
 } from "@bubblychinese/ui";
 import { Unavailable } from "@bubblychinese/ui/portal";
-import { createEffect, createMemo, createSignal, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, onSettled, Show } from "solid-js";
 import { adminClient } from "../client";
 import { OneTimeLink } from "./OneTimeLink";
 
@@ -24,7 +24,11 @@ const LOOK_AGAIN_MS = 10_000;
 const WATCH_MS = 3 * 60_000;
 const date = (time: number) => new Intl.DateTimeFormat("en-GB", { dateStyle: "long" }).format(time);
 
-export function InvitationPanel(props: { studentId: string; email: string }) {
+export function InvitationPanel(props: {
+  studentId: string;
+  email: string;
+  onAccepted: () => void;
+}) {
   const history = createCached(["invitations", props.studentId], (signal) =>
     adminClient.invitations(props.studentId, signal),
   );
@@ -61,6 +65,25 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
         left = true;
         clearTimeout(timer);
       };
+    },
+  );
+  // The looks above end after a while, and the email can still fail later.
+  const look = () => {
+    if (waiting() !== undefined) void history.reload();
+  };
+  onSettled(() => {
+    window.addEventListener("focus", look);
+    return () => {
+      window.removeEventListener("focus", look);
+    };
+  });
+  const accepted = createMemo(
+    () => history.value()?.some((entry) => entry.state === "accepted") ?? false,
+  );
+  createEffect(
+    () => accepted(),
+    (isAccepted) => {
+      if (isAccepted) props.onAccepted();
     },
   );
   const fail = (failure: FailureTag) => {
@@ -117,18 +140,20 @@ export function InvitationPanel(props: { studentId: string; email: string }) {
         <Show
           when={latest()}
           fallback={
-            <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields">
-              <p>We email the student a link to set up their account.</p>
-              <TextField
-                name="email"
-                label="Email for signing in"
-                type="email"
-                autocomplete="off"
-                value={props.email}
-                hint="To use Google, the student needs a Google account with this address."
-              />
-              <SubmitButton busy={busy() && "Sending…"}>Send invitation</SubmitButton>
-            </form>
+            <Show when={!accepted()} fallback={<p>The student has set up their account.</p>}>
+              <form method="post" novalidate onSubmit={submit} class="bc-portal-form__fields">
+                <p>We email the student a link to set up their account.</p>
+                <TextField
+                  name="email"
+                  label="Email for signing in"
+                  type="email"
+                  autocomplete="off"
+                  value={props.email}
+                  hint="To use Google, the student needs a Google account with this address."
+                />
+                <SubmitButton busy={busy() && "Sending…"}>Send invitation</SubmitButton>
+              </form>
+            </Show>
           }
         >
           {(invitation) => (
