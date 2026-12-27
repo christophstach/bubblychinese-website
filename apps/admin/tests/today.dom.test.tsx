@@ -61,6 +61,25 @@ test("with nothing to do, the page says so and shows no empty group", async () =
   const { container } = show();
   expect(await screen.findByText(/nothing is waiting for you/u)).toBeVisible();
   expect(screen.queryAllByRole("region")).toEqual([]);
+  expect(screen.queryByText(/No more emails/u)).toBeNull();
+  await expectAccessible(container);
+});
+
+test("when no more emails go out, the page says what Ines can do", async () => {
+  routes.set(TODAY, json(today({ emailsUsedUp: true })));
+  const { container } = show();
+  const text = await screen.findByText(/No more emails go out today/u);
+  const notice = text.closest<HTMLElement>('[role="status"]');
+  expect(notice).toHaveTextContent(
+    "No more emails go out today. Waiting invitations are sent tomorrow. Password links that run out before then aren’t sent. To let someone in now, open them under Students, make a new link and copy it.",
+  );
+  const link = within(notice ?? container).getByRole("link", { name: "Students" });
+  expect(link).toHaveAttribute("href", "/students");
+  expect(link).toHaveAttribute("id", "today-emails-students");
+  // The orders have arrived by now, so nothing else could keep the empty page from saying so.
+  await later(100);
+  expect(sentTo(ORDERS)).toHaveLength(1);
+  expect(screen.queryByText(/nothing is waiting for you/u)).toBeNull();
   await expectAccessible(container);
 });
 

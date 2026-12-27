@@ -4,6 +4,7 @@ import { runSchedule } from "../src/index";
 import { cleanUp, deliverDue, mailer, SEND_TIMEOUT_MS, type SendMail } from "../src/mail";
 import { academy } from "./academy";
 import { PASSWORD, postAuth } from "./accounts";
+import { office } from "./classroom";
 import { signInWithGoogle } from "./google";
 import { captureLogs } from "./logs";
 import { mailbox } from "./mailbox";
@@ -285,4 +286,28 @@ test("another error of Cloudflare is repeated as before", async () => {
     { level: "WARN", operation: "Mail.retry", failure: "TemporaryFailure" },
   ]);
   expect(written()).not.toMatch(/s-tom|@|activate#|Cloudflare|E_RATE/u);
+});
+
+test("Today says that no more emails go out, until the next day begins", async () => {
+  const c = await office(NOW);
+  const { send } = mailbox();
+  c.f.env.STAGE = "production";
+  await c.run("UPDATE settings SET value='Asia/Taipei' WHERE key='timezone'");
+  const invited = await c.ines("/admin/students/s-tom/invitations", "POST", {
+    email: "s-tom@example.test",
+    reason: "New student",
+  });
+  expect(invited.status).toBe(200);
+  await deliverDue(c.f.env, send);
+  const count = (attempts: number) =>
+    c.run("UPDATE rate_limits SET count=? WHERE key='mail:day'", attempts);
+  const usedUp = async () => (await c.today()).emailsUsedUp;
+  await count(49);
+  expect(await usedUp()).toBe(false);
+  await count(50);
+  expect(await usedUp()).toBe(true);
+  await c.until(MIDNIGHT - 1);
+  expect(await usedUp()).toBe(true);
+  await c.until(MIDNIGHT);
+  expect(await usedUp()).toBe(false);
 });
