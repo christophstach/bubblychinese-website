@@ -83,6 +83,7 @@ None yet.
 
 ### Blockers/Concerns
 
+- [Phase 2, Phase 4]: The user moves the domain to Cloudflare later (2026-12-27). Until then no email can be tested, and the launch waits.
 - [Phase 4]: The existing app, with `admin.bubblychinese.academy`, keeps its addresses until the user moves it (confirmed 2026-12-27). Suggested for the launch until then, not yet confirmed: website `www.`, student portal `members.`, admin portal `manage.`. Only variables of the GitHub environment `production` are needed: `CUSTOM_DOMAIN=www.bubblychinese.academy`, `MEMBERS_URL`, `ADMIN_URL` and `VITE_APP_URL`. The Google clients need the same addresses.
 - [Phase 4]: The website's "Learning App" links lead to `app.bubblychinese.academy`, which doesn't exist. They need the app's present address.
 - [Phase 2]: On 2026-12-27 the user chose to stay on Workers Free for now and to book Workers Paid shortly before the launch. Plan 02-04 waits until then, so no commit may contain a CPU limit. Phase 3 can begin before it.
