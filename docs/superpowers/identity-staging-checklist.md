@@ -79,7 +79,7 @@ migrations only add, so the earlier Workers keep working. Never delete D1 to go 
 ## Switching from Calendly to the academy's own booking
 
 In this order, so that nobody books twice or loses a lesson. Ines can only enter anything after the
-production deployment. The steps are those of plans 04-05 and 04-06 in `.planning/phases/04-launch/`.
+production deployment.
 
 - [ ] The user approves the production deployment, and `pnpm test:deployed` passes against production.
       Nobody can book yet, because no hours are entered.
