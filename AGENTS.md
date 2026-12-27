@@ -20,8 +20,12 @@ pnpm test:unit                # Fast Node tests across participating workspaces
 pnpm test                     # Full Vitest suites including unit, exhaustive, SQLite, SSR, DOM and hydration
 pnpm generate:social          # Regenerate assets/social/, OG JPEGs and favicon.ico with sharp and Chrome
 pnpm test:identity            # Account journeys in a real browser against the built Workers. Run pnpm build first
+pnpm test:deployed            # Read-only checks of a deployed stage. Needs STAGE, SITE_URL, MEMBERS_URL, ADMIN_URL
+pnpm test:deployed:booking    # Books a free call on a deployed stage and cancels it. Also needs VISITOR_EMAIL
 pnpm check                    # Full CI gate: format:check && lint && lint:design && typecheck && test && build
 ```
+
+Run `test:deployed` and `test:deployed:booking` after a deployment (examples in `infra/README.md` section 4). Nothing runs them automatically, and neither has a default stage or address. The booking writes to a real calendar, sends two emails and needs up to ten minutes. If it is killed, cancel "Automatic test" in the admin portal under **Lessons**.
 
 For social assets, set `CHROME_BIN` if Chrome is outside `/usr/bin/google-chrome`. Generation is separate from `pnpm check`.
 

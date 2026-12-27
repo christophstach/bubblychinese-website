@@ -9,13 +9,18 @@ production deployment. An empty box means "not checked yet". Any failed item blo
 - [ ] The deployment was approved.
 - [ ] A changed schema has a new migration file. Migrations that staging already has are never edited.
 
-## Checked automatically or by request, commit `771bda5` (2026-12-22)
+## Checked by command
+
+- [ ] After the deployment, `pnpm test:deployed` passes (`infra/README.md` section 4). It covers the
+      public pages with their headers and redirects, the private pages and requests of both portals,
+      and that Google accepts both return addresses.
+- [ ] `pnpm test:deployed:booking` passes: a visitor books a free call and cancels it. On staging,
+      run it after each deployment. In production, plan 04-06 runs it once.
+
+## Checked once, commit `771bda5` (2026-12-22)
 
 - [x] The deployment succeeded and applied `0000_identity.sql`.
-- [x] The website, student portal and admin portal answer. The API has no public address.
-- [x] A private API request without a session returns 401.
-- [x] Portal pages send `private, no-store` and `noindex`.
-- [x] The Google button on both portals reaches Google, and Google accepts both return addresses.
+- [x] The API has no public address.
 
 ## By hand, on staging
 
@@ -49,8 +54,8 @@ production deployment. An empty box means "not checked yet". Any failed item blo
 - [ ] Confirm `0002_lessons.sql` applied on staging.
 - [ ] Open **Hours** in the admin portal, enter hours and a Zoom link, connect a test Google
       Calendar, verify the OAuth return finishes in the browser, and choose the lessons calendar.
-- [ ] As a visitor, book a free call on `/book/call` or a trial on `/book/trial`, open the private `/booking#<token>`
-      link (verify reloading changes nothing), move it to another time, and cancel it.
+- [ ] As a visitor, book a trial on `/book/trial`, open the private `/booking#<token>` link (verify
+      reloading changes nothing), move it to another time, and cancel it.
 - [ ] As a member, book a single lesson and a weekly series. Verify a series sends **one**
       invitation (plus separate invitations only for replacement times), move one lesson, and cancel
       one.
@@ -73,15 +78,20 @@ migrations only add, so the earlier Workers keep working. Never delete D1 to go 
 
 ## Switching from Calendly to the academy's own booking
 
-In this order, so that nobody books twice or loses a lesson:
+In this order, so that nobody books twice or loses a lesson. Ines can only enter anything after the
+production deployment. The steps are those of plans 04-05 and 04-06 in `.planning/phases/04-launch/`.
 
+- [ ] The user approves the production deployment, and `pnpm test:deployed` passes against production.
+      Nobody can book yet, because no hours are entered.
+- [ ] Ines signs in to the admin portal with her Google address.
+- [ ] Ines enters her payment details and connects her calendar.
 - [ ] Ines closes new bookings in Calendly. Appointments that exist there stay in her Google Calendar,
       so nobody can book over them.
+- [ ] Ines enters her hours and her Zoom link.
+- [ ] `pnpm test:deployed:booking` passes against production.
 - [ ] Ines adds each student and enters lessons that aren't booked yet as an opening balance with
       **Add lessons without an order**.
 - [ ] Ines marks free calls and trial lessons that people already had as used, under **Students**.
-- [ ] The user approves the production deployment. Afterwards, book one free call on the website and
-      cancel it again.
 
 ## Before production
 

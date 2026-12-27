@@ -64,6 +64,18 @@ Production deployments (`bubblychinese-website`) must be triggered manually:
 CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... pnpm --filter @bubblychinese/infra deploy
 ```
 
+After each deployment, check the stage from the repository root with `pnpm test:deployed`. It only reads: pages, headers, redirects, both portals and the return addresses at Google. Install its browser once with `pnpm --filter @bubblychinese/identity-tests exec playwright install --only-shell chromium`. For staging:
+
+```bash
+STAGE=staging \
+SITE_URL=https://bubblychinese-website-staging.bubblychinese.workers.dev \
+MEMBERS_URL=https://bubblychinese-members-staging.bubblychinese.workers.dev \
+ADMIN_URL=https://bubblychinese-admin-staging.bubblychinese.workers.dev \
+pnpm test:deployed
+```
+
+`pnpm test:deployed:booking` also needs `VISITOR_EMAIL`. It books a free call like a visitor and cancels it, which writes to the stage's calendar and sends two emails. Outside production, any address at `example.com` will do. Allow it ten minutes. If it is killed, cancel the call "Automatic test" in the admin portal under **Lessons**.
+
 To run locally inside `workerd` with Vite HMR:
 
 ```bash
