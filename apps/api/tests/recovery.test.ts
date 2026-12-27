@@ -10,6 +10,10 @@ import { mailbox } from "./mailbox";
 const EMAIL = "mei@example.test";
 const NEXT = "a completely new password";
 const FORM = { website: "", filledMs: 2000 };
+// Further apart than the window of ten minutes, so only the limit of a day can refuse.
+const APART = 11 * 60_000;
+const DAY = 24 * 60 * 60_000;
+const FIVE_A_DAY = [204, 204, 204, 204, 204, 429];
 
 async function recovery() {
   const base = await academy();
@@ -27,6 +31,15 @@ async function recovery() {
     const response = await postAuth(f, "/recovery/request", { email, form });
     return [response.status, await response.text()];
   };
+  const requestTimes = async (times: number, email: string, form: object = FORM) => {
+    const statuses = [];
+    for (let attempt = 0; attempt < times; attempt += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- in the order in which they are counted
+      statuses.push((await request(email, form))[0]);
+      f.advance(APART);
+    }
+    return statuses;
+  };
   const run = () => runSchedule(f.env, send);
   const resetToken = () => /\/reset#(\S+)/u.exec(messages.at(-1)?.text ?? "")?.[1] ?? "";
   const complete = async (token: string, password = NEXT) =>
@@ -39,6 +52,7 @@ async function recovery() {
     methods,
     unlink,
     request,
+    requestTimes,
     run,
     resetToken,
     complete,
@@ -196,6 +210,61 @@ test("bot-like recovery requests are refused identically without creating mail o
   expect(
     await f.db.prepare("SELECT count(*) AS n FROM rate_limits WHERE key LIKE '%:day:%'").first("n"),
   ).toBe(0);
+});
+
+test("one address can ask five times a day, whether or not it has an account", async () => {
+  const { f, request, run, messages } = await recovery();
+  const known = [];
+  const unknown = [];
+  const waiting = [];
+  const spellings = [
+    ["mei@example.test", "nobody@example.test"],
+    ["MEI@example.test", "NOBODY@example.test"],
+  ];
+  for (const [mei = "", nobody = ""] of [...spellings, ...spellings, ...spellings]) {
+    // oxlint-disable-next-line no-await-in-loop -- in the order in which they are counted
+    known.push(await request(mei));
+    // oxlint-disable-next-line no-await-in-loop -- in the order in which they are counted
+    unknown.push(await request(nobody));
+    waiting.push(
+      // oxlint-disable-next-line no-await-in-loop -- before the schedule takes them
+      await f.db
+        .prepare("SELECT count(*) AS n FROM verification WHERE identifier LIKE 'recover:%'")
+        .first("n"),
+    );
+    // oxlint-disable-next-line no-await-in-loop -- the schedule runs between two requests
+    await run();
+    f.advance(APART);
+  }
+  expect(known.map(([status]) => status)).toEqual(FIVE_A_DAY);
+  expect(unknown).toEqual(known);
+  // The refused request leaves nothing behind for the schedule.
+  expect(waiting).toEqual([2, 2, 2, 2, 2, 0]);
+  expect(messages.map((message) => message.to)).toEqual(Array.from({ length: 5 }, () => EMAIL));
+  const keys = (where: string) =>
+    f.db.prepare("SELECT count(*) AS n FROM rate_limits WHERE " + where).first("n");
+  expect(await keys("key LIKE 'recovery:day:%'")).toBe(2);
+  expect(await keys("key LIKE '%@%' OR key LIKE '%example%'")).toBe(0);
+});
+
+test("an address can ask again 24 hours after its first request", async () => {
+  const { f, request, requestTimes } = await recovery();
+  const first = f.env.now();
+  expect(await requestTimes(6, EMAIL)).toEqual(FIVE_A_DAY);
+  f.advance(first + DAY - 1 - f.env.now());
+  expect((await request(EMAIL))[0]).toBe(429);
+  f.advance(1);
+  expect((await request(EMAIL))[0]).toBe(204);
+});
+
+test("requests that the form check refuses use up none of the five", async () => {
+  const { requestTimes } = await recovery();
+  const refused = [
+    ...(await requestTimes(3, EMAIL, { website: "https://spam.example", filledMs: 3000 })),
+    ...(await requestTimes(3, EMAIL, { website: "", filledMs: FORM.filledMs - 1 })),
+  ];
+  expect(refused).toEqual([400, 400, 400, 400, 400, 400]);
+  expect(await requestTimes(6, EMAIL)).toEqual(FIVE_A_DAY);
 });
 
 test("an admin reset link does not work on the student portal", async () => {

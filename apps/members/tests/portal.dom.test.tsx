@@ -223,6 +223,28 @@ test("recovery validation points students to Ines and cancels cleanly on unmount
   }
 });
 
+test("after too many requests for a link, the page doesn’t promise ten minutes", async () => {
+  vi.useFakeTimers();
+  try {
+    routes.set("POST /api/auth/recovery/request", status(429));
+    const ask = async (portal: "members" | "admin") => {
+      const form = render(() => <RecoverForm portal={portal} />);
+      type("Email", "someone@example.test");
+      press("Email me a link");
+      await vi.advanceTimersByTimeAsync(MIN_FILL_MS);
+      const text = (await screen.findByRole("alert")).textContent;
+      form.unmount();
+      return text;
+    };
+    expect(await ask("members")).toBe(
+      "You’ve asked too often. Try again later, or ask Ines for a link.",
+    );
+    expect(await ask("admin")).toBe("You’ve asked too often. Try again later.");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a used reset link offers a new one", async () => {
   history.replaceState(null, "", "/reset#token");
   routes.set("POST /api/auth/recovery/complete", status(404));
