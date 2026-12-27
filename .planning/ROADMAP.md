@@ -162,17 +162,17 @@ Plans:
 **Plans**: 6 plans
 
 Plans:
-**Wave 1** _(04-01 can start at once, 04-03 as soon as the user wants to move the domain)_
+**Wave 1** _(all three can start at any time. Plan 02-04 with Workers Paid follows 04-01 and 04-03)_
 
-- [ ] 04-01-PLAN.md — Checks by Command, Random Secrets & One Address for the Website (`LIVE-01`, `LIVE-05`)
+- [ ] 04-01-PLAN.md — Checks by Command & One Address for the Website (`LIVE-05`)
+- [ ] 04-02-PLAN.md — Page with the Terms, starts with a message to Ines (`LIVE-03`)
 - [ ] 04-03-PLAN.md — The Domain Moves to Cloudflare, starts with steps for the user (`LIVE-01`, `LIVE-06`)
 
-**Wave 2** _(blocked on Wave 1 completion. Plan 02-04 with Workers Paid belongs here, after 04-03 and before the second task of 04-04)_
+**Wave 2** _(needs only 04-03)_
 
-- [ ] 04-02-PLAN.md — Page with the Terms, starts with Ines's text (`LIVE-03`)
-- [ ] 04-04-PLAN.md — Google Projects & Settings for Production, starts with steps for the user (`LIVE-01`)
+- [ ] 04-04-PLAN.md — Secrets, Google Projects & Settings for Production, starts with the user's yes (`LIVE-01`)
 
-**Wave 3** _(blocked on Wave 2 completion and on plan 02-04)_
+**Wave 3** _(needs all of the above and plan 02-04)_
 
 - [ ] 04-05-PLAN.md — Production Deployment, starts with the user's approval (`LIVE-01`, `LIVE-03`)
 
@@ -192,5 +192,5 @@ Phases execute in numeric order: 1 → 1.1 → 2 → 3 → 4
 | 1. Clear Ways Between Website and Portal | 5/5            | Complete    | 2026-12-26 |
 | 1.1. Consolidate UI Packages             | 1/1            | Complete    | 2026-12-27 |
 | 2. Email to Students                     | 3/4            | In Progress | -          |
-| 3. Trial Run on Staging                  | 0/TBD          | Not started | -          |
+| 3. Trial Run on Staging                  | 0/0            | Complete    | 2026-12-27 |
 | 4. Launch                                | 0/6            | Not started | -          |
