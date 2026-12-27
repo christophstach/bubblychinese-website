@@ -78,6 +78,8 @@ const stack = Alchemy.Stack(
         flags: ["nodejs_compat"],
       },
       ...(stageDomain ? { domain: stageDomain } : {}),
+      // The forms work only on the site's own address, so a second one would mislead people.
+      workersDev: !stageDomain,
       env: {
         STAGE: stage,
         VITE_STAGE: stage,
