@@ -18,6 +18,9 @@ const WINDOW_MS = 10 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 // Within one window.
 const MAX_ATTEMPTS = 10;
+// The same on every stage. Each stage has its own database, so they count apart.
+const MAILS_A_DAY = 50;
+const MAIL_DAY = "mail:day";
 
 export async function digest(value: string): Promise<string> {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -92,6 +95,32 @@ export async function dailyLimit(
       }
     },
   };
+}
+
+// Emails cost money, so each day has a fixed number of them. Attempts count and not successes,
+// because an email that failed or timed out may still have arrived. Takes one more place in the
+// day that ends at `until`, and says whether there was room.
+export async function takeMail(db: Db, now: number, until: number): Promise<boolean> {
+  const taken = await countUp(db, MAIL_DAY, now, until - now, MAILS_A_DAY)
+    .returning({ count: rateLimits.count })
+    .get();
+  return taken !== undefined;
+}
+
+// Leaves no room until `until`.
+export const fillMailDay = (db: Db, until: number) =>
+  db
+    .insert(rateLimits)
+    .values({ key: MAIL_DAY, count: MAILS_A_DAY, expiresAt: until })
+    .onConflictDoUpdate({ target: rateLimits.key, set: { count: MAILS_A_DAY, expiresAt: until } });
+
+export async function mailUsedUp(db: Db, now: number): Promise<boolean> {
+  const counted = await db
+    .select({ count: rateLimits.count })
+    .from(rateLimits)
+    .where(and(eq(rateLimits.key, MAIL_DAY), gt(rateLimits.expiresAt, now)))
+    .get();
+  return (counted?.count ?? 0) >= MAILS_A_DAY;
 }
 
 const groupsIn = (text = "") => (text === "" ? [] : text.split(":"));

@@ -152,6 +152,13 @@ export const finishMail = (
     .set({ state, ciphertext: null, leaseId: null, leaseUntil: null })
     .where(and(eq(outbox.id, id), eq(outbox.leaseId, lease)));
 
+// Lets an email wait without counting a retry, so it keeps its place in the queue.
+export const releaseMail = (db: Db, id: string, lease: string) =>
+  db
+    .update(outbox)
+    .set({ leaseId: null, leaseUntil: null })
+    .where(and(eq(outbox.id, id), eq(outbox.leaseId, lease)));
+
 export const retryMail = (db: Db, id: string, lease: string, nextAttempt: number) =>
   db
     .update(outbox)

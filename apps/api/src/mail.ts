@@ -1,14 +1,17 @@
 import type { FailureTag } from "@bubblychinese/contracts";
 import { and, eq, inArray, lte, notExists } from "drizzle-orm";
 import { Result } from "effect";
+import { dayAt, startOfNextDay } from "./academyTime";
 import { openDb, type Db } from "./db";
 import type { ApiEnv } from "./index";
+import { fillMailDay, mailUsedUp, takeMail } from "./limits";
 import {
   cancelExpiredMail,
   claimDueMail,
   decodeDeliveryInput,
   finishMail,
   readLeasedMail,
+  releaseMail,
   retryMail,
   type RecoveryPurpose,
 } from "./outbox";
@@ -16,6 +19,7 @@ import { tagOf, reportNow } from "./report";
 import { attempts, outbox, rateLimits, roles, students } from "./schema/academy";
 import { session, user, verification } from "./schema/auth";
 import { unseal } from "./secrets";
+import { readSettings } from "./settings";
 
 export interface Message {
   to: string;
@@ -48,6 +52,10 @@ class MailTimeoutError extends Error {
     this.name = "MailTimeoutError";
   }
 }
+
+// Cloudflare refuses with this code once its own quota for the day is reached.
+const isDailyQuota = (error: unknown): boolean =>
+  error instanceof Error && "code" in error && error.code === "E_DAILY_LIMIT_EXCEEDED";
 
 function sendWithTimeout(send: SendMail, message: Message, deliveryId: string): Promise<void> {
   return new Promise<void>((resolve, reject) => {
@@ -149,12 +157,20 @@ async function failDelivery(db: Db, id: string, lease: string, failure: FailureT
   if (updated) reportNow("Mail.fail", failure);
 }
 
+// What the emails of one run share.
+interface Run {
+  lease: string;
+  now: number;
+  // When the day of the run is over.
+  dayEnds: number;
+}
+
 async function deliver(
   db: Db,
   env: ApiEnv,
   send: SendMail,
   row: DueRow,
-  lease: string,
+  { lease, now, dayEnds }: Run,
 ): Promise<boolean> {
   if (row.usable !== 1) {
     await finishMail(db, row.id, lease, "cancelled").run();
@@ -174,8 +190,18 @@ async function deliver(
       delivery.purpose === "invitation"
         ? invitationMessage(env, to, delivery.admin === 1, token)
         : recoveryMessage(env, to, delivery.purpose, token);
+    // Right before sending, so only a message that is ready takes a place.
+    if (!(await takeMail(db, now, dayEnds))) {
+      await releaseMail(db, delivery.id, lease).run();
+      return false;
+    }
     await sendWithTimeout(send, message, delivery.id);
   } catch (error) {
+    if (isDailyQuota(error)) {
+      await db.batch([fillMailDay(db, dayEnds), releaseMail(db, delivery.id, lease)]);
+      reportNow("Mail.retry", tagOf(error));
+      return false;
+    }
     const minutes = RETRY_MINUTES[delivery.retries];
     if (minutes === undefined) {
       await failDelivery(db, delivery.id, lease, tagOf(error));
@@ -194,10 +220,16 @@ async function deliver(
 export async function deliverDue(env: ApiEnv, send: SendMail): Promise<number> {
   const db = openDb(env.DB);
   const now = env.now();
+  if (await mailUsedUp(db, now)) return 0;
   const lease = crypto.randomUUID();
   await claimDueMail(db, lease, now, now + LEASE_MS, BATCH).run();
   const rows = await readLeasedMail(db, lease, now);
-  const sent = await Promise.all(rows.map((row) => deliver(db, env, send, row, lease)));
+  if (rows.length === 0) return 0;
+  // The day ends at midnight where Ines teaches.
+  const { timezone } = await readSettings(env);
+  const dayEnds = startOfNextDay(dayAt(now, timezone), timezone);
+  const run = { lease, now, dayEnds };
+  const sent = await Promise.all(rows.map((row) => deliver(db, env, send, row, run)));
   return sent.filter(Boolean).length;
 }
 
