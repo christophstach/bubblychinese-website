@@ -62,6 +62,8 @@ test("an order names the package and method, and the page shows its reference", 
   fireEvent.click(screen.getByLabelText("Taiwanese bank transfer"));
   await order();
   const done = await screen.findByRole("status");
+  // The page itself has the focus when nothing else does, and contains the message too.
+  expect(document.activeElement).toHaveAttribute("id", "buy-done");
   expect(document.activeElement).toContainElement(done);
   expect(done).toHaveTextContent("BCA-7K4M9Q");
   expect(done).toHaveTextContent("lena@example.test");
