@@ -15,7 +15,7 @@ import { tagOf, reportNow } from "./report";
 import { rateLimits } from "./schema/academy";
 
 const WINDOW_MS = 10 * 60_000;
-const DAY_MS = 24 * 60 * 60_000;
+export const DAY_MS = 24 * 60 * 60_000;
 // Within one window.
 const MAX_ATTEMPTS = 10;
 // The same on every stage. Each stage has its own database, so they count apart.
@@ -53,8 +53,9 @@ export async function limit(
   key: string,
   nowMs: number,
   max = MAX_ATTEMPTS,
+  windowMs = WINDOW_MS,
 ): Promise<void> {
-  const counted = await countUp(openDb(db), await keyOf(scope, key), nowMs, WINDOW_MS, max)
+  const counted = await countUp(openDb(db), await keyOf(scope, key), nowMs, windowMs, max)
     .returning({ count: rateLimits.count })
     .get();
   if (!counted || counted.count > max) throw new Failure("Throttled");

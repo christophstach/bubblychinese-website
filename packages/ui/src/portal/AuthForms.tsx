@@ -94,6 +94,11 @@ export function RecoverForm(props: PortalProps) {
               props.portal === "members"
                 ? "Enter your email address, or ask Ines for a link."
                 : "Enter your email address.",
+            // The general text promises ten minutes, but one address has a limit for the day.
+            Throttled:
+              props.portal === "members"
+                ? "You’ve asked too often. Try again later, or ask Ines for a link."
+                : "You’ve asked too often. Try again later.",
           }),
         );
     });

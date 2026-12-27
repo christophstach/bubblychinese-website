@@ -22,7 +22,7 @@ import { enrollWithPassword } from "./enrollment";
 import { Failure } from "./failure";
 import { checkForm } from "./formCheck";
 import type { ApiEnv } from "./index";
-import { limit, limitSignIn, limitSource } from "./limits";
+import { DAY_MS, limit, limitSignIn, limitSource } from "./limits";
 import { methodsOf, requireRecent, setPassword, unlink } from "./methods";
 import { completeRecovery, requestRecovery } from "./recovery";
 import { tagOf, reportNow } from "./report";
@@ -35,6 +35,9 @@ export const AUTH_ROUTES: ReadonlySet<string> = new Set([
   ...Object.values(AuthGroup.endpoints).map((endpoint) => routeOf(endpoint)),
   GOOGLE_RETURN,
 ]);
+
+// For each address, so that a stranger can't use up the day's emails with one of them.
+const RECOVERIES_A_DAY = 5;
 
 export interface AuthCall {
   request: Request;
@@ -197,6 +200,9 @@ export async function startRecovery({ request, env, portal }: AuthCall): Promise
   await limitSource(request, env, "recovery");
   await limit(env.DB, "recovery:target", normalizeEmail(email), env.now());
   checkForm(form);
+  // After the form check, so that a simple bot can't use up somebody's requests. The address
+  // isn't looked up, so the answer is the same with and without an account.
+  await limit(env.DB, "recovery:day", normalizeEmail(email), env.now(), RECOVERIES_A_DAY, DAY_MS);
   await requestRecovery(env, portal, email);
 }
 
