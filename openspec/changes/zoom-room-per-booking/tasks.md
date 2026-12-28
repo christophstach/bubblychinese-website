@@ -1,0 +1,38 @@
+# Tasks
+
+## 1. Zoom account
+
+- [ ] 1.1 Write the click-by-click guide for Ines in `infra/README.md` (create the Server-to-Server OAuth app, add the two scopes, activate it, copy the three values, turn on passcodes in links) and note that `CALENDAR_SECRET` also protects the Zoom access. Verify every step against Zoom's current documentation
+- [ ] 1.2 With credentials from Ines, run a throwaway script outside the repository that creates and deletes a type 3 room. Verify and record in design.md: `me` works, the link contains the passcode, the waiting room is on, the exact scopes, the errors for wrong credentials, missing scopes and a missing room, and whether deleting a meeting affects cloud recordings. Update the design before going on if one of these differs
+
+## 2. Zoom client and storage
+
+- [ ] 2.1 Add the tables `zoom_connection` and `zoom_rooms` with a generated migration. Verify that the schema and migration history tests pass and that `slots` and its triggers are unchanged
+- [ ] 2.2 Build the Zoom client in `apps/api/src/zoom/` (token, create, delete) with `effect/Schema` decoding, timeouts and the three failure kinds of the calendar client. Add a simulated Zoom to `apps/api/tests`. Verify with tests for success, wrong credentials, missing scope, 429, 5xx, timeout and a room that is gone
+
+## 3. Linking
+
+- [ ] 3.1 Add the contracts to read, link and unlink Zoom and regenerate the answer checks. Verify that `answers.test.ts` and `contract.test.ts` pass
+- [ ] 3.2 Implement status, linking with the test room, and unlinking, for the administrator only and with audit entries that leave out the secret. Verify with tests for each scenario of "Administrator links a Zoom account", "Zoom credentials stay secret" and "Administrator can unlink Zoom", including `captureLogs()`
+
+## 4. Rooms for bookings
+
+- [ ] 4.1 Add the one function that decides a lesson's link and use it in the lesson answers of both portals. Verify with tests for a lesson with a room, without one, and after unlinking
+- [ ] 4.2 Add `ensureRoom` to `create` and `rest` jobs, counted in the request budget, and name Zoom in the failure message. Verify with tests for single bookings, a series with dates off the rule, a changed and extended series, a moved lesson, a retry after a lost answer, two jobs at once, and failure at the deadline
+- [ ] 4.3 Let `zoom` jobs ensure the room and skip events that already have the right link, and queue them when an account is linked. Verify with tests for linking with bookings ahead and for changing the shared link afterwards
+- [ ] 4.4 Change `openAcademy` so that a working link replaces the shared link and a broken one stops bookings, and mark the connection as disconnected when Zoom refuses the credentials. Verify with tests for all combinations in the spec
+
+## 5. Cleanup
+
+- [ ] 5.1 Add the schedule step that deletes rooms of bookings that are over, within the shared request budget. Verify with tests for a cancelled, failed, finished and partly cancelled booking, a deleted student, a room that is gone, an unlinked account and a room of another account
+
+## 6. Admin portal and texts
+
+- [ ] 6.1 Add the Zoom panel to **Hours** with the states not linked, linked and disconnected, the notice about updated invitations and a confirmation before unlinking. Explain at the shared link when it is used. Verify with DOM tests including axe
+- [ ] 6.2 Show the broken link on **Today**. Verify with a DOM test
+- [ ] 6.3 Update the privacy page about rooms on Zoom, true with and without a linked account, and `AGENTS.md` where it describes the API. Verify with `pnpm --filter @bubblychinese/web test`
+
+## 7. Integration
+
+- [ ] 7.1 Add a browser journey with a simulated Zoom: Ines links Zoom, a student books, and both portals show the lesson's own room. Verify with `pnpm build` and `pnpm test:identity`
+- [ ] 7.2 Run `pnpm check` and `pnpm --filter @bubblychinese/api test:d1` and verify that both pass
