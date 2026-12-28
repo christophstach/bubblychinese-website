@@ -2,31 +2,54 @@
 
 ## Purpose
 
-Decides which online room each call, trial and lesson takes place in, so that a student's link opens only the rooms meant for them, and lets Ines link her Zoom account for this if she wants to.
+Decides which online room each call, trial and lesson takes place in, so that a student's link opens only the rooms meant for them, and lets Ines choose between one shared link and own rooms from her Zoom account.
 
 ## ADDED Requirements
 
-### Requirement: Linking Zoom is optional
+### Requirement: Administrator chooses the kind of link
 
-The system SHALL work without a linked Zoom account. While none is linked, bookings without a room of their own SHALL use the Zoom link that the administrator entered with her hours.
+The system SHALL let only the administrator choose between one shared Zoom link and an own room for each booking. The shared link SHALL be the default.
 
-#### Scenario: Booking without a linked account
+#### Scenario: Nothing chosen yet
 
-- **GIVEN** no Zoom account is linked and a shared Zoom link is entered
+- **WHEN** the administrator has never made a choice
+- **THEN** the shared link is chosen and bookings work as before
+
+#### Scenario: Linking alone
+
+- **WHEN** the administrator links a Zoom account and chooses nothing else
+- **THEN** the shared link stays chosen and no booking changes
+
+#### Scenario: Own rooms without an account
+
+- **WHEN** the administrator tries to choose own rooms while no working Zoom account is linked
+- **THEN** the choice is refused and she is told to link Zoom first
+
+#### Scenario: Back to the shared link
+
+- **WHEN** the administrator chooses the shared link after own rooms
+- **THEN** new bookings use the shared link, and bookings that have a room keep it
+
+#### Scenario: Not the administrator
+
+- **WHEN** a student tries to change the choice
+- **THEN** the request is refused
+
+### Requirement: Shared link
+
+While the shared link is chosen, new bookings SHALL use the Zoom link that the administrator entered with her hours, whether or not a Zoom account is linked. Dates added to a series that has a room SHALL use that room.
+
+#### Scenario: Booking with the shared link
+
+- **GIVEN** the shared link is chosen and entered
 - **WHEN** somebody books a call, trial or lesson
 - **THEN** the invitation and the portals show the shared link
 
-#### Scenario: Neither a linked account nor a shared link
+#### Scenario: Shared link missing
 
-- **GIVEN** no Zoom account is linked and no shared Zoom link is entered
+- **GIVEN** the shared link is chosen but none is entered
 - **WHEN** somebody tries to book
 - **THEN** the booking is refused as temporarily unavailable
-
-#### Scenario: Linked account without a shared link
-
-- **GIVEN** a working Zoom account is linked and no shared Zoom link is entered
-- **WHEN** somebody books an available time
-- **THEN** the booking is accepted
 
 ### Requirement: Administrator links a Zoom account
 
@@ -68,7 +91,13 @@ The system SHALL store the Zoom client secret encrypted, and MUST NOT return it 
 
 ### Requirement: Each booking has its own room
 
-While a Zoom account is linked, the system SHALL give each new call, trial and single lesson a room of its own, and each weekly series one room for all its dates.
+While own rooms are chosen, the system SHALL give each new call, trial and single lesson a room of its own, and each weekly series one room for all its dates.
+
+#### Scenario: No shared link needed
+
+- **GIVEN** own rooms are chosen and no shared link is entered
+- **WHEN** somebody books an available time
+- **THEN** the booking is accepted
 
 #### Scenario: Two single bookings
 
@@ -122,14 +151,14 @@ The system SHALL keep the room when a lesson is moved, when one date of a series
 - **WHEN** the remaining dates of a series get new times or additional dates
 - **THEN** all of them have the link that the series had before
 
-### Requirement: Linking covers bookings that are ahead
+### Requirement: Own rooms cover bookings that are ahead
 
-When a Zoom account is linked, the system SHALL give every booking ahead without a room its own room and update its invitation. Until then the booking SHALL keep showing its previous link.
+When the administrator chooses own rooms, the system SHALL give every booking ahead without a room its own room and update its invitation. Until then the booking SHALL keep showing its previous link.
 
 #### Scenario: Existing booking
 
 - **GIVEN** a booked lesson uses the shared link
-- **WHEN** the administrator links Zoom and the update has run
+- **WHEN** the administrator chooses own rooms and the update has run
 - **THEN** the event and the portals show the link of the lesson's own room
 
 #### Scenario: Update still waiting
@@ -139,7 +168,7 @@ When a Zoom account is linked, the system SHALL give every booking ahead without
 
 ### Requirement: No silent use of the shared link
 
-While a Zoom account is linked, the system MUST NOT give a new booking the shared link. A booking whose room can't be created SHALL be tried again and, if that fails for good, end as a failed booking.
+While own rooms are chosen, the system MUST NOT give a new booking the shared link. A booking whose room can't be created SHALL be tried again and, if that fails for good, end as a failed booking.
 
 #### Scenario: Zoom is briefly unavailable
 
@@ -153,12 +182,19 @@ While a Zoom account is linked, the system MUST NOT give a new booking the share
 
 ### Requirement: Broken link to Zoom is visible
 
-When Zoom refuses the stored credentials, the system SHALL refuse new bookings as temporarily unavailable and tell the administrator until she links again or unlinks.
+When Zoom refuses the stored credentials, the system SHALL tell the administrator. While own rooms are chosen, it SHALL also refuse new bookings as temporarily unavailable until she links again or chooses the shared link.
 
-#### Scenario: Credentials no longer valid
+#### Scenario: Broken link with the shared link chosen
 
+- **GIVEN** the shared link is chosen
 - **WHEN** Zoom refuses the stored credentials
-- **THEN** the start page and the hours page of the admin portal show that Zoom has to be linked again
+- **THEN** bookings go on, and only the hours page shows that Zoom has to be linked again
+
+#### Scenario: Broken link with own rooms chosen
+
+- **GIVEN** own rooms are chosen
+- **WHEN** Zoom refuses the stored credentials
+- **THEN** new bookings are refused, and the start page and the hours page of the admin portal show that Zoom has to be linked again
 
 #### Scenario: Short outage
 
@@ -172,7 +208,7 @@ When Zoom refuses the stored credentials, the system SHALL refuse new bookings a
 
 ### Requirement: Administrator can unlink Zoom
 
-The system SHALL let the administrator unlink Zoom at any time and SHALL then delete the stored credentials. Bookings that have a room SHALL keep it.
+The system SHALL let the administrator unlink Zoom at any time and SHALL then delete the stored credentials and choose the shared link. Bookings that have a room SHALL keep it.
 
 #### Scenario: Unlinking with bookings ahead
 
