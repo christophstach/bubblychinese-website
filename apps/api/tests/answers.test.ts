@@ -252,6 +252,8 @@ test("every POST without a key says what it changes", () => {
     "POST /api/v1/admin/lessons/:id/rest/plan": null,
     "POST /api/v1/admin/students/:id/lessons/plan": null,
     "POST /api/v1/admin/students/:id/reset-link": null,
+    "POST /api/v1/admin/zoom/link": "data",
+    "POST /api/v1/admin/zoom/unlink": "data",
     "POST /api/v1/guest/booking": null,
     "POST /api/v1/guest/booking/times": null,
     "POST /api/v1/invitations/exchange": null,

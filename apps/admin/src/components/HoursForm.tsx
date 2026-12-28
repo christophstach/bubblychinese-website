@@ -288,8 +288,13 @@ function Editor(props: { initial: BookingRules }) {
               type="url"
               autocomplete="off"
               value={props.initial.zoomUrl}
+              aria-describedby="rules-zoomUrl-hint"
               class="bc-field__input"
             />
+            <p id="rules-zoomUrl-hint" class="bc-field__hint">
+              New bookings get this link while <strong>One shared link</strong> is chosen under
+              Zoom. Bookings with a room of their own keep it.
+            </p>
           </div>
         </div>
       </section>

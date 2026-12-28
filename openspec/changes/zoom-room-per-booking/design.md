@@ -73,7 +73,7 @@ Zoom requests count against the budget of the run. The token is requested once p
 
 ### Rooms have no fixed time
 
-Rooms are created as type 3, a recurring meeting without a fixed time. Moving a lesson needs no Zoom request, one room serves a whole series, and Zoom should keep it for 365 days after it was last started. A scheduled meeting (type 2) would expire 30 days after its date. The settings are `waiting_room: true`, `join_before_host: false` and a generated passcode. The topic is "Chinese lesson", "Trial lesson" or "Free call", without a name.
+Rooms are created as type 3, a recurring meeting without a fixed time. Moving a lesson needs no Zoom request, one room serves a whole series, and Zoom should keep it for 365 days after it was last started. A scheduled meeting (type 2) would expire 30 days after its date. The settings are `waiting_room: true`, `join_before_host: false` and a generated passcode. `use_pmi: false` is sent as well, because Zoom otherwise follows the account's default, which could put every booking into her personal room. The topic is "Chinese lesson", "Trial lesson" or "Free call", without a name.
 
 ### Choosing own rooms switches bookings that are ahead
 

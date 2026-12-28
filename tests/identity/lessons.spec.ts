@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 import { ACCOUNT, LESSONS } from "../../apps/api/tests/calendarGoogle";
+import { ZOOM_ACCOUNT } from "../../apps/api/tests/zoomRooms";
 import { ORIGINS } from "./academy";
 import {
   activateWithPassword,
@@ -316,6 +317,51 @@ test("Ines sets hours and calendar, a member books a series of four with one ski
     .bind(toMark.id)
     .first<string>("outcome");
   expect(outcome).toBe("attended");
+});
+
+test("Ines links Zoom, and a student's lesson gets a room of its own", async ({
+  academy,
+  open,
+}) => {
+  const ines = await open({ id: "ines" }, DESKTOP);
+  await setupAcademy(ines);
+
+  const panel = ines.locator('section[aria-labelledby="zoom-title"]');
+  await panel.getByLabel("Account ID").fill(ZOOM_ACCOUNT.accountId);
+  await panel.getByLabel("Client ID").fill(ZOOM_ACCOUNT.clientId);
+  await panel.getByLabel("Client secret").fill(ZOOM_ACCOUNT.clientSecret);
+  await button(ines, "Link Zoom").click();
+  await expect(
+    panel.getByText(`Linked with Zoom account ${ZOOM_ACCOUNT.accountId}.`),
+  ).toBeVisible();
+  expect(academy.zoom.links()).toEqual([]);
+  await panel.getByLabel("Own room for each booking").check();
+  await button(ines, "Use this kind of link").click();
+  await expect(panel.getByText("Google sends an updated invitation")).toBeVisible();
+  await checkPage(ines, "admin /hours (choosing own rooms)");
+  await button(ines, "Use own rooms").click();
+  await expect(panel.getByText("Saved.")).toBeVisible();
+
+  await addStudent(ines, "Lea Brandt", "lea@example.test");
+  await addPackage(ines, 5);
+  const invitation = await copyLink(ines, "Send invitation");
+  const lea = await open({ id: "lea" }, PHONE);
+  await activateWithPassword(lea, invitation);
+  await expect(lea.getByText("Lea Brandt")).toBeVisible();
+  await lea.goto(ORIGINS.members + "/book");
+  await pickFreeTime(lea, "book", { minDay: dayString(3) });
+  await button(lea, "Book lesson").click();
+  await expect(lea.getByText(/Booked:/u)).toBeVisible();
+
+  const links = academy.zoom.links();
+  expect(links).toHaveLength(1);
+  const link = links[0] ?? "";
+  expect(academy.calendar.all().map(({ location }) => location)).toEqual([link]);
+  await lea.goto(ORIGINS.members + "/");
+  await expect(lea.locator("#home-next-zoom")).toHaveAttribute("href", link);
+  const lesson = await academy.db.prepare("SELECT id FROM lessons").first<string>("id");
+  await ines.goto(`${ORIGINS.admin}/lessons/${lesson}`);
+  await expect(ines.locator("#lesson-zoom")).toHaveAttribute("href", link);
 });
 
 test("a booking shows Being confirmed when Google fails and updates by itself after recovery", async ({

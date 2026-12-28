@@ -83,6 +83,20 @@ test("when no more emails go out, the page says what Ines can do", async () => {
   await expectAccessible(container);
 });
 
+test("a broken link to Zoom is the first thing Ines reads", async () => {
+  routes.set(TODAY, json(today({ zoomBroken: true })));
+  const { container } = show();
+  const notice = await screen.findByRole("alert");
+  expect(notice).toHaveTextContent(
+    "Zoom has refused the access, so nobody can book. Under Hours, link Zoom again or choose the shared link.",
+  );
+  expect(within(notice).getByRole("link", { name: "Hours" })).toHaveAttribute("href", "/hours");
+  await later(100);
+  expect(sentTo(ORDERS)).toHaveLength(1);
+  expect(screen.queryByText(/nothing is waiting for you/u)).toBeNull();
+  await expectAccessible(container);
+});
+
 test("the page doesn't claim that nothing waits while it can't tell", async () => {
   routes.set(ORDERS, status(503));
   show();

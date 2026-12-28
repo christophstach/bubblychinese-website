@@ -5,20 +5,24 @@ import { seal } from "../src/secrets";
 import { ACCOUNT, CALENDAR_CLIENT, LESSONS, SimulatedCalendar } from "./calendarGoogle";
 import type { Fixture } from "./fixture";
 import { callbackPath, tokensFor, type GooglePerson } from "./googleAnswers";
+import { SimulatedZoom, ZOOM_ACCOUNT } from "./zoomRooms";
 
 export { callbackPath, tokensFor, type GooglePerson } from "./googleAnswers";
 
-// Answers for Google, which no test may reach. Every other request keeps working.
+// Answers for Google and Zoom, which no test may reach. Every other request keeps working.
 const realFetch = globalThis.fetch;
 let calendar: SimulatedCalendar | undefined;
+let zoom: SimulatedZoom | undefined;
 vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = new Request(input, init);
   const { hostname } = new URL(request.url);
-  if (!/(?:^|\.)(?:google|googleapis)\.com$/u.test(hostname)) return realFetch(input, init);
+  if (!/(?:^|\.)(?:google\.com|googleapis\.com|zoom\.us)$/u.test(hostname))
+    return realFetch(input, init);
   const { method, url, headers } = request;
   const body = await request.text();
   const authorization = headers.get("authorization");
-  const answer = calendar?.answer({ method, url, authorization, body });
+  const asked = { method, url, authorization, body };
+  const answer = calendar?.answer(asked) ?? zoom?.answer(asked);
   if (answer) return answer;
   if (url === "https://oauth2.googleapis.com/token") return tokensFor(body);
   throw new Error("Nothing simulates " + hostname);
@@ -28,6 +32,24 @@ vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
 export function googleCalendar(now?: () => number): SimulatedCalendar {
   calendar = new SimulatedCalendar(now);
   return calendar;
+}
+
+// Gives this test a Zoom account of its own.
+export function zoomAccount(): SimulatedZoom {
+  zoom = new SimulatedZoom();
+  return zoom;
+}
+
+// Links it without Ines's trip to the hours page.
+export async function connectZoom(f: Fixture, rooms: "shared" | "own" = "own") {
+  const { accountId, clientId, clientSecret } = ZOOM_ACCOUNT;
+  await f.db
+    .prepare(
+      `INSERT INTO zoom_connection (id,account_id,client_id,sealed_secret,rooms) VALUES (1,?1,?2,?3,?4)
+       ON CONFLICT(id) DO UPDATE SET sealed_secret=?3,rooms=?4,state='connected'`,
+    )
+    .bind(accountId, clientId, await seal(f.env.CALENDAR_SECRET, "zoom", clientSecret), rooms)
+    .run();
 }
 
 // Connects it without Ines's trip to Google.

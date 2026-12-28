@@ -36,6 +36,16 @@ const event = (id: string, startsAt: number, change: Partial<GoogleEvent> = {}):
 const weekly = (id: string, startsAt: number, count: number) =>
   event(id, startsAt, { recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=" + count] });
 
+const rules = (zoomUrl: string) =>
+  JSON.stringify({
+    weekly: [[], [], [], [], [], [], []],
+    exceptions: [],
+    noticeHours: 24,
+    weeksAhead: 16,
+    cutoffHours: 24,
+    zoomUrl,
+  });
+
 async function calendar({ connected = true } = {}) {
   const f = await fixture(NOW);
   onTestFinished(f.dispose);
@@ -55,6 +65,14 @@ async function calendar({ connected = true } = {}) {
     creditEntry(f.env, { packageId: "p", kind: "grant", lessons: 30, reason: "", actor: "ines" }),
   ]);
   if (connected) await connectCalendar(f, google);
+  const share = (zoomUrl: string) =>
+    f.db
+      .prepare(
+        "INSERT INTO settings (key,value) VALUES ('booking',?1) ON CONFLICT DO UPDATE SET value=?1",
+      )
+      .bind(rules(zoomUrl))
+      .run();
+  await share("https://zoom.example.test/j/1");
 
   const holdSlot = (id: string, time: Range, seriesId: string | null, changeId: string | null) =>
     db.insert(slots).values({
@@ -115,6 +133,8 @@ async function calendar({ connected = true } = {}) {
     f,
     google,
     logs,
+    // Changes the link that bookings without a room of their own use.
+    share,
     lesson,
     holdSlot,
     queue,
@@ -1037,27 +1057,14 @@ test("old events of their own and dates moved past the change are cancelled one 
   ]);
 });
 
-const rules = (zoomUrl: string) =>
-  JSON.stringify({
-    weekly: [[], [], [], [], [], [], []],
-    exceptions: [],
-    noticeHours: 24,
-    weeksAhead: 16,
-    cutoffHours: 24,
-    zoomUrl,
-  });
-
 test("a new Zoom link changes only the location, once the event exists", async () => {
   const c = await calendar();
   const zoomUrl = "https://zoom.example.test/j/2";
-  await c.f.db
-    .prepare("INSERT INTO settings (key,value) VALUES ('booking',?)")
-    .bind(rules(zoomUrl))
-    .run();
   await c.book({ a: TUESDAY });
   await c.queue("zoom", { kind: "zoom", eventId: "ea" });
   expect(await runJob(c.f.env, "zoom")).toBe("waiting");
   expect(await runJob(c.f.env, "job")).toBe("done");
+  await c.share(zoomUrl);
   c.google.requests.length = 0;
   await c.minutes(1);
   expect(c.google.read("ea")).toMatchObject({ ...event("ea", TUESDAY), location: zoomUrl });

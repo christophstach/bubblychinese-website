@@ -17,6 +17,8 @@ import type {
   SeriesDraft,
   Settlement,
   StudentSummary,
+  ZoomCredentials,
+  ZoomRooms,
 } from "@bubblychinese/contracts";
 import { answers } from "@bubblychinese/contracts/answers/admin";
 import { createRequest, pick, type Result, type Timed } from "@bubblychinese/portal/client";
@@ -177,4 +179,9 @@ export const adminClient = {
   connectCalendar: () => pick(request("POST /api/v1/admin/calendar/connect", {}), ({ url }) => url),
   chooseCalendar: (calendarId: string) =>
     request("PATCH /api/v1/admin/calendar", { body: { calendarId } }),
+  zoom: (signal: AbortSignal) => request("GET /api/v1/admin/zoom", { signal }),
+  linkZoom: (credentials: ZoomCredentials) =>
+    request("POST /api/v1/admin/zoom/link", { body: credentials }),
+  unlinkZoom: () => request("POST /api/v1/admin/zoom/unlink", {}),
+  chooseRooms: (rooms: ZoomRooms) => request("PATCH /api/v1/admin/zoom", { body: { rooms } }),
 };

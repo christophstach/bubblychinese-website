@@ -5,6 +5,7 @@ import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { build } from "vite";
 import { CALENDAR_CLIENT, SimulatedCalendar } from "../../apps/api/tests/calendarGoogle";
 import { tokensFor } from "../../apps/api/tests/googleAnswers";
+import { SimulatedZoom } from "../../apps/api/tests/zoomRooms";
 import { migrate } from "../../apps/api/tests/migrate";
 import { REQUEST_LIMIT } from "../../infra/src/stage";
 import { WORKER_FIRST } from "../../infra/src/worker-first";
@@ -112,12 +113,13 @@ async function answer(
 
 const secret = (name: string) => `${name}-test-secret`.padEnd(40, "x");
 
-// Runs the three built sites and the built API with an empty database and a simulated Google.
+// Runs the three built sites and the built API with an empty database and a simulated Google and Zoom.
 export async function startAcademy() {
   scripts ??= loadScripts();
   const script = await scripts;
   const contacted: string[] = [];
   const calendar = new SimulatedCalendar();
+  const zoom = new SimulatedZoom();
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       workers: [
@@ -153,12 +155,13 @@ export async function startAcademy() {
           }) => {
             contacted.push(request.url);
             const body = await request.text();
-            const answered = calendar.answer({
+            const arrived = {
               method: request.method,
               url: request.url,
               authorization: request.headers.get("authorization"),
               body,
-            });
+            };
+            const answered = calendar.answer(arrived) ?? zoom.answer(arrived);
             if (answered) return answered;
             return request.url === "https://oauth2.googleapis.com/token"
               ? tokensFor(body)
@@ -202,6 +205,7 @@ export async function startAcademy() {
     db,
     contacted,
     calendar,
+    zoom,
     runSchedule,
     stop: async () => {
       await Promise.all(

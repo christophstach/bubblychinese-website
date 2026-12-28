@@ -7,7 +7,7 @@ interface FieldProps {
   id?: string;
   name: string;
   label: string;
-  type?: "text" | "email" | "date";
+  type?: "text" | "email" | "date" | "password";
   inputmode?: "decimal" | "numeric";
   autocomplete: JSX.InputHTMLAttributes<HTMLInputElement>["autocomplete"];
   error?: string | undefined;

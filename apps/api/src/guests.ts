@@ -160,10 +160,10 @@ export async function bookVisit(
             ? new Failure("Conflict")
             : error;
         }
-        const { zoomUrl, cutoffHours } = academy.rules;
+        const { cutoffHours } = academy.rules;
         const endsAt = startsAt + LESSON_MINUTES[kind] * 60_000;
         const lesson = { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor: true };
-        const event = await lessonEvent(env, eventId, lesson, zoomUrl);
+        const event = await lessonEvent(env, eventId, lesson);
         const db = openDb(env.DB);
         return commitChange(db, {
           ...operation,

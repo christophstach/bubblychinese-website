@@ -43,6 +43,8 @@ export const ProgressSchema = Schema.Struct({
   undo: Schema.mutableKey(Schema.NullOr(Schema.mutable(Schema.Array(Schema.String)))),
   // Old events that are gone.
   ended: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String))),
+  // Zoom, not Google, stood in the way of the last attempt.
+  lacksLink: Schema.optionalKey(Schema.mutableKey(Schema.Boolean)),
 });
 export type Progress = typeof ProgressSchema.Type;
 
@@ -85,7 +87,7 @@ const RestJobSchema = Schema.Struct({
   packages: Schema.optionalKey(Schema.mutable(Schema.Array(PackageMoveSchema))),
   lessonIds: Schema.optionalKey(Schema.mutable(Schema.Array(Schema.String))),
 });
-// Writes the current Zoom link to one event.
+// Writes the link that its booking has now to one event. With own rooms, that is a room of its own.
 const ZoomJobSchema = Schema.Struct({
   kind: Schema.Literal("zoom"),
   eventId: Schema.String,

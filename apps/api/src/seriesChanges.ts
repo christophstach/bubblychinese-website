@@ -389,7 +389,6 @@ export async function changeRest(
       { id: lessonId, ...about },
       draft,
       moved.map(({ startsAt }) => startsAt),
-      academy.rules.zoomUrl,
     );
     const extra =
       added.length === 0

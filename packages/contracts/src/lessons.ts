@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { GoogleStartSchema } from "./accounts";
+import { Changes } from "./auth";
 import { MAX_SERIES, WARNINGS } from "./booking";
 import { IdempotencyHeaders, Reason } from "./directory";
 import { ApiErrors } from "./errors";
@@ -25,7 +26,7 @@ export const BookingRulesSchema = Schema.Struct({
   noticeHours: count(0, 336),
   weeksAhead: count(1, 52),
   cutoffHours: count(0, 168),
-  // Empty until Ines enters it.
+  // The shared link, for bookings without a room of their own. Empty until Ines enters it.
   zoomUrl: Schema.String.check(Schema.isMaxLength(500)),
 });
 export type BookingRules = typeof BookingRulesSchema.Type;
@@ -67,6 +68,69 @@ export const CalendarGroup = HttpApiGroup.make("calendar").add(
   HttpApiEndpoint.patch("chooseCalendar", "/api/v1/admin/calendar", {
     payload: Schema.Struct({ calendarId: Schema.String.check(Schema.isMaxLength(500)) }),
     success: CalendarStatusSchema,
+    error: ApiErrors,
+  }),
+);
+
+// shared: every booking uses the link from the booking rules. own: each gets a Zoom room of its own.
+const rooms = Schema.Literals(["shared", "own"]);
+export const ZoomStatusSchema = Schema.Struct({
+  state: Schema.Literals(["none", "connected", "disconnected"]),
+  // Which Zoom account is linked. The client secret never leaves the API.
+  accountId: Schema.NullOr(Schema.String),
+  rooms,
+});
+export type ZoomStatus = typeof ZoomStatusSchema.Type;
+export type ZoomRooms = ZoomStatus["rooms"];
+
+// What Zoom's app credentials page shows.
+const credential = Schema.Trim.check(Schema.isMinLength(1), Schema.isMaxLength(200));
+export const ZoomCredentialsSchema = Schema.Struct({
+  accountId: credential,
+  clientId: credential,
+  clientSecret: credential,
+});
+export type ZoomCredentials = typeof ZoomCredentialsSchema.Type;
+
+export const ZoomLinkSchema = Schema.Struct({
+  // Why nothing was saved, in a way that Ines can do something about. Null once it is linked.
+  problem: Schema.NullOr(
+    Schema.Literals([
+      // Zoom refuses the three values, or the app isn't active.
+      "credentials",
+      // The app lacks the permission to create or to delete meetings.
+      "create-permission",
+      "delete-permission",
+      // Links from this account leave out the passcode.
+      "passcode",
+      // Zoom doesn't want to create or delete the test room for another reason.
+      "room",
+    ]),
+  ),
+  zoom: ZoomStatusSchema,
+});
+export type ZoomLink = typeof ZoomLinkSchema.Type;
+export type ZoomLinkProblem = NonNullable<ZoomLink["problem"]>;
+
+export const ZoomGroup = HttpApiGroup.make("zoom").add(
+  HttpApiEndpoint.get("zoom", "/api/v1/admin/zoom", {
+    success: ZoomStatusSchema,
+    error: ApiErrors,
+  }),
+  // Creates and deletes a test room before anything is saved.
+  HttpApiEndpoint.post("linkZoom", "/api/v1/admin/zoom/link", {
+    payload: ZoomCredentialsSchema,
+    success: ZoomLinkSchema,
+    error: ApiErrors,
+  }).annotate(Changes, "data"),
+  HttpApiEndpoint.post("unlinkZoom", "/api/v1/admin/zoom/unlink", {
+    success: ZoomStatusSchema,
+    error: ApiErrors,
+  }).annotate(Changes, "data"),
+  // Own rooms are a conflict while no working account is linked.
+  HttpApiEndpoint.patch("chooseRooms", "/api/v1/admin/zoom", {
+    payload: Schema.Struct({ rooms }),
+    success: ZoomStatusSchema,
     error: ApiErrors,
   }),
 );
@@ -360,6 +424,8 @@ export const TodaySchema = Schema.Struct({
   timezone: Schema.String,
   // No more emails go out today. Waiting invitations are sent the next day.
   emailsUsedUp: Schema.Boolean,
+  // Own rooms are chosen, but Zoom refuses the access. Nobody can book until Ines links it again.
+  zoomBroken: Schema.Boolean,
   // These start today and aren't cancelled.
   lessons: lessonsShown,
   // Begun or over, the oldest first.
