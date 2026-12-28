@@ -77,12 +77,17 @@ export type OperationName =
   | "SeriesChanges.planRest"
   | "Settings.read"
   | "Settings.save"
+  | "ZoomConnection.choose"
+  | "ZoomConnection.link"
+  | "ZoomConnection.status"
+  | "ZoomConnection.unlink"
   | "Api.answer"
   | "Api.readBindings"
   | "Auth.returnFromGoogle"
   | "CalendarConnection.list"
   | "CalendarConnection.returnFromGoogle"
   | "CalendarJobs.attempt"
+  | "CalendarJobs.openRoom"
   | "CalendarJobs.run"
   | "CalendarWatch.readEventTime"
   | "CalendarWatch.readPage"
@@ -95,7 +100,8 @@ export type OperationName =
   | "Schedule.calendarWatch"
   | "Schedule.cleanUp"
   | "Schedule.mail"
-  | "Schedule.recoveries";
+  | "Schedule.recoveries"
+  | "ZoomRooms.discard";
 
 // JSON like Logger.consoleJson, but errors and warnings keep their level. Cloudflare takes it from
 // the console method, and errors are searched by it. Built once, because it holds nothing.

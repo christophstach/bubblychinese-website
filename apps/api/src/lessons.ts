@@ -45,6 +45,7 @@ import { named } from "./runtime";
 import { students } from "./schema/academy";
 import { calendarJobs, lessons, settlements, slots } from "./schema/lessons";
 import { packages } from "./schema/orders";
+import { linkOf, roomUrl } from "./zoom/rooms";
 import { checkDates, coverNew, planDates, readDraft, type NewLesson, type Survey } from "./series";
 
 const HOUR_MS = 3_600_000;
@@ -101,6 +102,7 @@ export const lessonFields = (db: Db) => {
     changing: sql`coalesce((${directChange}), (${seriesMove}))`
       .mapWith(decodeChanging)
       .as("changing"),
+    roomUrl: roomUrl(db),
   };
 };
 
@@ -140,7 +142,10 @@ export const isOutstanding = (row: LessonRow) =>
 const isTaken = ({ state, outcome, changing }: LessonRow) =>
   outcome === "late" || ((state === "holding" || state === "booked") && changing !== "cancel");
 
-export const shown = (env: ApiEnv, row: LessonRow, zoomUrl: string): Lesson => ({
+const linkNow = (env: ApiEnv, row: LessonRow, sharedUrl: string): string | null =>
+  row.state === "booked" && row.endsAt > env.now() ? linkOf(row.roomUrl, sharedUrl) || null : null;
+
+export const shown = (env: ApiEnv, row: LessonRow, sharedUrl: string): Lesson => ({
   id: row.id,
   kind: row.kind,
   startsAt: row.startsAt,
@@ -153,7 +158,7 @@ export const shown = (env: ApiEnv, row: LessonRow, zoomUrl: string): Lesson => (
   covered: coveredBy(row),
   outstanding: isOutstanding(row),
   freeUntil: freeUntil(row),
-  zoomUrl: row.state === "booked" && row.endsAt > env.now() && zoomUrl !== "" ? zoomUrl : null,
+  zoomUrl: linkNow(env, row, sharedUrl),
 });
 async function show(env: ApiEnv, rows: readonly LessonRow[]): Promise<Lesson[]> {
   const { zoomUrl } = await readRules(env);
@@ -377,7 +382,7 @@ export async function holdLessons(env: ApiEnv, holding: Holding) {
     rights,
     actor,
   } = holding;
-  const { zoomUrl, cutoffHours } = academy.rules;
+  const { cutoffHours } = academy.rules;
   const { name, email } = student;
   const length = LESSON_MINUTES.lesson * 60_000;
   const jobId = crypto.randomUUID();
@@ -395,11 +400,10 @@ export async function holdLessons(env: ApiEnv, holding: Holding) {
         { id: ids[0] ?? "", ...about },
         series,
         holds.map(({ startsAt }) => startsAt),
-        zoomUrl,
       )
     : await Promise.all(
         holds.map(({ id, startsAt, endsAt }) =>
-          lessonEvent(env, newEventId(), { id, ...about, startsAt, endsAt }, zoomUrl),
+          lessonEvent(env, newEventId(), { id, ...about, startsAt, endsAt }),
         ),
       );
   const seriesId = series?.id ?? null;

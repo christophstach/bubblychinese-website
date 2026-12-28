@@ -39,6 +39,7 @@ import { SeriesChanges } from "./seriesChanges";
 import { fromPromise, noEnvironment } from "./runtime";
 import { Identity, type Current } from "./session";
 import { Settings } from "./settings";
+import { ZoomConnection } from "./zoom/connection";
 
 interface CallerInfo {
   request: Request;
@@ -72,6 +73,7 @@ type Services =
   | LessonChanges
   | SeriesChanges
   | CalendarConnection
+  | ZoomConnection
   | Resolutions;
 const built = new WeakMap<ApiEnv, Context.Context<Services>>();
 function servicesOf(env: ApiEnv): Context.Context<Services> {
@@ -96,6 +98,7 @@ function servicesOf(env: ApiEnv): Context.Context<Services> {
         LessonChanges.layer(env),
         SeriesChanges.layer(env),
         CalendarConnection.layer(env),
+        ZoomConnection.layer(env),
         Resolutions.layer(env),
       ),
     );
@@ -452,6 +455,30 @@ const calendar = HttpApiBuilder.group(AcademyApi, "calendar", (handlers) =>
     ),
 );
 
+const zoom = HttpApiBuilder.group(AcademyApi, "zoom", (handlers) =>
+  handlers
+    .handle("zoom", () =>
+      asSignedIn("ZoomConnection.status", (me) =>
+        Effect.flatMap(ZoomConnection, (service) => service.status(me)),
+      ),
+    )
+    .handle("linkZoom", ({ payload }) =>
+      asSignedIn("ZoomConnection.link", (me) =>
+        Effect.flatMap(ZoomConnection, (service) => service.link(me, payload)),
+      ),
+    )
+    .handle("unlinkZoom", () =>
+      asSignedIn("ZoomConnection.unlink", (me) =>
+        Effect.flatMap(ZoomConnection, (service) => service.unlink(me)),
+      ),
+    )
+    .handle("chooseRooms", ({ payload }) =>
+      asSignedIn("ZoomConnection.choose", (me) =>
+        Effect.flatMap(ZoomConnection, (service) => service.choose(me, payload.rooms)),
+      ),
+    ),
+);
+
 const lessons = HttpApiBuilder.group(AcademyApi, "lessons", (handlers) =>
   handlers
     .handle("myLessons", () =>
@@ -634,6 +661,7 @@ const routes = HttpApiBuilder.layer(AcademyApi).pipe(
     orders,
     rules,
     calendar,
+    zoom,
     lessons,
     adminLessons,
     guestLessons,

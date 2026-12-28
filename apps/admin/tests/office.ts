@@ -91,6 +91,7 @@ const none = { items: [], more: false };
 export const today = (change: Partial<Today> = {}): Today => ({
   timezone: "Asia/Taipei",
   emailsUsedUp: false,
+  zoomBroken: false,
   lessons: none,
   toMark: none,
   unpaidTrials: none,

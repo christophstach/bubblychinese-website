@@ -5,8 +5,9 @@ import type { Write } from "../batch";
 import { openDb } from "../db";
 import type { ApiEnv } from "../index";
 import { releaseLessons } from "../packages";
-import { readRules } from "../rules";
 import { calendarJobs, introductions, lessons, slots } from "../schema/lessons";
+import { ZoomError } from "../zoom/client";
+import { bookingOf } from "../zoom/rooms";
 import { compactTime, eventTimes, instanceId } from "./events";
 import { CalendarError, type Calendar } from "./google";
 import type { GoogleEvent, Job, PackageMove, Progress } from "./payload";
@@ -20,6 +21,8 @@ export interface Work {
   // Past the deadline nothing new is started. What was sent before is still settled.
   expired: boolean;
   progress: Progress;
+  // The Zoom link for the booking of this job. Creates its room first if it needs one.
+  link: (bookingId: string) => Promise<string>;
   // Comes before the first write of a run, so that a run that dies leaves a trace.
   announce: () => Promise<void>;
   // Stores progress at once. Otherwise it is stored when the run ends.
@@ -62,7 +65,12 @@ async function cancelEvent(calendar: Writer, eventId: string): Promise<void> {
 }
 
 // False if the event isn't there and nothing more is tried.
-async function createOne(work: Work, event: GoogleEvent, sentBefore: boolean): Promise<boolean> {
+async function createOne(
+  work: Work,
+  bookingId: string,
+  event: GoogleEvent,
+  sentBefore: boolean,
+): Promise<boolean> {
   const { calendar } = work;
   if (sentBefore) {
     const found = await calendar.get(event.id);
@@ -70,10 +78,13 @@ async function createOne(work: Work, event: GoogleEvent, sentBefore: boolean): P
     if (found) return isLive(found);
     if (work.expired) return false;
   }
+  // Before anything is announced, so that a booking without a link simply ends at its deadline.
+  const location = await work.link(bookingId);
+  if (location === "") throw new ZoomError("refused", "no_link");
   await work.announce();
   let created = false;
   const write = async () => {
-    created = await calendar.create(event);
+    created = await calendar.create({ ...event, location });
   };
   if (await refused(write())) return false;
   return created || isLive(await calendar.get(event.id));
@@ -96,13 +107,17 @@ async function finishRemoving({ calendar, progress }: Work): Promise<void> {
 }
 
 // Creates all of them or, once one can't be, leaves none.
-async function createAll(work: Work, events: readonly GoogleEvent[]): Promise<boolean> {
+async function createAll(
+  work: Work,
+  bookingId: string,
+  events: readonly GoogleEvent[],
+): Promise<boolean> {
   const { progress } = work;
   const sentBefore = progress.step !== "new";
   for (const event of events.filter(({ id }) => !progress.live.includes(id))) {
     // Stops at the first problem, so later events are never written in vain.
     // oxlint-disable-next-line no-await-in-loop -- it stops at the first problem
-    if (!(await createOne(work, event, sentBefore))) {
+    if (!(await createOne(work, bookingId, event, sentBefore))) {
       const others = events.map(({ id }) => id).filter((id) => id !== event.id);
       // oxlint-disable-next-line no-await-in-loop -- the loop ends here
       await removeAll(work, sentBefore ? others : progress.live);
@@ -118,7 +133,9 @@ async function create(work: Work, job: JobOf<"create">): Promise<Outcome> {
     await finishRemoving(work);
     return null;
   }
-  return (await createAll(work, job.events)) ? created(work.env, job) : null;
+  const { seriesId, lessonIds } = job;
+  const bookingId = bookingOf({ id: lessonIds[0] ?? "", seriesId });
+  return (await createAll(work, bookingId, job.events)) ? created(work.env, job) : null;
 }
 const created = (env: ApiEnv, { lessonIds }: JobOf<"create">): Write[] => [
   openDb(env.DB)
@@ -346,7 +363,7 @@ async function rest(work: Work, job: JobOf<"rest">): Promise<Outcome> {
     // since the change was committed.
     const isPossible = () =>
       placed.length === changes.length && changes.every(({ leavesAt }) => leavesAt > env.now());
-    if (isPossible() && !(await createAll(work, job.events))) return null;
+    if (isPossible() && !(await createAll(work, job.seriesId, job.events))) return null;
     if (!isPossible()) {
       if (progress.step === "sent")
         await removeAll(
@@ -442,7 +459,7 @@ function rearranged(
 async function zoom(work: Work, { eventId }: JobOf<"zoom">): Promise<Outcome> {
   const { env, calendar } = work;
   const results = await openDb(env.DB)
-    .selectDistinct({ state: lessons.state })
+    .select({ id: lessons.id, seriesId: lessons.seriesId, state: lessons.state })
     .from(lessons)
     .where(
       and(
@@ -452,11 +469,17 @@ async function zoom(work: Work, { eventId }: JobOf<"zoom">): Promise<Outcome> {
       ),
     )
     .all();
-  if (results.length === 0) return [];
+  const [first] = results;
+  if (!first) return [];
   if (results.some(({ state }) => state === "holding"))
     throw new CalendarError("unclear", "event_not_confirmed");
-  const { zoomUrl } = await readRules(env);
-  return (await refused(calendar.change(eventId, { location: zoomUrl }))) ? null : [];
+  const location = await work.link(bookingOf(first));
+  // Every change makes Google write to the student, so nothing is sent without need.
+  const update = async () => {
+    const found = await calendar.get(eventId);
+    if (found?.location !== location) await calendar.change(eventId, { location });
+  };
+  return (await refused(update())) ? null : [];
 }
 
 export function perform(work: Work, job: Job): Promise<Outcome> {
@@ -474,9 +497,18 @@ export function perform(work: Work, job: Job): Promise<Outcome> {
   }
 }
 
+const NO_LINK_BOOKING = "Zoom didn't give this booking a link. Its time is free again.";
+
 // What to undo once Google definitely has nothing of a job. A cancellation never gets here.
-export function failureOf(env: ApiEnv, jobId: string, job: Job, lessonId: string | null): Write[] {
+export function failureOf(
+  env: ApiEnv,
+  jobId: string,
+  job: Job,
+  lessonId: string | null,
+  progress: Progress | undefined,
+): Write[] {
   const db = openDb(env.DB);
+  const lacksLink = progress?.lacksLink === true;
   switch (job.kind) {
     case "create": {
       const ids = JSON.stringify(job.lessonIds);
@@ -488,12 +520,21 @@ export function failureOf(env: ApiEnv, jobId: string, job: Job, lessonId: string
           .where(and(eq(lessons.state, "holding"), sql`${lessons.id} IN ${among}`)),
         db.delete(slots).where(sql`${slots.lessonId} IN ${among}`),
         db.delete(introductions).where(sql`${introductions.lessonId} IN ${among}`),
-        releaseLessons(env, job.lessonIds, "Google Calendar didn't take the booking", "system"),
+        releaseLessons(
+          env,
+          job.lessonIds,
+          lacksLink
+            ? "Zoom had no room for the booking"
+            : "Google Calendar didn't take the booking",
+          "system",
+        ),
         raise(
           env,
           "failed-booking",
           lessonId,
-          "Google Calendar didn't take this booking. Its time is free again.",
+          lacksLink
+            ? NO_LINK_BOOKING
+            : "Google Calendar didn't take this booking. Its time is free again.",
         ),
       ];
     }
@@ -538,12 +579,21 @@ export function failureOf(env: ApiEnv, jobId: string, job: Job, lessonId: string
               sql`${slots.startsAt} <> (SELECT ${lessons.startsAt} FROM ${lessons} WHERE ${lessons.id} = ${slots.lessonId})`,
             ),
           ),
-        ...releaseFrom(env, job.packages ?? [], "to", "Google Calendar didn't take the new times"),
+        ...releaseFrom(
+          env,
+          job.packages ?? [],
+          "to",
+          lacksLink
+            ? "Zoom had no room for the new times"
+            : "Google Calendar didn't take the new times",
+        ),
         raise(
           env,
           "failed-move",
           lessonId,
-          "Google Calendar didn't take the new times. The remaining lessons stay as they were.",
+          lacksLink
+            ? "Zoom didn't give the new times a link. The remaining lessons stay as they were."
+            : "Google Calendar didn't take the new times. The remaining lessons stay as they were.",
         ),
       ];
     case "zoom":
@@ -586,7 +636,7 @@ export async function answered(
   answer: Answer,
 ): Promise<Write[] | null> {
   if (!(await answersTo(env, jobId, job)).includes(answer)) return null;
-  if (answer === "undone") return failureOf(env, jobId, job, lessonId);
+  if (answer === "undone") return failureOf(env, jobId, job, lessonId, job.progress);
   switch (job.kind) {
     case "create":
       return created(env, job);

@@ -58,6 +58,7 @@ import { contacts, students } from "./schema/academy";
 import { attention, calendarJobs, lessons, settlements } from "./schema/lessons";
 import { checkDates, coverNew, planDates, readDraft, type Survey } from "./series";
 import { readSettings } from "./settings";
+import { isBroken, openZoom } from "./zoom/connection";
 
 const LISTED = 100;
 // Per group on the page for today, which has seven.
@@ -211,7 +212,11 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
   requireAdmin(actor);
   const now = env.now();
   const db = openDb(env.DB);
-  const [shared, emailsUsedUp] = await Promise.all([readShared(env), mailUsedUp(db, now)]);
+  const [shared, emailsUsedUp, linked] = await Promise.all([
+    readShared(env),
+    mailUsedUp(db, now),
+    openZoom(env),
+  ]);
   const { timezone } = shared;
   const day = spanOf(dayAt(now, timezone), "00:00", "24:00", timezone);
   const list = (condition: ReturnType<typeof and>) =>
@@ -314,6 +319,7 @@ export async function today(env: ApiEnv, actor: Me): Promise<Today> {
   return {
     timezone,
     emailsUsedUp,
+    zoomBroken: isBroken(linked),
     lessons: group(dayLessons),
     toMark: group(toMark),
     unpaidTrials: group(unpaidTrials),

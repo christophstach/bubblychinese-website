@@ -38,9 +38,11 @@ const hasLength = <N extends number>(starts: number[], count: N): starts is Tupl
   starts.length === count;
 
 // Counts what one run asks the database. The free plan allows 50, and a batch counts once.
-export async function queriesOf(c: Planner, run: () => Promise<unknown>): Promise<number> {
+export async function queriesOf(
+  { f }: Pick<Planner, "f">,
+  run: () => Promise<unknown>,
+): Promise<number> {
   let count = 0;
-  const { f } = c;
   const statements = new WeakMap<object, D1PreparedStatement>();
   const counted = (statement: D1PreparedStatement): D1PreparedStatement => {
     const proxy = new Proxy(statement, {

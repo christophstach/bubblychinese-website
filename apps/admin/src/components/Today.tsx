@@ -280,6 +280,7 @@ export function Today() {
   };
   const isEmpty = (current: TodayData) =>
     !current.emailsUsedUp &&
+    !current.zoomBroken &&
     GROUPS.every((group) => current[group].items.length === 0) &&
     current.attention.items.length === 0 &&
     current.expiring.items.length === 0 &&
@@ -355,6 +356,17 @@ export function Today() {
           <LessonsPaused lessons={watch} />
           <Show keyed when={notice()}>
             {({ text }) => <LostRow text={text} />}
+          </Show>
+          <Show when={current().zoomBroken}>
+            <Notice tone="problem">
+              <p>
+                Zoom has refused the access, so nobody can book. Under{" "}
+                <a id="today-zoom-hours" href="/hours">
+                  Hours
+                </a>
+                , link Zoom again or choose the shared link.
+              </p>
+            </Notice>
           </Show>
           <Show when={current().emailsUsedUp}>
             <Notice tone="waiting">

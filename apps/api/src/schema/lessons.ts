@@ -133,6 +133,43 @@ export const calendarConnection = sqliteTable(
     check("connection_state", sql`${t.state} in ('connected','disconnected')`),
   ],
 );
+// Ines's own Zoom app. Without a row, every booking uses the link from her booking rules.
+export const zoomConnection = sqliteTable(
+  "zoom_connection",
+  {
+    // Writers must bind 1, like in calendar_connection.
+    id: integer("id").primaryKey(),
+    accountId: text("account_id").notNull(),
+    clientId: text("client_id").notNull(),
+    sealedSecret: text("sealed_secret").notNull(),
+    state: text("state", { enum: ["connected", "disconnected"] })
+      .notNull()
+      .default("connected"),
+    // Whether new bookings share one link or each get a room of their own.
+    rooms: text("rooms", { enum: ["shared", "own"] })
+      .notNull()
+      .default("shared"),
+  },
+  (t) => [
+    check("single_zoom", sql`${t.id}=1`),
+    check("zoom_state", sql`${t.state} in ('connected','disconnected')`),
+    check("zoom_choice", sql`${t.rooms} in ('shared','own')`),
+  ],
+);
+// A room belongs to a booking: a lesson's series or, without one, the lesson itself. No foreign key,
+// because the room has to be deleted in Zoom after its lessons are gone.
+export const zoomRooms = sqliteTable(
+  "zoom_rooms",
+  {
+    bookingId: text("booking_id").notNull(),
+    meetingId: integer("meeting_id").notNull(),
+    joinUrl: text("join_url").notNull(),
+    // Only this Zoom account can delete it.
+    accountId: text("account_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.bookingId] })],
+);
 // How a lesson without a package credit, or a trial, was paid or waived. Settling it with a package
 // makes it a lesson like any other, so that writes no row.
 export const settlements = sqliteTable(

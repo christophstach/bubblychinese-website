@@ -113,7 +113,7 @@ Every deployment creates the public website, the student and admin portals, thei
 | `MEMBERS_AUTH_SECRET`, `ADMIN_AUTH_SECRET`, `MAIL_SECRET`, `CALENDAR_SECRET`, `PASSWORD_PEPPER` | Secret   | At least 32 characters each, different per stage. Create each with `openssl rand -base64 32`                    |
 | `PASSWORD_PEPPER_PREVIOUS`                                                                      | Optional | The old pepper after a change, until everyone has signed in again                                               |
 
-- `CALENDAR_SECRET` protects the access to Ines's calendar. It also signs the private links of visitors. After a change she has to reconnect it on the **Hours** page, and links sent before stop working.
+- `CALENDAR_SECRET` protects the access to Ines's calendar and to her Zoom account. It also signs the private links of visitors. After a change she has to reconnect both on the **Hours** page, and links sent before stop working.
 - Back up each `PASSWORD_PEPPER` in a password manager. If it is lost, no password works any more.
 - Mail goes through Cloudflare Email Service. The sender's domain must use Cloudflare DNS and be added under **Email Sending**. On Workers Free it only reaches verified destination addresses of the account, so `MAIL_REDIRECT` must be one. Writing to students needs Workers Paid.
 - The API has no public address. Only the sites reach it, through a private binding.
@@ -134,3 +134,19 @@ Lessons go into a Google Calendar that Ines connects on the **Hours** page of th
 4. Create one OAuth client of type **Web application** per stage. Its only redirect address is `/api/v1/admin/calendar/callback` on the admin portal, for example `https://admin.bubblychinese.academy/api/v1/admin/calendar/callback`.
 5. Save the client as `CALENDAR_CLIENT_ID` (variable) and `CALENDAR_CLIENT_SECRET` (secret) in that stage's GitHub environment.
 6. After deploying, open **Hours** as Ines, press **Connect Google Calendar**, tick every box and choose a calendar. Without verification by Google she sees an "unverified app" warning once. Connect staging to a test calendar only.
+
+#### Zoom
+
+By default every booking uses the one Zoom link that Ines enters on the **Hours** page. To give each booking a room of its own, she links her Zoom account there. That needs a private app in her account, which she creates once. It needs no deployment setting. She has to be the owner or an administrator of the Zoom account.
+
+1. In the [Zoom web portal](https://zoom.us/profile/setting), open **Settings**, then **Meeting**. Under **Security**, turn on **Embed passcode in invite link for one-click join**. Otherwise students would be asked for a passcode that they don't have.
+2. Sign in to the [Zoom App Marketplace](https://marketplace.zoom.us/) with the same account. Select **Developers** in the lower left corner, which opens **Created Apps**. If it is missing, the account's administrator has to allow **View** and **Edit** for **Server-to-Server OAuth app** under **User Management** > **Roles** > **Role Settings** > **Advanced features**.
+3. Select the plus sign next to **Developer**, then **Build an app**. Choose **Server-to-Server OAuth app**, press **Create** and give it a name such as "Bubbly Chinese lessons".
+4. Under **Information**, enter a short description, a company name, and a contact name and email address. Zoom needs them to activate the app.
+5. Under **Scopes**, press **Add Scopes** and add exactly these two: `meeting:write:meeting:admin` and `meeting:delete:meeting:admin`.
+6. Under **Activation**, activate the app. Zoom refuses the access while it isn't active.
+7. Under **App credentials**, copy the **Account ID**, **Client ID** and **Client secret**. The account number on the Zoom profile page is something else and doesn't work.
+8. On the **Hours** page of the admin portal, paste the three values and press **Link Zoom**. The platform creates a test room and deletes it again, and says what is wrong if that fails.
+9. Choose **Own room for each booking**. Students with a booking ahead then get an updated invitation from Google.
+
+Students wait until Ines admits them, so she opens the room from the lesson's Zoom link before it begins. Link staging to the same account only for a short test.

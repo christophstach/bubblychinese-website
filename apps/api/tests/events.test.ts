@@ -12,7 +12,6 @@ import {
 import { textLike } from "./matchers";
 
 const NOON = Date.parse("2027-01-12T12:00:00Z");
-const ZOOM = "https://zoom.example.test/j/1?pwd=a&b=c";
 const env = (change: Partial<EventSettings> = {}): EventSettings => ({
   STAGE: "production",
   ORIGINS: {
@@ -35,15 +34,14 @@ const lesson: EventLesson = {
   visitor: true,
 };
 const written = (change: Partial<EventLesson> = {}, environment = env()) =>
-  lessonEvent(environment, "event1", { ...lesson, ...change }, ZOOM);
+  lessonEvent(environment, "event1", { ...lesson, ...change });
 
-test("an event is private, belongs to Ines and leads to Zoom and the booking", async () => {
+test("an event is private, belongs to Ines and leads to the booking", async () => {
   const event = await written();
   expect(event).toEqual({
     id: "event1",
     summary: "Trial lesson",
     description: `<a href="${await lessonLink(env(), "lesson-1", true)}">Move or cancel</a>`,
-    location: ZOOM,
     start: { dateTime: "2027-01-12T12:00:00.000Z", timeZone: "Europe/Berlin" },
     end: { dateTime: "2027-01-12T12:50:00.000Z", timeZone: "Europe/Berlin" },
     attendees: [{ email: "mei@example.test" }],
@@ -51,8 +49,8 @@ test("an event is private, belongs to Ines and leads to Zoom and the booking", a
     guestsCanModify: false,
     guestsCanInviteOthers: false,
   });
-  // A new Zoom link then only has to change the location.
-  expect(event.description).not.toContain("zoom.example");
+  // The job that writes the event adds the Zoom link, which stands nowhere but in the location.
+  expect(event).not.toHaveProperty("location");
   expect((await written({ visitor: false })).description).toContain(
     'href="https://members.example.test/lessons"',
   );

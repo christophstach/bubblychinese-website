@@ -110,6 +110,11 @@ function PrivacyPage() {
             cookies load unless you explicitly click Play.
           </p>
           <p class="bc-legal__text">
+            Calls and lessons take place on Zoom. If we create a separate Zoom room for your
+            booking, we tell Zoom only what kind of appointment it is, not your name, your email
+            address or what you want to learn.
+          </p>
+          <p class="bc-legal__text">
             If you join live 1-on-1 classes on Zoom, or visit the{" "}
             <a
               id="privacy-app-link"

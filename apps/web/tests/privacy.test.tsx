@@ -17,6 +17,17 @@ test("a visitor reads that Cloudflare sends the emails and what it receives", ()
   );
 });
 
+test("a visitor reads what Zoom receives when a room is created", () => {
+  const heading = headings.find((one) => one.textContent?.startsWith("6."));
+  const texts = [...(heading?.parentElement?.querySelectorAll(".bc-legal__text") ?? [])];
+  // Rooms of their own are Ines's choice, so the text has to be true with and without them.
+  expect(texts.map((text) => text.textContent)).toContain(
+    "Calls and lessons take place on Zoom. If we create a separate Zoom room for your booking, " +
+      "we tell Zoom only what kind of appointment it is, not your name, your email address or " +
+      "what you want to learn.",
+  );
+});
+
 test("the sections are numbered from 1 to 7 without a gap", () => {
   const numbers = headings.map((heading) => heading.textContent?.split(".")[0]);
   expect(numbers).toEqual(["1", "2", "3", "4", "5", "6", "7"]);

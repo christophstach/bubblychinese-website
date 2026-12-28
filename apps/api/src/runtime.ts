@@ -51,8 +51,8 @@ const Bindings = Schema.Struct({
   // A Google project of its own, so its warning and limits never touch sign-in.
   CALENDAR_CLIENT_ID: Text,
   CALENDAR_CLIENT_SECRET: Text,
-  // Seals the calendar's refresh token and signs visitors' links. After a change Ines has to
-  // connect again, and links sent before stop working.
+  // Seals the calendar's refresh token and Zoom's client secret, and signs visitors' links. After
+  // a change Ines has to connect both again, and links sent before stop working.
   CALENDAR_SECRET: Text,
 });
 export type ApiBindings = typeof Bindings.Type;

@@ -20,6 +20,10 @@ import type { ApiEnv } from "../index";
 import { reportNow, tagOf } from "../report";
 import { writeGuard } from "../schema/academy";
 import { calendarJobs, lessons, slots } from "../schema/lessons";
+import type { Zoom } from "../zoom/client";
+import { ZoomError } from "../zoom/client";
+import { openZoom, type LinkedZoom } from "../zoom/connection";
+import { ensureLink } from "../zoom/rooms";
 import { openCalendar } from "./connection";
 import { CalendarError, type Calendar } from "./google";
 import { decodeJob, type Job, type Progress } from "./payload";
@@ -145,7 +149,7 @@ export function queueJob(env: ApiEnv, id: string, job: Job) {
   });
 }
 
-// Queues one Zoom-link update per distinct upcoming event, so lessons sharing a repeating event
+// Queues one update of the Zoom link per distinct upcoming event, so lessons sharing a repeating event
 // share a single job. Synchronous so the builder joins a batch instead of executing on await.
 export function queueZoomJobs(env: ApiEnv) {
   const db = openDb(env.DB);
@@ -235,6 +239,7 @@ function isWriteGuardFailure(error: unknown): boolean {
 
 interface Session {
   calendar: () => Promise<Calendar | null>;
+  zoom: () => Promise<LinkedZoom>;
   // Counts one request, or ends the run.
   spend: () => void;
   over: () => boolean;
@@ -243,13 +248,44 @@ function newSession(env: ApiEnv, requestBudget = JOB_REQUESTS): Session {
   const until = env.now() + RUN_MS;
   let left = requestBudget;
   let opened: Promise<Calendar | null> | undefined;
+  let linked: Promise<LinkedZoom> | undefined;
   const over = () => left === 0 || env.now() >= until;
+  const spend = () => {
+    if (over()) throw new Paused("Calendar run used up");
+    left -= 1;
+  };
+  const openCounted = async (): Promise<LinkedZoom> => {
+    const { zoom, ...choice } = await openZoom(env);
+    return { ...choice, zoom: zoom && countedZoom(zoom, spend) };
+  };
   return {
     over,
     calendar: () => (opened ??= openCalendar(env)),
-    spend: () => {
-      if (over()) throw new Paused("Calendar run used up");
-      left -= 1;
+    zoom: () => (linked ??= openCounted()),
+    spend,
+  };
+}
+
+// The same for Zoom. The first call also asks for access, which is a request of its own.
+function countedZoom(zoom: Zoom, spend: () => void): Zoom {
+  let authorized = false;
+  const authorize = async () => {
+    if (authorized) return;
+    spend();
+    await zoom.authorize();
+    authorized = true;
+  };
+  return {
+    authorize,
+    create: async (kind) => {
+      await authorize();
+      spend();
+      return zoom.create(kind);
+    },
+    remove: async (meetingId) => {
+      await authorize();
+      spend();
+      return zoom.remove(meetingId);
     },
   };
 }
@@ -348,7 +384,7 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
       state: writes ? "done" : "failed",
       nextAttempt: env.now(),
       retries: row.retries,
-      writes: writes ?? failureOf(env, id, job, row.lessonId),
+      writes: writes ?? failureOf(env, id, job, row.lessonId, progress),
     });
   const unclear = (nextAttempt: number) =>
     save({
@@ -364,6 +400,7 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
       : save({ state: "queued", nextAttempt: env.now(), retries: row.retries, writes: [] });
   const postpone = (error: unknown) => {
     if (announced) progress.landedBy = env.now() + LAND_MS;
+    progress.lacksLink = error instanceof ZoomError;
     // Waiting doesn't help a refused cancellation, but it stays what was decided.
     const stuck =
       job.kind === "cancel" && error instanceof CalendarError && error.kind === "refused";
@@ -398,12 +435,15 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
         .get();
       if (!kept) throw new Superseded("Another run has this job");
     };
+    let link: Promise<string> | undefined;
     const state: Work = {
       env,
       jobId: id,
       calendar: counted(calendar, session.spend),
       expired,
       progress,
+      link: (bookingId) =>
+        (link ??= session.zoom().then((linked) => ensureLink(env, linked, bookingId))),
       announce: async () => {
         if (announced) return;
         if (progress.step === "new") progress.step = "sent";
@@ -434,7 +474,10 @@ async function attempt(env: ApiEnv, id: string, session: Session): Promise<JobRe
         retries: row.retries,
         writes: [],
       });
-    reportNow("CalendarJobs.attempt", tagOf(error));
+    reportNow(
+      error instanceof ZoomError ? "CalendarJobs.openRoom" : "CalendarJobs.attempt",
+      tagOf(error),
+    );
     return postpone(error);
   }
   return finish(outcome);

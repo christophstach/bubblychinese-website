@@ -110,7 +110,7 @@ const ENTITIES: Record<string, string> = {
 const escapeHtml = (text: string) =>
   text.replaceAll(/[&<>"']/gu, (character) => ENTITIES[character] ?? character);
 
-const TITLES: Record<LessonKind, string> = {
+export const TITLES: Record<LessonKind, string> = {
   call: "Free call",
   trial: "Trial lesson",
   lesson: "Chinese lesson",
@@ -129,11 +129,11 @@ export interface EventLesson {
   visitor: boolean;
 }
 
+// Has no Zoom link yet. The job that writes the event puts it in, once there is a room.
 export async function lessonEvent(
   env: EventSettings,
   eventId: string,
   lesson: EventLesson,
-  zoomUrl: string,
 ): Promise<GoogleEvent> {
   const { id, kind, name, email, goals, startsAt, endsAt, timezone, visitor } = lesson;
   // Anyone can type any name and address on the website, so what they write must not travel in
@@ -151,7 +151,6 @@ export async function lessonEvent(
     // Google shows the title as plain text, but the description as HTML.
     summary: TITLES[kind] + (visitor ? "" : ": " + name),
     description: [...about, `<a href="${escapeHtml(link)}">Move or cancel</a>`].join("<br>"),
-    location: zoomUrl,
     ...eventTimes({ from: startsAt, to: endsAt }, timezone),
     attendees: guest === null ? [] : [{ email: guest }],
     visibility: "private",
@@ -173,7 +172,6 @@ export async function seriesEvents(
   { weekly, dates }: Series,
   // In the order of time.
   starts: readonly number[],
-  zoomUrl: string,
 ): Promise<GoogleEvent[]> {
   const rule = new Set(dates.map((date) => ruleStart(date)));
   const repeating = starts.filter((start) => rule.has(start));
@@ -181,7 +179,7 @@ export async function seriesEvents(
   const own = starts.filter((start) => !rule.has(start));
   const timesAt = (from: number) => ({ from, to: from + LESSON_MINUTES[lesson.kind] * 60_000 });
   const { from: startsAt, to: endsAt } = timesAt(first ?? own[0] ?? 0);
-  const shared = await lessonEvent(env, "", { ...lesson, startsAt, endsAt }, zoomUrl);
+  const shared = await lessonEvent(env, "", { ...lesson, startsAt, endsAt });
   return [
     ...(first === undefined
       ? []

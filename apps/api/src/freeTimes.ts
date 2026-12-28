@@ -19,6 +19,7 @@ import type { ApiEnv } from "./index";
 import { readRules } from "./rules";
 import { lessons as lessonsTable, slots } from "./schema/lessons";
 import { readSettings } from "./settings";
+import { isBroken, openZoom } from "./zoom/connection";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -31,15 +32,18 @@ export interface Academy {
   calendar: Calendar;
 }
 
-// Nobody can book until Ines has set her hours, Zoom link and calendar.
+// Nobody can book until Ines has set her hours and calendar, and either a shared Zoom link or a
+// working Zoom account, whichever she chose.
 export async function openAcademy(env: ApiEnv): Promise<Academy> {
-  const [rules, { timezone }, calendar] = await Promise.all([
+  const [rules, { timezone }, calendar, linked] = await Promise.all([
     readRules(env),
     readSettings(env),
     openCalendar(env),
+    openZoom(env),
   ]);
+  const hasLinks = linked.rooms === "own" ? !isBroken(linked) : rules.zoomUrl !== "";
   const taught = [...rules.weekly, ...rules.exceptions.map(({ hours }) => hours)];
-  if (!calendar || rules.zoomUrl === "" || taught.every((hours) => hours.length === 0))
+  if (!calendar || !hasLinks || taught.every((hours) => hours.length === 0))
     throw new Failure("TemporaryFailure");
   return { rules, timezone, calendar };
 }

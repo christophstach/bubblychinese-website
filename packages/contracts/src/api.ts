@@ -4,7 +4,7 @@ import { DirectoryGroup } from "./directory";
 import { GuestLessonGroup, IntroductionGroup } from "./guests";
 import { IdentityGroup } from "./identity";
 import { InvitationGroup } from "./invitations";
-import { AdminLessonGroup, CalendarGroup, LessonGroup, RulesGroup } from "./lessons";
+import { AdminLessonGroup, CalendarGroup, LessonGroup, RulesGroup, ZoomGroup } from "./lessons";
 import { GuestGroup, OrderGroup } from "./orders";
 
 export const AcademyApi = HttpApi.make("academy").add(
@@ -16,6 +16,7 @@ export const AcademyApi = HttpApi.make("academy").add(
   OrderGroup,
   RulesGroup,
   CalendarGroup,
+  ZoomGroup,
   LessonGroup,
   AdminLessonGroup,
   GuestLessonGroup,
